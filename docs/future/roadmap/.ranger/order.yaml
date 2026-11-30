@@ -1,5 +1,5 @@
 building:
-  - claudes-interruption-record-is-adopted-as-a-prompt.md
+  - first-tagged-release.md
 horizon:
   - start-up-reads-every-log.md
   - request-and-what-ran-follow-ups.md
@@ -25,7 +25,7 @@ horizon:
 researching:
   - simplify-the-core.md
   - harden-requests-stops-and-restarts.md
-  - first-tagged-release.md
+  - mega-installs-without-its-checkout.md
   - a-runtimes-exit-starts-the-next-turn-afresh.md
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
   - the-codex-round-trips-leave-an-empty-tmpgit-behind.md
@@ -48,6 +48,7 @@ researching:
   - reviewing-changes-from-outside.md
   - mega-on-macos-and-windows.md
 evaluating:
+  - claudes-interruption-record-is-adopted-as-a-prompt.md
   - an-answer-racing-a-release-retires-a-live-pi-dialog.md
   - the-planner-deny-step-does-not-check-the-tool.md
   - the-idle-switch-round-trip-reads-claudes-replay-label.md

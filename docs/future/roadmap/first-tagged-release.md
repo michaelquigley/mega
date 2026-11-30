@@ -1,48 +1,49 @@
 ---
 title: first tagged release
-state: researching
-tags: [story, spike]
+state: building
+tags: [story]
 created: 2026-11-11
 ---
 
-Mega gets its first version: a tagged release that `push` delivers to Michael's own hosts, and that someone else can install without a checkout that has to stay where it was built.
+Mega gets its first version, `v0.1.0`: a tag on the source as it stands when the simplification is done. A binary that can be installed without its checkout is deferred, as `mega-installs-without-its-checkout`.
 
-## why
+Michael, 2026-11-30: "the first tag will be `v0.1.0`. i think we just tag the source for now and defer the binary and claude shim work." This card is the plan for the tag; there is no work order. It follows `claudes-interruption-record-is-adopted-as-a-prompt`, and it closes `simplify-the-core`.
 
-Michael, 2026-11-11, when this card was called "mega on twentytwo": "the other development host... we need to get `mega` deployed there. `mega` is deployed on twentytwo currently by just building out of the repo on that host. we want to get this working as a `push`-delivered artifact."
+## why a tag on the source
 
-A week on, the same need has three more reasons:
+Until 2026-11-30 this card held three things: the tag, a binary that finds the Claude bridge by itself, and a release `push` can deliver. The last two are distribution, with a question about the Agent SDK's licence that nobody has looked at. The tag is the mark that the simplification is finished and that new features start from a named point. Operators go on building from source, as they do now, and nothing is published at a tag: CI builds a stamped binary on a `v*` tag, checks its stamp, and publishes nothing.
 
-- Mega runs on three of his machines, each built by hand from a checkout, each at whatever commit was pulled last.
-- External operators are building it from source, and one has sent a pull request.
-- Every build still calls itself `v0.0.x`, a developer build. The version panel exists to show a real one, and `version-metadata-in-web-ui` waits in evaluating for exactly that.
+## what changes
 
-## what it takes
+1. **The changelog.** Everything under `## Unreleased` in `CHANGELOG.md` becomes `## v0.1.0`, as it stands, with an empty `## Unreleased` above it. An entry is not rewritten for the release.
+2. **A build from the checkout says its version.** `make build` stamps only where the bridge is, so every local build calls itself a developer build, tagged or not. CI stamps a version with `push`'s `ci/ldflags.sh`. The `Makefile` stamps the version and the hash the same way, so a build from the tagged checkout says `v0.1.0`, and one from a later commit says what it is. It starts by reading how CI stamps. If it takes more than the `Makefile`, the work stops and asks.
+3. **Documents.** Wherever the README, `docs/current/mega.md` or the glossary say there is no release or that every build is a developer build.
 
-- **A first tag,** with everything under Unreleased in `CHANGELOG.md` becoming that version's entry.
-- **A release `push` can deliver.** CI already builds a stamped linux/amd64 binary and checks its stamp; it publishes nothing.
-- **The binary finding the Claude bridge by itself.** Today the binary is stamped with the path of the checkout it was built in and runs `shim/claude` from there, with the pinned Agent SDK installed beside it. A binary built on GitHub carries a path that existed only on the build machine: Codex and pi conversations would work, and every Claude conversation would fail to start. This is what has kept every build source-only.
+Michael may strike item 2. Without it the tag is visible in the changelog and in git, and not in `mega version` or the version panel.
 
-## the bridge, folded in from "claude shim distribution"
+## what lapses at the tag
 
-That card was written on 2026-11-11 and joined this one on 2026-11-18, since neither can finish without the other.
+- **Ruling 2 of `docs/future/simplify-the-core-inventory.md`,** that a log written by an older build is read as the current build reads it. From `v0.1.0`, a change to what the registry or a log holds owes a conversion or a stated rule. That is a standing cost for the features that follow.
+- **The paragraph that states it in the canon,** at the end of the `boundary` section of `honest-runtime-state` and `bookkeeping-never-creates-attention`. It is item 9 of `docs/future/canon-alignment.md`. The planning agent removes it at Michael's word when he tags.
 
-- **Embed the bridge's script in the binary** and write it into the data directory at first use, so the script always matches the binary.
-- **A `setup` command** that installs the pinned Agent SDK into the data directory with npm, checks Node, and says exactly what is missing. The service refuses Claude launches with the same message until it has been run, and never installs anything by itself.
-- **Already done:** the versions mega was tested with, and the ones it finds, show in `mega version`, the version panel and the first page.
+## what does not change
 
-## spike
+How the binary finds the Claude bridge. What CI does on a tag. The harness ranges, which `make e2e` admitted on the tree being tagged.
 
-What the Agent SDK's licence allows for redistribution, which decides between installing on the operator's machine and bundling. Whether the SDK's optional platform package, which bundles a Claude binary, can stand in for a separate install. One question from the old card is answered: a Claude Code newer than the pinned SDK works, across the tested range.
+## how it is run
+
+- **The gates:** `make test`, all of `make checks`, and terminus on the working tree. `make e2e` only if an adapter changed since it last admitted the three builds.
+- **A finding is worked only if it is in code this card changes.** Anything else is listed at handoff for the next pass.
+- **Michael tags.** After he commits: `git tag v0.1.0`, and the push that carries it. Agents do not tag.
+- **After the tag,** the planning agent closes `simplify-the-core`, removes the canon's paragraph, and brings `AGENTS.md`'s "Current assignment" to him as proposed wording.
 
 ## not in this card
 
-Replacing the bridge altogether, which waits for a Go SDK or a stable control protocol, as the spec's seam census records. Prebuilt binaries for macOS, which wait on `mega-on-macos-and-windows`.
+A binary that runs without its checkout, the `setup` command, a release `push` can deliver, and prebuilt binaries for macOS.
 
-## from the review of 2026-11-23
+## from the review of 2026-11-23, as first noted
 
 Two things lapse at the first tagged release, and come out with it:
 
 - **Ruling 2 of `docs/future/simplify-the-core-inventory.md`,** that a log written by an older build is read as the current build reads it. From the first release, an older format is owed a conversion or a rule.
 - **The paragraph that states it in the canon,** at the end of the `boundary` section of `honest-runtime-state` and `bookkeeping-never-creates-attention` in terminus-canon. Michael, 2026-11-23: "we'll clean it up once we're past that part of the journey."
-

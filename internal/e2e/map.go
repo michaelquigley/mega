@@ -201,7 +201,7 @@ var Map = []Row{
 	by(hClaude, ListClaudeDriver, "no turn's line reports a difference", "TestClaudeRoundTrip"),
 	by(hClaude, ListClaudeDriver, "every start reports one version", "TestClaudeRoundTrip"),
 	by(hClaude, ListClaudeDriver, "the session adopted again: the known reply as speech, after an interrupted turn", "TestClaudeInterruptedTurnStaysOutOfSpeechOnAdoption"),
-	by(hClaude, ListClaudeDriver, "the session adopted again: its prompts exactly those sent, in order, no label or markup read; the round trip's session has no interrupt, and the interrupted-turn round trip checks no prompts, so neither sees Claude's interruption record adopted as a prompt, which the driver does (card claudes-interruption-record-is-adopted-as-a-prompt)", "TestClaudeModelSwitchWhileIdle"),
+	by(hClaude, ListClaudeDriver, "the session adopted again: its prompts exactly those sent, in order, no label or markup read, after an interrupted turn and after a model switch", "TestClaudeInterruptedTurnStaysOutOfSpeechOnAdoption", "TestClaudeModelSwitchWhileIdle"),
 
 	// the Codex version driver's steps.
 	none(hCodex, ListCodexDriver, "mega's start-up check: the version and where it stands against the range", bySummary),

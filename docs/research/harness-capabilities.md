@@ -1084,6 +1084,23 @@ Claude Code 2.1.331, Agent SDK 0.3.318, through `probes/claude/run-worktree.sh`,
 - **Not observed:** a worktree of a bare repository, a `.git` file naming no git directory, and a checkout made with `--separate-git-dir`. mega keeps the local file in the checkout for the first two, and treats the third as a submodule, since its git directory has no `commondir`.
 - **The home exception is from the documentation alone** `[docs]`: a root that is the home directory keeps the local file in the starting directory. It was not probed, and is not to be. Making a fixture's root the home directory means moving `HOME`, and moving `HOME` moves Claude's login with it. mega compares the root with the home of the Claude it launches, the project environment's `HOME`, else its own, since that is the home Claude itself would see.
 
+## Observation (2026-11-30): the record Claude writes when a turn is interrupted
+
+Claude Code 2.1.331, Agent SDK 0.3.318, through `probes/claude/run-interrupts.sh`, which runs three fresh sessions in `claude-rt1` with `--permission-mode default`. Each interrupts its first turn with the SDK's `interrupt()` and then sends a second prompt in the same run. From each session's transcript the script reads only the user records that are neither a tool result nor a prompt it sent: their flags, the shape of their message and their text. It then counts each such text in the live stream (the probe's log) and in the history reader (`getSessionMessages`, which an import reads). Logs are `probes/claude/logs/interrupt-*`, of the last run. The script was run three times, and every interrupt that landed left the same record. The table is the third run. In the first, the running case asked for a standalone `sleep 40`, which never ran in the foreground (below), so nothing was interrupted. In the second, it ran a 40-second Python sleep in the foreground, from a scenario since replaced by the existing `int-active2.json`, a 45-second one.
+
+| Case | Scenario | Text | Live stream | History reader |
+| --- | --- | --- | --- | --- |
+| A Bash approval pending, never answered | `int-permission.json`, `--interrupt-on-permission` | `[Request interrupted by user for tool use]` | 1 | 1 |
+| A Bash command allowed and running | `int-active2.json`, interrupted at 15 s | `[Request interrupted by user for tool use]` | 1 | 1 |
+| No tool use, the reply being written | `int-text.json`, interrupted at 8 s | `[Request interrupted by user]` | 1 | 1 |
+
+- **Two wordings, each fixed text** `[observed]`. The text names no tool and no count. With a tool in play, approval pending or command running, it is the longer one; with none, the shorter.
+- **The record's shape** `[observed]`. A `user` message with no `isMeta`, no `origin`, no `isReplay` and no other flag. Its `message` has only `role` and `content`, and `content` is an array of one `text` block holding the text. Only the text tells it apart. A prompt, typed or sent through the SDK as mega sends it, is stored with `content` a string.
+- **The live stream delivers it** `[observed]`, unlike "No response requested.". It comes after the interrupted call's tool result, where there is one, and before the turn's `result` (`error_during_execution`), with `parent_tool_use_id` null and the same `uuid` the transcript holds.
+- **The history reader gives it back** `[observed]`, as a user message with the same content.
+- **A standalone `sleep 40` is refused** by 2.1.331 `[observed]`. The tool result says to wait another way, and the model runs it again in the background, so the turn ends before any interrupt. `int-active.json` no longer interrupts a running command; `int-active2.json` runs a Python sleep in the foreground instead.
+- **Seen on the way, not this observation's subject** `[observed]`: the backgrounded sleep's completion came back as a user record whose content is a `<task-notification>` string, with an `origin` of kind `task-notification` and no `isMeta`. The history reader gives it back with that `origin`.
+
 ## Recommendations
 
 - Early versions rely on Michael's operator-care decision: close the previous writer before resuming a session elsewhere. Claude interactive sessions and pi do not refuse a second writer. mega should track its own managed processes, but its registry does not prove that an independently launched native process is absent. Stronger exclusion remains deferred, not an implementation requirement.

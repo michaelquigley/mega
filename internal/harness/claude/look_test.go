@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/michaelquigley/mega/internal/harness"
@@ -110,6 +111,31 @@ func historyFrom(t *testing.T, file string) harness.History {
 		t.Fatal(err)
 	}
 	return history
+}
+
+// an interrupted turn read back through Harness.History and the shim's
+// messages command (here the fake shim's, serving the recording of
+// 2026-11-15, claude code 2.1.319): its prompts are exactly the two sent,
+// claude's interruption record among them is native, and the reply after it
+// is speech.
+func TestHistoryKeepsTheInterruptionRecordOutOfThePrompts(t *testing.T) {
+	var prompts []string
+	var record *model.Event
+	for _, ev := range historyFrom(t, "interrupted-history.jsonl").Events {
+		if ev.Kind == model.EventUser {
+			prompts = append(prompts, ev.Text)
+		}
+		if ev.NativeID == "2388ba94-eaf3-40fe-b93e-c865b1570e47" {
+			record = ev
+		}
+	}
+	sent := []string{"Using the Bash tool, run exactly `sleep 3` and then reply DELTA-7a8b. Nothing else.", "Reply with the word BETA-START-9e1f. Nothing else."}
+	if !slices.Equal(prompts, sent) {
+		t.Errorf("the prompts are %q, want %q", prompts, sent)
+	}
+	if record == nil || record.Kind != model.EventNative || record.Text != "user/interrupted" {
+		t.Errorf("the interruption record imports as %+v", record)
+	}
 }
 
 func TestHistoryIncludesTextFromAPromptWithAnAttachment(t *testing.T) {

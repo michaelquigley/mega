@@ -1,6 +1,6 @@
 ---
 title: Claude's interruption record is adopted as a prompt
-state: building
+state: evaluating
 created: 2026-11-30
 tags: [defect]
 ---
@@ -51,6 +51,21 @@ How any other record is sorted. The labels there are. What a live conversation s
 - **The gates:** `make test`, all of `make checks` on the final code, `make e2e`, since the Claude adapter changes, with the versions and every skip named, the driver's one run, and terminus on the working tree. Run them from a disposable copy of the tree, so the Makefile's reinstall of the shim leaves Michael's running mega alone.
 - **Documents:** the capability report, the adoption passage in `docs/current/mega.md` if it lists what is sorted out of speech, and the changelog.
 - **Size.** `internal/service` was 5,966 non-test lines when the batch for pass 7 was built, and this card is not expected to change it. The report says what the adapter gained.
+
+## as built
+
+Built on 2026-11-30. `internal/service` is unchanged at 5,966 non-test lines, and the Claude adapter went from 2,150 lines to 2,183. Checked at handoff: `go vet` passes with and without the `e2e` tag, `go test ./... -count=1` passes, and nothing outside the adapter reads either text or the new label.
+
+- **Two wordings, both fixed text,** on Claude Code 2.1.331 with Agent SDK 0.3.318: `[Request interrupted by user for tool use]` when a tool was in play and `[Request interrupted by user]` when none was. `probes/claude/run-interrupts.sh` is the rerunnable script that showed them.
+- **The live stream does deliver the record,** before the turn's result. It already showed live as an unnamed native event, so a live conversation only gains a name for it, `user/interrupted`.
+- **The accepted risk is smaller than the plan said.** The record's content is a list holding one text block, and a prompt, typed or sent by mega, is stored as a plain string. So a typed prompt that is exactly one of the texts stays a prompt.
+- **The round trip checks that the adopted snapshot's prompts are exactly the three it sent,** in order, and that the known replies are in speech. On the old mapping it fails with four prompts. It no longer checks that nothing extra is in speech, and its name still says speech.
+- **The version driver passes 65 of 65,** unchanged.
+- **A gotcha for the probes:** 2.1.331 refuses a plain `sleep 40` and runs it in the background, so `int-active.json` no longer interrupts a running command. `int-active2.json` does.
+
+`make test`, all of `make checks`, 620 steps, and `make e2e` passed, with all three builds admitted again. The last terminus review, `2926ce1f0044`, was `not_clean` on findings listed for the next pass on `harden-requests-stops-and-restarts`.
+
+Seen along the way: when a background job finishes, Claude writes a user record holding a `<task-notification>`, which adoption would show as a prompt. It is noted on `adoption-does-not-sort-claudes-bookkeeping`.
 
 ## what was seen, as captured
 

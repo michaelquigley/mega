@@ -15,7 +15,9 @@ Claude's transcript marks some of its bookkeeping with a flag and some with noth
 
 ## why it cannot be exact
 
-There is no list of what Claude may write into a transcript, and the wording is Claude's to change. On 2026-11-30 the version driver, with an honest check, found one more: `[Request interrupted by user for tool use]`, a user record with no flag, which adoption shows as something the operator typed. The card `claudes-interruption-record-is-adopted-as-a-prompt` holds that one, and its fix is a fourth pattern.
+There is no list of what Claude may write into a transcript, and the wording is Claude's to change. On 2026-11-30 the version driver, with an honest check, found one more: `[Request interrupted by user for tool use]`, a user record with no flag, which adoption shows as something the operator typed. The card `claudes-interruption-record-is-adopted-as-a-prompt` holds that one, and its fix was a fourth pattern, `user/interrupted`, built that day.
+
+And on the same day, seen and not fixed: when a background job finishes, Claude writes a user record holding a `<task-notification>`, with an origin and no flag, which adoption would show as a prompt. The capability report has it.
 
 ## what it has cost
 

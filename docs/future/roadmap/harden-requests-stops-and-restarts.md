@@ -206,8 +206,12 @@ Built between 2026-11-28 and 2026-11-30. `internal/service` went from 5,955 non-
 
 Not worked. Each is matched to a card or waits here.
 
-- **`claude-round-trip-interprets-native-transcript-marker`** (blocking): matched to `claudes-interruption-record-is-adopted-as-a-prompt`, which rewrites that round trip.
+- **`claude-round-trip-interprets-native-transcript-marker`** (blocking): settled on 2026-11-30 by `claudes-interruption-record-is-adopted-as-a-prompt`, which rewrote that round trip.
 - **`release-merges-unfinished-turn-with-next-turn`** (blocking): matched to `a-runtimes-exit-starts-the-next-turn-afresh`, for after the tag.
 - **`codex-tests-grant-partially-verified-requests`** (blocking): two tests in the Codex adapter send an Allow after checking only part of the request.
 - **`runtime-stop-fence-overstates-what-it-blocks`** (advisory): the comments on `Stopping` claim more than the fence refuses.
 - **From earlier reviews of the batch:** round trips that answer a question through `svc.Answer` without asserting all of it; the round trips' shared approval check stripping Codex's shell wrapper itself, as `probes/versions/codex-driver.mjs` does; and the trust notice keying a worktree on its own root, where the settings lookup now uses the main checkout's.
+- **Added on 2026-11-30, from the review of `claudes-interruption-record-is-adopted-as-a-prompt`:**
+  - `interrupt-probe-auto-approves-bash` (blocking): the new `probes/claude/run-interrupts.sh` approves its running command by a partial match, as `probe.mjs --approve` always has. No quality's territory reaches `probes/`, and the question under it is the canon's: what a probe may approve.
+  - `claude-adoption-test-overstates-speech-coverage` (advisory): the interrupted-turn round trip's name still says speech, and it no longer checks that nothing extra is in speech.
+  - Two more were the ones already listed above under other names: the round trips that answer a question without asserting all of it, and the shared approval check that strips Codex's shell wrapper.

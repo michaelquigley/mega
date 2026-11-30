@@ -2,6 +2,7 @@ package claude
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -88,6 +89,34 @@ func (msg *sdkMessage) bookkeeping() bool {
 		msg.Error == "" && msg.IsAPIErrorMessage != nil && !*msg.IsAPIErrorMessage
 }
 
+// interruptionTexts are the whole text of the user record claude code writes
+// when a turn is interrupted: at a tool, with its approval pending or its
+// command running, and with no tool use. the record carries no flag and no
+// origin, so only its text tells it apart; the live stream delivers it
+// before the turn's result, and the history reader gives it back (claude
+// code 2.1.331, capability report, 2026-11-30).
+var interruptionTexts = []string{"[Request interrupted by user for tool use]", "[Request interrupted by user]"}
+
+// interruption reports whether a user message is claude's interruption
+// record: its whole content one text block that is exactly one of those
+// texts. a typed prompt is stored as a string, never as that block, and a
+// prompt that holds the text among other words is a prompt.
+func (msg *sdkMessage) interruption() bool {
+	if msg.Type != "user" || msg.Message == nil {
+		return false
+	}
+	list, ok := msg.Message.Content.([]any)
+	if !ok || len(list) != 1 {
+		return false
+	}
+	block, _ := list[0].(map[string]any)
+	if block["type"] != "text" {
+		return false
+	}
+	text, _ := block["text"].(string)
+	return slices.Contains(interruptionTexts, text)
+}
+
 type sdkBlock struct {
 	Type      string
 	Text      string
@@ -143,6 +172,10 @@ func mapSessionMessage(raw map[string]any, mapUser func(*sdkBlock) *model.Event)
 		// an echo, never a prompt: as a user event it would open a turn that
 		// no result ever ends.
 		return []*model.Event{{Kind: model.EventNative, Text: "user/replay", NativeID: msg.UUID, Raw: raw}}, nil
+	case msg.ParentToolUseID == "" && msg.interruption():
+		// claude's record of an interrupted turn, live and imported: as a user
+		// event, an import would show it as something the operator typed.
+		return []*model.Event{{Kind: model.EventNative, Text: "user/interrupted", NativeID: msg.UUID, Raw: raw}}, nil
 	case msg.Type == "user" && msg.ParentToolUseID == "" && msg.IsCompletedLocalCommand:
 		// claude's own record of a local slash command, such as the /model a
 		// model switch runs, or its output, as the sdk marks it in history:

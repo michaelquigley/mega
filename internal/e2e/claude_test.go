@@ -379,10 +379,11 @@ func TestClaudeRoundTrip(t *testing.T) {
 
 // TestClaudeInterruptedTurnStaysOutOfSpeechOnAdoption interrupts a turn with
 // an approval pending, which is never answered, then releases, prompts a
-// resumed run and releases again. claude writes "No response requested." to
-// its transcript for the interrupted turn in that resumed run, and the live
-// stream never delivers it. Adopting the session again shows the known
-// replies as assistant speech, and that message as none.
+// resumed run and releases again. claude keeps its own records of the
+// interrupted turn in its transcript, some written in that resumed run.
+// Adopting the session again shows exactly the prompts this test sent, in
+// order, and the known replies as assistant speech. what claude wrote is
+// never read: the adapter decides what of it is speech.
 func TestClaudeInterruptedTurnStaysOutOfSpeechOnAdoption(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CLAUDE_FIXTURE")
 	h := mustNewClaudeHarness(t)
@@ -416,11 +417,10 @@ func TestClaudeInterruptedTurnStaysOutOfSpeechOnAdoption(t *testing.T) {
 	}
 	s.waitFor("the runtime to exit", func(v service.ConversationView) bool { return v.State == model.RuntimeNone })
 
-	// claude writes its bookkeeping for the interrupted turn into the
-	// transcript when the next prompt reaches a run that resumed the session,
-	// and the live stream never delivers it. a prompt resumes the session
-	// here, and a release ends that run.
-	s.prompt("Reply with the word BETA-START-9e1f. Nothing else.")
+	// claude writes some of its bookkeeping for the interrupted turn into the
+	// transcript only when the next prompt reaches a run that resumed the
+	// session. a prompt resumes the session here, and a release ends that run.
+	s.prompt(resumedPrompt)
 	s.idle()
 	s.expectReply("BETA-START-9e1f")
 	if err := svc.Release(s.id); err != nil {
@@ -428,16 +428,18 @@ func TestClaudeInterruptedTurnStaysOutOfSpeechOnAdoption(t *testing.T) {
 	}
 	s.waitFor("the runtime to exit again", func(v service.ConversationView) bool { return v.State == model.RuntimeNone })
 
-	messages := s.replaceConversationByAdopting(project.ID, model.HarnessClaude, conv.NativeID)
+	var prompts []string
 	var speech strings.Builder
-	for _, ev := range messages {
-		if strings.Contains(ev.Text, "No response requested.") {
-			t.Error("the snapshot showed Claude's synthetic interruption message as speech")
+	for _, ev := range s.replaceConversationByAdopting(project.ID, model.HarnessClaude, conv.NativeID) {
+		switch ev.Kind {
+		case model.EventUser:
+			prompts = append(prompts, ev.Text)
+		case model.EventAssistant:
+			speech.WriteString(ev.Text + "\n")
 		}
-		if ev.Kind == model.EventAssistant {
-			speech.WriteString(ev.Text)
-			speech.WriteByte('\n')
-		}
+	}
+	if sent := []string{markerPrompt, approvalPrompt, resumedPrompt}; !slices.Equal(prompts, sent) {
+		t.Errorf("the snapshot's prompts are %d, want exactly the %d this test sent, in order", len(prompts), len(sent))
 	}
 	for _, marker := range []string{"ROUNDHOUSE-MARKER-7f3a", "ALPHA-1a2b", "BETA-START-9e1f"} {
 		if !strings.Contains(speech.String(), marker) {
@@ -446,6 +448,10 @@ func TestClaudeInterruptedTurnStaysOutOfSpeechOnAdoption(t *testing.T) {
 	}
 	shutdown(t, svc, s)
 }
+
+// resumedPrompt is the prompt that resumes the session after the interrupted
+// turn.
+const resumedPrompt = "Reply with the word BETA-START-9e1f. Nothing else."
 
 // endedInterrupted checks the first turn to end after seq ended interrupted,
 // and that the request it waited on was settled as aborted.

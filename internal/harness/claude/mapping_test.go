@@ -122,3 +122,52 @@ func TestQueuedCommandWithoutMetaIsStillAPrompt(t *testing.T) {
 		t.Errorf("queued prompt mapped to %+v", evs)
 	}
 }
+
+// claude code 2.1.331 writes a user record when a turn is interrupted: its
+// whole content one text block, with no flag and no origin, the live stream
+// delivering it before the turn's result and the history reader giving it
+// back (capability report, 2026-11-30). "for tool use" when the turn was at a
+// tool, with its approval pending or its command running; the shorter text
+// with no tool use. each is claude's bookkeeping, a native event, live and
+// imported, never a prompt.
+func TestInterruptionRecordsAreNativeNotPrompts(t *testing.T) {
+	for _, text := range []string{"[Request interrupted by user for tool use]", "[Request interrupted by user]"} {
+		frame := map[string]any{"type": "user", "uuid": "i-1", "session_id": "s-1", "parent_tool_use_id": nil, "timestamp": "2026-11-30T19:39:08.936Z",
+			"message": map[string]any{"role": "user", "content": []any{map[string]any{"type": "text", "text": text}}}}
+		live := mapOne(t, frame)
+		imported, err := mapSessionMessage(frame, historyUserBlock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for path, evs := range map[string][]*model.Event{"live": live, "imported": imported} {
+			if len(evs) != 1 || evs[0].Kind != model.EventNative || evs[0].Text != "user/interrupted" || evs[0].NativeID != "i-1" || evs[0].Raw == nil {
+				t.Errorf("%s, %q maps to %d events, the first %+v", path, text, len(evs), *evs[0])
+			}
+		}
+	}
+}
+
+// the match is on the whole content: a prompt that holds the interruption
+// text among other words is the operator's, typed as a string or sent as a
+// text block. so is the text alone typed as a prompt, which is stored as a
+// string, never as the record's one block.
+func TestAPromptHoldingTheInterruptionTextIsStillAPrompt(t *testing.T) {
+	for _, prompt := range []string{
+		"Why did I see [Request interrupted by user] in the log?",
+		"[Request interrupted by user for tool use] and then what?",
+		"[Request interrupted by user]",
+	} {
+		for name, content := range map[string]any{"string": prompt, "block": []any{map[string]any{"type": "text", "text": prompt}}} {
+			if name == "block" && prompt == "[Request interrupted by user]" {
+				continue // that is the record itself
+			}
+			evs, err := mapSessionMessage(map[string]any{"type": "user", "uuid": "p-1", "message": map[string]any{"role": "user", "content": content}}, historyUserBlock)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(evs) != 1 || evs[0].Kind != model.EventUser || evs[0].Text != prompt {
+				t.Errorf("the prompt %q as a %s imports as %+v", prompt, name, evs)
+			}
+		}
+	}
+}
