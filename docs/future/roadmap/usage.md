@@ -1,7 +1,8 @@
 ---
 title: usage
-state: inbox
+state: researching
 created: 2026-11-27
+tags: [feature, spike]
 ---
 
 it would be super helpful if mega could provide:

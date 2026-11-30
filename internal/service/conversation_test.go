@@ -519,7 +519,7 @@ func TestCleanShutdownLeavesNone(t *testing.T) {
 	r.svc.Shutdown(ctx)
 	r.restart()
 	view := r.view(conv.ID)
-	if view.Runtime != model.RuntimeNone || slices.ContainsFunc(r.events(conv.ID), (*model.Event).HistoryBoundary) {
+	if view.Runtime != model.RuntimeNone || slices.ContainsFunc(r.events(conv.ID), unsupervised) {
 		t.Errorf("view = %+v, events = %v", view, kinds(r.events(conv.ID)))
 	}
 }
@@ -538,10 +538,10 @@ func TestShutdownDeadlineLeavesUnfinishedRuntimeRunning(t *testing.T) {
 }
 
 // a release stops the runtime and means nothing more: the log holds the stop
-// and the next start as runtime lines, none of them a boundary, nothing is
-// read from the session, and the turn before the release and the turn after
-// it page as two turns.
-func TestAReleaseAndAPromptLeaveTwoTurnsAndNoBoundary(t *testing.T) {
+// and the next start as runtime lines, no unsupervised line among them,
+// nothing is read from the session, and the turn before the release and the
+// turn after it page as two turns.
+func TestAReleaseAndAPromptLeaveTwoTurnsAndNoLoss(t *testing.T) {
 	r := newRig(t)
 	conv := r.start("managed prompt")
 	rt := r.fake.Last()
@@ -564,8 +564,8 @@ func TestAReleaseAndAPromptLeaveTwoTurnsAndNoBoundary(t *testing.T) {
 		t.Fatalf("history reads = %v", reads)
 	}
 	evs := r.events(conv.ID)
-	if slices.ContainsFunc(evs, (*model.Event).HistoryBoundary) {
-		t.Errorf("a release left a boundary: %v", kinds(evs))
+	if slices.ContainsFunc(evs, unsupervised) {
+		t.Errorf("a release left an unsupervised line: %v", kinds(evs))
 	}
 	var statuses []string
 	for _, ev := range evs {

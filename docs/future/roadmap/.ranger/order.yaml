@@ -22,18 +22,8 @@ horizon:
   - harness-session-names.md
   - retired-conversations.md
 researching:
-  - harden-requests-stops-and-restarts.md
-  - mega-installs-without-its-checkout.md
-  - a-build-with-uncommitted-changes-says-the-tags-version.md
-  - a-runtimes-exit-starts-the-next-turn-afresh.md
-  - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
-  - the-codex-round-trips-leave-an-empty-tmpgit-behind.md
-  - shown-environment-values-can-outlive-their-resolution.md
-  - the-failed-model-list-sentence-overstates-the-refusal.md
-  - a-new-conversation-with-no-model-list-gets-the-claude-effort-sentence.md
-  - a-checks-suite-empties-its-scratch-before-it-knows-its-port-is-free.md
-  - the-shutdown-step-can-miss-the-asking-pages-banner.md
-  - the-register-dialogs-prefill-can-land-on-what-is-typed.md
+  - strange-streaming-in-claude.md
+  - usage.md
   - escape-interrupts-a-running-turn.md
   - keyboard-shortcut-pop-open.md
   - darklight-mode-toggle.md
@@ -42,11 +32,23 @@ researching:
   - queued-operator-messages.md
   - codex-approval-policy.md
   - project-mcp-servers-and-hooks-run-without-approval.md
-  - imported-turns-carry-their-own-times.md
   - the-checks-run-in-a-browser-michael-does-not-use.md
   - reviewing-changes-from-outside.md
   - mega-on-macos-and-windows.md
+  - mega-installs-without-its-checkout.md
+  - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
+  - a-build-with-uncommitted-changes-says-the-tags-version.md
+  - the-register-dialogs-prefill-can-land-on-what-is-typed.md
+  - imported-turns-carry-their-own-times.md
+  - shown-environment-values-can-outlive-their-resolution.md
+  - the-failed-model-list-sentence-overstates-the-refusal.md
+  - a-new-conversation-with-no-model-list-gets-the-claude-effort-sentence.md
+  - harden-requests-stops-and-restarts.md
+  - the-codex-round-trips-leave-an-empty-tmpgit-behind.md
+  - a-checks-suite-empties-its-scratch-before-it-knows-its-port-is-free.md
+  - the-shutdown-step-can-miss-the-asking-pages-banner.md
 evaluating:
+  - a-runtimes-exit-starts-the-next-turn-afresh.md
   - first-tagged-release.md
   - simplify-the-core.md
   - claudes-interruption-record-is-adopted-as-a-prompt.md

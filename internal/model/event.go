@@ -176,8 +176,19 @@ type TurnRecord struct {
 	Differs []string `dd:",+omitempty"`
 }
 
-// HistoryBoundary reports where the next observed turn starts afresh: an
-// unsupervised line, where mega lost sight of a runtime.
+// HistoryBoundary reports where the next observed turn starts afresh: a
+// runtime line that says the runtime is gone. that is a stop, an error (every
+// one the service records is an exit, a failed launch, or a runtime refused
+// for holding another session, and none leaves a runtime that is heard from),
+// or an unsupervised line, where mega lost sight of one. a turn it cut short
+// keeps no end: none is made up.
 func (e *Event) HistoryBoundary() bool {
-	return e.Kind == EventRuntime && e.Status == StatusUnsupervised
+	if e.Kind != EventRuntime {
+		return false
+	}
+	switch e.Status {
+	case StatusStopped, StatusError, StatusUnsupervised:
+		return true
+	}
+	return false
 }

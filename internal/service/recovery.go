@@ -58,11 +58,12 @@ func (s *Service) recover() error {
 
 // lostSinceStart covers a restart between writing an unsupervised line and
 // saving the registry state that goes with it, so a further restart adds no
-// second line.
+// second line. it asks for an unsupervised line, and no other boundary: a
+// stop recorded before the crash still leaves the loss to record.
 func lostSinceStart(evs []*model.Event) bool {
 	for i := len(evs) - 1; i >= 0; i-- {
 		ev := evs[i]
-		if ev.HistoryBoundary() {
+		if ev.Kind == model.EventRuntime && ev.Status == model.StatusUnsupervised {
 			return true
 		}
 		if ev.Kind == model.EventRuntime && ev.Status == model.StatusStarting {

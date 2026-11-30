@@ -23,7 +23,7 @@ Where things go:
 
 ## What each suite covers
 
-- **`conversation.mjs`** (118 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
+- **`conversation.mjs`** (133 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
   - opening reads only the tail: ten turns, at the newest reply, saying how much is earlier;
   - Show earlier and Show all, each holding the view;
   - the native events toggle refetching what is shown;
@@ -42,6 +42,7 @@ Where things go:
     - a registry entry with no model left unfilled at start-up, its launch refused with what to choose and recorded as a refused launch;
     - a model chosen for it on the control bar while idle, and the launch then made on it; against the page and service before this step, it fails;
   - acknowledging a loss with an unknown session, its Unsupervised row carrying no gap sentence, and paging and timing across an Unsupervised row;
+  - a turn cut short by its runtime's exit, on the fake shim's `die`, and by a release the harness never reports an end for, on its `deaf`: the cut turn with no outcome, the next a turn block of its own, timed from its own prompt and holding the stop lines, and paging back one turn crossing between them. A release after a turn ended pages and shows as before, its stop lines with the next turn. Against the page before this step, the cut turns' next turns say they took an hour;
   - no label on the operator's own prompts, "outside mega" on a prompt from outside, and "From outside mega" on its reply;
   - each turn's line saying what it ran with, when its prompt was sent and how long it took:
     - on turns recorded before mega kept what they ran with, their time alone, from another day with its date;

@@ -38,6 +38,13 @@
 //                    MS, then landed as one assistant message
 //   hold             the turn starts and says nothing at all, until it is
 //                    interrupted, which ends it as any interrupt does
+//   die              one assistant message, the lines after the first, then
+//                    the shim exits with status 1 in the middle of the turn,
+//                    reporting no end for it
+//   deaf             one assistant message, the lines after the first, then
+//                    the turn stays open, and an interrupt is never answered:
+//                    a release closes input with the turn still open, and the
+//                    shim exits reporting no end for it
 //   mcp-sign-in      one assistant message, "signed in": the notes MCP
 //                    server is connected from this turn's system/init on
 //   fallback MODEL   this turn's system/init reports MODEL, a resolved id,
@@ -137,6 +144,8 @@ let current = resolve(arg('--model') ?? 'default') ?? arg('--model')
 let first = null
 // the permission requests raised and not yet answered, by id.
 const waiting = new Set()
+// a deaf turn is under way: an interrupt goes unanswered.
+let deaf = false
 // ask raises one permission request for a Bash command.
 const ask = (command) => {
   const id = 'req-' + randomUUID().slice(0, 8)
@@ -299,6 +308,12 @@ async function turn(text) {
     end()
   } else if (verb === 'hold') {
     // nothing: the turn stays open with no output until an interrupt ends it.
+  } else if (verb === 'die') {
+    say(body)
+    process.exit(1)
+  } else if (verb === 'deaf') {
+    say(body)
+    deaf = true
   } else if (verb === 'mcp-sign-in') {
     say('signed in')
     end()
@@ -367,6 +382,7 @@ lines.on('line', (line) => {
     // the turn ends once nothing is left waiting.
     if (waiting.size === 0) end()
   } else if (frame.type === 'interrupt') {
+    if (deaf) return
     for (const id of waiting) {
       out({ type: 'request_resolved', id, outcome: 'aborted' })
     }

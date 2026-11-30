@@ -29,7 +29,9 @@ type mark struct {
 // it then starts at the first event after that turn's last prompt, reply,
 // tool call or request, for the same reason. a tool call is never split from
 // its result: an imported call left without one keeps its turn open, which
-// makes that turn longer, never wrong.
+// makes that turn longer, never wrong. a runtime line that says the runtime is
+// gone (model.Event.HistoryBoundary) starts the next turn the same way, so a
+// turn its exit cut short is not joined to the next.
 type index struct {
 	points []mark
 	turns  []mark
@@ -61,8 +63,8 @@ func (x *index) note(ev *model.Event, offset int64) {
 		x.startTurn(x.lead)
 	}
 	if ev.HistoryBoundary() {
-		// Keep the boundary and its surrounding metadata with the next
-		// turn, even when the preceding one had no recorded end.
+		// the boundary and the lines since the last content go with the next
+		// turn, even when the one before had no recorded end.
 		if x.held {
 			x.startTurn(x.lead)
 		}

@@ -215,3 +215,13 @@ Not worked. Each is matched to a card or waits here.
   - `interrupt-probe-auto-approves-bash` (blocking): the new `probes/claude/run-interrupts.sh` approves its running command by a partial match, as `probe.mjs --approve` always has. No quality's territory reaches `probes/`, and the question under it is the canon's: what a probe may approve.
   - `claude-adoption-test-overstates-speech-coverage` (advisory): the interrupted-turn round trip's name still says speech, and it no longer checks that nothing extra is in speech.
   - Two more were the ones already listed above under other names: the round trips that answer a question without asserting all of it, and the shared approval check that strips Codex's shell wrapper.
+
+## pass 8, 2026-11-30: one finding
+
+Terminus `b4f6dd84867d` reviewed the full tree at `9f33299`, one commit after `v0.1.0`, with no file left out of a quality's territory. It was `not_clean` on one finding. The counts are five, five, five, six, five, five, four, one.
+
+- **`runtime-exit-turn-boundary`** (blocking, `honest-runtime-state`): a runtime that exits in the middle of a turn marks no boundary before the next observed turn. It is the item Michael carded on 2026-11-30, `a-runtimes-exit-starts-the-next-turn-afresh`, and the reviewer's suggestion is that card's direction, down to keeping recovery's check narrow. The card is a plan, in building.
+
+**What it did not raise:** the three rulings the canon took in on 2026-11-30, or any of the findings listed above for the next pass. A pass is a sample, so those stay listed. A review of work near that code may raise one again.
+
+`a-runtimes-exit-starts-the-next-turn-afresh` was built the same day, and terminus on its working tree was `clean` with no findings. One thing was listed at its handoff: `checks/README.md` says the `side` suite has 76 steps, and it runs 75.

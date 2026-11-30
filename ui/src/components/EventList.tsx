@@ -49,10 +49,11 @@ interface Began {
   imported: boolean
 }
 
-// historyBoundary is where mega lost sight of a runtime: the next turn starts
-// afresh after it.
+// historyBoundary is a runtime line that says the runtime is gone: a stop, an
+// error, or where mega lost sight of it. the next turn starts afresh after it,
+// and a turn it cut short keeps no end, as the paging index has it.
 function historyBoundary(event: ConversationEvent): boolean {
-  return event.kind === 'runtime' && event.status === 'unsupervised'
+  return event.kind === 'runtime' && (event.status === 'stopped' || event.status === 'error' || event.status === 'unsupervised')
 }
 
 // EventList renders recorded history. requests appear here only as history;
@@ -287,20 +288,33 @@ export function EventList({ events, pending, turnActive, stale, showNative, delt
   // keeps every group, and the rows open in it, as they were.
   // each turn's blocks, to its end, form one turn block, so its line shows
   // while the pointer is over any of it or focus is inside it. a turn block
-  // is keyed by its first event, as a group is.
+  // is keyed by its first event, as a group is. a boundary ends a turn that
+  // holds anything, and the lines since its last prompt, reply or action go
+  // with the next, as the paging index splits them, so a page that starts
+  // there keys the turn as it is keyed once earlier history is loaded.
   const turns: ReactNode[] = []
   let blocks: ReactNode[] = []
   let turnFrom: number | null = null
+  let holds = false
+  let lead: { at: number; from: number } | null = null
   let group: ReactNode[] = []
   let groupFrom = 0
+  let groupHolds = false
   const flush = () => {
     if (group.length > 0) {
+      if (groupHolds) {
+        holds = true
+        lead = null
+      } else if (!lead) {
+        lead = { at: blocks.length, from: groupFrom }
+      }
       blocks.push(
         <div key={`group-${groupFrom}`} className="action-group">
           {group}
         </div>,
       )
       group = []
+      groupHolds = false
     }
   }
   const closeTurn = (key: string) => {
@@ -314,14 +328,26 @@ export function EventList({ events, pending, turnActive, stale, showNative, delt
     }
     blocks = []
     turnFrom = null
+    holds = false
+    lead = null
   }
   events.forEach((event, index) => {
     const node = render(event, index)
     if (node === null) {
       return
     }
-    if (historyBoundary(event) && turnFrom !== null) {
-      closeTurn(`turn-${turnFrom}`)
+    if (historyBoundary(event)) {
+      flush()
+      if (holds) {
+        const next = lead
+        const rest = next ? blocks.splice(next.at) : []
+        closeTurn(`turn-${turnFrom}`)
+        if (next && rest.length > 0) {
+          blocks = rest
+          turnFrom = next.from
+          lead = { at: 0, from: next.from }
+        }
+      }
     }
     if (turnFrom === null) {
       turnFrom = event.seq
@@ -331,9 +357,16 @@ export function EventList({ events, pending, turnActive, stale, showNative, delt
         groupFrom = event.seq
       }
       group.push(node)
+      groupHolds ||= contentKinds.has(event.kind)
       return
     }
     flush()
+    if (contentKinds.has(event.kind)) {
+      holds = true
+      lead = null
+    } else if (!lead) {
+      lead = { at: blocks.length, from: event.seq }
+    }
     blocks.push(node)
     if (event.kind === 'turn_end') {
       closeTurn(`turn-${turnFrom}`)
@@ -421,6 +454,10 @@ function TurnLine({ record, models, began, ended }: { record?: TurnRecord; model
 }
 
 const actionKinds = new Set<ConversationEvent['kind']>(['tool_use', 'tool_result', 'native', 'request', 'request_resolved'])
+
+// contentKinds are what a turn holds, as the paging index counts it: a turn
+// that holds none of them is not ended by a boundary.
+const contentKinds = new Set<ConversationEvent['kind']>(['user', 'assistant', 'tool_use', 'tool_result', 'request', 'request_resolved'])
 
 // ToolRow is one action. collapsed, it is its one line, with a failed
 // result marked in the error colour. expanded, it shows what it invoked, in

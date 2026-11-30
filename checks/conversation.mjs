@@ -36,7 +36,10 @@
 // of its kind and paged, the import marking an error until the next start;
 // a registry entry with no model left unfilled at start-up, its launch
 // refused with what to choose, a model chosen for it on the control bar while
-// idle, and the launch then made. and a pi conversation: pi's own words about
+// idle, and the launch then made. and a turn cut short by its runtime's exit
+// or by a release with no end reported: no outcome for it, the next turn its
+// own block, timed from its own prompt, and paged apart; a release after a
+// turn ended shown and paged as before. and a pi conversation: pi's own words about
 // how it asks under its header, its prompt, tool call and reply as the
 // others', the prompt's bookkeeping hidden, its gated tool call waiting on
 // the dialog rather than running, and its turn line with no mode. and
@@ -1034,5 +1037,65 @@ check(await oldTurn.count() === 1 && oldOutcomes === 0 && nextLine.includes('too
 const legacyTail = (await api('GET', `/api/conversations/${legacy.id}/events?turns=1`)).body
 const legacyEarlier = (await api('GET', `/api/conversations/${legacy.id}/events?turns=1&before=${legacyTail.from}`)).body
 check(legacyTail.events.some((ev) => ev.text === 'reply after the loss') && legacyEarlier.events.some((ev) => ev.text === 'reply before supervision was lost'), 'paging back one turn crosses the Unsupervised boundary')
+
+// a runtime's exit in the middle of a turn starts the next turn afresh, as an
+// Unsupervised row does: one that exits by itself (the fake's die), and one
+// released while the harness never reports the interrupted turn (deaf). the
+// cut turn keeps no outcome, the next is a turn block of its own, timed from
+// its own prompt and holding the lines since the cut turn's reply, and paging
+// back one turn crosses between them. a release after a turn ended pages and
+// shows as it did, its stop lines with the turn after it.
+const cutExit = await t.launch(P.id, 'claude', 'die\nreply cut by an exit', { name: 'cut by an exit' })
+const cutRelease = await t.launch(P.id, 'claude', 'deaf\nreply cut by a release', { name: 'cut by a release' })
+const ended = await t.launch(P.id, 'claude', 'echo\nreply before the release', { name: 'released after its turn' })
+const tailOf = async (id) => (await api('GET', `/api/conversations/${id}/events?turns=1`)).body
+await until('the deaf turn to say its reply', async () => (await tailOf(cutRelease.id)).events.some((ev) => ev.text === 'reply cut by a release'))
+await t.idle(ended.id)
+for (const id of [cutRelease.id, ended.id]) {
+  await api('POST', `/api/conversations/${id}/release`)
+}
+await until('the three runtimes gone', async () => (await Promise.all([cutExit.id, cutRelease.id, ended.id].map(convOf))).every((c) => c.state === 'none'))
+const cuts = [
+  { conv: cutExit, before: 'reply cut by an exit', after: 'reply after the exit', lines: ['Runtime error'] },
+  { conv: cutRelease, before: 'reply cut by a release', after: 'reply after the release', lines: ['Runtime stopping', 'Runtime error'] },
+  { conv: ended, before: 'reply before the release', after: 'reply after the ordinary release', lines: ['Runtime stopping', 'Runtime stopped'], ended: true },
+]
+for (const cut of cuts) {
+  const statuses = readLog(cut.conv.id).filter((ev) => ev.kind === 'runtime').map((ev) => ev.status)
+  const ends = readLog(cut.conv.id).filter((ev) => ev.kind === 'turn_end').length
+  check(ends === (cut.ended ? 1 : 0) && statuses.at(-1) === (cut.ended ? 'stopped' : 'error'), `'${cut.conv.name}' left ${ends} turn ends and ended on a ${statuses.at(-1)} line`)
+  check((await api('POST', `/api/conversations/${cut.conv.id}/prompt`, { text: `echo\n${cut.after}` })).status === 202, `'${cut.conv.name}' takes its next prompt`)
+  await t.idle(cut.conv.id)
+}
+await t.stop()
+// the cut turn began an hour ago, and the next took ten seconds from its own
+// prompt: a line counted from the cut turn's prompt would say an hour.
+for (const cut of cuts) {
+  const rows = readLog(cut.conv.id)
+  const first = rows.find((ev) => ev.kind === 'user')
+  first.at = new Date(Date.now() - 3600_000).toISOString()
+  const prompt = rows.findLast((ev) => ev.kind === 'user')
+  const end = rows.findLast((ev) => ev.kind === 'turn_end')
+  const start = Math.floor(Date.parse(prompt.at) / 1000) * 1000
+  prompt.at = new Date(start).toISOString()
+  end.at = new Date(start + 10_000).toISOString()
+  writeLog(cut.conv.id, rows)
+}
+await t.start()
+for (const cut of cuts) {
+  await page.goto(`${url}/#/c/${cut.conv.id}`)
+  const beforeTurn = page.locator('.events .turn-block').filter({ hasText: cut.before })
+  const afterTurn = page.locator('.events .turn-block').filter({ hasText: cut.after })
+  await afterTurn.locator('.message.assistant', { hasText: cut.after }).waitFor()
+  const outcomes = await beforeTurn.locator('.turn-end').count()
+  const afterLine = await afterTurn.locator('.turn-line').textContent()
+  check(await beforeTurn.count() === 1 && outcomes === (cut.ended ? 1 : 0) && afterLine.includes('took 10s'), `'${cut.conv.name}': the turn before has ${outcomes} outcomes, and the next took ten seconds from its own prompt: "${afterLine}"`)
+  const afterText = await afterTurn.textContent()
+  const beforeText = await beforeTurn.textContent()
+  check(cut.lines.every((line) => afterText.includes(line) && !beforeText.includes(line)), `'${cut.conv.name}': ${cut.lines.join(' and ')} go with the turn after the reply`)
+  const tail = await tailOf(cut.conv.id)
+  const earlier = (await api('GET', `/api/conversations/${cut.conv.id}/events?turns=1&before=${tail.from}`)).body
+  check(tail.events.some((ev) => ev.text === cut.after) && !tail.events.some((ev) => ev.text === cut.before) && earlier.events.some((ev) => ev.text === cut.before), `'${cut.conv.name}': paging back one turn crosses from the next turn to the one before`)
+}
 
 await t.done()

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FIX: a turn cut short by a release or by its runtime exiting is no longer joined to the next one. The next prompt's turn is timed from that prompt, the cut turn shows no outcome, and Show earlier pages the two apart.
+
 ## v0.1.0
 
 The first tagged release. It is a tag on the source: mega is built from a clone with `make`. What follows is what mega does at this tag. How it got here is in git and in `docs/journal/`.

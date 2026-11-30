@@ -171,6 +171,42 @@ func TestEventsBetweenTurnsTravelWithTheNextTurn(t *testing.T) {
 	}
 }
 
+// a runtime line that says the runtime is gone ends a turn that holds
+// anything, ended or not: the lines since its last content go with the next.
+// one between turns that ended moves nothing.
+func TestARuntimeThatIsGoneStartsTheNextTurn(t *testing.T) {
+	for _, status := range []string{model.StatusStopped, model.StatusError, model.StatusUnsupervised} {
+		t.Run(status, func(t *testing.T) {
+			log := openLog(t, filepath.Join(t.TempDir(), "events.jsonl"))
+			add := func(kind, status, text, tool string) int64 {
+				t.Helper()
+				ev := &model.Event{Kind: kind, Origin: model.OriginManaged, Status: status, Text: text, ToolUseID: tool}
+				if err := log.Append(ev); err != nil {
+					t.Fatal(err)
+				}
+				return ev.Seq
+			}
+			first := add(model.EventRuntime, model.StatusStarting, "", "")
+			add(model.EventUser, "", "cut short", "")
+			// a call left without its result, as an exit leaves one.
+			add(model.EventToolUse, "", "call", "c1")
+			stopping := add(model.EventRuntime, model.StatusStopping, "", "")
+			add(model.EventRuntime, status, "", "")
+			add(model.EventRuntime, model.StatusStarting, "", "")
+			add(model.EventUser, "", "next", "")
+			add(model.EventAssistant, "", "reply", "")
+			add(model.EventTurnEnd, model.TurnSuccess, "", "")
+			ended := add(model.EventRuntime, model.StatusStopping, "", "")
+			add(model.EventRuntime, status, "", "")
+			add(model.EventUser, "", "after", "")
+			add(model.EventTurnEnd, model.TurnSuccess, "", "")
+			if got, want := marks(log.index.turns), []int64{first, stopping, ended}; !reflect.DeepEqual(got, want) {
+				t.Errorf("turns start at %v, want %v", got, want)
+			}
+		})
+	}
+}
+
 func TestImportedPromptsStartTurnsWithoutSplittingACall(t *testing.T) {
 	log := openLog(t, filepath.Join(t.TempDir(), "events.jsonl"))
 	add := func(kind, text, tool string) int64 {

@@ -12,6 +12,12 @@ import (
 	"github.com/michaelquigley/mega/internal/model"
 )
 
+// unsupervised is whether ev is an unsupervised line, the one boundary
+// recovery writes.
+func unsupervised(ev *model.Event) bool {
+	return ev.Kind == model.EventRuntime && ev.Status == model.StatusUnsupervised
+}
+
 func TestRestartKeepsOneBoundaryWhenTheExitWasRecordedButTheRegistryStillSaysRunning(t *testing.T) {
 	r := newRig(t)
 	conv := r.start("one")
@@ -31,7 +37,7 @@ func TestRestartKeepsOneBoundaryWhenTheExitWasRecordedButTheRegistryStillSaysRun
 	}
 	boundaries := 0
 	for _, ev := range r.events(conv.ID) {
-		if ev.HistoryBoundary() {
+		if unsupervised(ev) {
 			boundaries++
 		}
 	}
@@ -70,6 +76,67 @@ func TestReleaseWithoutAConfirmedExitLeavesOneBoundaryAtSupervisionLoss(t *testi
 		t.Fatal("a further restart added another unsupervised line")
 	}
 	rt.Exit(nil)
+}
+
+// a turn a runtime's exit cut short is not joined to the next. released in the
+// middle of a turn, or exiting by itself, then prompted: the log holds the cut
+// turn with no end made up for it, and paging back one turn from the newest
+// crosses between the two.
+func TestARuntimesExitMidTurnStartsTheNextTurnAfresh(t *testing.T) {
+	for _, how := range []string{"released", "exited"} {
+		t.Run(how, func(t *testing.T) {
+			r := newRig(t)
+			conv := r.start("first prompt")
+			rt := r.fake.Last()
+			started(rt)
+			rt.Emit(&model.Event{Kind: model.EventAssistant, Text: "cut short", NativeID: "a-1"})
+			if how == "released" {
+				if err := r.svc.Release(conv.ID); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				rt.Exit(errors.New("exit status 1"))
+			}
+			waitFor(t, "the runtime to exit", rt.Exited)
+			if err := r.svc.Prompt(conv.ID, "second prompt"); err != nil {
+				t.Fatal(err)
+			}
+			next := r.fake.Last()
+			started(next)
+			finishTurn(next, "a-2", "second reply")
+
+			evs := r.events(conv.ID)
+			ends := 0
+			for _, ev := range evs {
+				if ev.Kind == model.EventTurnEnd {
+					ends++
+				}
+			}
+			if ends != 1 || slices.ContainsFunc(evs, unsupervised) {
+				t.Fatalf("turn ends = %d, events = %v", ends, kinds(evs))
+			}
+			latest, err := r.svc.History(conv.ID, HistoryQuery{Turns: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			earlier, err := r.svc.History(conv.ID, HistoryQuery{Turns: 1, Before: latest.From})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, page := range []History{earlier, latest} {
+				var speech []string
+				for _, ev := range page.Events {
+					if ev.Kind == model.EventUser || ev.Kind == model.EventAssistant {
+						speech = append(speech, ev.Text)
+					}
+				}
+				want := [][]string{{"first prompt", "cut short"}, {"second prompt", "second reply"}}[i]
+				if !slices.Equal(speech, want) {
+					t.Errorf("page %d speech = %v, want %v", i, speech, want)
+				}
+			}
+		})
+	}
 }
 
 func TestPiRecordsBothLiveRepliesWithoutFileEntryIDs(t *testing.T) {
