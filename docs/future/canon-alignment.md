@@ -70,6 +70,6 @@ Made on 2026-11-30, at Michael's word, as he prepared to tag `v0.1.0`: "yes to b
 
 ## read and left as they are
 
-- **`single-authority`** matches the code since `a-failed-write-stops-mega`. Nothing is proposed.
+- **`single-authority`** matches the code since a failed write was made to stop mega, on 2026-11-24. Nothing is proposed.
 - **`pending-requests-distinct-from-history`** gained three clauses on 2026-11-29. Nothing more is proposed.
 - **`permissions-never-weakened`, on the mode a conversation starts in.** The statement has mega copy the mode Claude's settings name, which is the mirror on the card `mega-stops-mirroring-claudes-settings`. Corners of Claude's precedence will go on drawing findings here. No tolerance is proposed: a looser mode than Claude would have chosen is a permission nobody granted, and the question of whether to keep the mirror is that card's.

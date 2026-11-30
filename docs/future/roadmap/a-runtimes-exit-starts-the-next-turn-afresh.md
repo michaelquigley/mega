@@ -13,7 +13,7 @@ The card is the whole plan; there is no work order. It is the one finding of the
 
 A conversation is in the middle of a turn when its runtime exits, by a Release or by itself. The log records the stop and no end for the turn, since the harness reported none. The service treats the turn as over in memory. Hours later a prompt resumes the session and that turn ends. Only an `unsupervised` line starts the next observed turn afresh, so the page and the paging treat everything from the first prompt as one turn.
 
-Michael ruled on 2026-11-24, on `release-only-stops-a-runtime`, to leave it and add nothing: the gap flag had separated that one case and was being removed. On 2026-11-30 the canon was read against the design, and he chose to treat it as a defect and not to write it into the canon as intended: "ok. let's card it." Terminus pass 8, `b4f6dd84867d`, then returned this and nothing else, as `runtime-exit-turn-boundary`, blocking under `honest-runtime-state`.
+Michael ruled on 2026-11-24, on "release only stops a runtime", to leave it and add nothing: the gap flag had separated that one case and was being removed. On 2026-11-30 the canon was read against the design, and he chose to treat it as a defect and not to write it into the canon as intended: "ok. let's card it." Terminus pass 8, `b4f6dd84867d`, then returned this and nothing else, as `runtime-exit-turn-boundary`, blocking under `honest-runtime-state`.
 
 ## what changes
 

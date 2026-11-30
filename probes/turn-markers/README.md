@@ -1,6 +1,6 @@
 # Each harness's turn start, against the recorded logs
 
-Whether each harness marks the start of every turn itself, so that a turn can open on that marker alone (card `a-turn-is-inferred-from-a-message`). `check.mjs` reads the probe logs already in the repository, under `probes/claude/logs`, `probes/codex/logs` and `probes/pi/logs`, and reads only frame types and turn ids, never message text. Run it from the repository's root:
+Whether each harness marks the start of every turn itself, so that a turn can open on that marker alone (piece 4 of the simplification, built on 2026-11-25). `check.mjs` reads the probe logs already in the repository, under `probes/claude/logs`, `probes/codex/logs` and `probes/pi/logs`, and reads only frame types and turn ids, never message text. Run it from the repository's root:
 
 ```sh
 node probes/turn-markers/check.mjs

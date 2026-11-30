@@ -1,6 +1,6 @@
 # The register dialog's typed path
 
-Why the `dialogs` suite's step "secret registered" sometimes timed out, on a first full `make checks` on 2026-11-23 and twice on 2026-11-24, and then passed alone (card `the-dialogs-suite-crashes-on-a-first-full-run`).
+Why the `dialogs` suite's step "secret registered" sometimes timed out, on a first full `make checks` on 2026-11-23 and twice on 2026-11-24, and then passed alone.
 
 `probe.mjs [TRIALS]` runs against a scratch mega through the checks' own library, on the checks' port, with its scratch in `<checks root>/register-click-probe`, against the committed fakes. Run it from the repository's root as the checks are run, after `make checks` has built the binary:
 

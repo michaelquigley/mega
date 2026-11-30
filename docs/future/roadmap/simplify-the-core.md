@@ -7,6 +7,9 @@ tags: [epic]
 
 Make the core of mega smaller where it can be, so that whole kinds of fault have nowhere to live, instead of finding and patching each instance. It is done as a sequence of small pieces, each specified, reviewed and built on its own.
 
+Cards named in quotes in this document were retired on 2026-11-30, once built and in use. Their files are in git at `7ef5c6a` and before.
+
+
 ## why
 
 Michael, 2026-11-19, five passes into `harden-requests-stops-and-restarts`: "part of this work needs to be an effort to simplify the core architecture. rather than patching and covering every possible corner case, we might consider simplifying the code or the model where we can." And later the same day: "the goal here is to figure out how to drive complexity out of mega and simplicity into the design. we need to keep pursuing ways to make the design (and the code) simpler."
@@ -28,13 +31,13 @@ Most are not about a feature. They are about how the core is put together, and a
 
 One card each, in this order. Each names the failure it makes impossible.
 
-1. **`a-codex-question-is-a-message`.** An answer to a Codex question can no longer start a turn after a stop.
-2. **`megas-history-may-have-a-gap`.** A handoff leaves a gap in mega's timeline. A later import can no longer duplicate a message.
-3. **`unread-is-output-beyond-where-you-have-read`.** An unread mark can no longer be lost to a failed write or miscounted by a rebuild.
-4. **`a-turn-is-inferred-from-a-message`.** A stray message can no longer open a turn that nothing closes.
-5. **`a-failed-write-stops-mega`.** Mega can no longer run on while unable to record.
-6. **`reading-the-workspace-starts-nothing`.** A read of the workspace can no longer run anything.
-7. **`a-failed-read-after-a-reconnect-is-tried-again`.** A read that fails after a reconnect can no longer leave a stretch of a conversation missing. It replaces `one-route-for-recorded-history`, which was built and set aside on 2026-11-25.
+1. **"a codex question is a message".** An answer to a Codex question can no longer start a turn after a stop.
+2. **"mega's history may have a gap".** A handoff leaves a gap in mega's timeline. A later import can no longer duplicate a message.
+3. **"unread is output beyond where you have read".** An unread mark can no longer be lost to a failed write or miscounted by a rebuild.
+4. **"a turn is inferred from a message".** A stray message can no longer open a turn that nothing closes.
+5. **"a failed write stops mega".** Mega can no longer run on while unable to record.
+6. **"reading the workspace starts nothing".** A read of the workspace can no longer run anything.
+7. **"a failed read after a reconnect is tried again".** A read that fails after a reconnect can no longer leave a stretch of a conversation missing. It replaces `one-route-for-recorded-history`, which was built and set aside on 2026-11-25.
 8. **Taken out on 2026-11-26.** `the-page-has-one-value-for-where-it-stands` changed almost no behaviour. What the page knows of where it stands is drawn with the central application, and its notes are on `central-application`.
 9. **Taken out on 2026-11-24.** `one-kit-under-the-adapters` changed no rule. It is the first step of `the-orchestration-framework-is-extracted` and was folded into that card.
 10. **Removed on 2026-11-24.** `one-fold-for-what-happened`.
@@ -42,17 +45,17 @@ One card each, in this order. Each names the failure it makes impossible.
 
 Then the full-tree review resumes on `harden-requests-stops-and-restarts`, and its count per pass is compared with five.
 
-**The order was changed on 2026-11-24.** `a-failed-write-stops-mega` is built first of what remains, ahead of piece 3, and was built that day. It depends on nothing, it removes about thirty branches that handle a failed write, and every later piece is simpler to write and to review once that question has one answer. The numbers above are kept, since the journal uses them.
+**The order was changed on 2026-11-24.** "a failed write stops mega" is built first of what remains, ahead of piece 3, and was built that day. It depends on nothing, it removes about thirty branches that handle a failed write, and every later piece is simpler to write and to review once that question has one answer. The numbers above are kept, since the journal uses them.
 
 ## the plan after the review of 2026-11-24
 
 Built so far: pieces 1, 2 and 5, and the four removals listed below. What remains, in order:
 
-1. Built on 2026-11-24: four small defects, as one batch: `the-dialogs-suite-crashes-on-a-first-full-run`, `a-copied-event-shares-its-turn-record`, `a-service-test-writes-the-registry-behind-the-service` and `a-model-asked-for-with-a-context-suffix-reads-as-a-different-model`.
-2. Built on 2026-11-24: piece 3, `unread-is-output-beyond-where-you-have-read`.
-3. Built on 2026-11-25, and kept after Michael's trial: piece 4, `a-turn-is-inferred-from-a-message`, in the simpler direction ruled on 2026-11-24: a turn is what the harness says it is. The card for a Codex interrupt lost while a turn is starting closed with it.
-4. Built on 2026-11-25, and kept after Michael's trial: piece 6, `reading-the-workspace-starts-nothing`, in its larger size: no environment is resolved in the background at all.
-5. Built on 2026-11-25: piece 7, now `a-failed-read-after-a-reconnect-is-tried-again`: the read a reconnect makes is retried when it fails.
+1. Built on 2026-11-24: four small defects, as one batch: "the dialogs suite crashes on a first full run", "a copied event shares its turn record", "a service test writes the registry behind the service" and "a model asked for with a context suffix reads as a different model".
+2. Built on 2026-11-24: piece 3, "unread is output beyond where you have read".
+3. Built on 2026-11-25, and kept after Michael's trial: piece 4, "a turn is inferred from a message", in the simpler direction ruled on 2026-11-24: a turn is what the harness says it is. The card for a Codex interrupt lost while a turn is starting closed with it.
+4. Built on 2026-11-25, and kept after Michael's trial: piece 6, "reading the workspace starts nothing", in its larger size: no environment is resolved in the background at all.
+5. Built on 2026-11-25: piece 7, now "a failed read after a reconnect is tried again": the read a reconnect makes is retried when it fails.
 6. Built on 2026-11-26: `adoption-reaches-any-session-in-the-checkout`. Codex and pi list a whole checkout, as Claude does. Then `an-older-log-is-read-as-todays-build-reads-it`, which waited on it, built the same day: the fill of a conversation's request, the replay of old import markers and the `mode_confirmed` flag are gone, and `internal/service` is 5,955 non-test lines. Both come before the first tagged release, since the rule that an older log is read as today's build reads it lapses there.
 7. Built on 2026-11-27: `the-tested-ranges-reach-the-builds-in-use`. `make e2e` admits a build to its tested range, a map in `internal/e2e` says what the round trips cover and the ordinary gate keeps it, and the three ranges reach the builds in use: Claude Code 2.1.331, Codex 0.172.0 and pi 1.6.1. Until that day the card was `claude-code-21331-is-past-the-tested-range`.
 8. The full-tree review resumes on `harden-requests-stops-and-restarts`. It is next: every card of the sequence is built, and `internal/service` is 5,955 non-test lines against 6,638 when the review of 2026-11-23 began. How the epic closes was decided on 2026-11-30, after pass 7 and its batch: the first tag does not wait for a clean full tree. It follows the batch, the one defect the batch exposed, and `first-tagged-release`. The passes go on afterwards, as alignment of the design, the code and the canon, and `harden-requests-stops-and-restarts` has the rules for working a finding.
@@ -61,10 +64,10 @@ Built so far: pieces 1, 2 and 5, and the four removals listed below. What remain
 
 Two pieces in, `internal/service` was the size it started at, and Michael asked for a review of the model, of what had landed, and of this plan. Its rulings are in `docs/future/simplify-the-core-inventory.md`. A removal it finds is a card of its own, built before the next numbered piece:
 
-- **`a-first-launch-holds-nothing-back`.** A callback can no longer be held, reordered or dropped by a launch in progress. Built 2026-11-23.
-- **`a-conversation-gets-its-session-once`.** A conversation's session can no longer be known in one place and missing from another. Built 2026-11-23.
-- **`release-only-stops-a-runtime`.** A stop can no longer be recorded as two different things, and a session's own history has one way into mega. Built 2026-11-24.
-- **`reads-after-the-service-closes`.** A read can no longer show what the record does not hold after the service has closed. Built 2026-11-24.
+- **"a first launch holds nothing back".** A callback can no longer be held, reordered or dropped by a launch in progress. Built 2026-11-23.
+- **"a conversation gets its session once".** A conversation's session can no longer be known in one place and missing from another. Built 2026-11-23.
+- **"release only stops a runtime".** A stop can no longer be recorded as two different things, and a session's own history has one way into mega. Built 2026-11-24.
+- **"reads after the service closes".** A read can no longer show what the record does not hold after the service has closed. Built 2026-11-24.
 
 ## how each piece is run
 
@@ -100,7 +103,7 @@ This began as one spec section and one work order of seven stages. The work orde
 
 Three more were taken out by the review of the plan on 2026-11-24:
 
-- **The fold and the registry change, pieces 10 and 11.** They were to end rules for a failure between two writes, and start-up working state out with code of its own. `a-failed-write-stops-mega` ended the first. Piece 3 removes the start-up code that actually failed, the unread rebuild. What was left for them was three small things a start does, and they were the two heaviest pieces: a branch, new facts recorded on events, a tool to compare old and new on a real workspace, a week's soak, and a registry migration on five machines. The registry and a log can now disagree only after a crash between two writes, and both orders err toward Unsupervised. Michael: "if they're not actually likely to be problems, we just remove them from the board entirely?"
+- **The fold and the registry change, pieces 10 and 11.** They were to end rules for a failure between two writes, and start-up working state out with code of its own. "a failed write stops mega" ended the first. Piece 3 removes the start-up code that actually failed, the unread rebuild. What was left for them was three small things a start does, and they were the two heaviest pieces: a branch, new facts recorded on events, a tool to compare old and new on a real workspace, a week's soak, and a registry migration on five machines. The registry and a log can now disagree only after a crash between two writes, and both orders err toward Unsupervised. Michael: "if they're not actually likely to be problems, we just remove them from the board entirely?"
 - **A stop mega forced not clearing an error.** Decided on 2026-11-19 for the fold, and dropped with it. Any completed stop clears the mark. The one stop mega still forces with an error is on a runtime that reports the wrong session, which has never been seen, and its error row stays in the timeline.
 - **The kit under the adapters, piece 9.** It changed no rule and removed no case, and it is the start of `the-orchestration-framework-is-extracted`, a later capability. It is folded into that card.
 - **One route for recorded history, piece 7 as first carded.** The stream was to carry an event's number, and the page to read the event. It was built on 2026-11-25 and set aside before it was committed. It was to take forty to sixty lines off the page and added about fifty-five, since the loop that reads, waits and retries is longer than the path it replaced. It made every event two trips where one served, which costs nothing on one machine and would be felt on every event through a central interface. And it brought two edges when a read is slow: a tool row keeping its spinner, and the start of a streaming reply cleared. The work is on the branch `tried/one-route-for-recorded-history`. The fault it was for is fixed by a retry. How events reach a page on another machine is a question on `central-application`, and the answer there may be the opposite: the stream as the one route.

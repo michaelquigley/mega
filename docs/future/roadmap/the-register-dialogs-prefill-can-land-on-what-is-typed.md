@@ -9,6 +9,6 @@ The register dialog fills its Checkout field with the projects root when its fir
 
 ## why
 
-It was the cause of `the-dialogs-suite-crashes-on-a-first-full-run`. Playwright's `fill` selects the empty field and then inserts, in two steps, and the root landed between them. `probes/register-click` reproduced it 8 times in 80 registrations made the moment the dialog opened. The suite now waits for the field to hold the projects root before typing, which steps around the race; the page still has it.
+It was the cause of "the dialogs suite crashes on a first full run". Playwright's `fill` selects the empty field and then inserts, in two steps, and the root landed between them. `probes/register-click` reproduced it 8 times in 80 registrations made the moment the dialog opened. The suite now waits for the field to hold the projects root before typing, which steps around the race; the page still has it.
 
 An operator meets it only by typing or pasting within the moment between the dialog opening and its first listing arriving. They would see the doubled path and the refusal, and nothing is registered wrongly.

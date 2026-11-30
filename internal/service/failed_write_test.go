@@ -13,7 +13,7 @@ import (
 	"github.com/michaelquigley/mega/internal/snapshot"
 )
 
-// a-failed-write-stops-mega: the first write to the record that fails ends
+// a failed write stops mega: the first write to the record that fails ends
 // the process, as a crash would leave things, and the next start is the start
 // after a crash.
 

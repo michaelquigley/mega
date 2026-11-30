@@ -41,7 +41,7 @@ It moves four things each adapter does for itself into one place under `internal
 - **Less is duplicated than when it was carded.** Finding what a runtime left running is already shared. The session check is almost all Claude's, since Codex and pi take their id from one value. What is written three times is the stop fence and the answer ordering.
 - **One test it adds,** for a case none holds today: an answer to a pi dialog after its deadline has passed and before its timer has removed it is refused.
 - **One limit stays, recorded and not engineered around.** Codex may have settled a request while its notice is still on the pipe, and an answer written in that moment is recorded as answered though Codex ignored it. Michael declined a fourth outcome for it on 2026-11-19.
-- **The card `an-answer-racing-a-release-retires-a-live-pi-dialog` belongs with this step.**
+- **An answer racing a release was fixed without this step,** on 2026-11-30. The stop fence has a refusal of its own, `harness.ErrStopping`, in all three adapters, and the service leaves the request pending. This step still gathers the fence into one place.
 
 ## depends on
 

@@ -881,7 +881,7 @@ For the fix of 2026-11-15 to what an interrupted turn imports: how Claude Code m
 
 ## Follow-up (2026-11-16): pi 1.5.2
 
-For the card `pi-adapter`: everything in the pi section above was observed at pi 1.1.0, and the installed pi is now 1.5.2 (`@earendil-works/pi-coding-agent`, `~/local/node/bin/pi`). The probes were rerun against it, and the open points answered from the documents 1.5.2 ships (`docs/` beside the package) and, where they are silent, its `dist/` source. `[observed]` is a run on this machine on 2026-11-16, `[docs]` the shipped documents, `[source]` the shipped code.
+For the pi adapter: everything in the pi section above was observed at pi 1.1.0, and the installed pi is now 1.5.2 (`@earendil-works/pi-coding-agent`, `~/local/node/bin/pi`). The probes were rerun against it, and the open points answered from the documents 1.5.2 ships (`docs/` beside the package) and, where they are silent, its `dist/` source. `[observed]` is a run on this machine on 2026-11-16, `[docs]` the shipped documents, `[source]` the shipped code.
 
 **How it was run.** `probes/pi/rerun.sh` reran P1 to P4, R1 to R4 and P7 in the fixture `pi-rt1`.
 - **The model** was Michael's own default, as pi's settings name it: `qwen3.8-27b` from the custom provider `ollama`, an OpenAI-compatible server on his host `eleven`. No `--model` was passed.

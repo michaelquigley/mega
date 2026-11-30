@@ -2,6 +2,8 @@
 
 **Closed with `v0.1.0`, prepared on 2026-11-30.** Ruling 2 lapses at that tag: from it, a change to what the registry or a log holds owes a conversion or a stated rule. The epic's card has what was built and what was not reached. This document stays as the record of the review.
 
+Cards named in quotes in this document were retired on 2026-11-30, once built and in use. Their files are in git at `7ef5c6a` and before.
+
 A working document for the epic `simplify-the-core`, started 2026-11-23. It lists the parts of mega's model as built, says what each is for and whether it gets used, and records Michael's ruling on each: keep, keep but coarse, or drop. The review of what pieces 1 and 2 landed, and the review of the remaining plan, are both made against these rulings. When the epic and the spec have been revised from it, this document is removed.
 
 The goal, in Michael's words on 2026-11-23: "simplify the model down to just the parts that matter (and that we plan to use), hopefully moving towards a core that needs less machinery to cover complicated corner cases."
@@ -143,7 +145,7 @@ The case it guards, a start report naming another session than the one `Launch` 
 
 The harness has also been given nothing to answer while the queue holds: the prompt follows the launch. The tests that exercise the queue use a fake that reports one session and returns another.
 
-**Ruled 2026-11-23: take it out.** Michael: "yes. let's take it out. let's use a fresh implementer to do it." The card is `docs/future/roadmap/a-first-launch-holds-nothing-back.md`, in researching, and the epic lists it under its removals.
+**Ruled 2026-11-23: take it out.** Michael: "yes. let's take it out. let's use a fresh implementer to do it." The card is "a first launch holds nothing back", in researching, and the epic lists it under its removals.
 
 **Built 2026-11-23.** `internal/service` went from 6,638 non-test lines to 6,547. Two things rode along by Michael's rulings: the read of the runtime's id before the service lock, which the removal had undone, and a refusal of an answer that arrives while a runtime is still starting, which the queue had been hiding on a pi first launch.
 
@@ -151,18 +153,18 @@ The harness has also been given nothing to answer while the queue holds: the pro
 
 Rulings 4 and 7. One rule replaces the machinery: only `StartConversation` launches a conversation with no session, when it creates it, and `Prompt` and `Start` refuse one afterwards. That removes `freshAllowedLocked`, the `not_started` status, `harness.ErrNotStarted` in three adapters, and the `session` and `sessionRecorded` fields with their seeding from the log.
 
-The canon needs no change for it: `exact-id-resume` already flags a new session for an existing conversation. No check suite asserts the retry. The card is `docs/future/roadmap/a-conversation-gets-its-session-once.md`, and the spec's "A simpler core" carries the rule.
+The canon needs no change for it: `exact-id-resume` already flags a new session for an existing conversation. No check suite asserts the retry. The card is "a conversation gets its session once", and the spec's "A simpler core" carries the rule.
 
 ### C. The handoff, the gap flag and the native transcript view
 
-Rulings 1 and 3. The card is `docs/future/roadmap/release-only-stops-a-runtime.md`, written 2026-11-24. Two things were settled in writing it:
+Rulings 1 and 3. The card is "release only stops a runtime", written 2026-11-24. Two things were settled in writing it:
 
 - **The release dialog stays as a confirmation,** without the terminal command. Stopping a runtime still ends background jobs and a pending pi dialog, and the dialog is where that is said.
 - **The transcript read was also how the round trips and the version probe checked native speech.** They keep those checks and read through adoption's snapshot.
 
 The canon was brought in step first: the transcript sentence left `exact-id-resume`, `honest-runtime-state` and `bookkeeping-never-creates-attention`.
 
-**Built 2026-11-24.** `internal/service` is at 6,419 non-test lines, against 6,638 when the review began. One finding was this card's: a release in the middle of a turn no longer has the gap flag to separate that turn from the next. Michael ruled to leave it and add nothing. It is noted on `a-turn-is-inferred-from-a-message`, to be decided with the turn model.
+**Built 2026-11-24.** `internal/service` is at 6,419 non-test lines, against 6,638 when the review began. One finding was this card's: a release in the middle of a turn no longer has the gap flag to separate that turn from the next. Michael ruled to leave it and add nothing. It is noted on "a turn is inferred from a message", to be decided with the turn model.
 
 Still to review from the landed work: the rules for older logs under ruling 2. They waited on `adoption-reaches-any-session-in-the-checkout`, and both cards were built on 2026-11-26. `internal/service` is 5,955 non-test lines, against 6,638 when this review began.
 
@@ -172,17 +174,17 @@ Begun 2026-11-24, with the three removals built and `internal/service` at 6,419 
 
 ### P1. Piece 5 goes first (ruled 2026-11-24)
 
-Michael: "yes... let's go ahead and fix that next." `a-failed-write-stops-mega` is built ahead of piece 3. The service held about thirty branches that handle a failed write, two uncertain states, the mark for a settlement that could not be recorded, and fifteen tests named for one. The card settles one thing its first form left open: a failed write is met in one place, the service's two write wrappers, and the process is ended by a function `cmd/mega` supplies, so the stores still only return an error.
+Michael: "yes... let's go ahead and fix that next." "a failed write stops mega" is built ahead of piece 3. The service held about thirty branches that handle a failed write, two uncertain states, the mark for a settlement that could not be recorded, and fifteen tests named for one. The card settles one thing its first form left open: a failed write is met in one place, the service's two write wrappers, and the process is ended by a function `cmd/mega` supplies, so the stores still only return an error.
 
-**Built 2026-11-24.** `internal/service` is at 6,222 non-test lines, against 6,638 when the review began. Terminus raised one thing three times that this piece made visible: a command that finishes after `Close` changes memory and writes nothing. Michael left it for `reads-after-the-service-closes`, which is to be built next.
+**Built 2026-11-24.** `internal/service` is at 6,222 non-test lines, against 6,638 when the review began. Terminus raised one thing three times that this piece made visible: a command that finishes after `Close` changes memory and writes nothing. Michael left it for "reads after the service closes", which is to be built next.
 
 ### P2. The board, put in order (2026-11-24)
 
 Michael: "give the entire roadmap a pass... order anything that is unordered. feel free to propose the next item to build." Every card in a ranked lane now has a position, and the inbox is empty.
 
-- **Proposed next:** `reads-after-the-service-closes`, as "refuse the read". It removes the copy `Close` sets aside for late reads, and makes the finding terminus raised three times on piece 5 unreachable.
+- **Proposed next:** "reads after the service closes", as "refuse the read". It removes the copy `Close` sets aside for late reads, and makes the finding terminus raised three times on piece 5 unreachable.
 - **Then three small defects,** which could go as one batch: the flaky `dialogs` suite, the shared turn record, and the test that writes the registry behind the service.
-- **Parked findings now have cards:** `a-copied-event-shares-its-turn-record` for the turn record, and `codex-interrupt-while-a-turn-is-starting` placed after piece 4, where its window lives. `an-answer-racing-a-release-retires-a-live-pi-dialog` sits after piece 9.
+- **Parked findings now have cards:** "a copied event shares its turn record" for the turn record, and `codex-interrupt-while-a-turn-is-starting` placed after piece 4, where its window lives. "an answer racing a release retires a live pi dialog" sits after piece 9.
 - **Ruling 2 has its card,** `an-older-log-is-read-as-todays-build-reads-it`, placed after `adoption-reaches-any-session-in-the-checkout`, which it waited on. The adoption card was built on 2026-11-26 by removing the cut, and Michael confirmed the same day that his other two machines have been taking new builds, so the start-up fill has run everywhere it had work.
 - **To horizon:** `a-directory-mega-creates-may-not-be-synced`, and three of Michael's own captures, tagged: `dfw-window-mode`, `harness-session-names` and `retired-conversations`.
 - **Pieces 9, 10 and 11 keep their old places** until the plan questions about them are answered.
@@ -197,7 +199,7 @@ They are not likely to be. A failed write now ends mega, so the registry and a l
 
 ### P4. Piece 9 is folded into the horizon card it began (ruled 2026-11-24)
 
-Michael: "let's do A." `one-kit-under-the-adapters` changed no rule and removed no case, and its own card called it the first step of `the-orchestration-framework-is-extracted`. Its content is on that card now, and `an-answer-racing-a-release-retires-a-live-pi-dialog` sits beside it on horizon.
+Michael: "let's do A." `one-kit-under-the-adapters` changed no rule and removed no case, and its own card called it the first step of `the-orchestration-framework-is-extracted`. Its content is on that card now, and "an answer racing a release retires a live pi dialog" sits beside it on horizon.
 
 ### P5. Piece 4: a turn is what the harness says it is (ruled 2026-11-24, to be tried)
 
@@ -205,7 +207,7 @@ The card kept two ways for a turn to open, mega's prompt and a start the adapter
 
 The trial is in the working tree, with no branch: "there are a number of other projects working in mega that i can test with while we pause mega work during evaluation for 20 minutes." Nothing new is written by the piece, so it can be backed out. The card carries the direction and what to watch for, and is rewritten as a plan when its turn comes.
 
-### P6. `reads-after-the-service-closes` is built (2026-11-24)
+### P6. "reads after the service closes" is built (2026-11-24)
 
 Michael launched it as "refuse the read". Every read is refused once the service has closed, and the copy `Close` set aside is gone. `internal/service` grew by 41 lines, to 6,263, because the card said every read before the reads had been counted and only two of thirteen used the copy. Michael accepted the lines: one rule with no exceptions.
 
@@ -239,7 +241,7 @@ The smaller choice was only to retry the read a reconnect makes. Michael took th
 
 It was built with every gate passed and not committed. Against an estimate of forty to sixty lines removed, the page grew by about fifty-five. Michael: "it _sounds_ like this simplification ended up not being as worth it as we'd hoped? the goal is eventually to make the harness orchestration headless, reachable from a central ui... and the overhead of the additional remote hops might not play so well with this change." It makes every event two trips where one served.
 
-The work is on the branch `tried/one-route-for-recorded-history`, made at his word: "if you want to create a branch to stash the work, we can do that." Piece 7 is now the retry alone, `a-failed-read-after-a-reconnect-is-tried-again`. The route question is on `central-application`, where the answer may be the opposite: the stream as the one route.
+The work is on the branch `tried/one-route-for-recorded-history`, made at his word: "if you want to create a branch to stash the work, we can do that." Piece 7 is now the retry alone, "a failed read after a reconnect is tried again". The route question is on `central-application`, where the answer may be the opposite: the stream as the one route.
 
 For the planning agent: the estimate was made by counting what would go and not what would have to be written. The remote cost was on the card as one line and was given too little weight against a direction the spec already states.
 

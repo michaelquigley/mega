@@ -1,11 +1,14 @@
 ---
 title: harden requests, stops and restarts
-state: researching
+state: evaluating
 created: 2026-11-19
 tags: [enhancement, spike]
 ---
 
 Review the full tree with terminus and work through every finding until it is clean, so that a review of ordinary work comes back clean unless the work itself is not. Most of what it will find is in three places: the life of a request, what happens when a runtime is stopped, and what is counted when one is lost and resumed.
+
+Cards named in quotes in this document were retired on 2026-11-30, once built and in use. Their files are in git at `7ef5c6a` and before.
+
 
 ## why
 
@@ -40,7 +43,7 @@ What survives from the first answer is advice on how, not whether: where several
 - **A request's life in one place.** Pending, being answered, answered, aborted, lost. One function decides each move, records it, and only then changes what readers see. Four of the fixed findings and three of the six below are about this order.
 - **One fence for a stop.** Once an interrupt or a release has begun, one check decides what may still be delivered, for every harness. Fixed for answers on 2026-11-19; a Codex answer already accepted still gets through.
 - **One sense of "current" in the page.** The footer, the rail, the shutdown banner and the held controls each ask in their own words whether the page has caught up. Three findings were the same question answered differently.
-- **Turns that the harness declares.** `a-turn-is-inferred-from-a-message` is this card's fourth candidate, already written.
+- **Turns that the harness declares.** "a turn is inferred from a message" is this card's fourth candidate, already written.
 
 ## the seed list: six older findings from the review of 2026-11-19
 
@@ -110,15 +113,15 @@ Michael stopped the passes here: "i think the implementer should stop now, and w
 
 **Pass 6's five findings are not worked.** Two of them live in code the simplification removes. The other three stand on their own, are small, and can be fixed as a short batch at any time or when the passes resume. Each is checked again then.
 
-- **`recovery-counts-non-exit-errors`** (blocking): the start-up rebuild of the unread marker treats every runtime error as the end of a turn. Gone with `unread-is-output-beyond-where-you-have-read`. Both a log open and an append follow the newest output without interpreting turn ends.
-- **`answer-clears-concurrent-settlement-hold`** (blocking): when the adapter rejects an answer as invalid, the service drops the "takes no further answer" mark on a request settled meanwhile. That mark exists for a settlement that could not be recorded, and `a-failed-write-stops-mega` removes it. Gone with that card on 2026-11-24: the mark, and the branch in the answer that dropped it, no longer exist.
-- **`pi-cache-loses-native-identity`** (blocking): when pi cannot find a message's session entry, the message is stored without an id, and if the entry turns up later an import adds the same message a second time. Gone with `megas-history-may-have-a-gap` on 2026-11-23, which removed both pi's matching of live messages to its session file and every import after adoption.
-- **`turn-record-shared-between-subscribers`** (blocking): copying an event for each stream subscriber does not copy its turn record, so one subscriber could change what another sees. It has a card of its own since 2026-11-24, `a-copied-event-shares-its-turn-record`.
-- **`http-contract-omits-pi`** (advisory): the HTTP reference lists only `claude` and `codex`, and omits Dismiss for pi's dialogs. A documentation fix. Fixed on 2026-11-23 in `a-first-launch-holds-nothing-back`: the answer route now names `dismiss` where the request offers it, as each pi dialog does, and the workspace read's `harness` is `claude`, `codex` or `pi`.
+- **`recovery-counts-non-exit-errors`** (blocking): the start-up rebuild of the unread marker treats every runtime error as the end of a turn. Gone with "unread is output beyond where you have read". Both a log open and an append follow the newest output without interpreting turn ends.
+- **`answer-clears-concurrent-settlement-hold`** (blocking): when the adapter rejects an answer as invalid, the service drops the "takes no further answer" mark on a request settled meanwhile. That mark exists for a settlement that could not be recorded, and "a failed write stops mega" removes it. Gone with that card on 2026-11-24: the mark, and the branch in the answer that dropped it, no longer exist.
+- **`pi-cache-loses-native-identity`** (blocking): when pi cannot find a message's session entry, the message is stored without an id, and if the entry turns up later an import adds the same message a second time. Gone with "mega's history may have a gap" on 2026-11-23, which removed both pi's matching of live messages to its session file and every import after adoption.
+- **`turn-record-shared-between-subscribers`** (blocking): copying an event for each stream subscriber does not copy its turn record, so one subscriber could change what another sees. It has a card of its own since 2026-11-24, "a copied event shares its turn record".
+- **`http-contract-omits-pi`** (advisory): the HTTP reference lists only `claude` and `codex`, and omits Dismiss for pi's dialogs. A documentation fix. Fixed on 2026-11-23 in "a first launch holds nothing back": the answer route now names `dismiss` where the request offers it, as each pi dialog does, and the workspace read's `harness` is `claude`, `codex` or `pi`.
 
 **The two decisions above are carried into that sequence.** Whether a stop mega forced clears an error was dropped as a question on 2026-11-24, with the piece that carried it: any completed stop clears the mark. Recording the unread decision instead of inferring it is overtaken: the plain unread rule leaves nothing to rebuild.
 
-## raised on reads-after-the-service-closes, 2026-11-24
+## raised on "reads after the service closes", 2026-11-24
 
 Terminus `734bc5bc263d` raised `answer-in-flight-still-listed-as-pending` (blocking, `pending-requests-distinct-from-history`) in `Service.Answer`, which that card did not touch. An answer on its way to the harness is reserved in `l.answering` but stays in the pending set, so another page still offers its card, and a second answer is refused as `conflict`; `TestAnAnswerHidesNoRequest` asserts both on purpose. Terminus suggests taking it out of the actionable set while the answer is in flight, `not_pending` for a second answer, and putting it back if the harness rejects it without settling it. It belongs to "A request's life in one place" above.
 
@@ -129,11 +132,11 @@ Raised again, blocking, as `request-stays-pending-during-delivery` by terminus `
 Every card of `simplify-the-core` is built, and `internal/service` is 5,955 non-test lines against 6,643 when that epic began. Terminus `9cccc8f23ea2` reviewed the full tree at `bec9fa0` and was `not_clean` on four findings, three blocking. The counts are five, five, five, six, five, five, four. Each was checked against the code by the planning agent, and each is real.
 
 - **`claude-worktree-mode`** (blocking, `permissions-never-weakened`), new. For a project whose checkout is a linked worktree, mega does not read the main checkout's `settings.local.json`, where Claude does. `localSettingsDir` in `internal/harness/claude/settings.go` says so in its comment, and so do the capability report and `docs/current/mega.md`: it was a known gap, left open. Because every launch passes a mode, a stricter mode named there is replaced by whatever a lower layer names.
-- **`release-retires-live-dialog`** (blocking, `pending-requests-distinct-from-history`), on the board as `an-answer-racing-a-release-retires-a-live-pi-dialog`. All three adapters answer a stop-fenced answer with `ErrNotPending`, which the service reads as the harness having settled the request. The service already has a path for an answer refused without settling.
-- **`tray-test-grants-approval`** (blocking, `permissions-never-weakened`), new. `TestTrayFollowsNeedsYouAndTheGate` in `cmd/mega/tray_test.go` allows a fake Bash request without asserting it, to reach its tray assertions. The same kind as `the-planner-deny-step-does-not-check-the-tool`.
-- **`release-docs-terminal-handoff`** (advisory, `docs-current-sync`), new. `docs/current/mega.md` still says "released for a terminal" in its opening, and in the pi section that the release dialog says both would write to the file. Left over from `release-only-stops-a-runtime`.
+- **`release-retires-live-dialog`** (blocking, `pending-requests-distinct-from-history`), on the board as "an answer racing a release retires a live pi dialog". All three adapters answer a stop-fenced answer with `ErrNotPending`, which the service reads as the harness having settled the request. The service already has a path for an answer refused without settling.
+- **`tray-test-grants-approval`** (blocking, `permissions-never-weakened`), new. `TestTrayFollowsNeedsYouAndTheGate` in `cmd/mega/tray_test.go` allows a fake Bash request without asserting it, to reach its tray assertions. The same kind as "the planner deny step does not check the tool".
+- **`release-docs-terminal-handoff`** (advisory, `docs-current-sync`), new. `docs/current/mega.md` still says "released for a terminal" in its opening, and in the pi section that the release dialog says both would write to the file. Left over from "release only stops a runtime".
 
-**Standing from earlier reviews and not raised in this pass:** `request-stays-pending-during-delivery` above, `the-planner-deny-step-does-not-check-the-tool`, `the-idle-switch-round-trip-reads-claudes-replay-label`, and the advisory `the-codex-release-round-trip-does-not-see-its-command-running`.
+**Standing from earlier reviews and not raised in this pass:** `request-stays-pending-during-delivery` above, "the planner deny step does not check the tool", "the idle switch round trip reads Claude's replay label", and the advisory "the codex release round trip does not see its command running".
 
 **Coverage.** The review reports 17 files in no quality's territory: every suite under `checks/`, its package files, the CI workflow and the licence. Terminus has raised blocking findings in `checks/` all the same, under two qualities whose territories leave it out.
 
@@ -145,16 +148,16 @@ This section is the implementer's whole plan for the batch; there is no work ord
 
 Each item is worked by kind, as pass 4 was: where a finding names one harness or one call site, the same question is asked of the other harnesses and every other caller before the review.
 
-1. **An answer the stop fence refuses is refused, not settled.** All three adapters return `harness.ErrNotPending` for an answer that would carry work on once a stop has begun, and `Service.Answer` reads that as the harness having settled the request: it records `aborted` and removes the card. The fence gets a refusal of its own in `internal/harness`, each adapter returns it there, and the service treats it as it treats an answer refused without settling. The request stays pending with Deny and Dismiss, and the operator gets the conflict sentence the service already has for a turn that is stopping. The runtime's exit then settles it as it settles any pending request. Shown per adapter and in the service: an Allow that crosses a release records no `aborted` and leaves the request pending. This closes `an-answer-racing-a-release-retires-a-live-pi-dialog`. If it turns out to need state, a hold or an ordering rule, the work stops and asks.
+1. **An answer the stop fence refuses is refused, not settled.** All three adapters return `harness.ErrNotPending` for an answer that would carry work on once a stop has begun, and `Service.Answer` reads that as the harness having settled the request: it records `aborted` and removes the card. The fence gets a refusal of its own in `internal/harness`, each adapter returns it there, and the service treats it as it treats an answer refused without settling. The request stays pending with Deny and Dismiss, and the operator gets the conflict sentence the service already has for a turn that is stopping. The runtime's exit then settles it as it settles any pending request. Shown per adapter and in the service: an Allow that crosses a release records no `aborted` and leaves the request pending. This closes "an answer racing a release retires a live pi dialog". If it turns out to need state, a hold or an ordering rule, the work stops and asks.
 2. **A worktree's local settings are read from its main checkout.** `localSettingsDir` stops at a worktree's `.git` file and stays in the checkout, so a mode named in the main checkout's `settings.local.json` is passed over, and a looser one from a lower layer is passed to Claude.
    - **It starts by observing.** The capability report has the worktree rule from Claude's documentation and not from a run (`[docs]`, in "the environment a harness's commands run in"). Observe it on the installed build as P1 to P4 were observed, with a disposable worktree of the Claude fixture, and record what was seen with its version. Answer no approval, and remove the worktree afterwards. If what Claude does is not what its documentation says, the work stops and asks.
    - **Then** the main checkout's root is resolved for a linked worktree, under the same ownership checks a repository root gets, and read at the precedence observed. A test sets conflicting modes in the main checkout and in the user's settings.
    - **Documents:** the comment on `localSettingsDir`, the capability report, and the paragraph in `docs/current/mega.md` that says mega does not resolve it.
 3. **A test answers a request only when the request is its subject.** That is the canon's rule in `permissions-never-weakened`, and three findings in three days were of this kind. Every test and check that sends an answer is looked at once:
    - the Go tests outside `internal/e2e` that send an Allow, in `cmd/mega/tray_test.go`, `internal/service/conversation_test.go` and `stops_test.go`, and the adapters' own tests;
-   - the check suites other than `requests`: `panel`, `conversation` and `side`. For each, either the answer is what the test is about and the request is asserted before it is answered, or the test does not answer and the fake settles the request. The report lists each site and which it was. This fixes `tray-test-grants-approval` and closes `the-planner-deny-step-does-not-check-the-tool`.
-4. **`the-idle-switch-round-trip-reads-claudes-replay-label`,** as its card says.
-5. **`the-codex-release-round-trip-does-not-see-its-command-running`,** as its card says. It adds no model turn.
+   - the check suites other than `requests`: `panel`, `conversation` and `side`. For each, either the answer is what the test is about and the request is asserted before it is answered, or the test does not answer and the fake settles the request. The report lists each site and which it was. This fixes `tray-test-grants-approval` and closes "the planner deny step does not check the tool".
+4. **"the idle switch round trip reads Claude's replay label",** as its card says.
+5. **"the codex release round trip does not see its command running",** as its card says. It adds no model turn.
 6. **The guide no longer describes a handoff.** The two places terminus named in `docs/current/mega.md`, and any other sentence in `docs/current`, the glossary or the README that still has Release hand a session to a terminal.
 
 **Not in this batch:** the answer that stays listed while it is delivered, and the canon's reach over `checks/`. Michael settled both in the canon on 2026-11-29. A request stays pending while its answer is delivered, which is the code as it is, so nothing is built for it. `checks/` is now in the territory of `permissions-never-weakened` and `protocol-confined-to-adapters`, so the next full pass reads every suite for those two, which item 3 prepares for.
@@ -189,11 +192,11 @@ So the passes go on after the tag, as alignment of the design, the code and the 
 
 Built between 2026-11-28 and 2026-11-30. `internal/service` went from 5,955 non-test lines to 5,966. Checked at handoff: `go vet` passes with and without the `e2e` tag, `go test ./... -count=1` passes, and the race detector is clean on the pi adapter and the service.
 
-- **Item 1, the stop fence.** `harness.ErrStopping` is the fence's own refusal, in all three adapters. The service leaves the request pending and answers with the conflict it already had for a turn that is stopping. `an-answer-racing-a-release-retires-a-live-pi-dialog` is closed by it.
+- **Item 1, the stop fence.** `harness.ErrStopping` is the fence's own refusal, in all three adapters. The service leaves the request pending and answers with the conflict it already had for a turn that is stopping. "an answer racing a release retires a live pi dialog" is closed by it.
 - **Item 2, a worktree's settings.** Observed first, with `probes/claude/run-worktree.sh`: in a linked worktree Claude reads the local file at the main checkout's root, as its documentation says. `localSettingsDir` resolves it. Two findings followed in the same code and were fixed: the home exception now compares against the HOME of the Claude that runs, and a `.git` file with an empty `gitdir:` names no directory.
-- **Item 3, tests that answer requests.** The tray test, the planner step and `checks/requests.mjs` assert a request before an answer that lets work go on, or let the fake settle it. `the-planner-deny-step-does-not-check-the-tool` is closed by it. The canon was narrowed on 2026-11-30: a Deny or a Dismiss needs no assertion first, so the Go Deny sites were not swept.
-- **Item 4, labels.** The idle-switch round trip, a browser check and the version driver check prompts and replies and read no label. `the-idle-switch-round-trip-reads-claudes-replay-label` and `the-versions-driver-reads-labels-in-its-snapshot-check` are closed by it.
-- **Item 5.** The Codex release round trip fails unless it has seen its command running. `the-codex-release-round-trip-does-not-see-its-command-running` is closed by it.
+- **Item 3, tests that answer requests.** The tray test, the planner step and `checks/requests.mjs` assert a request before an answer that lets work go on, or let the fake settle it. "the planner deny step does not check the tool" is closed by it. The canon was narrowed on 2026-11-30: a Deny or a Dismiss needs no assertion first, so the Go Deny sites were not swept.
+- **Item 4, labels.** The idle-switch round trip, a browser check and the version driver check prompts and replies and read no label. "the idle switch round trip reads Claude's replay label" and "the versions driver reads labels in its snapshot check" are closed by it.
+- **Item 5.** The Codex release round trip fails unless it has seen its command running. "the codex release round trip does not see its command running" is closed by it.
 - **Item 6.** The guide no longer has Release hand a session to a terminal.
 - **pi's dialogs.** One step settles a dialog, under pi's lock, and records `expired` for one past its deadline. Six findings were raised on which outcome a pi dialog gets. Four were fixed and the canon settled the rest on 2026-11-29.
 - **A defect the version driver found,** with its check made honest: `claudes-interruption-record-is-adopted-as-a-prompt`. The driver reports 64 of 65 until that card is built.
@@ -225,3 +228,13 @@ Terminus `b4f6dd84867d` reviewed the full tree at `9f33299`, one commit after `v
 **What it did not raise:** the three rulings the canon took in on 2026-11-30, or any of the findings listed above for the next pass. A pass is a sample, so those stay listed. A review of work near that code may raise one again.
 
 `a-runtimes-exit-starts-the-next-turn-afresh` was built the same day, and terminus on its working tree was `clean` with no findings. One thing was listed at its handoff: `checks/README.md` says the `side` suite has 76 steps, and it runs 75.
+
+## pass 9, 2026-11-30: clean
+
+Terminus `36278045a0e6` reviewed the full tree as committed at `7ef5c6a`, with `a-runtimes-exit-starts-the-next-turn-afresh` in it, and returned `clean`. The counts are five, five, five, six, five, five, four, one, none.
+
+It carried one advisory, `quoted-harness-status`, under `golang-conventions/quoted-output`: the harness status lines logged at start-up in `internal/service/firstrun.go` put a location and a reason into the sentence without single quotes. It is listed with the others, for a batch that next touches that file.
+
+**What a clean pass does and does not say.** It is the first since this card was written on 2026-11-19, and it is what the card was for: a review of ordinary work can now come back clean unless the work itself is not. A pass is still a sample. The findings listed above from the batch reviews were raised by reviews working near that code, and neither of the last two full passes raised them. If a review of later work raises one, it is worked under the rules in "the posture for the first tag".
+
+**What got it here.** Not more fixing. The simplification removed the places most findings lived. The canon was read whole against the design and changed in fifteen places over three days, so that it says what the design means. And the last finding was a real fault, fixed as one.
