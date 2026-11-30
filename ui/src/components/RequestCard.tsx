@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, type FormEvent } from 'react'
 import { answerRequest, type Answer } from '../api'
 import type { FormField, PendingRequest, Question, RequestPayload } from '../types'
+import { QuestionCopy } from './Copy'
 import { IconButton } from './Icon'
 
 interface RequestCardProps {
@@ -74,6 +75,8 @@ export function RequestCard({ conversationId, request, keyed = false, held = nul
   return (
     <Stopping.Provider value={stopping !== null}>
       <section className="request-card" data-request={request.id} aria-label={request.kind === 'question' ? 'Question' : 'Approval'}>
+        {/* a question copies as it was asked; an approval has nothing to copy. */}
+        {request.kind === 'question' && <QuestionCopy payload={request.payload} />}
         {request.kind === 'question' && request.payload?.fields ? (
           <FormQuestion payload={request.payload} sending={sending} onAnswer={(answers) => void send({ answers })} onDismiss={dismiss} />
         ) : request.kind === 'question' ? (

@@ -21,6 +21,8 @@ Two of those can fall within the same moment, and an inference can always be mad
 
 Michael, 2026-11-30: "i don't think i've ever seen a pi dialog in real world use." pi raises no dialog itself; only an extension can. His pi has none that does, and every pi dialog mega has handled came from the test fixture. About 60 lines of the pi adapter are about dialogs and about 27 about deadlines and timers, and two of pi's seven round trips are about a dialog.
 
+One more place the record is off, found on 2026-11-30 while `answering-a-question-moves-the-last-instructed-pointer` was built: Dismiss on a pi dialog is recorded with the outcome `answered`, and its row in the history reads "Question: answered". It was left as it is, and a dismissal moves the last-instructed marker as an answer does.
+
 ## directions, not designs
 
 - **One outcome for not answered.** The record says a request was not answered, and a note says why where mega knows. The pairs a reviewer can test against each other go.

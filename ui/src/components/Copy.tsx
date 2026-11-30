@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import { plainText } from '../plain'
+import { questionText } from '../question'
+import type { RequestPayload } from '../types'
 import { IconButton, type IconName } from './Icon'
 
 // CopyButton copies text to the clipboard, and confirms on itself: its icon
@@ -51,5 +53,18 @@ export function BlockCopy({ source }: { source: string }) {
       <CopyButton text={source} icon="code" label="Copy as markdown" />
       <CopyButton getText={rendered} icon="notes" label="Copy as plain text" />
     </div>
+  )
+}
+
+// QuestionCopy is a question block's two copy controls, the same two a
+// message block has: the question as it was asked, as markdown and as plain
+// text (questionText). on a pending question's card it sits at the card's
+// top right; on its row in the history, after the row's words.
+export function QuestionCopy({ payload, className = 'block-copy' }: { payload: RequestPayload | null | undefined; className?: string }) {
+  return (
+    <span className={className}>
+      <CopyButton getText={() => questionText(payload, true)} icon="code" label="Copy as markdown" />
+      <CopyButton getText={() => questionText(payload, false)} icon="notes" label="Copy as plain text" />
+    </span>
   )
 }

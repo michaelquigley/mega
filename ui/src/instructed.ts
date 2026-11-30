@@ -1,10 +1,11 @@
 import type { Conversation } from './types'
 
 // lastInstructed is, for each project, the conversation the operator most
-// recently instructed: the one whose newest prompt sent through mega is the
-// latest (instructed_at, kept by the service). a project where nothing was
-// instructed has none. it is a fact about the operator, never attention: an
-// agent's own work never moves it, and it orders and counts nothing. when
+// recently instructed: the one whose newest prompt sent through mega, or
+// question answered, is the latest (instructed_at, kept by the service). a
+// project where nothing was instructed has none. it is a fact about the
+// operator, never attention: an agent's own work never moves it, and it
+// orders and counts nothing. when
 // the marked conversation leaves the workspace, the next most recent in its
 // project takes the mark, since it is reckoned from what remains.
 export function lastInstructed(conversations: Conversation[]): Set<string> {

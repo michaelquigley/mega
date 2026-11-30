@@ -64,7 +64,9 @@
 // runtime; for claude and for codex. it saves the centred conversation, light
 // and dark, with the panel open and collapsed, and the start lines,
 // shots/start-{tested,newer,older}.png, and the pi conversation,
-// shots/pi-conversation.png.
+// shots/pi-conversation.png. and a question's row in the history, once
+// answered, copying the question as its card did, as markdown and as plain
+// text, after a reload too; saved as shots/question-row-copy.png.
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { seedExchange } from '../shim/claude/fake/sessionStore.mjs'
@@ -1097,5 +1099,47 @@ for (const cut of cuts) {
   const earlier = (await api('GET', `/api/conversations/${cut.conv.id}/events?turns=1&before=${tail.from}`)).body
   check(tail.events.some((ev) => ev.text === cut.after) && !tail.events.some((ev) => ev.text === cut.before) && earlier.events.some((ev) => ev.text === cut.before), `'${cut.conv.name}': paging back one turn crosses from the next turn to the one before`)
 }
+
+// a question's row in the history copies the question as it was asked, once
+// it is answered: the same text its card copied while it was pending, as
+// markdown and as plain text, and the same again read back after a reload.
+// the answer is not in it.
+await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url })
+const asker = (await t.launch(P.id, 'claude', 'echo\nready', { name: 'asker' })).id
+await t.idle(asker)
+await page.goto(`${url}/#/c/${asker}`)
+await page.locator('.panel-cluster').waitFor()
+check((await api('POST', `/api/conversations/${asker}/prompt`, { text: 'askq' })).status === 202, 'the fake is asked for its question')
+const questionCard = page.locator('.panel-cluster .docked section.request-card')
+await questionCard.waitFor()
+const asked = (await convOf(asker)).pending
+t.must(
+  asked.length === 1 && asked[0].kind === 'question' && asked[0].payload.tool === 'AskUserQuestion' && asked[0].payload.questions?.length === 1 && asked[0].payload.questions[0].question === 'Which color do you prefer?',
+  'the question answered is the fake’s own AskUserQuestion: Which color do you prefer?',
+)
+const copyFrom = async (where) => {
+  await where.hover()
+  await where.getByRole('button', { name: 'Copy as markdown', exact: true }).click()
+  const markdown = await page.evaluate(() => navigator.clipboard.readText())
+  await where.getByRole('button', { name: 'Copy as plain text', exact: true }).click()
+  return { markdown, plain: await page.evaluate(() => navigator.clipboard.readText()) }
+}
+const fromCard = await copyFrom(questionCard)
+const answered = await api('POST', `/api/conversations/${asker}/answer`, { request_id: asked[0].id, answers: { 'Which color do you prefer?': 'Blue' } })
+check(answered.status < 300, `the question is answered: ${answered.status}`)
+const questionRow = page.locator('.events p.system', { hasText: 'Question: answered' })
+await until('the question’s row says answered', async () => (await questionRow.count()) === 1)
+await questionRow.hover()
+await questionRow.screenshot({ path: `${t.dir}/shots/question-row-copy.png` })
+const fromRow = await copyFrom(questionRow)
+check(
+  fromRow.markdown === fromCard.markdown && fromRow.plain === fromCard.plain && fromRow.markdown.startsWith('Color: Which color do you prefer?') && fromRow.markdown.includes('- **Blue** — cool'),
+  `the answered question’s row copies what its card copied: ${JSON.stringify(fromRow.markdown)}`,
+)
+check(!/answered|Answered/.test(fromRow.markdown + fromRow.plain), 'the answer is not in it')
+await page.reload()
+await until('the row after a reload', async () => (await questionRow.count()) === 1)
+const afterReload = await copyFrom(questionRow)
+check(afterReload.markdown === fromCard.markdown && afterReload.plain === fromCard.plain, 'after a reload, the row copies the same, from the log')
 
 await t.done()

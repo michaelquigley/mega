@@ -485,7 +485,6 @@ func (s *Service) send(conversationID, text string) error {
 	uuid := registry.NewUUID()
 	ev := &model.Event{Kind: model.EventUser, Origin: model.OriginManaged, Text: text, NativeID: uuid}
 	s.record(l, ev)
-	l.instructedAt = ev.At
 	s.changed()
 	rt := l.runtime
 	s.mu.Unlock()

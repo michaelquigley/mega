@@ -127,9 +127,10 @@ type live struct {
 
 	// instructedAt is when the operator last instructed the conversation:
 	// the time of the newest prompt mega sent it, a launch's opening one or
-	// any after. the prompt's own event is the record; this is read from the
-	// log as it is opened (instructs) and moved as send records a prompt.
-	// zero when none was ever sent through mega.
+	// any after, or of the newest answer to a question. the event is the
+	// record; this is read from the log as it is opened and moved as a line
+	// is recorded, both by instructs. zero when nothing ever instructed it
+	// through mega.
 	instructedAt time.Time
 }
 
@@ -141,12 +142,22 @@ func (l *live) noteOutput(ev *model.Event) {
 	}
 }
 
-// instructs reports whether an event in the log is a prompt mega sent: a
-// user event mega recorded itself, which carries no harness payload. a
-// prompt a harness reported, live or imported, carries its own and does not
-// count; an imported one's time is when mega imported it.
+// instructs reports whether an event in the log instructs its
+// conversation. a prompt mega sent does: a user event mega recorded itself,
+// which carries no harness payload. a prompt a harness reported, live or
+// imported, carries its own and does not count; an imported one's time is
+// when mega imported it. so does a question answered: its resolution, with
+// the outcome answered, by a choice or by an answer of one's own, and by a
+// pi dialog's dismissal, which is recorded as answered. an approval, allowed
+// or denied, does not, nor a question that ended any other way.
 func instructs(ev *model.Event) bool {
-	return ev.Kind == model.EventUser && ev.Origin == model.OriginManaged && ev.Raw == nil
+	switch ev.Kind {
+	case model.EventUser:
+		return ev.Origin == model.OriginManaged && ev.Raw == nil
+	case model.EventRequestResolved:
+		return ev.Req != nil && ev.Req.Kind == model.RequestQuestion && ev.Req.Outcome == model.OutcomeAnswered
+	}
+	return false
 }
 
 // incarnation tells one runtime's callbacks from a later runtime's, so a late
@@ -237,6 +248,9 @@ func (s *Service) record(l *live, ev *model.Event) {
 	}
 	s.appendEvent(l.id, l.log, ev)
 	l.noteOutput(ev)
+	if instructs(ev) {
+		l.instructedAt = ev.At
+	}
 	if ev.NativeID != "" {
 		l.seen[ev.NativeID] = true
 	}

@@ -22,7 +22,8 @@
 // was taken and where, and a page older than the
 // service saying so without reloading; and every control named. and where
 // the operator left off: the glyph on the conversation last instructed in
-// each project, moved by a prompt and by nothing an agent does, titled with
+// each project, moved by a prompt and by an answered question and by nothing
+// an agent does, titled with
 // when, on the project page too, never on the rail, and passed on when its
 // conversation is removed; saved as shots/last-instructed.png. and the
 // mega's name: in the tab title, the footer beside the connection status,
@@ -400,7 +401,7 @@ check(true, 'a read with the same interface as the page says Live again')
 
 // where the operator left off: in each project, the conversation he last
 // instructed carries a small muted glyph after its name. a prompt moves it;
-// an agent's own reply and an answered request do not. its title says when,
+// an agent's own reply and a denied approval do not. its title says when,
 // in the service's zone. it is not on the rail, which is attention only.
 // when the marked conversation is removed, the next most recently
 // instructed one in its project takes it.
@@ -440,7 +441,7 @@ must(plannerAsk.kind === 'permission' && plannerAsk.payload.tool === 'Bash' && p
 await api('POST', `/api/conversations/${asker}/answer`, { request_id: plannerAsk.id, decision: 'deny' })
 await until('the planner answered', async () => (await convOf(asker)).pending.length === 0)
 await page.waitForTimeout(500)
-check((await marked('left-off-one')).join() === 'helper', 'an agent\'s own turn and an answered request leave the marker where it was')
+check((await marked('left-off-one')).join() === 'helper', 'an agent\'s own turn and a denied approval leave the marker where it was')
 const ws = await workspace()
 const helperAt = (await convOf(helper)).instructed_at
 const want = await page.evaluate(([at, zone]) => new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date(at)), [helperAt, ws.time_zone])
@@ -468,6 +469,30 @@ await until('the helper released', async () => (await convOf(helper)).state === 
 check((await api('DELETE', `/api/conversations/${helper}`)).status === 204, 'the marked conversation is removed')
 await until('the marker passed on', async () => (await marked('left-off-one')).join() === 'implementer')
 check(true, 'the next most recently instructed conversation in the project takes the marker')
+// a question answered instructs, as a prompt does: the planner asks one, the
+// implementer is prompted after it and takes the marker, and answering the
+// planner's question moves the marker back to the planner, at the answer's
+// time.
+await t.idle(asker)
+check((await api('POST', `/api/conversations/${asker}/prompt`, { text: 'askq' })).status === 202, 'the planner is prompted to ask a question')
+await until('the planner asks', async () => (await convOf(asker)).pending.length === 1)
+check((await api('POST', `/api/conversations/${waker}/prompt`, { text: 'echo\nonce more' })).status === 202, 'the implementer is prompted after it')
+await until('the marker on the implementer', async () => (await marked('left-off-one')).join() === 'implementer')
+await t.idle(waker)
+const question = (await convOf(asker)).pending[0]
+must(
+  question.kind === 'question' && question.payload.tool === 'AskUserQuestion' && question.payload.questions?.length === 1 && question.payload.questions[0].question === 'Which color do you prefer?',
+  'the planner waits on the fake’s own AskUserQuestion',
+)
+const implementerAt = (await convOf(waker)).instructed_at
+await api('POST', `/api/conversations/${asker}/answer`, { request_id: question.id, answers: { 'Which color do you prefer?': 'Blue' } })
+await until('the marker moved by the answer', async () => (await marked('left-off-one')).join() === 'planner')
+const plannerAt = (await convOf(asker)).instructed_at
+const resolvedAt = (await api('GET', `/api/conversations/${asker}/events?since=0`)).body.events.findLast((ev) => ev.kind === 'request_resolved' && ev.req?.id === question.id)?.at
+check(
+  Date.parse(plannerAt) > Date.parse(implementerAt) && Date.parse(plannerAt) === Date.parse(resolvedAt),
+  `answering the planner's question moves the marker to it, at the answer's time: ${plannerAt}`,
+)
 
 // every control in the panel and on the rail, past the tree's own rows,
 // names itself in a title and a label.

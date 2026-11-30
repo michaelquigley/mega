@@ -7,7 +7,7 @@ import { shortModel, useModels } from '../models'
 import { shortMode } from '../permissions'
 import type { ConversationEvent, Invocation, Models, PendingRequest, TurnRecord } from '../types'
 import { Spinner } from './AttentionMark'
-import { BlockCopy, CopyButton } from './Copy'
+import { BlockCopy, CopyButton, QuestionCopy } from './Copy'
 import { Markdown } from './Markdown'
 
 interface EventListProps {
@@ -183,9 +183,12 @@ export function EventList({ events, pending, turnActive, stale, showNative, delt
         } else if (outcome) {
           status = outcomeLabels[outcome] ?? outcome
         }
+        // a question's row copies the question as it was asked, whatever
+        // became of it; an approval's row has nothing to copy.
         return (
-          <p key={event.seq} data-seq={event.seq} className="system">
+          <p key={event.seq} data-seq={event.seq} className="system request-row">
             {what}: {status}
+            {event.req?.kind === 'question' && <QuestionCopy payload={payload} className="row-copy" />}
           </p>
         )
       }

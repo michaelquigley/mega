@@ -9,7 +9,9 @@
 // it is and the reply box shut; Allow and Deny (with a reason) each clearing
 // it, the answer reaching the turn and the row saying answered; answering
 // keeping an open box and its draft; two requests stacked oldest first; a
-// question card answering only once a choice is made; a request answered on
+// question card answering only once a choice is made, and copying as it was
+// asked, as markdown and as plain text, as a form and a pi dialog do, where an
+// approval card has no copy control; a request answered on
 // another page refused on a page that still shows it, and by the API; an MCP
 // approval from the fake codex, with its server, tool and parameter and no
 // reason box, allowed for the session or denied; a typed form needing its
@@ -29,9 +31,9 @@
 // with a draft, on a repeat, on a request that just docked, with a dialog
 // open, on a question or on a pi dialog; Ctrl+Shift+Enter allowing for the
 // session where codex offers it, and nothing where Claude does not. it saves
-// the pi dialog, the release warning, the keyed approval and the unconfirmed
-// question as shots/{pi-dialog,pi-release-warning,approval-key,
-// question-unconfirmed}.png. it allows, or answers with a choice, only
+// the pi dialog, the release warning, the keyed approval, the unconfirmed
+// question and the question's copy controls as shots/{pi-dialog,
+// pi-release-warning,approval-key,question-unconfirmed,question-copy}.png. it allows, or answers with a choice, only
 // where the answer is the step's subject, and only once it has checked, as a
 // step it cannot go past, that the request is exactly the one the fake
 // raised: its kind, its tool, and its command or MCP parameters, checked
@@ -100,6 +102,44 @@ const interrupt = async (id) => {
   await until('the interrupt to clear the cards', async () => (await pending(id)).length === 0 && !(await convOf(id)).turn_active)
 }
 
+// a question's copy controls, Copy as markdown and Copy as plain text, shown
+// once the pointer is over the card, and what each put on the clipboard.
+await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url })
+const clipboard = () => page.evaluate(() => navigator.clipboard.readText())
+const copies = async (card) => {
+  await card.hover()
+  const controls = card.locator('.block-copy')
+  await until('the copy controls shown', async () => (await controls.evaluate((e) => getComputedStyle(e).opacity)) === '1')
+  await card.getByRole('button', { name: 'Copy as markdown', exact: true }).click()
+  const markdown = await clipboard()
+  await card.getByRole('button', { name: 'Copy as plain text', exact: true }).click()
+  return { markdown, plain: await clipboard() }
+}
+// what a card with choices shows, as its copies give it: for each question
+// its header and its text, "Choose one or more." where it takes several, and
+// each choice's label, in bold as markdown, with its description.
+const shown = async (card) =>
+  card.evaluate((c) => {
+    const as = (markdown) =>
+      [...c.querySelectorAll('fieldset')]
+        .map((set) => {
+          const legend = set.querySelector('legend')
+          const header = legend.querySelector('.tag')?.textContent ?? ''
+          const text = legend.textContent.slice(header.length).trim()
+          const lines = [header ? `${header}: ${text}` : text]
+          if (set.querySelector('input[type=checkbox]')) lines.push('Choose one or more.')
+          const choices = [...set.querySelectorAll('label.option > span')].map((span) => {
+            const description = span.querySelector('.muted')?.textContent.trim() ?? ''
+            const label = span.firstChild.textContent
+            return `- ${markdown ? `**${label}**` : label}${description ? ` — ${description}` : ''}`
+          })
+          if (choices.length > 0) lines.push('', ...choices)
+          return lines.join('\n')
+        })
+        .join('\n\n')
+    return { markdown: as(true), plain: as(false) }
+  })
+
 await page.goto(`${url}/#/c/${C}`)
 await page.locator('.panel-cluster').waitFor()
 
@@ -117,6 +157,10 @@ check(cardBox.y + cardBox.height <= formBox.y + 1, 'the card sits above the repl
 const allow = card.getByRole('button', { name: 'Allow', exact: true })
 const deny = card.getByRole('button', { name: 'Deny', exact: true })
 check((await allow.locator('.icon').count()) === 1 && (await allow.locator('.word').textContent()) === 'Allow' && (await deny.locator('.word').textContent()) === 'Deny', 'Allow and Deny carry an icon and a word')
+check(
+  (await card.getByRole('button', { name: /^Copy/ }).count()) === 0 && (await rows(page, 'Approval for Bash: waiting for you').getByRole('button', { name: /^Copy/ }).count()) === 0,
+  'an approval card has no copy control, nor its row',
+)
 
 // focus on the card leaves it where it is: the box does not open under it.
 await allow.focus()
@@ -262,6 +306,24 @@ const q = docked.first()
 const answer = q.getByRole('button', { name: 'Answer', exact: true })
 check((await q.getAttribute('aria-label')) === 'Question' && (await q.locator('legend').textContent()).includes('Which color do you prefer?') && (await answer.isDisabled()), 'the question card offers its choices, Answer waiting for one')
 await isQuestion(C, 'AskUserQuestion', 'Which color do you prefer?', 'the question pressed at and answered is the fake’s own AskUserQuestion: Which color do you prefer?')
+// it copies as it was asked, as markdown and as plain text: its header and
+// text, and its choices with their descriptions, as the card shows them.
+// copying answers nothing.
+{
+  await q.hover()
+  await q.screenshot({ path: `${t.dir}/shots/question-copy.png` })
+  const copied = await copies(q)
+  const want = await shown(q)
+  check(
+    copied.markdown === 'Color: Which color do you prefer?\n\n- **Red** — warm\n- **Blue** — cool' && copied.markdown === want.markdown,
+    `the question copies as markdown, as the card shows it: ${JSON.stringify(copied.markdown)}`,
+  )
+  check(
+    copied.plain === 'Color: Which color do you prefer?\n\n- Red — warm\n- Blue — cool' && copied.plain === want.plain,
+    `and as plain text, with no markup: ${JSON.stringify(copied.plain)}`,
+  )
+  check((await pending(C)).length === 1 && (await answer.isDisabled()), 'copying answers nothing')
+}
 await settle()
 await toPage()
 await keys()
@@ -349,6 +411,17 @@ const formAnswer = form.getByRole('button', { name: 'Answer', exact: true })
 check((await form.locator('h2').textContent()) === 'Question from fixture' && (await form.textContent()).includes('Which color do you prefer?') && (await formAnswer.isDisabled()), 'the form names its server and waits for its required field')
 const formAsked = await pending(X)
 must(formAsked.length === 1 && formAsked[0].kind === 'question' && formAsked[0].payload.tool === 'form' && formAsked[0].payload.mcp_server === 'fixture' && formAsked[0].payload.message === 'Which color do you prefer?', 'the form answered is the fixture server’s own form')
+// a form copies its message and each field's label, description and
+// choices.
+{
+  const copied = await copies(form)
+  const fields = formAsked[0].payload.fields
+  const words = ['Which color do you prefer?', ...fields.map((f) => f.title ?? f.name), ...fields.flatMap((f) => (f.options ?? []).map((o) => o.label))]
+  check(
+    words.every((w) => copied.markdown.includes(w) && copied.plain.includes(w)) && copied.markdown.includes('- **Blue**') && copied.plain.includes('- Blue') && !copied.plain.includes('**'),
+    `the form copies its message, its fields and their choices: ${JSON.stringify(copied.markdown)}`,
+  )
+}
 await form.getByLabel('Blue').check()
 await form.getByLabel(/Note/).fill('typed by the check')
 await until('Answer enabled', async () => formAnswer.isEnabled())
@@ -444,6 +517,11 @@ check(
 )
 await piCard.screenshot({ path: `${t.dir}/shots/pi-dialog.png` })
 await isPiDialog(Pi, 'Approve bash command: sleep 1', 'the pending request pressed at and answered is the extension’s gate')
+{
+  const copied = await copies(piCard)
+  const want = await shown(piCard)
+  check(copied.markdown === want.markdown && copied.plain === want.plain && copied.plain.startsWith('Approve bash command: sleep 1'), `a pi dialog copies as the card shows it: ${JSON.stringify(copied.plain)}`)
+}
 // a pi dialog is a question: neither key answers it.
 await settle()
 await toPage()

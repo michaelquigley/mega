@@ -1861,11 +1861,33 @@ hr.turn {
 }
 
 .message:hover .block-copy,
+.request-card:hover .block-copy,
 .block-copy:focus-within {
   opacity: 1;
 }
 
+/* a pending question's card carries the same two at its top right. */
+.request-card {
+  position: relative;
+}
+
+/* a question's row in the history carries them after its words, shown the
+   same way. */
+.row-copy {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 8px;
+  opacity: 0;
+  vertical-align: middle;
+}
+
+.request-row:hover .row-copy,
+.row-copy:focus-within {
+  opacity: 1;
+}
+
 .block-copy .icon-button,
+.row-copy .icon-button,
 .tool-output .copy {
   background: var(--bg);
   border-color: var(--line);
@@ -1874,11 +1896,13 @@ hr.turn {
 }
 
 .block-copy .icon-button:hover,
+.row-copy .icon-button:hover,
 .tool-output .copy:hover {
   color: var(--text);
 }
 
 .block-copy .icon svg,
+.row-copy .icon svg,
 .tool-output .copy .icon svg {
   height: 16px;
   width: 16px;

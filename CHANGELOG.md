@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+FEATURE: a question can be copied as it was asked, as markdown or as plain text, from two controls on its card and on its row in the history, so it can be handed to another agent.
+
+CHANGE: answering a question now moves the marker of the conversation you last instructed, as a prompt does. An approval does not.
+
 FIX: a turn cut short by a release or by its runtime exiting is no longer joined to the next one. The next prompt's turn is timed from that prompt, the cut turn shows no outcome, and Show earlier pages the two apart.
 
 ## v0.1.0

@@ -23,7 +23,7 @@ Where things go:
 
 ## What each suite covers
 
-- **`conversation.mjs`** (133 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
+- **`conversation.mjs`** (139 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
   - opening reads only the tail: ten turns, at the newest reply, saying how much is earlier;
   - Show earlier and Show all, each holding the view;
   - the native events toggle refetching what is shown;
@@ -73,8 +73,9 @@ Where things go:
     - another tool (Claude's Edit, a Codex file change, pi's read) shown as its name and its input, field by field;
     - an action from the generated history, with nothing its adapter reads, showing the one line it has;
     - a web search the fake Codex reports for a turn after that turn's end (its `late-search` verb): it opens no turn, and shows no spinner, only "no result recorded"; and text it streams for the turn before while the next streams (`late-stream`), which is not part of that reply, with "Writing" shown.
+  - a question's row in the history, once answered, copying the question as its card did while pending, as markdown and as plain text, with no answer in it, and the same after a reload.
 
-  It saves the centred conversation as `shots/centred-{light,dark}-{panel,rail}.png`, the MCP list as `shots/mcp-claude.png`, a turn at rest, hovered and mismatched as `shots/turn-{rest,hover,mismatch}.png`, the start lines as `shots/start-{tested,newer,older}.png`, and each harness's expanded command and input as `shots/action-{claude,codex,pi}{,-input}.png`.
+  It saves the centred conversation as `shots/centred-{light,dark}-{panel,rail}.png`, the answered question's row with its copy controls as `shots/question-row-copy.png`, the MCP list as `shots/mcp-claude.png`, a turn at rest, hovered and mismatched as `shots/turn-{rest,hover,mismatch}.png`, the start lines as `shots/start-{tested,newer,older}.png`, and each harness's expanded command and input as `shots/action-{claude,codex,pi}{,-input}.png`.
 - **`firstrun.mjs`** (63 steps): the first run on a machine that has never had mega, with no harness installed, then with Claude Code and Codex. It is a bare suite: no fakes, no Claude settings, a config naming no harness path, and no harness on any `PATH` it gives. Claude Code's default, the bare name `claude`, is on no `PATH`, and the scratch `HOME` has no build in the installer's versions folder; Codex's and pi's, bare names, are on no `PATH`. It checks the following:
   - the start-up log's line for each harness, Claude Code, Codex and pi, saying it cannot run and why, Claude Code's naming the versions folder it looked in;
   - the empty workspace's first page, light and dark: each harness missing with its reason and the config file mega read, the register control named in words, and the control carrying a word;
@@ -178,13 +179,14 @@ Where things go:
 
   The dock's steps turn off chromium's scroll anchoring, which re-pins a view at the bottom by itself and so hides the defect; firefox does not. The suite moves the view up with the mouse wheel (`wheel`), as a reader does. Any move up that mega did not make ends following, so a scripted one would do too, and step 7 relies on it. It saves the control bar for each harness, collapsed and open, light and dark, as `shots/bar-{claude,codex}-{collapsed,open}[-dark].png`, and pi's as `shots/bar-pi-{collapsed,small}.png` and `shots/bar-pi-{collapsed,open}-dark.png`, and the `@~/` lists as `shots/path-search-{outside,second}.png`.
 - **`readme.mjs`** (5 steps): the README's picture of a workspace. A scratch workspace of three projects, with conversations on all three harnesses in the states the side panel shows: a Claude Code approval waiting, a Codex reply unread, a pi turn running, one read and idle, and one Claude Code conversation holding hand-written turns from `lib/scene.mjs`, so its history reads as real work. It checks that needs-you holds the approval and the unread reply and that the pi turn is running. It then opens the hand-written conversation, unfolds every project, opens the last action, and saves the page at 1440×900 as `shots/workspace.png`. `make readme-image` runs it and copies the picture to `docs/images/workspace.png`.
-- **`requests.mjs`** (83 steps): requests. Every request it allows, answers with a choice, or presses a key at, is first checked to be the fake's own, by kind, tool and command or MCP parameters, as is every one it denies or dismisses as a step's subject, and a step that only needs its cards cleared interrupts and answers nothing. It checks the following:
+- **`requests.mjs`** (89 steps): requests. Every request it allows, answers with a choice, or presses a key at, is first checked to be the fake's own, by kind, tool and command or MCP parameters, as is every one it denies or dismisses as a step's subject, and a step that only needs its cards cleared interrupts and answers nothing. It checks the following:
   - a permission card docked above the reply box, not in the history, with its one-line row there;
   - focus on the card neither opening the box nor moving the card;
   - Allow, and Deny with a reason, each clearing the card, with the answer reaching the turn;
   - answering keeping an open box's draft;
   - two requests stacked oldest first, then cleared by an interrupt;
   - a question card answering only once a choice is made;
+  - copying a question as it was asked, from two controls shown on hover: the Claude question as markdown, its choices a list with each label in bold and its description, and as plain text, the same lines with no markup, each equal to what the card shows, and copying answering nothing; a typed form copying its message, fields and choices; a pi dialog copying as its card shows it; and no copy control on an approval card or its row;
   - a request answered on another page refused on a page still showing it, and by the API;
   - an MCP approval from the fake Codex, allowed for the session or denied;
   - a typed form needing its required field;
@@ -206,7 +208,7 @@ Where things go:
     - an interrupt waiting on a dialog, saying so, until the dialog is dismissed. Meanwhile a chosen answer, the gate's own Block after the request is checked to be the gate, is refused as `conflict` with the request still pending, and the card holds Answer, saying why, with Dismiss still live;
     - a release with a dialog pending, whose dialog warns that pi is ended and the gated command does not run, leaving the dialog's row "never answered". The release dialog is a confirmation: it says Release stops the runtime and the next prompt or Start brings the conversation back on the same session, with no terminal command and no copy control.
 
-  It saves the pi dialog and the release warning as `shots/pi-{dialog,release-warning}.png`, the closed question's history as `shots/question-unconfirmed.png`, and the approval the keys answer, with its Allow's title written under it by the check, since the browser draws a title outside the page, as `shots/approval-key.png`.
+  It saves the pi dialog and the release warning as `shots/pi-{dialog,release-warning}.png`, the closed question's history as `shots/question-unconfirmed.png`, the question card with its copy controls as `shots/question-copy.png`, and the approval the keys answer, with its Allow's title written under it by the check, since the browser draws a title outside the page, as `shots/approval-key.png`.
 - **`shutdown.mjs`** (35 steps): the shutdown gate. Its service runs in `Asia/Kolkata` and its pages in UTC. It checks the following:
   - arming from the footer, with the banner naming what it waits for by count and by name, and the request marked as the operator's;
   - a second page seeing it;
@@ -222,7 +224,7 @@ Where things go:
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages recovering when the service returns.
 
-- **`side.mjs`** (76 steps): the side panel and the rail. Its mega is named `side-check` in its config. It checks the following:
+- **`side.mjs`** (79 steps): the side panel and the rail. Its mega is named `side-check` in its config. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
@@ -238,7 +240,8 @@ Where things go:
   - after a reconnect, a change announced while the read is held: once that read lands with another queued behind it, still "Catching up", not Live;
   - where the operator left off, in two new projects:
     - the glyph on the conversation last instructed in each, one per project, after its name;
-    - moved by a prompt to another conversation in the same project, and not by that project's agent waking on its own, nor by a request answered;
+    - moved by a prompt to another conversation in the same project, and not by that project's agent waking on its own, nor by an approval denied;
+    - moved by a question answered, to the conversation that asked, at the time of the answer's line;
     - its title saying when, in the service's zone;
     - the same marker on the project's page, and none on the rail;
     - passed to the next most recently instructed conversation when its own is removed;
