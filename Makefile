@@ -10,6 +10,21 @@ endif
 SHIM_DIR := $(CURDIR)/shim/claude
 LDFLAGS := -X github.com/michaelquigley/mega/internal/config.defaultClaudeShim=$(SHIM_DIR)
 
+# the installed binary says its version, stamped as ci stamps one with push's
+# ci/version.sh: the v* tag on HEAD, or else the patch after the latest v* tag
+# (v0.0.0 with none) as -dev.DATE.SHORT, with the commit beside it. outside a
+# git checkout nothing is stamped, and the build says it is a developer build.
+# go build alone, as the checks and the e2e use, is a developer build too.
+BUILD_PKG := github.com/michaelquigley/push/build
+BUILD_HASH := $(shell git rev-parse HEAD 2>/dev/null)
+ifneq ($(BUILD_HASH),)
+BUILD_TAG := $(shell git tag --points-at HEAD | grep -E '^v[0-9]' | head -1)
+BUILD_LATEST := $(shell git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null)
+BUILD_NEXT := $(if $(BUILD_LATEST),$(shell echo '$(BUILD_LATEST)' | sed 's/^v//' | awk -F. '{printf "v%s.%s.%s", $$1, $$2, $$3+1}'),v0.0.0)
+BUILD_VERSION := $(or $(BUILD_TAG),$(BUILD_NEXT)-dev.$(shell date -u +%Y%m%d).$(shell echo '$(BUILD_HASH)' | cut -c1-8))
+LDFLAGS += -X $(BUILD_PKG).Version=$(BUILD_VERSION) -X $(BUILD_PKG).Hash=$(BUILD_HASH)
+endif
+
 .PHONY: build test e2e checks checks-deps checks-browser clean frontend frontend-test shim readme-image
 
 # browser checks keep their binary, data, logs and screenshots here.

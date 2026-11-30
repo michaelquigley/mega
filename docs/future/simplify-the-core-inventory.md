@@ -1,5 +1,7 @@
 # Simplify the core: an inventory of the model
 
+**Closed with `v0.1.0`, prepared on 2026-11-30.** Ruling 2 lapses at that tag: from it, a change to what the registry or a log holds owes a conversion or a stated rule. The epic's card has what was built and what was not reached. This document stays as the record of the review.
+
 A working document for the epic `simplify-the-core`, started 2026-11-23. It lists the parts of mega's model as built, says what each is for and whether it gets used, and records Michael's ruling on each: keep, keep but coarse, or drop. The review of what pieces 1 and 2 landed, and the review of the remaining plan, are both made against these rulings. When the epic and the spec have been revised from it, this document is removed.
 
 The goal, in Michael's words on 2026-11-23: "simplify the model down to just the parts that matter (and that we plan to use), hopefully moving towards a core that needs less machinery to cover complicated corner cases."

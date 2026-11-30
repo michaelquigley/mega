@@ -1,6 +1,6 @@
 ---
 title: first tagged release
-state: building
+state: evaluating
 tags: [story]
 created: 2026-11-11
 ---
@@ -47,3 +47,18 @@ Two things lapse at the first tagged release, and come out with it:
 
 - **Ruling 2 of `docs/future/simplify-the-core-inventory.md`,** that a log written by an older build is read as the current build reads it. From the first release, an older format is owed a conversion or a rule.
 - **The paragraph that states it in the canon,** at the end of the `boundary` section of `honest-runtime-state` and `bookkeeping-never-creates-attention` in terminus-canon. Michael, 2026-11-23: "we'll clean it up once we're past that part of the journey."
+
+## as built
+
+Built on 2026-11-30, ready for Michael to commit and tag. Checked at handoff: `go vet` and `go test ./... -count=1` pass, and the changelog has an empty `## Unreleased` above `## v0.1.0`.
+
+- **The `Makefile` works the version out with git,** as `push`'s `ci/version.sh` does, since CI's `ldflags.sh` cannot be run from a checkout. A `v*` tag on `HEAD` is the version. Otherwise it is the patch after the latest tag, as `-dev.DATE.SHORT`. The commit is stamped beside it. Outside a git checkout nothing is stamped.
+- **Tried in scratch clones:** an untagged tree says `v0.0.0-dev.20261130.c01a2190`, as `version.sh` gives for the same tree; a clone tagged `v0.1.0` says `v0.1.0`, and `/api/version` reports `developer: false`; one commit later it says `v0.1.1-dev.…`.
+- **The README gained a sentence** that a release is a tag on the source. The glossary needed nothing.
+- **`make checks` and `make e2e` build with `go build`,** so they stay developer builds, which `checks/side.mjs` expects.
+
+`make test` and all of `make checks`, 620 steps, passed. Terminus was `clean`, with one advisory: that the new changelog entry sits under `## v0.1.0` before the tag exists. That is where this card puts it, and the commit that holds it is the one tagged.
+
+One thing is left for after the tag, as `a-build-with-uncommitted-changes-says-the-tags-version`.
+
+**The changelog was rewritten before the tag, at Michael's word.** This card had the 124 entries under Unreleased move to `v0.1.0` as they stood. Michael, on reading the result: "the CHANGELOG.md is a total mess... this reads more like a `docs/journal/` index than a changelog... we should ... massively cut this down before we commit and tag." It was 12,912 words, with a median entry of 77, where the house rule asks for entries written for a user of the project. A first release also has no earlier one for a `CHANGE:` or a `FIX:` to refer to. The section is now a short narrative and fifteen `FEATURE:` entries, 577 words, saying what mega does at the tag. The entries it replaced are in git, in `CHANGELOG.md` as of `c01a219` and before, and the journal covers the same ground day by day.

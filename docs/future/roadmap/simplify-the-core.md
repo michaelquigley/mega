@@ -1,6 +1,6 @@
 ---
 title: simplify the core
-state: researching
+state: evaluating
 created: 2026-11-19
 tags: [epic]
 ---
@@ -115,3 +115,13 @@ Pieces 3, 4, 5, 8, 9, 10 and 11 are the planning agent's reading of the hardenin
 ## a sign to stop
 
 If a piece finds it needs a new record, a new kind of event line, a second copy of a fact, a new state, or a rule for a failure between two writes, that is the signal to stop and ask whether the design is still the simple one.
+
+## closed with v0.1.0
+
+The epic closes with the first tag, `v0.1.0`, prepared on 2026-11-30. `internal/service` is 5,966 non-test lines, against 6,643 when the epic began and 6,638 when the review of 2026-11-23 started.
+
+- **Built:** pieces 1 to 6, and piece 7 as a retry of the read a reconnect makes. Four removals from the review. Six small defects. Adoption that reaches any session in a checkout, older logs read as today's build reads them, and tested ranges that `make e2e` keeps.
+- **Taken out, with the reasons under "what was taken out, so it is not added back":** pieces 8 to 11, and piece 7 as one route for recorded history, which is on the branch `tried/one-route-for-recorded-history`.
+- **What made the difference was the review of 2026-11-23.** Two pieces in, the core was no smaller. An inventory of what the model holds and what Michael uses turned the work from fixing each finding into removing what nothing needed.
+- **What it did not reach.** Three places where mega works out something a harness knows and does not tell it: Claude's settings, the kinds of record in Claude's transcript, and how a pi dialog ended. They drew most of what the last passes found. They are on the horizon as product decisions: `mega-stops-mirroring-claudes-settings`, `adoption-does-not-sort-claudes-bookkeeping` and `a-request-nobody-answered-has-one-outcome`.
+- **What goes on after it.** The full-tree passes on `harden-requests-stops-and-restarts`, as alignment of the design, the code and the canon, with that card's rules for working a finding.

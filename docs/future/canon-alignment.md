@@ -2,7 +2,7 @@
 
 A read of mega's seven qualities in `terminus-canon/projects/mega/`, each whole, against the design and the code as they stand at `bec9fa0` with the batch for pass 7 in the tree. It lists every place where a quality says something the design does not mean, with the wording proposed. Nothing here is in the canon until Michael approves it.
 
-Michael went through the items one at a time on 2026-11-30. Seven are made: 1 and 3 to 8. Item 2 is a card, with no clause. Item 9 waits for the tag.
+Michael went through the items one at a time on 2026-11-30. Eight are made: 1 and 3 to 9, the last at the tag. Item 2 is a card, with no clause.
 
 Why it was done: five of the batch's resolutions were clauses added to the canon after a review had tripped over them, one finding at a time. Michael, 2026-11-30, on why `clean` matters: "part of getting that `clean` from terminus is ensuring that we've got the design, the code, and the terminus canon aligned."
 
@@ -65,6 +65,8 @@ Approved by Michael on 2026-11-30, and made, both halves: "approve."
 ## at the tag, not now
 
 **9. The paragraph on older logs** in `honest-runtime-state` and `bookkeeping-never-creates-attention` lapses at the first tagged release, with ruling 2. `first-tagged-release` carries the reminder.
+
+Made on 2026-11-30, at Michael's word, as he prepared to tag `v0.1.0`: "yes to both." The paragraph is out of both qualities.
 
 ## read and left as they are
 

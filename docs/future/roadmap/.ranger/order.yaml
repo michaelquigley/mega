@@ -1,5 +1,4 @@
 building:
-  - first-tagged-release.md
 horizon:
   - start-up-reads-every-log.md
   - request-and-what-ran-follow-ups.md
@@ -23,9 +22,9 @@ horizon:
   - harness-session-names.md
   - retired-conversations.md
 researching:
-  - simplify-the-core.md
   - harden-requests-stops-and-restarts.md
   - mega-installs-without-its-checkout.md
+  - a-build-with-uncommitted-changes-says-the-tags-version.md
   - a-runtimes-exit-starts-the-next-turn-afresh.md
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
   - the-codex-round-trips-leave-an-empty-tmpgit-behind.md
@@ -48,6 +47,8 @@ researching:
   - reviewing-changes-from-outside.md
   - mega-on-macos-and-windows.md
 evaluating:
+  - first-tagged-release.md
+  - simplify-the-core.md
   - claudes-interruption-record-is-adopted-as-a-prompt.md
   - an-answer-racing-a-release-retires-a-live-pi-dialog.md
   - the-planner-deny-step-does-not-check-the-tool.md
