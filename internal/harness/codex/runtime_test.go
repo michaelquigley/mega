@@ -235,6 +235,31 @@ func TestApprovalIsAnsweredOnceByItsServerID(t *testing.T) {
 	w.quiet(t)
 }
 
+// once the stop is fenced, an allow is refused with the fence's own error and
+// nothing is sent: the approval still waits, and a denial still reaches it.
+func TestAnAllowAfterTheFenceLeavesTheApprovalPending(t *testing.T) {
+	r, sink, w := testRuntime()
+	r.feed(`{"id":0,"method":"item/commandExecution/requestApproval","params":{"threadId":"thread-1","turnId":"turn-1","itemId":"c-1","startedAtMs":1,"command":"printf x > f","cwd":"/f","reason":"write outside the sandbox"}}`)
+	// the approval the allow is tried on is the one raised, looked at first.
+	if payload := sink.payloads; len(payload) != 1 || strings.Join(sink.requests, ",") != "permission:svc-1" || payload[0]["tool"] != "shell" || payload[0]["input"].(map[string]any)["command"] != "printf x > f" {
+		t.Fatalf("the approval is not the one meant: %v", payload)
+	}
+	r.Stopping()
+	if err := r.Answer("svc-1", harness.Answer{Decision: harness.DecisionAllow}); !errors.Is(err, harness.ErrStopping) {
+		t.Errorf("allow after the fence: %v", err)
+	}
+	w.quiet(t)
+	if len(sink.resolved) != 0 {
+		t.Errorf("the refused allow settled the approval: %v", sink.resolved)
+	}
+	if err := r.Answer("svc-1", harness.Answer{Decision: harness.DecisionDeny}); err != nil {
+		t.Fatalf("deny after the fence: %v", err)
+	}
+	if frame := w.sent(t); frame["id"] != float64(0) || frame["result"].(map[string]any)["decision"] != "decline" {
+		t.Errorf("response = %v", frame)
+	}
+}
+
 func TestResolvedByServerIsAbortedAndNotAnswered(t *testing.T) {
 	r, sink, w := testRuntime()
 	r.feed(`{"id":1,"method":"item/fileChange/requestApproval","params":{"threadId":"thread-1","turnId":"turn-1","itemId":"f-1","startedAtMs":1}}`)

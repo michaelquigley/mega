@@ -31,10 +31,15 @@
 // session where codex offers it, and nothing where Claude does not. it saves
 // the pi dialog, the release warning, the keyed approval and the unconfirmed
 // question as shots/{pi-dialog,pi-release-warning,approval-key,
-// question-unconfirmed}.png. it approves only
-// where the approval itself is under test, and only once it has checked, as
-// a step it cannot go past, that the request is exactly the one the fake
-// raised; where the decision is incidental, it denies.
+// question-unconfirmed}.png. it allows, or answers with a choice, only
+// where the answer is the step's subject, and only once it has checked, as a
+// step it cannot go past, that the request is exactly the one the fake
+// raised: its kind, its tool, and its command or MCP parameters, checked
+// before the first press that could answer it, including the presses meant
+// to answer nothing. a deny or a dismiss grants nothing and needs no check,
+// but one that is a step's subject is looked at first all the same. where a
+// step only needs the card cleared, it interrupts, and the fake settles the
+// request: it answers nothing.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { reconnectable, suite } from './lib/mega.mjs'
@@ -57,6 +62,43 @@ const prompt = async (id, text) => {
   if (r.status !== 202) throw new Error(`prompting: ${r.status} ${JSON.stringify(r.body)}`)
 }
 const pending = async (id) => (await convOf(id)).pending
+// what a step may answer, looked at first: the one pending request is the
+// fake's own, by kind, tool and command, or MCP server, tool and parameter,
+// or pi dialog title.
+const isBash = async (id, command, what) => {
+  const p = await pending(id)
+  must(p.length === 1 && p[0].kind === 'permission' && p[0].payload.tool === 'Bash' && p[0].payload.input?.command === command, what)
+  return p[0]
+}
+const isMCP = async (id, parameter, what) => {
+  const p = await pending(id)
+  must(p.length === 1 && p[0].kind === 'permission' && p[0].payload.tool === 'fixture/echo' && p[0].payload.mcp_server === 'fixture' && p[0].payload.mcp_tool === 'echo' && p[0].payload.input?.text === parameter && Object.keys(p[0].payload.input ?? {}).length === 1, what)
+  return p[0]
+}
+const isPiDialog = async (id, title, what) => isQuestion(id, 'question', title, what, 'select')
+// a question, by its tool and its one question's exact text; for pi, its
+// dialog too.
+const isQuestion = async (id, tool, question, what, dialog) => {
+  const p = await pending(id)
+  must(
+    p.length === 1 && p[0].kind === 'question' && p[0].payload.tool === tool && p[0].payload.questions?.length === 1 && p[0].payload.questions[0].question === question && (dialog === undefined || p[0].payload.dialog === dialog),
+    what,
+  )
+  return p[0]
+}
+// a pi input or editor dialog: a one-field form, by its dialog and title.
+const isPiForm = async (id, dialog, title, what) => {
+  const p = await pending(id)
+  must(p.length === 1 && p[0].kind === 'question' && p[0].payload.tool === 'form' && p[0].payload.dialog === dialog && p[0].payload.message === title && p[0].payload.fields?.length === 1, what)
+  return p[0]
+}
+// a step that only needs its cards cleared interrupts, and the fake aborts
+// what is pending, as claude does: nothing is answered.
+const interrupt = async (id) => {
+  const r = await api('POST', `/api/conversations/${id}/interrupt`)
+  if (r.status !== 202 && r.status !== 204 && r.status !== 200) throw new Error(`interrupting: ${r.status} ${JSON.stringify(r.body)}`)
+  await until('the interrupt to clear the cards', async () => (await pending(id)).length === 0 && !(await convOf(id)).turn_active)
+}
 
 await page.goto(`${url}/#/c/${C}`)
 await page.locator('.panel-cluster').waitFor()
@@ -95,6 +137,7 @@ check(true, 'Allow clears the card, reaches the turn and the row says answered')
 // Deny, with a reason.
 await prompt(C, 'ask')
 await docked.waitFor()
+await isBash(C, 'echo fake', 'the request denied with a reason is the fake\'s Bash call, echo fake')
 await docked.first().getByPlaceholder('Reason, sent with a denial').fill('not now, says the check')
 await docked.first().getByRole('button', { name: 'Deny', exact: true }).click()
 await until('the denied card to clear', async () => (await docked.count()) === 0)
@@ -108,6 +151,7 @@ await box.fill('a draft the answer must not lose')
 await until('the box open', async () => (await page.locator('.panel-cluster.expanded').count()) === 1)
 await prompt(C, 'ask')
 await docked.waitFor()
+await isBash(C, 'echo fake', 'the request answered with a draft open is the fake\'s Bash call, echo fake')
 await docked.first().getByRole('button', { name: 'Deny', exact: true }).click()
 await until('the card to clear again', async () => (await docked.count()) === 0)
 await until('the answer again', async () => (await reply(page, 'Answered: deny').count()) === 2)
@@ -119,12 +163,10 @@ await until('the box shut', async () => (await page.locator('.panel-cluster.expa
 await prompt(C, 'ask2')
 await until('two cards', async () => (await docked.count()) === 2)
 check((await docked.nth(0).locator('pre').textContent()) === 'echo first' && (await docked.nth(1).locator('pre').textContent()) === 'echo second', 'two requests stack oldest first')
-for (let i = 0; i < 2; i++) {
-  await docked.first().getByRole('button', { name: 'Deny', exact: true }).click()
-  await until(`card ${i + 1} answered`, async () => (await docked.count()) === 1 - i)
-}
-await t.idle(C)
-check(true, 'both answered, and the turn ends')
+// the stacking is the subject, not the answers: an interrupt clears both.
+await interrupt(C)
+await until('both cards cleared', async () => (await docked.count()) === 0)
+check(true, 'both settled by an interrupt, which answers neither, and the turn ends')
 
 // the allow keys: Ctrl+Enter answers the oldest docked approval as its Allow
 // does, and Ctrl+Shift+Enter its allow for the session where the harness
@@ -196,6 +238,7 @@ await t.idle(C)
 await toPage()
 await prompt(C, 'ask')
 await docked.waitFor()
+await isBash(C, 'echo fake', 'what the presses meant to answer nothing would answer is the fake\'s Bash call, echo fake')
 await keys()
 await settle()
 check((await docked.count()) === 1 && (await pending(C)).length === 1, 'a request docked less than half a second before the press is not answered')
@@ -208,10 +251,9 @@ await keys()
 await settle()
 await page.keyboard.press('Escape')
 check((await docked.count()) === 1 && (await pending(C)).length === 1, 'nor does Ctrl+Enter while a dialog is open')
-const denies = await answered('deny')
-await docked.first().getByRole('button', { name: 'Deny', exact: true }).click()
-await until('the keyed test denied', async () => (await docked.count()) === 0 && (await answered('deny')) === denies + 1)
-await t.idle(C)
+// the presses are the subject, not the request: an interrupt clears it.
+await interrupt(C)
+await until('the keyed test cleared', async () => (await docked.count()) === 0)
 
 // a question card answers only once a choice is made.
 await prompt(C, 'askq')
@@ -219,14 +261,13 @@ await docked.waitFor()
 const q = docked.first()
 const answer = q.getByRole('button', { name: 'Answer', exact: true })
 check((await q.getAttribute('aria-label')) === 'Question' && (await q.locator('legend').textContent()).includes('Which color do you prefer?') && (await answer.isDisabled()), 'the question card offers its choices, Answer waiting for one')
+await isQuestion(C, 'AskUserQuestion', 'Which color do you prefer?', 'the question pressed at and answered is the fake’s own AskUserQuestion: Which color do you prefer?')
 await settle()
 await toPage()
 await keys()
 await keys(true)
 await settle()
 check((await docked.count()) === 1 && (await pending(C)).length === 1, 'neither key answers a question')
-const questionAsked = await pending(C)
-must(questionAsked.length === 1 && questionAsked[0].kind === 'question' && JSON.stringify(questionAsked[0].payload).includes('Which color do you prefer?'), 'the question answered is the fake’s own: Which color do you prefer?')
 await q.getByLabel('Blue').check()
 await until('Answer enabled', async () => answer.isEnabled())
 await answer.click()
@@ -244,7 +285,7 @@ await docked.waitFor()
 await other.locator('.panel-cluster .docked section.request-card').waitFor()
 const held = []
 await page.route('**/api/workspace', (route) => held.push(route))
-const requestID = (await pending(C))[0].id
+const requestID = (await isBash(C, 'echo fake', 'the request answered on two pages is the fake\'s Bash call, echo fake')).id
 await other.locator('.panel-cluster .docked section.request-card').getByRole('button', { name: 'Deny', exact: true }).click()
 await until('the other page answered it', async () => (await pending(C)).length === 0)
 await docked.first().getByRole('button', { name: 'Deny', exact: true }).click()
@@ -271,8 +312,7 @@ must((await mcp.locator('h2').textContent()) === 'Approval: fixture/echo' && mcp
 check((await mcp.getByPlaceholder('Reason, sent with a denial').count()) === 0 && (await mcp.getByRole('button', { name: 'Allow this tool for the session' }).count()) === 1, 'it asks no reason, and offers the session where codex does')
 // the only Allow for the session: the fake's own echo tool with this
 // parameter, and no other request.
-const mcpAsked = await pending(X)
-must(mcpAsked.length === 1 && mcpAsked[0].payload.mcp_server === 'fixture' && mcpAsked[0].payload.mcp_tool === 'echo' && JSON.stringify(mcpAsked[0].payload.parameters).includes('hello-from-the-check'), 'the one pending request is the fake\'s fixture/echo call with this parameter')
+await isMCP(X, 'hello-from-the-check', 'the one pending request is the fake\'s fixture/echo call with this parameter')
 await mcp.getByRole('button', { name: 'Allow this tool for the session' }).click()
 await until('the MCP card to clear', async () => (await docked.count()) === 0)
 await until('the tool to run, for the session', async () => (await reply(page, 'echo: hello-from-the-check (approved for the session)').count()) === 1)
@@ -282,8 +322,7 @@ await t.idle(X)
 // fake's echo tool with this parameter, checked first.
 await prompt(X, 'mcp keyed-for-the-session')
 await docked.waitFor()
-const sessionKeyed = await pending(X)
-must(sessionKeyed.length === 1 && sessionKeyed[0].payload.mcp_server === 'fixture' && sessionKeyed[0].payload.mcp_tool === 'echo' && JSON.stringify(sessionKeyed[0].payload.parameters).includes('keyed-for-the-session'), 'the one pending request is the fake\'s fixture/echo call with this parameter')
+await isMCP(X, 'keyed-for-the-session', 'the one pending request is the fake\'s fixture/echo call with this parameter')
 check((await titleOf(0, 'Allow this tool for the session')) === 'Allow this tool for the session (Ctrl+Shift+Enter)', 'its allow for the session names its key')
 await settle()
 await toPage()
@@ -293,6 +332,7 @@ check(true, 'Ctrl+Shift+Enter allows the tool for the session where codex offers
 await t.idle(X)
 await prompt(X, 'mcp declined-by-the-check')
 await docked.waitFor()
+await isMCP(X, 'declined-by-the-check', 'the request denied is the fake\'s fixture/echo call with this parameter')
 await docked.first().getByRole('button', { name: 'Deny', exact: true }).click()
 await until('the denial', async () => (await reply(page, 'DECLINED').count()) === 1)
 // the card leaves once the denial is recorded, which the reply can reach the
@@ -308,7 +348,7 @@ const form = docked.first()
 const formAnswer = form.getByRole('button', { name: 'Answer', exact: true })
 check((await form.locator('h2').textContent()) === 'Question from fixture' && (await form.textContent()).includes('Which color do you prefer?') && (await formAnswer.isDisabled()), 'the form names its server and waits for its required field')
 const formAsked = await pending(X)
-must(formAsked.length === 1 && formAsked[0].kind === 'question' && formAsked[0].payload.message === 'Which color do you prefer?', 'the form answered is the fixture server’s own')
+must(formAsked.length === 1 && formAsked[0].kind === 'question' && formAsked[0].payload.tool === 'form' && formAsked[0].payload.mcp_server === 'fixture' && formAsked[0].payload.message === 'Which color do you prefer?', 'the form answered is the fixture server’s own form')
 await form.getByLabel('Blue').check()
 await form.getByLabel(/Note/).fill('typed by the check')
 await until('Answer enabled', async () => formAnswer.isEnabled())
@@ -321,7 +361,7 @@ await t.idle(X)
 // Interrupt aborts a pending card; a late answer is refused.
 await prompt(X, 'mcp interrupted-by-the-check')
 await docked.waitFor()
-const lateID = (await pending(X))[0].id
+const lateID = (await isMCP(X, 'interrupted-by-the-check', 'the request answered late is the fake\'s fixture/echo call with this parameter')).id
 await page.getByRole('button', { name: 'Interrupt', exact: true }).click()
 await until('the card aborted', async () => (await docked.count()) === 0 && (await pending(X)).length === 0)
 await until('its row says aborted', async () => (await rows(page, 'aborted').count()) >= 1)
@@ -343,8 +383,7 @@ const answerBlue = async () => {
 }
 await prompt(X, 'askq')
 await docked.waitFor()
-const steered = await pending(X)
-must(steered.length === 1 && steered[0].kind === 'question' && JSON.stringify(steered[0].payload).includes('Which color do you prefer?'), 'the question codex asks in its message docks while its turn waits, and is the fake’s own')
+const steered = [await isQuestion(X, 'question', 'Which color do you prefer?', 'the question codex asks in its message docks while its turn waits, and is the fake’s own')]
 const steersBefore = steers()
 await answerBlue()
 await until('the answer steered into the turn', async () => (await reply(page, 'answered: Blue').count()) === 1 && (await docked.count()) === 0)
@@ -362,8 +401,7 @@ await page.goto(`${url}/#/c/${L}`)
 await page.locator('.panel-cluster').waitFor()
 await prompt(L, 'askq lose')
 await docked.waitFor()
-const lost = await pending(L)
-must(lost.length === 1 && lost[0].kind === 'question' && JSON.stringify(lost[0].payload).includes('Which color do you prefer?'), 'the question answered is the fake’s own')
+const lost = [await isQuestion(L, 'question', 'Which color do you prefer?', 'the question answered is the fake’s own')]
 const lostBefore = steers()
 await answerBlue()
 await until('the card to close', async () => (await docked.count()) === 0 && (await pending(L)).length === 0)
@@ -405,6 +443,7 @@ check(
   "it offers Dismiss, takes only pi's own choices, and has no allow for the session",
 )
 await piCard.screenshot({ path: `${t.dir}/shots/pi-dialog.png` })
+await isPiDialog(Pi, 'Approve bash command: sleep 1', 'the pending request pressed at and answered is the extension’s gate')
 // a pi dialog is a question: neither key answers it.
 await settle()
 await toPage()
@@ -422,6 +461,7 @@ await t.idle(Pi)
 // Dismiss sends pi's cancel: the extension gets no answer.
 await prompt(Pi, 'choose')
 await docked.waitFor()
+await isPiDialog(Pi, 'Which color do you prefer?', 'the dialog dismissed is the fake’s own: Which color do you prefer?')
 await docked.first().getByRole('button', { name: /^Dismiss/ }).click()
 await until('the choice dismissed', async () => (await reply(page, 'dismissed').count()) === 1 && (await docked.count()) === 0)
 check(true, 'Dismiss reaches pi as its cancel')
@@ -431,16 +471,14 @@ await t.idle(Pi)
 // prefilled.
 await prompt(Pi, 'input')
 await docked.waitFor()
-const inputAsked = await pending(Pi)
-must(inputAsked.length === 1 && JSON.stringify(inputAsked[0].payload).includes('Your name?'), 'the input dialog answered is the fake’s own: Your name?')
+await isPiForm(Pi, 'input', 'Your name?', 'the input dialog answered is the fake’s own: Your name?')
 await docked.first().getByRole('textbox').fill('Ada')
 await docked.first().getByRole('button', { name: 'Answer', exact: true }).click()
 await until('the input answered', async () => (await reply(page, 'you typed: Ada').count()) === 1)
 await t.idle(Pi)
 await prompt(Pi, 'editor')
 await docked.waitFor()
-const editorAsked = await pending(Pi)
-must(editorAsked.length === 1 && JSON.stringify(editorAsked[0].payload).includes('Edit the note'), 'the editor dialog answered is the fake’s own: Edit the note')
+await isPiForm(Pi, 'editor', 'Edit the note', 'the editor dialog answered is the fake’s own: Edit the note')
 const editorBox = docked.first().locator('textarea')
 check((await editorBox.inputValue()) === 'line one\nline two', 'an editor dialog is several lines, prefilled as pi gave it')
 await editorBox.fill('line one\nline three')
@@ -540,6 +578,7 @@ check(
   (await rAllow.isDisabled()) && (await rDeny.isDisabled()) && (await heldNote.textContent()).startsWith('Held until the page has caught up with mega'),
   `while the page is stale, the docked request's answers are held, saying why: "${await heldNote.textContent()}"`,
 )
+await isBash(C, 'echo fake', 'the held request pressed at and then answered is the fake\'s Bash call, echo fake')
 await rp.getByRole('textbox', { name: 'Reply' }).focus()
 await new Promise((r) => setTimeout(r, 800))
 await rp.keyboard.press('Control+Enter')

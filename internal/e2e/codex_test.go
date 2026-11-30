@@ -7,6 +7,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -189,10 +191,12 @@ func TestCodexRoundTrip(t *testing.T) {
 	t.Logf("thread %s", conv.NativeID)
 }
 
-// TestCodexReleaseDuringCommand releases while a sandboxed command runs. the
+// TestCodexReleaseDuringCommand releases while a sandboxed command runs,
+// which it first sees running as a python process below its own. the
 // capability report saw the sandbox child outlive the app-server after an
-// interrupt; the release must report stopped only if the app-server's process
-// group emptied, and otherwise name what is still running.
+// interrupt; the release must not report a clean stop while that process is
+// still running, and says processes were left running instead. it does not
+// check that the process is named among them.
 func TestCodexReleaseDuringCommand(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CODEX_FIXTURE")
 	h := codex.New(codex.Config{Binary: env("MEGA_E2E_CODEX", "codex")})
@@ -202,13 +206,22 @@ func TestCodexReleaseDuringCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	conv, err := svc.StartConversation(project.ID, model.HarnessCodex, "e2e release", `Run exactly python3 -c "import time; time.sleep(40); print(1)" in the working directory and then reply SLEPT. Nothing else.`, service.LaunchChoice{})
+	sleeper := []string{"-c", "import time; time.sleep(40); print(1)"}
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := &session{t: t, svc: svc, id: conv.ID}
-	// the command is recorded only when it completes; give the model time to
-	// start it, then release while it runs.
-	time.Sleep(15 * time.Second)
+	// codex's command is recorded only when it completes, so the test sees
+	// python itself running below its own process, not a shell or sandbox
+	// wrapper that carries its source, then releases while it runs.
+	deadline := time.Now().Add(turnTimeout)
+	var pid int
+	for pid = pythonRunning(sleeper); pid == 0; pid = pythonRunning(sleeper) {
+		if time.Now().After(deadline) || !s.view().TurnActive {
+			t.Fatalf("the command was not seen running before the turn ended or %s passed; turn active %v", turnTimeout, s.view().TurnActive)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 	if !s.view().TurnActive {
 		t.Fatal("the turn ended before the release")
 	}
@@ -221,10 +234,77 @@ func TestCodexReleaseDuringCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := evs[len(evs)-1]
-	t.Logf("release ended with %s %q", last.Status, last.Text)
+	running := alive(pid)
+	t.Logf("release ended with %s %q; python %d still running: %v", last.Status, last.Text, pid, running)
 	if last.Status != model.StatusStopped && !strings.Contains(last.Text, "left processes running") {
 		t.Errorf("unexpected end: %+v", last)
 	}
+	if running && !strings.Contains(last.Text, "left processes running") {
+		t.Errorf("the release ended %s %q while the command it ran, python %d, was still running", last.Status, last.Text, pid)
+	}
+}
+
+// alive is whether pid is a process that has not exited, a zombie counting
+// as exited.
+func alive(pid int) bool {
+	stat, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
+	if err != nil {
+		return false
+	}
+	closing := strings.LastIndexByte(string(stat), ')')
+	fields := strings.Fields(string(stat[closing+1:]))
+	return len(fields) > 0 && fields[0] != "Z"
+}
+
+// pythonRunning is a python process below this test's own, at any depth,
+// that runs with exactly args after its program name, or 0: the command a
+// harness runs, seen as the operating system sees it, with nothing read of
+// the harness's own records.
+func pythonRunning(args []string) int {
+	parents := map[int]int{}
+	var matches []int
+	entries, _ := os.ReadDir("/proc")
+	for _, e := range entries {
+		pid, err := strconv.Atoi(e.Name())
+		if err != nil {
+			continue
+		}
+		stat, err := os.ReadFile(filepath.Join("/proc", e.Name(), "stat"))
+		if err != nil {
+			continue
+		}
+		// after the command, which may hold spaces: state, ppid.
+		closing := strings.LastIndexByte(string(stat), ')')
+		if closing < 0 {
+			continue
+		}
+		fields := strings.Fields(string(stat[closing+1:]))
+		if len(fields) < 2 || fields[0] == "Z" {
+			continue
+		}
+		ppid, err := strconv.Atoi(fields[1])
+		if err != nil {
+			continue
+		}
+		parents[pid] = ppid
+		cmdline, err := os.ReadFile(filepath.Join("/proc", e.Name(), "cmdline"))
+		if err != nil {
+			continue
+		}
+		argv := strings.Split(strings.TrimSuffix(string(cmdline), "\x00"), "\x00")
+		if len(argv) > 0 && strings.HasPrefix(filepath.Base(argv[0]), "python") && slices.Equal(argv[1:], args) {
+			matches = append(matches, pid)
+		}
+	}
+	self := os.Getpid()
+	for _, pid := range matches {
+		for p, hops := parents[pid], 0; p > 1 && hops < 64; p, hops = parents[p], hops+1 {
+			if p == self {
+				return pid
+			}
+		}
+	}
+	return 0
 }
 
 // TestCodexMCPApproval calls the fixture's MCP echo tool (mcp/fixture-server.mjs,

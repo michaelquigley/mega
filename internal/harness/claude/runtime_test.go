@@ -258,15 +258,15 @@ func TestNoAnswerLetsWorkGoOnAfterTheStopIsFenced(t *testing.T) {
 	r, sink, stdin := testRuntime()
 	r.handle([]byte(`{"type":"request","id":"sdk-1","kind":"permission","tool":"Bash","input":{"command":"echo fenced"}}`))
 	// the request the allow is tried on is the one raised, looked at first.
-	if b, _ := json.Marshal(sink.payloads); len(sink.payloads) != 1 || !strings.Contains(string(b), `"command":"echo fenced"`) {
-		t.Fatalf("the request is not the one meant: %s", b)
+	if b, _ := json.Marshal(sink.payloads); len(sink.payloads) != 1 || strings.Join(sink.requests, ",") != "permission:svc-1" || !strings.Contains(string(b), `"tool":"Bash"`) || !strings.Contains(string(b), `"command":"echo fenced"`) {
+		t.Fatalf("the request is not the one meant: %v %s", sink.requests, b)
 	}
 	r.Stopping()
 	result := make(chan error, 1)
 	go func() { result <- r.Answer("svc-1", harness.Answer{Decision: harness.DecisionAllow}) }()
 	select {
 	case err := <-result:
-		if !errors.Is(err, harness.ErrNotPending) {
+		if !errors.Is(err, harness.ErrStopping) {
 			t.Errorf("allow after the fence: %v", err)
 		}
 	case <-time.After(2 * time.Second):
@@ -274,6 +274,34 @@ func TestNoAnswerLetsWorkGoOnAfterTheStopIsFenced(t *testing.T) {
 	}
 	if strings.Contains(stdin.String(), `"type":"answer"`) {
 		t.Errorf("the shim was sent %s", stdin.String())
+	}
+	// the refused allow settled nothing: the request still waits, and a
+	// denial still goes to the shim.
+	if len(sink.resolved) != 0 {
+		t.Errorf("the refused allow settled the request: %v", sink.resolved)
+	}
+	go func() { result <- r.Answer("svc-1", harness.Answer{Decision: harness.DecisionDeny, Message: "no"}) }()
+	// the answer is written under the lock that registers its wait, so once
+	// the wait is seen the frame is in stdin.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		r.mu.Lock()
+		_, waiting := r.answers["sdk-1"]
+		r.mu.Unlock()
+		if waiting {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("a deny after the fence was not sent")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(stdin.String(), `"type":"answer"`) || !strings.Contains(stdin.String(), `"deny"`) {
+		t.Errorf("the shim was sent %s", stdin.String())
+	}
+	r.handle([]byte(`{"type":"answer_accepted","id":"sdk-1"}`))
+	if err := <-result; err != nil {
+		t.Errorf("deny after the fence: %v", err)
 	}
 }
 

@@ -1,6 +1,6 @@
 # mega
 
-build your constellation. mega is where a solo operator runs an orienteering practice with a gang of coding agents. It is one page, on your own machine, where you work directly with them: Claude Code, Codex and pi conversations, grouped by the checkouts they work in. It shows what needs you, docks the approvals and questions the agents ask, and lets you hand a conversation to a terminal and take it back. Each agent runs as its own harness would in a terminal, with your logins, your settings and its own permissions. mega is not an autonomous coordinator, it does not replace a coding harness, and it never answers for you.
+build your constellation. mega is where a solo operator runs an orienteering practice with a gang of coding agents. It is one page, on your own machine, where you work directly with them: Claude Code, Codex and pi conversations, grouped by the checkouts they work in. It shows what needs you, and docks the approvals and questions the agents ask. Each agent runs as its own harness would in a terminal, with your logins, your settings and its own permissions. mega is not an autonomous coordinator, it does not replace a coding harness, and it never answers for you.
 
 ![A mega workspace: three projects in the side panel, an approval waiting and a reply unread under "needs you", a pi turn running, and a Claude Code conversation open with an action expanded to show the command it ran and what came back.](docs/images/workspace.png)
 

@@ -2,14 +2,16 @@ package service
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/michaelquigley/mega/internal/harness"
 	"github.com/michaelquigley/mega/internal/model"
 )
 
-// the faults around stops and restarts (roadmap, loose-ends-around-stops-
-// and-restarts): each test fails without its fix.
+// the faults around stops and restarts (the journal for 2026-11-19, "Batch:
+// loose ends around stops and restarts", and the roadmap's
+// harden-requests-stops-and-restarts): each test fails without its fix.
 
 func seqOf(evs []*model.Event, nativeID string) int64 {
 	for _, ev := range evs {
@@ -136,6 +138,52 @@ func TestAnInterruptEndsWhenNothingIsLeftOutstanding(t *testing.T) {
 	}
 }
 
+// an allow on its way to the runtime when a release fences it is refused by
+// the fence, not settled: nothing records the request aborted, it stays
+// pending with deny still open, and the operator is told the turn is
+// stopping, as for an allow the service refuses itself.
+func TestAnAllowThatCrossesAReleaseLeavesTheRequestPending(t *testing.T) {
+	r := newRig(t)
+	conv := r.start("one")
+	rt := r.fake.Last()
+	started(rt)
+	rt.HoldInterrupts()
+	rt.HoldOnClose()
+	id := rt.Ask(model.RequestPermission, map[string]any{"tool": "Bash", "input": map[string]any{"command": "echo crossed"}})
+	r.looked(conv.ID, id, `"command":"echo crossed"`)
+	r.looked(conv.ID, id, `"tool":"Bash"`)
+	if pending := r.view(conv.ID).Pending; len(pending) != 1 || pending[0].Kind != model.RequestPermission {
+		t.Fatalf("the request is not the permission meant: %+v", pending)
+	}
+	var released error
+	rt.OnAnswer(func() {
+		rt.OnAnswer(nil)
+		released = r.svc.Release(conv.ID)
+	})
+	err := r.svc.Answer(conv.ID, id, harness.Answer{Decision: harness.DecisionAllow})
+	if released != nil {
+		t.Fatal(released)
+	}
+	wantCode(t, err, CodeConflict)
+	if err == nil || !strings.Contains(err.Error(), "Deny or Dismiss can still be pressed") {
+		t.Errorf("the operator was told %v", err)
+	}
+	for _, ev := range r.events(conv.ID) {
+		if ev.Kind == model.EventRequestResolved {
+			t.Errorf("the refused allow recorded %s", strings.Join(kinds([]*model.Event{ev}), ""))
+		}
+	}
+	if view := r.view(conv.ID); len(rt.Deliveries()) != 0 || len(view.Pending) != 1 || view.Pending[0].ID != id {
+		t.Fatalf("after the refused allow: deliveries %+v, pending %+v", rt.Deliveries(), view.Pending)
+	}
+	if err := r.svc.Answer(conv.ID, id, harness.Answer{Decision: harness.DecisionDeny}); err != nil {
+		t.Errorf("deny after the refused allow: %v", err)
+	}
+	if d := rt.Deliveries(); len(d) != 1 || d[0].Answer.Decision != harness.DecisionDeny {
+		t.Errorf("deliveries %+v", d)
+	}
+}
+
 // once an interrupt or a release has begun, an answer that would let work go
 // on is refused as a conflict, the request still pending; deny and dismiss
 // still settle it, toward the stop.
@@ -153,6 +201,7 @@ func TestNoWorkIsAnsweredAfterAStop(t *testing.T) {
 		t.Errorf("an interrupt under way is not shown: %+v", view)
 	}
 	r.looked(conv.ID, id, `"command":"echo"`)
+	r.looked(conv.ID, id, `"tool":"Bash"`)
 	for _, refused := range []harness.Answer{{Decision: harness.DecisionAllow}, {Decision: harness.DecisionAllowSession}} {
 		wantCode(t, r.svc.Answer(conv.ID, id, refused), CodeConflict)
 	}

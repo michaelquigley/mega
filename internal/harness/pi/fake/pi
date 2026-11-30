@@ -6,10 +6,12 @@
 // (header, then message, model_change and thinking_level_change entries
 // linked by parentId, once the first prompt arrives), and never runs pi.
 // a prompt's text drives it:
-//   ask          a bash call for `sleep 1`, gated by an extension's select,
+//   ask [MS]     a bash call for `sleep 1`, gated by an extension's select,
 //                "Approve bash command: sleep 1" (Allow, Block): allowed, it
 //                runs and the reply is "ran"; blocked or dismissed, it does
-//                not, and the reply is "blocked"
+//                not, and the reply is "blocked". with MS, the select has a
+//                timeout of MS, and settles on its own as pi's does, the
+//                command blocked, so a check need not answer it
 //   choose       a select, "Which color do you prefer?" (Red, Blue); the
 //                reply is the choice, or "dismissed"
 //   confirm      a confirm, "Proceed?"; the reply is "confirmed", "declined"
@@ -212,7 +214,8 @@ const run = async (text) => {
   const [verb, ...rest] = text.trim().split(/\s+/)
   switch (verb) {
     case 'ask': {
-      const ran = await tool('bash', { command: 'sleep 1' }, async () => (await ask({ method: 'select', title: 'Approve bash command: sleep 1', options: ['Allow', 'Block'] })) === 'Allow')
+      const timeout = Number(rest[0]) || undefined
+      const ran = await tool('bash', { command: 'sleep 1' }, async () => (await ask({ method: 'select', title: 'Approve bash command: sleep 1', options: ['Allow', 'Block'], timeout })) === 'Allow')
       if (ran !== null) reply(ran ? 'ran' : 'blocked')
       break
     }

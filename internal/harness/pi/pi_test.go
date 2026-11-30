@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
 	"slices"
@@ -474,7 +475,7 @@ func TestNoAnswerLetsWorkGoOnAfterTheStopIsFenced(t *testing.T) {
 		t.Fatalf("the dialog is not the fake's gate: %s", gate)
 	}
 	rt.Stopping()
-	if err := rt.Answer("svc-a", harness.Answer{Answers: map[string]string{"Approve bash command: sleep 1": "Allow"}}); !errors.Is(err, harness.ErrNotPending) {
+	if err := rt.Answer("svc-a", harness.Answer{Answers: map[string]string{"Approve bash command: sleep 1": "Allow"}}); !errors.Is(err, harness.ErrStopping) {
 		t.Errorf("a chosen answer after the fence: %v", err)
 	}
 	if err := rt.Answer("svc-a", harness.Answer{Decision: harness.DecisionDismiss}); err != nil {
@@ -737,6 +738,141 @@ func TestADialogsDeadlineRunsFromItsArrival(t *testing.T) {
 	s.until(t, "the expiry", func() bool { return slices.Contains(s.resolved, "svc-a:"+model.OutcomeExpired) })
 	if err := r.Answer("svc-a", harness.Answer{Decision: harness.DecisionDismiss}); err != harness.ErrNotPending {
 		t.Errorf("an answer past the deadline: %v", err)
+	}
+}
+
+// an answer that arrives past a dialog's deadline, before the adapter's timer
+// has fired, finds a dialog pi has settled on its own: the dialog is recorded
+// expired, as the timer would record it, once, and the answer is not pending.
+// the timer is not left to the clock: it is set far off, and its callback is
+// run by hand after the answer, as a timer that fires late would run it.
+func TestALateAnswerExpiresTheDialogOnce(t *testing.T) {
+	s := newSink()
+	r := newRuntime(s)
+	d := &dialog{native: "d1", method: "select", title: "Now?", options: []string{"Now"}, deadline: time.Now().Add(-time.Second)}
+	r.dialogs["svc-a"] = d
+	d.timer = time.AfterFunc(time.Hour, func() { r.expire("svc-a") })
+	if err := r.Answer("svc-a", harness.Answer{Decision: harness.DecisionDismiss}); !errors.Is(err, harness.ErrNotPending) {
+		t.Errorf("an answer past the deadline: %v", err)
+	}
+	// by the time the answer returns, before the timer, the expiry is
+	// recorded: the service settles a request the answer found not pending
+	// only when the harness has not.
+	s.mu.Lock()
+	early := slices.Clone(s.resolved)
+	s.mu.Unlock()
+	if strings.Join(early, ",") != "svc-a:"+model.OutcomeExpired {
+		t.Errorf("when the answer returned, resolved = %v, want the dialog expired", early)
+	}
+	// the timer's callback, late.
+	r.expire("svc-a")
+	s.mu.Lock()
+	resolved := slices.Clone(s.resolved)
+	s.mu.Unlock()
+	if strings.Join(resolved, ",") != "svc-a:"+model.OutcomeExpired {
+		t.Errorf("resolved = %v, want the dialog expired once", resolved)
+	}
+}
+
+// a dialog past its deadline is one pi let time out, so it is recorded
+// expired whichever path settles it first: an aborted run's end, or the
+// runtime's exit, handled after the deadline but before the timer has run.
+func TestADialogPastItsDeadlineIsExpiredWhateverSettlesIt(t *testing.T) {
+	past := func(r *runtime) {
+		r.dialogs["svc-a"] = &dialog{native: "d1", method: "select", title: "Now?", options: []string{"Now"}, deadline: time.Now().Add(-time.Second)}
+	}
+	t.Run("an aborted run", func(t *testing.T) {
+		s := newSink()
+		r := newRuntime(s)
+		past(r)
+		r.turnActive = true
+		r.handle(map[string]any{"type": "agent_settled", "aborted": true}, time.Now())
+		if strings.Join(s.resolved, ",") != "svc-a:"+model.OutcomeExpired {
+			t.Errorf("resolved = %v, want the dialog expired", s.resolved)
+		}
+	})
+	t.Run("the exit", func(t *testing.T) {
+		s := newSink()
+		r := newRuntime(s)
+		past(r)
+		cmd := exec.Command("true")
+		if err := cmd.Run(); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan struct{})
+		close(done)
+		r.conn = &conn{cmd: cmd, calls: map[string]chan reply{}, done: done}
+		go r.work()
+		r.watch()
+		if strings.Join(s.resolved, ",") != "svc-a:"+model.OutcomeExpired {
+			t.Errorf("resolved = %v, want the dialog expired", s.resolved)
+		}
+	})
+}
+
+// heldSink holds each settlement's report open until released, so a test can
+// act while a settlement is under way.
+type heldSink struct {
+	*sink
+	reporting chan struct{}
+	release   chan struct{}
+}
+
+func (h *heldSink) Resolved(id, outcome string) {
+	close(h.reporting)
+	<-h.release
+	h.sink.Resolved(id, outcome)
+}
+
+// an answer that arrives while the timer's expiry is being reported finds a
+// settlement already reported, never a dialog gone with its outcome still to
+// come: the dialog is taken and reported in one hold of the lock, so the
+// answer waits for it, returns not pending with the dialog recorded expired,
+// and the expiry is recorded once.
+func TestAnAnswerDuringAnExpiryFindsItReported(t *testing.T) {
+	h := &heldSink{sink: newSink(), reporting: make(chan struct{}), release: make(chan struct{})}
+	r := newRuntime(h)
+	r.dialogs["svc-a"] = &dialog{native: "d1", method: "select", title: "Now?", options: []string{"Now"}, deadline: time.Now().Add(time.Hour)}
+	go r.expire("svc-a")
+	<-h.reporting
+	answered := make(chan error, 1)
+	go func() { answered <- r.Answer("svc-a", harness.Answer{Decision: harness.DecisionDismiss}) }()
+	select {
+	case err := <-answered:
+		h.mu.Lock()
+		resolved := slices.Clone(h.resolved)
+		h.mu.Unlock()
+		t.Errorf("the answer returned %v while the expiry was still being reported, with %v recorded", err, resolved)
+		close(h.release)
+		return
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(h.release)
+	if err := <-answered; !errors.Is(err, harness.ErrNotPending) {
+		t.Errorf("the answer after the expiry: %v", err)
+	}
+	h.mu.Lock()
+	resolved := slices.Clone(h.resolved)
+	h.mu.Unlock()
+	if strings.Join(resolved, ",") != "svc-a:"+model.OutcomeExpired {
+		t.Errorf("resolved = %v, want the dialog expired once", resolved)
+	}
+}
+
+// a dialog past its deadline is one pi has settled, whatever the fence: an
+// allow that reaches it after a release fenced the runtime and after the
+// deadline, but before the timer has taken the dialog, is not pending, never
+// refused as stopping, since nothing could still answer it.
+func TestAnExpiredDialogIsNotPendingOnceFenced(t *testing.T) {
+	r := newRuntime(newSink())
+	r.dialogs["svc-a"] = &dialog{native: "d1", method: "select", title: "Approve bash command: sleep 1", options: []string{"Allow", "Block"}, deadline: time.Now().Add(-time.Second)}
+	// the dialog the allow is tried on is the gate set here, looked at first.
+	if d := r.dialogs["svc-a"]; d.title != "Approve bash command: sleep 1" || !slices.Contains(d.options, "Allow") {
+		t.Fatalf("the dialog is not the gate meant: %+v", d)
+	}
+	r.Stopping()
+	if err := r.Answer("svc-a", harness.Answer{Answers: map[string]string{"Approve bash command: sleep 1": "Allow"}}); !errors.Is(err, harness.ErrNotPending) {
+		t.Errorf("an allow after the fence, past the deadline: %v", err)
 	}
 }
 

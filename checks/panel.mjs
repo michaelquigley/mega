@@ -638,7 +638,9 @@ check((await api('POST', `/api/conversations/${H}/prompt`, { text: 'ask' })).sta
 await docked.waitFor()
 const asked = await edges()
 check(asked.row <= asked.dock + 0.5, `while following, a docked request leaves the last row above the dock: its bottom at ${asked.row.toFixed(1)}, the dock's top at ${asked.dock.toFixed(1)}`)
-await docked.first().getByRole('button', { name: 'Deny', exact: true }).click()
+// the layout is this step's subject, not the request, so nothing answers it:
+// the interrupt ends the turn, and the fake aborts the request, as claude does.
+await interrupt(H)
 await until('the request cleared and the turn over', async () => (await docked.count()) === 0 && !(await convOf(H)).turn_active)
 
 // 3. scrolled up by a few hundred pixels, neither moves the view. the prompt
@@ -662,7 +664,7 @@ check((await api('POST', `/api/conversations/${H}/prompt`, { text: 'ask' })).sta
 await docked.waitFor()
 const afterAsk = await topOf(inView2.seq)
 check(Math.abs(afterAsk - inView2.top) <= 0.5, `scrolled up, a docked request does not move the view: row ${inView2.seq} at ${inView2.top.toFixed(1)}, then ${afterAsk.toFixed(1)}`)
-await docked.first().getByRole('button', { name: 'Deny', exact: true }).click()
+await interrupt(H)
 await until('the request cleared again', async () => (await docked.count()) === 0 && !(await convOf(H)).turn_active)
 
 // 4. following, the reply box growing with its lines keeps the last row

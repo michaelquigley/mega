@@ -1,10 +1,13 @@
 building:
+  - claudes-interruption-record-is-adopted-as-a-prompt.md
 horizon:
   - start-up-reads-every-log.md
   - request-and-what-ran-follow-ups.md
   - mega-as-the-development-hub.md
   - the-orchestration-framework-is-extracted.md
-  - an-answer-racing-a-release-retires-a-live-pi-dialog.md
+  - mega-stops-mirroring-claudes-settings.md
+  - adoption-does-not-sort-claudes-bookkeeping.md
+  - a-request-nobody-answered-has-one-outcome.md
   - central-application.md
   - a-workspace-that-can-be-rebuilt-elsewhere.md
   - relocate-a-projects-checkout.md
@@ -22,10 +25,8 @@ horizon:
 researching:
   - simplify-the-core.md
   - harden-requests-stops-and-restarts.md
-  - the-planner-deny-step-does-not-check-the-tool.md
-  - the-idle-switch-round-trip-reads-claudes-replay-label.md
-  - the-codex-release-round-trip-does-not-see-its-command-running.md
   - first-tagged-release.md
+  - a-runtimes-exit-starts-the-next-turn-afresh.md
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
   - the-codex-round-trips-leave-an-empty-tmpgit-behind.md
   - shown-environment-values-can-outlive-their-resolution.md
@@ -47,6 +48,11 @@ researching:
   - reviewing-changes-from-outside.md
   - mega-on-macos-and-windows.md
 evaluating:
+  - an-answer-racing-a-release-retires-a-live-pi-dialog.md
+  - the-planner-deny-step-does-not-check-the-tool.md
+  - the-idle-switch-round-trip-reads-claudes-replay-label.md
+  - the-codex-release-round-trip-does-not-see-its-command-running.md
+  - the-versions-driver-reads-labels-in-its-snapshot-check.md
   - the-tested-ranges-reach-the-builds-in-use.md
   - codex-discovery-e2e-reads-its-own-thread.md
   - an-older-log-is-read-as-todays-build-reads-it.md

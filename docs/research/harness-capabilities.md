@@ -426,7 +426,7 @@ Claude Code 2.1.318, SDK 0.3.318. Each probe is a one-turn `scenarios/mode-omitt
 - `auto` named in local settings does not take effect (P4) `[observed]`.
 - All three match the settings documentation `[docs]`:
   - the local file sits at the repository root since 2.1.211, and is still also read from the starting directory, the root winning;
-  - it stays in the starting directory outside a repository, when the root is the home directory, in a worktree (where the main checkout's root is used), or when the root, `.git` or `.claude` is not owned by the user;
+  - it stays in the starting directory outside a repository, when the root is the home directory, in a worktree (where the main checkout's root is used), or when the root, `.git` or `.claude` is not owned by the user. The worktree rule was observed on 2.1.331 on 2026-11-29, below;
   - `auto` and `bypassPermissions` in `defaultMode` don't take effect from project or local settings.
 
 ## Follow-up (2026-11-09): Codex MCP tool approvals and elicitations
@@ -1061,6 +1061,28 @@ Seen in the `make e2e` run for the card `the-tested-ranges-reach-the-builds-in-u
 - **pi 1.6.1 sets its process title to `pi`, which replaces its arguments in `/proc`** `[observed]`. `/proc/<pid>/cmdline` for a pi started as `node …/cli.js --mode rpc --session-id <id>` reads `pi`, padded with spaces, with no session id, mode or path. pi 1.5.2 kept its arguments there. The release round trip's check, that no process names the session once pi is released, rested on that, and passes without proving anything on 1.6.1. The R4 round trip as first written looked for pi by its session id and found no process. The process's `comm` reads `pi` too.
 - **What it changes for mega: nothing in the product.** mega's own check for what a runtime left running, `harness.GroupSurvivors`, reads each process's group from `/proc/<pid>/stat`, which the title does not touch. Nothing in mega finds a harness by its command line.
 - **What it changed in the round trips.** A round trip finds the pi its own service started as the one process whose parent is the test's own process and whose working directory is the fixture (`piChildren` in `internal/e2e`). The release round trip's check that pi has ended is made the same way.
+
+## Observation (2026-11-29): where Claude reads settings.local.json in a linked worktree and a submodule
+
+Claude Code 2.1.331, Agent SDK 0.3.318, through `probes/claude/run-worktree.sh`, which makes a detached worktree of `claude-rt1` under `/tmp`, and a scratch superproject holding a clone of `claude-rt1` as a submodule. Each probe is a one-turn `scenarios/mode-omitted.json` run with no `permissionMode`, as P1 to P4 were, and the mode is what `system/init` reported. Every temporary settings file, the worktree, the superproject and the scratch directory were removed afterwards, and the fixture's status and worktree list were as before. Every turn succeeded with no tool request, so nothing was approved. Logs are `probes/claude/logs/worktree-*`. The table is the script's second run; its first ran W1 to W5 with the same modes.
+
+| Probe | Setting | Session started in | Mode | Session |
+| --- | --- | --- | --- | --- |
+| W1 | main checkout's `.claude/settings.local.json` names `plan` | worktree root | `plan` | `0a63542d-5ebd-4902-bf2d-1db3117e7894` |
+| W2 | the worktree's own `.claude/settings.local.json` names `plan` | worktree root | `plan` | `920005b2-4be9-4704-8e0b-3176cfc98307` |
+| W3 | main names `plan`, the worktree's own names `acceptEdits` | worktree root | `plan` | `97857e1d-643b-4de2-9f11-ea1b7a79baf8` |
+| W4 | main checkout's `.claude/settings.local.json` names `plan` | worktree `sub/` | `plan` | `8a8e0c44-2cb9-4a29-8469-5cac18b18125` |
+| W5 | the worktree root's `.claude/settings.local.json` names `plan` | worktree `sub/` | `default` | `9ef7c65d-2ca3-4bd9-8db8-ca96640378b0` |
+| W6 | the submodule root's `.claude/settings.local.json` names `plan` | submodule `inner/` | `plan` | `6e04069b-8427-4628-9ff8-a2457ace7a9d` |
+| W7 | the superproject root's `.claude/settings.local.json` names `plan` | submodule root | `default` | `a971e459-bf98-407f-872c-dbd086330fe9` |
+
+- **In a linked worktree the local file is read at the main checkout's root,** from the worktree's root and from below it (W1, W4) `[observed]`. What Claude does matches its documentation `[docs]`.
+- **The starting directory's own local file is still read, and the main checkout's wins over it** (W2, W3) `[observed]`, as the repository root's wins in an ordinary checkout.
+- **The worktree's own root is not read from below it** (W5) `[observed]`: in a worktree, the root the rule names is the main checkout's alone.
+- **A submodule's `.git` is a file too, and its own root is the root** (W6) `[observed]`: its local file is read from below it. The superproject's is not read from the submodule (W7) `[observed]`. The documentation does not mention submodules.
+- **The worktree's path had no trust entry** in the operator's Claude config, and its local files were read all the same. The SDK runs no trust dialog.
+- **Not observed:** a worktree of a bare repository, a `.git` file naming no git directory, and a checkout made with `--separate-git-dir`. mega keeps the local file in the checkout for the first two, and treats the third as a submodule, since its git directory has no `commondir`.
+- **The home exception is from the documentation alone** `[docs]`: a root that is the home directory keeps the local file in the starting directory. It was not probed, and is not to be. Making a fixture's root the home directory means moving `HOME`, and moving `HOME` moves Claude's login with it. mega compares the root with the home of the Claude it launches, the project environment's `HOME`, else its own, since that is the home Claude itself would see.
 
 ## Recommendations
 

@@ -146,7 +146,9 @@ func TestClaudeModelSwitchWhileIdle(t *testing.T) {
 	s.idle()
 	view := startedSession(t, svc, s)
 	chosen, runsAs, natives := idleSwitch(t, svc, s, project.ID, model.HarnessClaude, env("MEGA_E2E_CLAUDE_MODEL", "sonnet"), service.ModeConfirmed, false)
-	t.Logf("claude %s echoed the switch as a replay: %v", view.Facts.Version, slices.Contains(natives, "user/replay"))
+	// what claude sent for the switch is printed as it was recorded, its
+	// labels uninterpreted: they are the adapter's encoding, not the test's.
+	t.Logf("claude '%s' recorded native events for the switch: %q", view.Facts.Version, natives)
 	s.prompt(switchPrompt)
 	s.idle()
 	s.expectReply("BETA-SWITCH-4c2d")

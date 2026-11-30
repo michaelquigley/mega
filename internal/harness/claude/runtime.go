@@ -235,13 +235,19 @@ func (r *runtime) Prompt(uuid, text string) error {
 
 // Answer returns once the shim says whether the request was still waiting. a
 // request the sdk aborted in the meantime is rejected by the shim, and reports
-// ErrNotPending rather than success.
+// ErrNotPending rather than success. once fenced, an answer that would let
+// work go on is not sent, and reports ErrStopping: the request still waits,
+// for a denial or for the interrupt that follows.
 func (r *runtime) Answer(requestID string, answer harness.Answer) error {
 	r.mu.Lock()
 	native, ok := r.requests[requestID]
-	if !ok || (r.stopping && harness.CarriesWork(answer)) {
+	if !ok {
 		r.mu.Unlock()
 		return harness.ErrNotPending
+	}
+	if r.stopping && harness.CarriesWork(answer) {
+		r.mu.Unlock()
+		return harness.ErrStopping
 	}
 	if r.gone {
 		r.mu.Unlock()
@@ -464,6 +470,10 @@ func (r *runtime) handle(line []byte) {
 		delete(r.byNative, frame.ID)
 		delete(r.requests, id)
 		r.mu.Unlock()
+		// reported after the unlock: an answer that lands in the gap finds
+		// nothing and gets ErrNotPending, and the service records it aborted.
+		// that is safe only because the shim's outcome here is always
+		// aborted, so the record is the same either way, and made once.
 		if ok {
 			r.sink.Resolved(id, frame.Outcome)
 		}

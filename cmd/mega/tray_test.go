@@ -225,13 +225,13 @@ func TestTrayFollowsNeedsYouAndTheGate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := svc.Answer(conv.ID, request, harness.Answer{Decision: "allow"}); err != nil {
-		t.Fatal(err)
-	}
-	rt.Emit(&model.Event{Kind: model.EventAssistant, Text: "allowed", NativeID: "a-3"})
+	// the harness settles the request itself: the tray is this test's
+	// subject, not the approval, so nothing answers it.
+	rt.Settle(request, model.OutcomeAborted)
+	rt.Emit(&model.Event{Kind: model.EventAssistant, Text: "went on", NativeID: "a-3"})
 	rt.Emit(&model.Event{Kind: model.EventTurnEnd, Status: model.TurnSuccess})
-	// answered, the reply is unread: it still needs the operator.
-	wait("answered, unread", trayIconNeedsYouPNG, "mega: 1 needs you", gateArmLabel)
+	// settled, the reply is unread: it still needs the operator.
+	wait("settled, unread", trayIconNeedsYouPNG, "mega: 1 needs you", gateArmLabel)
 	ws := workspaceOf(t, svc)
 	if err := svc.Read(conv.ID, ws.Conversations[0].LastSeq); err != nil {
 		t.Fatal(err)

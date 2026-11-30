@@ -498,6 +498,10 @@ func (r *Runtime) Answer(requestID string, answer harness.Answer) error {
 	if !ok {
 		return harness.ErrNotPending
 	}
+	// the stop fence, as every adapter keeps it.
+	if r.fences > 0 && harness.CarriesWork(answer) {
+		return harness.ErrStopping
+	}
 	if r.rejectWith != nil {
 		return r.rejectWith
 	}
@@ -632,7 +636,8 @@ func (r *Runtime) Close() error {
 	return nil
 }
 
-// Stopping counts a stop fenced.
+// Stopping counts a stop fenced. once fenced, an answer that would let work
+// go on is refused with ErrStopping, as every adapter refuses it.
 func (r *Runtime) Stopping() {
 	r.mu.Lock()
 	defer r.mu.Unlock()

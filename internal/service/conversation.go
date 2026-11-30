@@ -563,7 +563,7 @@ func (s *Service) Answer(conversationID, requestID string, answer harness.Answer
 	// which only settle it toward the stop, are not.
 	if (l.interrupting || l.releasing) && harness.CarriesWork(answer) {
 		s.mu.Unlock()
-		return newError(CodeConflict, "the turn is stopping, so this answer would let work go on after it; Deny or Dismiss can still be pressed")
+		return newError(CodeConflict, stoppingConflict)
 	}
 	// the request stays listed until its resolution is recorded, reserved
 	// against a second answer meanwhile.
@@ -583,6 +583,13 @@ func (s *Service) Answer(conversationID, requestID string, answer harness.Answer
 		// refused without settling: the request is still pending, and a
 		// fitting answer or a dismissal still reaches it.
 		return newError(CodeInvalid, err.Error())
+	}
+	if errors.Is(err, harness.ErrStopping) && listed {
+		// the stop fence, put up while the answer was on its way, refused it
+		// without settling: the request is still pending, as it is for an
+		// answer the service refuses once a stop has begun, and the
+		// runtime's exit settles it.
+		return newError(CodeConflict, stoppingConflict)
 	}
 	if listed {
 		outcome := model.OutcomeAborted
@@ -607,6 +614,10 @@ func (s *Service) Answer(conversationID, requestID string, answer harness.Answer
 	// runtime exited.
 	return newError(CodeNotPending, fmt.Sprintf("request '%s' was settled before the answer arrived", requestID))
 }
+
+// stoppingConflict is what an answer that would let work go on is told once a
+// stop has begun.
+const stoppingConflict = "the turn is stopping, so this answer would let work go on after it; Deny or Dismiss can still be pressed"
 
 // settleLocked is the one move of a request out of the pending set, for an
 // answer and for the harness's own settlement alike: it records the

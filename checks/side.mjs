@@ -436,7 +436,7 @@ check(order.indexOf('last-instructed') === order.indexOf('tree-label') + 1, `the
 // the marker. the request is denied: allowing it is not what this is about.
 await until('the implementer woke on its own', async () => (await convOf(waker)).last_seq > wakerBefore && !(await convOf(waker)).turn_active, 20000)
 const plannerAsk = (await convOf(asker)).pending[0]
-must(plannerAsk.kind === 'permission' && plannerAsk.payload.input?.command === 'echo fake', 'the planner waits on the fake\'s Bash call')
+must(plannerAsk.kind === 'permission' && plannerAsk.payload.tool === 'Bash' && plannerAsk.payload.input?.command === 'echo fake', 'the planner waits on the fake\'s Bash call')
 await api('POST', `/api/conversations/${asker}/answer`, { request_id: plannerAsk.id, decision: 'deny' })
 await until('the planner answered', async () => (await convOf(asker)).pending.length === 0)
 await page.waitForTimeout(500)

@@ -96,3 +96,7 @@ For a file outside the checkout (2026-11-16), `--path FILE` names it anywhere an
 - `--prompt` sends one short prompt last, to record `system/init`.
 
 The summary names only `fixture`, and counts the operator's own servers by status and scope. Run it with `CLAUDE_CONFIG_DIR` set to a scratch directory to see an untrusted checkout without writing the operator's config.
+
+## Worktrees and submodules (2026-11-29)
+
+`run-worktree.sh [EXEC]` observes where Claude reads `settings.local.json` for a session in a linked worktree and in a submodule. It makes a detached worktree of the fixture and a scratch superproject holding a clone of it as a submodule, both under `/tmp`, runs seven one-turn `mode-omitted.json` sessions with temporary local settings, and prints the mode each `system/init` reports. It refuses to run if the fixture already has a `settings.local.json`, and removes everything it made on exit. `EXEC` defaults to the build `claude` on PATH points to. Logs are `logs/worktree-*`.

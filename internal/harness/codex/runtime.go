@@ -173,16 +173,19 @@ func (r *runtime) namedLocked(turn string) {
 // Answer delivers the operator's answer. codex gives no acknowledgment for a
 // response to its server request; one it already resolved is ignored by the
 // server, and its serverRequest/resolved notice has removed the mapping here,
-// so an answer after that reports ErrNotPending. an answer to the adapter's
-// own question is steered into the turn that asked while that turn runs,
-// settles from codex's reply, and never starts a turn.
+// so an answer after that reports ErrNotPending. once fenced, an approval
+// answer that would let work go on is not sent, and reports ErrStopping: the
+// approval still waits, for a denial or for the stop. an answer to the
+// adapter's own question is steered into the turn that asked while that turn
+// runs, settles from codex's reply, and never starts a turn; once fenced, a
+// question takes no answer, since Stopping aborts every question.
 func (r *runtime) Answer(requestID string, answer harness.Answer) error {
 	r.mu.Lock()
-	if r.stopping && harness.CarriesWork(answer) {
-		r.mu.Unlock()
-		return harness.ErrNotPending
-	}
 	if req, ok := r.requests[requestID]; ok {
+		if r.stopping && harness.CarriesWork(answer) {
+			r.mu.Unlock()
+			return harness.ErrStopping
+		}
 		// the mapping goes and the answer is written in one step under the
 		// lock, as claude's adapter sends its answer: a resolution codex
 		// reported, read before this, settled the request already, and one
@@ -196,7 +199,7 @@ func (r *runtime) Answer(requestID string, answer harness.Answer) error {
 	// a question leaves the adapter only once its steer is written: one
 	// refused here stays for the abort that ends it, which reports it.
 	q, ok := r.questions[requestID]
-	if !ok || q.turn == "" || r.activeTurn != q.turn || r.interrupted[q.turn] {
+	if !ok || r.stopping || q.turn == "" || r.activeTurn != q.turn || r.interrupted[q.turn] {
 		r.mu.Unlock()
 		return harness.ErrNotPending
 	}
@@ -347,6 +350,10 @@ func (r *runtime) abortQuestions(match func(*question) bool) {
 		}
 	}
 	r.mu.Unlock()
+	// reported after the unlock: an answer that lands in the gap finds no
+	// question and gets ErrNotPending, and the service records it aborted.
+	// that is safe only because this outcome is aborted too, so the record
+	// is the same either way, and made once.
 	for _, id := range ids {
 		r.sink.Resolved(id, model.OutcomeAborted)
 	}
@@ -492,6 +499,10 @@ func (r *runtime) notify(method string, params map[string]any) {
 		delete(r.byNative, nativeKey(n.RequestID))
 		delete(r.requests, id)
 		r.mu.Unlock()
+		// reported after the unlock: an answer that lands in the gap finds
+		// nothing and gets ErrNotPending, and the service records it aborted.
+		// that is safe only because this outcome is aborted too, so the
+		// record is the same either way, and made once.
 		if ok {
 			r.sink.Resolved(id, model.OutcomeAborted)
 		}

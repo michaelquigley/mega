@@ -1,6 +1,6 @@
 ---
 title: an answer racing a release retires a live pi dialog
-state: horizon
+state: evaluating
 created: 2026-11-23
 tags: [defect]
 ---
@@ -17,3 +17,7 @@ How much it matters:
 - **Release ends pi's process anyway.** A pending dialog holds pi through the close, and the adapter ends it in steps (SIGTERM, then SIGKILL). The dialog is gone with the process, and the command it gated never runs. What is wrong is only the record: `aborted`, and the card gone, before the harness settled it or exited.
 
 The stop fence and the ordering of an answer against the harness's own settlement are two of the four mechanisms the first step of `the-orchestration-framework-is-extracted` gathers into `internal/harness`. This belongs there, with no separate fix.
+
+## as built
+
+Closed on 2026-11-30 by the batch for pass 7 on `harden-requests-stops-and-restarts`, whose section "the batch for pass 7, as built" says how.

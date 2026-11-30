@@ -55,10 +55,11 @@ func TestEveryReadIsRefusedAfterClose(t *testing.T) {
 func TestALateAnswerChangesNothingAReadCanShow(t *testing.T) {
 	r := newRig(t)
 	conv, rt := r.atRest("one")
-	asked := rt.Ask(model.RequestQuestion, map[string]any{"questions": []any{map[string]any{"question": "Which?", "options": []any{map[string]any{"label": "A"}}}}})
+	asked := rt.Ask(model.RequestQuestion, map[string]any{"questions": []any{map[string]any{"question": "Which?", "options": []any{map[string]any{"label": "A"}}}}, "dismiss": true})
 	waitFor(t, "the request", func() bool { return len(r.view(conv.ID).Pending) == 1 })
 	// the runtime outlives the shutdown's wait, and its question outlives the
-	// release's interrupt, as pi's dialog does.
+	// release's interrupt, as pi's dialog does. the late answer is pi's
+	// dismissal, which the shutdown's stop fence lets through.
 	rt.HoldOnClose()
 	rt.HoldInterrupts()
 	inFlight, returns := make(chan struct{}), make(chan struct{})
@@ -68,7 +69,7 @@ func TestALateAnswerChangesNothingAReadCanShow(t *testing.T) {
 	})
 	answered := make(chan error, 1)
 	go func() {
-		answered <- r.svc.Answer(conv.ID, asked, harness.Answer{Answers: map[string]string{"Which?": "A"}})
+		answered <- r.svc.Answer(conv.ID, asked, harness.Answer{Decision: harness.DecisionDismiss})
 	}()
 	<-inFlight
 

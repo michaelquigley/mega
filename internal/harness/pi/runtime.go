@@ -50,6 +50,12 @@ type dialog struct {
 	deadline time.Time
 }
 
+// timedOut is whether pi has let the dialog time out: it has a deadline, and
+// the deadline has passed. the one comparison of a dialog's deadline.
+func (d *dialog) timedOut() bool {
+	return !d.deadline.IsZero() && !time.Now().Before(d.deadline)
+}
+
 type runtime struct {
 	conn *conn
 	sink harness.Sink
@@ -157,19 +163,28 @@ func (r *runtime) Prompt(_, text string) error {
 
 // Answer delivers the operator's answer to a pending dialog, or with
 // DecisionDismiss pi's own cancel. pi sends no acknowledgment; a dialog it
-// already settled (its timeout ran out) is no longer here.
+// already settled (its timeout ran out) is no longer here. once fenced, an
+// answer that would let work go on is not sent, and reports ErrStopping: the
+// dialog still waits, for a dismissal or for pi's exit.
 func (r *runtime) Answer(requestID string, answer harness.Answer) error {
 	r.mu.Lock()
 	d, ok := r.dialogs[requestID]
-	if ok && r.stopping && harness.CarriesWork(answer) {
+	if !ok {
 		r.mu.Unlock()
 		return harness.ErrNotPending
 	}
-	if !ok || (!d.deadline.IsZero() && !time.Now().Before(d.deadline)) {
-		// past its deadline, pi has settled it and reads no answer; its
-		// timer settles the record.
+	if d.timedOut() {
+		// past its deadline, pi has settled it and reads no answer: it is
+		// expired here, as its timer would, whichever comes first. so this
+		// comes before the fence: a settled dialog is not pending, whatever
+		// the fence.
+		r.settleLocked(requestID, model.OutcomeExpired)
 		r.mu.Unlock()
 		return harness.ErrNotPending
+	}
+	if r.stopping && harness.CarriesWork(answer) {
+		r.mu.Unlock()
+		return harness.ErrStopping
 	}
 	response, err := responseFor(d, answer)
 	if err != nil {
@@ -377,19 +392,11 @@ func (r *runtime) watch() {
 	close(r.frames)
 	<-r.worked
 	r.mu.Lock()
-	var unanswered []string
-	for id, d := range r.dialogs {
-		if d.timer != nil {
-			d.timer.Stop()
-		}
-		unanswered = append(unanswered, id)
-		delete(r.dialogs, id)
+	for id := range r.dialogs {
+		r.settleLocked(id, model.OutcomeUnanswered)
 	}
 	escalated := r.escalated
 	r.mu.Unlock()
-	for _, id := range unanswered {
-		r.sink.Resolved(id, model.OutcomeUnanswered)
-	}
 	err := r.conn.err
 	if escalated {
 		err = fmt.Errorf("pi did not stop when asked, so mega ended its process: %v", err)
@@ -453,20 +460,12 @@ func (r *runtime) handle(f map[string]any, at time.Time) {
 		// extension that passed an abort signal to its dialog lets an
 		// interrupt cancel it, and pi then no longer reads an answer. such a
 		// dialog is settled as aborted, and nothing is sent to pi for it.
-		var retired []string
 		if aborted || stop == "error" {
-			for id, d := range r.dialogs {
-				if d.timer != nil {
-					d.timer.Stop()
-				}
-				retired = append(retired, id)
-				delete(r.dialogs, id)
+			for id := range r.dialogs {
+				r.settleLocked(id, model.OutcomeAborted)
 			}
 		}
 		r.mu.Unlock()
-		for _, id := range retired {
-			r.sink.Resolved(id, model.OutcomeAborted)
-		}
 		end := &model.Event{Kind: model.EventTurnEnd, Origin: model.OriginManaged, Status: model.TurnSuccess}
 		switch {
 		case aborted:
@@ -557,16 +556,39 @@ func (r *runtime) uiRequest(f map[string]any, at time.Time) {
 		// nothing (pi 1.5.2): the adapter settles its record the same way,
 		// when pi's own time runs out, counted from when the dialog arrived.
 		d.deadline = at.Add(timeout)
-		d.timer = time.AfterFunc(max(time.Until(d.deadline), 0), func() {
-			r.mu.Lock()
-			_, still := r.dialogs[id]
-			delete(r.dialogs, id)
-			r.mu.Unlock()
-			if still {
-				r.sink.Resolved(id, model.OutcomeExpired)
-			}
-		})
+		d.timer = time.AfterFunc(max(time.Until(d.deadline), 0), func() { r.expire(id) })
 	}
+}
+
+// expire settles a dialog pi has let time out, as its timer does.
+func (r *runtime) expire(id string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.settleLocked(id, model.OutcomeExpired)
+}
+
+// settleLocked is the one step that settles a dialog without an answer: the
+// timer's expiry, a late answer's, an aborted run's and the exit's. it takes
+// the dialog from the map and reports the outcome before r.mu is let go, so
+// an answer finds either the dialog or a settlement already reported, never
+// a dialog gone and its outcome still to come. the first to find the dialog
+// settles it; a later call finds nothing. it decides the outcome: a dialog
+// pi has let time out is expired, whatever outcome its caller passed, since
+// pi settled it then. callers hold r.mu; the service calls no runtime method
+// under its own lock, so reporting under this one cannot wait on it.
+func (r *runtime) settleLocked(id, outcome string) {
+	d, ok := r.dialogs[id]
+	if !ok {
+		return
+	}
+	if d.timedOut() {
+		outcome = model.OutcomeExpired
+	}
+	delete(r.dialogs, id)
+	if d.timer != nil {
+		d.timer.Stop()
+	}
+	r.sink.Resolved(id, outcome)
 }
 
 func asList(v any) []any {

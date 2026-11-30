@@ -200,8 +200,8 @@ var Map = []Row{
 	by(hClaude, ListClaudeDriver, "an exact-id resume that remembers, importing no event", "TestClaudeRoundTrip"),
 	by(hClaude, ListClaudeDriver, "no turn's line reports a difference", "TestClaudeRoundTrip"),
 	by(hClaude, ListClaudeDriver, "every start reports one version", "TestClaudeRoundTrip"),
-	by(hClaude, ListClaudeDriver, "the session adopted again: the known reply as speech, Claude's synthetic interruption not", "TestClaudeInterruptedTurnStaysOutOfSpeechOnAdoption"),
-	by(hClaude, ListClaudeDriver, "the session adopted again: its prompts exactly the two sent, so Claude's local /model command is not shown as a prompt, and the reply after the switch is speech; less than the driver, which also looked for the command in the assistant's speech by Claude's own markup, which a round trip does not read (protocol-confined-to-adapters)", "TestClaudeModelSwitchWhileIdle"),
+	by(hClaude, ListClaudeDriver, "the session adopted again: the known reply as speech, after an interrupted turn", "TestClaudeInterruptedTurnStaysOutOfSpeechOnAdoption"),
+	by(hClaude, ListClaudeDriver, "the session adopted again: its prompts exactly those sent, in order, no label or markup read; the round trip's session has no interrupt, and the interrupted-turn round trip checks no prompts, so neither sees Claude's interruption record adopted as a prompt, which the driver does (card claudes-interruption-record-is-adopted-as-a-prompt)", "TestClaudeModelSwitchWhileIdle"),
 
 	// the Codex version driver's steps.
 	none(hCodex, ListCodexDriver, "mega's start-up check: the version and where it stands against the range", bySummary),

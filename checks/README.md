@@ -64,7 +64,7 @@ Where things go:
     - pi's own words under its header about how it asks;
     - its prompt, tool call and reply in the history as the others', the prompt shown once, its record of pi's identity hidden with the native events;
     - its gated tool call, while the dialog is pending, saying it waits on the dialog, with no spinner;
-    - its turn line with no permission mode. Its extension's gate is blocked, since allowing it is not what the suite is about.
+    - its turn line with no permission mode. Its extension's gate is not the suite's subject, so it is never answered: the fake pi's gate has a timeout, and pi settles it on its own, the command blocked.
   - actions, for each harness's fake (its `actions` verb):
     - a failed action marked " failed" while collapsed, in the error colour, and one that ran not marked;
     - expanded, the whole command, which the collapsed line cut short, under "Command", then the result under "Result";
@@ -177,12 +177,12 @@ Where things go:
 
   The dock's steps turn off chromium's scroll anchoring, which re-pins a view at the bottom by itself and so hides the defect; firefox does not. The suite moves the view up with the mouse wheel (`wheel`), as a reader does. Any move up that mega did not make ends following, so a scripted one would do too, and step 7 relies on it. It saves the control bar for each harness, collapsed and open, light and dark, as `shots/bar-{claude,codex}-{collapsed,open}[-dark].png`, and pi's as `shots/bar-pi-{collapsed,small}.png` and `shots/bar-pi-{collapsed,open}-dark.png`, and the `@~/` lists as `shots/path-search-{outside,second}.png`.
 - **`readme.mjs`** (5 steps): the README's picture of a workspace. A scratch workspace of three projects, with conversations on all three harnesses in the states the side panel shows: a Claude Code approval waiting, a Codex reply unread, a pi turn running, one read and idle, and one Claude Code conversation holding hand-written turns from `lib/scene.mjs`, so its history reads as real work. It checks that needs-you holds the approval and the unread reply and that the pi turn is running. It then opens the hand-written conversation, unfolds every project, opens the last action, and saves the page at 1440×900 as `shots/workspace.png`. `make readme-image` runs it and copies the picture to `docs/images/workspace.png`.
-- **`requests.mjs`** (74 steps): requests. It checks the following:
+- **`requests.mjs`** (83 steps): requests. Every request it allows, answers with a choice, or presses a key at, is first checked to be the fake's own, by kind, tool and command or MCP parameters, as is every one it denies or dismisses as a step's subject, and a step that only needs its cards cleared interrupts and answers nothing. It checks the following:
   - a permission card docked above the reply box, not in the history, with its one-line row there;
   - focus on the card neither opening the box nor moving the card;
   - Allow, and Deny with a reason, each clearing the card, with the answer reaching the turn;
   - answering keeping an open box's draft;
-  - two requests stacked oldest first;
+  - two requests stacked oldest first, then cleared by an interrupt;
   - a question card answering only once a choice is made;
   - a request answered on another page refused on a page still showing it, and by the API;
   - an MCP approval from the fake Codex, allowed for the session or denied;
@@ -289,7 +289,7 @@ await t.done()
 The rules:
 
 - Wait on conditions, never on delays. The one exception is a step that shows a key did nothing: nothing can be waited for, so it gives the page longer than the press needed to act (`settle` in `requests.mjs`) and then checks nothing changed. A step that cannot be made stable is reported, not left flaky.
-- Approve, or choose an answer, only where that answer is under test, after a `must` on what is pending, made before the first press that could answer it, including the presses that are meant to answer nothing; where the decision is incidental, deny or dismiss. The Go tests keep the same rule: the service's `rig.looked`, Codex's `askQuestion`, and a look at the sink's payload in each adapter's tests.
+- Allow, allow for the session, or choose an answer, only where that answer is the step's subject, after a `must` on what is pending, its kind, tool and command or MCP parameters, made before the first press that could answer it, including the presses that are meant to answer nothing. A Deny or a Dismiss grants nothing and needs no check first (`permissions-never-weakened`, 2026-11-30), though the suites still look before one that is a step's subject. Where a step only needs the request gone, nothing answers it: the fake settles it, as Claude's does on an interrupt, or the fake pi's gate does on its own with a timeout (`ask MS`). The Go tests keep the same rule: the service's `rig.looked`, Codex's `askQuestion`, and a look at the sink's payload in each adapter's tests, and a test that only needs the request gone has the fake runtime settle it (`Settle`).
 - Drive the fakes by the text of each prompt. The fake shim's verbs are in its header, and the fake Codex's in its own; a verb a suite needs is added there.
 - Only data goes in scratch. A suite never writes outside its scratch directory, apart from what the service writes there for it.
 - Say at the top of the file what the suite checks, and add it to the list above.

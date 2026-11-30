@@ -767,8 +767,9 @@ check(centred(await column(page, 'article.detail')), 'the project page is centre
 // prompt, its tool call and reply in the history as the others', and each
 // turn's line saying what it ran with, with no permission mode. the prompt
 // pi records under its own identity is bookkeeping, shown only with the
-// native events. the extension's gate is blocked: allowing it is not what
-// this check is about, and a check allows only the approval it is about.
+// native events. the extension's gate is not this check's subject, so nothing
+// answers it: it has a timeout, and pi settles it on its own, the command
+// blocked.
 const Pi = (await t.launch(P.id, 'pi', 'echo hello from pi', { name: 'pi' })).id
 await t.idle(Pi)
 await page.evaluate((id) => {
@@ -777,12 +778,13 @@ await page.evaluate((id) => {
 await until('the pi reply', async () => (await page.locator('.events .message.assistant', { hasText: 'hello from pi' }).count()) === 1)
 const piNote = await page.locator('.conversation .harness-notice').textContent()
 check(piNote.includes('pi asks for nothing unless an extension asks') && piNote.includes('which mega cannot list'), `the conversation says how pi asks, under its header: "${piNote}"`)
-const ask = await api('POST', `/api/conversations/${Pi}/prompt`, { text: 'ask' })
+const gated = 'ask 4000'
+const ask = await api('POST', `/api/conversations/${Pi}/prompt`, { text: gated })
 check(ask.status === 202, 'a prompt to pi is accepted')
 await until('the gate', async () => (await convOf(Pi)).pending.length === 1)
 const gate = (await convOf(Pi)).pending[0]
 const gateTitle = gate.payload?.questions?.[0]?.question
-if (gate.kind !== 'question' || gateTitle !== 'Approve bash command: sleep 1') throw new Error(`stopped before answering: ${JSON.stringify(gate)}`)
+if (gate.kind !== 'question' || gateTitle !== 'Approve bash command: sleep 1') throw new Error(`not the fake's gate: ${JSON.stringify(gate)}`)
 // the gated bash call has not run while its dialog waits: its row says so,
 // and is not shown as running. the page can have the tool call before it has
 // the pending dialog, and shows the row running until it does, so the step
@@ -796,12 +798,19 @@ check(
   ((await gatedRow.locator('summary').textContent()) ?? '').includes('waiting on a dialog') && (await gatedRow.locator('.spinner').count()) === 0,
   `a pi action whose dialog is pending says it waits on the dialog, not that it runs: "${await gatedRow.locator('summary').textContent()}"`,
 )
-await api('POST', `/api/conversations/${Pi}/answer`, { request_id: gate.id, answers: { [gateTitle]: 'Block' } })
+await until('the gate settled by pi', async () => (await convOf(Pi)).pending.length === 0)
 await t.idle(Pi)
 await until('the tool row and reply', async () => (await page.locator('.events .message.assistant', { hasText: /^blocked$/ }).count()) === 1)
 const piTools = await page.locator('.events details.tool summary').allTextContents()
 check(piTools.some((tool) => tool.includes('bash sleep 1')), `the tool call is a row in the history: ${JSON.stringify(piTools)}`)
-check((await page.locator('.events .message.user', { hasText: /^ask$/ }).count()) === 1 && (await page.locator('.events', { hasText: 'user/recorded by pi' }).count()) === 0, 'the prompt shows once, and the record of pi\'s identity for it is hidden with the native events')
+// pi's record of its identity for the prompt is a native event of the turn,
+// whatever its text: the history holds one, and the page, with native events
+// hidden, shows no native row.
+const gatedTurn = (await api('GET', `/api/conversations/${Pi}/events?turns=1&native=1`)).body.events
+check(
+  (await page.locator('.events .message.user', { hasText: new RegExp(`^${gated}$`) }).count()) === 1 && gatedTurn.some((e) => e.kind === 'native') && (await page.locator('.events details.native').count()) === 0,
+  `the prompt shows once, and the record of pi's identity for it is hidden with the native events: ${gatedTurn.filter((e) => e.kind === 'native').length} native in the turn's history, none shown`,
+)
 const piLine = await page.locator('.events .turn-end:not(.pending) .turn-line').last().textContent()
 check(/^Ran Fake Large · medium · sent \S+( [AP]M)? · took /.test(piLine ?? ''), `each turn's line says what it ran with, and no mode: "${piLine}"`)
 await t.shot(page, 'pi-conversation')

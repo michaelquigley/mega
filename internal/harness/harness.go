@@ -19,10 +19,17 @@ import (
 // ErrNotPending reports an answer to a request the runtime no longer waits on.
 var ErrNotPending = errors.New("request is not pending")
 
+// ErrStopping reports an answer the stop fence refused: the runtime is fenced
+// (Runtime.Stopping) and the answer would let work go on. the request is not
+// settled and the harness still waits on it; a denial or a dismissal still
+// reaches it, and the runtime's exit settles it as it settles any request.
+var ErrStopping = errors.New("the runtime is stopping")
+
 // CarriesWork is whether an answer would let work go on: anything but a
 // denial or a dismissal, which only settle a request toward a stop. once a
 // stop has begun, the service refuses such an answer, and once it is fenced
-// (Runtime.Stopping) no adapter delivers one, even one accepted before.
+// (Runtime.Stopping) no adapter delivers one, even one accepted before: it
+// returns ErrStopping.
 func CarriesWork(answer Answer) bool {
 	return answer.Decision != DecisionDeny && answer.Decision != DecisionDismiss
 }
@@ -422,7 +429,8 @@ type Runtime interface {
 	Prompt(uuid, text string) error
 
 	// Answer delivers the operator's answer. it returns ErrNotPending if the
-	// harness already settled the request.
+	// harness already settled the request, and ErrStopping, leaving it
+	// pending, for an answer that carries work once the runtime is fenced.
 	Answer(requestID string, answer Answer) error
 
 	// Interrupt stops the active turn, aborting any pending request.

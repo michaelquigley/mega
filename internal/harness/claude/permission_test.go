@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -88,9 +89,112 @@ func TestNestedCheckoutReadsLocalAtTheRootAndSharedInPlace(t *testing.T) {
 	}
 }
 
-// outside a repository, and in a worktree, the local file stays in the
-// session's directory.
-func TestLocalSettingsStayInPlaceOutsideARepositoryOrInAWorktree(t *testing.T) {
+// linkedWorktree lays out a main checkout and a worktree of it as git does:
+// the worktree's .git file names its git directory below the main checkout's
+// .git, whose commondir leads back to that .git.
+func linkedWorktree(t *testing.T) (main, worktree string) {
+	t.Helper()
+	main, worktree = t.TempDir(), filepath.Join(t.TempDir(), "wt")
+	gitDir := filepath.Join(main, ".git", "worktrees", "wt")
+	for _, dir := range []string{gitDir, filepath.Join(worktree, "sub")} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for path, content := range map[string]string{
+		filepath.Join(gitDir, "commondir"): "../..\n",
+		filepath.Join(gitDir, "gitdir"):    filepath.Join(worktree, ".git") + "\n",
+		filepath.Join(worktree, ".git"):    "gitdir: " + gitDir + "\n",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return main, worktree
+}
+
+// in a linked worktree claude reads settings.local.json at the main
+// checkout's root, winning over the worktree's own, and not at the
+// worktree's root from below it (capability report, 2026-11-29, W1 to W5).
+// a stricter mode named there is not passed over for a lower layer's.
+func TestAWorktreeReadsLocalSettingsAtTheMainCheckout(t *testing.T) {
+	h, _ := settingsHarness(t)
+	main, worktree := linkedWorktree(t)
+	writeSettings(t, filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json"), "acceptEdits")
+	writeSettings(t, filepath.Join(main, ".claude", "settings.local.json"), "plan")
+	for _, cwd := range []string{worktree, filepath.Join(worktree, "sub")} {
+		if got := h.settingsMode(cwd, os.Environ()); got != "plan" {
+			t.Errorf("in %s, the main checkout's local settings against the user's: %q, want plan", cwd, got)
+		}
+	}
+	writeSettings(t, filepath.Join(worktree, ".claude", "settings.local.json"), "default")
+	if got := h.settingsMode(worktree, os.Environ()); got != "plan" {
+		t.Errorf("the main checkout's local settings against the worktree's own: %q, want plan", got)
+	}
+	if err := os.Remove(filepath.Join(main, ".claude", "settings.local.json")); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.settingsMode(worktree, os.Environ()); got != "default" {
+		t.Errorf("the worktree's own local settings: %q, want default", got)
+	}
+	if got := h.settingsMode(filepath.Join(worktree, "sub"), os.Environ()); got != "acceptEdits" {
+		t.Errorf("the worktree root's local settings were read from below it: %q", got)
+	}
+}
+
+// a repository root that is the home directory of the claude a launch
+// starts, the project environment's HOME and not mega's, has its local file
+// skipped, for an ordinary repository and for a worktree's main checkout
+// alike: the user's mode is copied, not a looser one from that file.
+func TestTheHomeExceptionIsTheLaunchesHome(t *testing.T) {
+	h, _ := settingsHarness(t)
+	writeSettings(t, filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json"), "plan")
+	main, worktree := linkedWorktree(t)
+	root, cwd := nestedCheckout(t)
+	for _, c := range []struct{ name, home, cwd string }{
+		{"a worktree whose main checkout is the launch's home", main, worktree},
+		{"a checkout below a root that is the launch's home", root, cwd},
+	} {
+		writeSettings(t, filepath.Join(c.home, ".claude", "settings.local.json"), "acceptEdits")
+		env := append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "HOME=") }), "HOME="+c.home)
+		if got := h.settingsMode(c.cwd, env); got != "plan" {
+			t.Errorf("%s: %q, want the user's plan", c.name, got)
+		}
+		// under mega's own HOME, the same file is read.
+		if got := h.settingsMode(c.cwd, os.Environ()); got != "acceptEdits" {
+			t.Errorf("%s, under mega's HOME: %q, want acceptEdits", c.name, got)
+		}
+	}
+}
+
+// a submodule's .git is a file too, naming no worktree: its own root is the
+// repository root, and the superproject's is not read (W6, W7).
+func TestASubmoduleReadsLocalSettingsAtItsOwnRoot(t *testing.T) {
+	h, _ := settingsHarness(t)
+	super := t.TempDir()
+	module, inner := filepath.Join(super, "rt1"), filepath.Join(super, "rt1", "inner")
+	for _, dir := range []string{filepath.Join(super, ".git", "modules", "rt1"), inner} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(module, ".git"), []byte("gitdir: ../.git/modules/rt1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeSettings(t, filepath.Join(super, ".claude", "settings.local.json"), "acceptEdits")
+	if got := h.settingsMode(module, os.Environ()); got != "" {
+		t.Errorf("the superproject's local settings were read in its submodule: %q", got)
+	}
+	writeSettings(t, filepath.Join(module, ".claude", "settings.local.json"), "plan")
+	if got := h.settingsMode(inner, os.Environ()); got != "plan" {
+		t.Errorf("the submodule root's local settings from below it: %q, want plan", got)
+	}
+}
+
+// outside a repository, below a .git file that names no git directory, and
+// in a worktree of a bare repository, which has no main checkout, the local
+// file stays in the session's directory.
+func TestLocalSettingsStayInPlaceWithNoRootToRead(t *testing.T) {
 	h, _ := settingsHarness(t)
 	root, cwd := nestedCheckout(t)
 	if err := os.Remove(filepath.Join(root, ".git")); err != nil {
@@ -101,8 +205,35 @@ func TestLocalSettingsStayInPlaceOutsideARepositoryOrInAWorktree(t *testing.T) {
 	}
 	writeSettings(t, filepath.Join(root, ".claude", "settings.local.json"), "plan")
 	if got := h.settingsMode(cwd, os.Environ()); got != "" {
-		t.Errorf("a worktree root's local settings were read from below it: %q", got)
+		t.Errorf("local settings were read above a .git file naming no git directory: %q", got)
 	}
+	if err := os.WriteFile(filepath.Join(root, ".git"), []byte("gitdir:\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.settingsMode(cwd, os.Environ()); got != "" {
+		t.Errorf("local settings were read above a .git file with an empty gitdir: %q", got)
+	}
+
+	bare, worktree := t.TempDir(), t.TempDir()
+	gitDir := filepath.Join(bare, "worktrees", "wt")
+	if err := os.MkdirAll(filepath.Join(gitDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(gitDir, "commondir"), []byte("../..\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(worktree, ".git"), []byte("gitdir: "+gitDir+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(worktree, "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeSettings(t, filepath.Join(filepath.Dir(bare), ".claude", "settings.local.json"), "plan")
+	writeSettings(t, filepath.Join(worktree, ".claude", "settings.local.json"), "acceptEdits")
+	if got := h.settingsMode(filepath.Join(worktree, "sub"), os.Environ()); got != "" {
+		t.Errorf("in a worktree of a bare repository: %q", got)
+	}
+
 	plain := t.TempDir()
 	writeSettings(t, filepath.Join(plain, ".claude", "settings.local.json"), "acceptEdits")
 	if got := h.settingsMode(plain, os.Environ()); got != "acceptEdits" {

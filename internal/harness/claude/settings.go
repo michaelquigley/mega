@@ -41,7 +41,8 @@ var ignoredInProject = map[string]bool{"auto": true, "bypassPermissions": true}
 // settingsMode returns the permissions.defaultMode the operator's claude
 // settings name for a session in cwd, as claude 2.1.318 resolves it, or ""
 // when none does. it reads, highest precedence first: managed settings; the
-// local settings.local.json at the repository root, then the one in cwd; the
+// local settings.local.json at the repository root (for a linked worktree,
+// the main checkout's root; localSettingsDir), then the one in cwd; the
 // shared .claude/settings.json in cwd (never the repository root's, which
 // claude does not read for a session below it); then the user's settings.json
 // ($CLAUDE_CONFIG_DIR, else ~/.claude, as env, the project's resolved
@@ -97,7 +98,8 @@ func (h *Harness) settingsLayers(cwd string, env []string) []settingsLayer {
 		managed = DefaultManagedSettings
 	}
 	layers := []settingsLayer{{path: managed}}
-	if dir := localSettingsDir(cwd); dir != cwd {
+	home := launchHome(env)
+	if dir := localSettingsDir(cwd, home); dir != cwd {
 		layers = append(layers, settingsLayer{path: filepath.Join(dir, ".claude", "settings.local.json"), project: true})
 	}
 	layers = append(layers,
@@ -109,22 +111,33 @@ func (h *Harness) settingsLayers(cwd string, env []string) []settingsLayer {
 	if dir, ok := lookup(env, "CLAUDE_CONFIG_DIR"); ok && dir != "" {
 		return append(layers, settingsLayer{path: filepath.Join(dir, "settings.json")})
 	}
-	home, ok := lookup(env, "HOME")
-	if !ok || home == "" {
-		home, _ = os.UserHomeDir()
-	}
 	if home != "" {
 		layers = append(layers, settingsLayer{path: filepath.Join(home, ".claude", "settings.json")})
 	}
 	return layers
 }
 
+// launchHome is the home directory of the claude a launch starts: HOME as
+// env, the project's resolved environment, names it, else mega's own.
+func launchHome(env []string) string {
+	if home, ok := lookup(env, "HOME"); ok && home != "" {
+		return home
+	}
+	home, _ := os.UserHomeDir()
+	return home
+}
+
 // localSettingsDir is where claude keeps settings.local.json for a session in
-// cwd: the git repository's root, unless cwd is outside a repository, the root
-// is the home directory, the checkout is a worktree (claude uses the main
-// checkout's root, which is not resolved here), or the root, its .git or its
-// .claude is not owned by this user. in each of those cases it stays in cwd.
-func localSettingsDir(cwd string) string {
+// cwd: the root of the git repository, the nearest directory above cwd with a
+// .git, a directory or a file. for a linked worktree it is the main checkout's
+// root, which the worktree's .git file and its git directory's commondir
+// name; for another .git file, a submodule's, it is that directory (claude
+// 2.1.331, observed; capability report, 2026-11-29). it stays in cwd when cwd
+// is outside a repository, a .git file names no git directory, a worktree's
+// main repository is bare, the root is the home directory, or the root, its
+// .git or its .claude is not owned by this user. home is the launched
+// claude's home directory (launchHome), not necessarily mega's.
+func localSettingsDir(cwd, home string) string {
 	start, err := filepath.EvalSymlinks(cwd)
 	if err != nil {
 		return cwd
@@ -132,28 +145,77 @@ func localSettingsDir(cwd string) string {
 	for dir := start; ; dir = filepath.Dir(dir) {
 		gitInfo, err := os.Lstat(filepath.Join(dir, ".git"))
 		if err == nil {
+			root := dir
 			if !gitInfo.IsDir() {
-				return cwd // a worktree
-			}
-			if home, err := os.UserHomeDir(); err == nil {
-				if realHome, err := filepath.EvalSymlinks(home); err == nil && realHome == dir {
+				var ok bool
+				if root, ok = gitFileRoot(dir); !ok {
 					return cwd
 				}
 			}
-			for _, entry := range []string{dir, filepath.Join(dir, ".git"), filepath.Join(dir, ".claude")} {
+			if home != "" {
+				if realHome, err := filepath.EvalSymlinks(home); err == nil && realHome == root {
+					return cwd
+				}
+			}
+			for _, entry := range []string{root, filepath.Join(root, ".git"), filepath.Join(root, ".claude")} {
 				if !ownedByMe(entry) {
 					return cwd
 				}
 			}
-			if dir == start {
+			if root == start {
 				return cwd
 			}
-			return dir
+			return root
 		}
 		if dir == filepath.Dir(dir) {
 			return cwd
 		}
 	}
+}
+
+// gitFileRoot is the root claude takes for a checkout whose .git is a file:
+// the main checkout's root for a linked worktree, whose git directory has a
+// commondir, and dir itself otherwise, as for a submodule. ok is false when
+// the file names no git directory that exists, or the worktree's common
+// directory is not a checkout's .git, as for a bare repository's.
+func gitFileRoot(dir string) (string, bool) {
+	data, err := os.ReadFile(filepath.Join(dir, ".git"))
+	if err != nil {
+		return "", false
+	}
+	gitDir, ok := strings.CutPrefix(strings.TrimSpace(string(data)), "gitdir:")
+	gitDir = strings.TrimSpace(gitDir)
+	if !ok || gitDir == "" {
+		return "", false
+	}
+	gitDir = resolveFrom(dir, gitDir)
+	if info, err := os.Stat(gitDir); err != nil || !info.IsDir() {
+		return "", false
+	}
+	common, err := os.ReadFile(filepath.Join(gitDir, "commondir"))
+	if errors.Is(err, os.ErrNotExist) {
+		return dir, true
+	}
+	if err != nil {
+		return "", false
+	}
+	commonDir, err := filepath.EvalSymlinks(resolveFrom(gitDir, strings.TrimSpace(string(common))))
+	if err != nil || filepath.Base(commonDir) != ".git" {
+		return "", false
+	}
+	if info, err := os.Stat(commonDir); err != nil || !info.IsDir() {
+		return "", false
+	}
+	return filepath.Dir(commonDir), true
+}
+
+// resolveFrom is path read as git reads one in a file in dir: absolute, or
+// relative to dir.
+func resolveFrom(dir, path string) string {
+	if filepath.IsAbs(path) {
+		return filepath.Clean(path)
+	}
+	return filepath.Join(dir, path)
 }
 
 // ownedByMe reports whether path belongs to this user; a path that does not

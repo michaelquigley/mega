@@ -113,11 +113,10 @@ await p.run(async () => {
   await p.sameSession(id, session, 'the prompt after the start')
 
   // a model switch while idle, which claude confirms at once, then a prompt
-  // that must run on the new model. whether the build echoes the switch as a
-  // replayed user message is recorded: mega maps it as a native event,
-  // "user/replay".
+  // that must run on the new model. the native events the switch recorded
+  // are in the summary as mega recorded them, their labels uninterpreted:
+  // they are the adapter's encoding, not the driver's.
   summary.idle_switch = await p.idleSwitch(id, models.body.models, { prefer: 'sonnet', outcome: 'confirmed', ask: switchPrompt, reply: 'BETA-SWITCH-4c2d' })
-  summary.idle_switch.echo = summary.idle_switch.natives.includes('user/replay')
 
   // a release, and an exact-id resume by a prompt that must remember.
   await p.release(id)
@@ -148,12 +147,18 @@ await p.run(async () => {
   must(found.status === 200 && (found.body.sessions ?? []).some((s) => s.native_id === session), `discovery lists session ${session}`)
   const adopted = await p.api('POST', `/api/projects/${project.id}/adopt`, { harness: 'claude', native_id: session, name: 'versions probe, adopted' })
   must(adopted.status === 201, `adopted session ${session}${adopted.status === 201 ? '' : `: ${adopted.status} ${JSON.stringify(adopted.body)}`}`)
+  // what the snapshot is checked for, as the round trip checks it: the
+  // prompts it holds are exactly the ones this driver sent, in order, and the
+  // known reply is there. no label of mega's and no markup of claude's is
+  // read: whatever else claude wrote stays out of the prompts or the check
+  // fails.
+  const sent = [markerPrompt, approvalPrompt, approvalPrompt, startPrompt, switchPrompt, returnPrompt]
   const messages = (await p.events(adopted.body.id)).filter((e) => e.origin === 'native' && (e.kind === 'user' || e.kind === 'assistant'))
+  const prompts = messages.filter((e) => e.kind === 'user').map((e) => e.text)
   const knownReply = messages.some(({ kind, text }) => kind === 'assistant' && text?.includes('DELTA-7a8b'))
-  const syntheticSpeech = messages.some(({ text = '' }) => text.includes('No response requested.') || text === 'assistant/synthetic')
-  const localCommandSpeech = messages.some(({ text = '' }) => /<local-command-|<command-name>\/model<\/command-name>|user\/local-command|^Set model to\b/m.test(text))
+  const differs = sent.findIndex((text, i) => prompts[i] !== text)
+  const exactPrompts = prompts.length === sent.length && differs < 0
   check(knownReply, 'the adoption’s snapshot contains the known assistant reply DELTA-7a8b')
-  check(!syntheticSpeech, 'the adoption’s snapshot omits Claude’s synthetic interruption from speech')
-  check(!localCommandSpeech, 'the adoption’s snapshot omits Claude’s local model command from speech')
-  summary.snapshot = { conversation: adopted.body.id, messages: messages.length, known_reply: knownReply, synthetic_speech: syntheticSpeech, local_command_speech: localCommandSpeech }
+  check(exactPrompts, `the adoption’s snapshot’s prompts are exactly the ${sent.length} the driver sent, in order: it holds ${prompts.length}${differs >= 0 ? `, the first that differs is prompt ${differs + 1}` : ''}`)
+  summary.snapshot = { conversation: adopted.body.id, messages: messages.length, prompts: prompts.length, known_reply: knownReply, prompts_exact: exactPrompts }
 })
