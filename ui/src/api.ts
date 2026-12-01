@@ -89,6 +89,15 @@ export const removeProject = (id: string) =>
 
 const conversationPath = (id: string) => `/api/conversations/${encodeURIComponent(id)}`
 
+// Place is where a move puts a conversation: just before or just after a
+// sibling in its project.
+export type Place = { before: string } | { after: string }
+
+// moving a conversation sets its project's order for every browser: the
+// service applies it to the order as it stands, and every page learns the
+// confirmed order through the stream's workspace_changed.
+export const moveConversation = (id: string, place: Place) => request<void>('POST', `${conversationPath(id)}/move`, place)
+
 // getMcp reads a conversation's MCP servers in full. it is read only.
 export const getMcp = (id: string) => request<ConversationMcp>('GET', `${conversationPath(id)}/mcp`)
 

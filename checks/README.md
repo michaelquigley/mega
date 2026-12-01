@@ -216,7 +216,7 @@ Where things go:
     - a release with a dialog pending, whose dialog warns that pi is ended and the gated command does not run, leaving the dialog's row "never answered". The release dialog is a confirmation: it says Release stops the runtime and the next prompt or Start brings the conversation back on the same session, with no terminal command and no copy control.
 
   It saves the pi dialog and the release warning as `shots/pi-{dialog,release-warning}.png`, the closed question's history as `shots/question-unconfirmed.png`, the question card with its copy controls as `shots/question-copy.png`, and the approval the keys answer, with its Allow's title written under it by the check, since the browser draws a title outside the page, as `shots/approval-key.png`.
-- **`shutdown.mjs`** (35 steps): the shutdown gate. Its service runs in `Asia/Kolkata` and its pages in UTC. It checks the following:
+- **`shutdown.mjs`** (37 steps): the shutdown gate. Its service runs in `Asia/Kolkata` and its pages in UTC. It checks the following:
   - arming from the footer, with the banner naming what it waits for by count and by name, and the request marked as the operator's;
   - a second page seeing it;
   - new work refused with the reason, on the page and by the API;
@@ -228,10 +228,11 @@ Where things go:
   - the page that asked saying when, in the service's zone, while the other shows only what it last knew;
   - the other page, its workspace reads given the refusal a closed service answers in the moment before it stops, `unavailable`, showing the shutdown it last read and no read error;
   - with the footer's longest status, "Shut down from here, retrying", the mega's name beside it shown whole, saved as `shots/foot-shut-down.png`;
+  - with that status, the status, the name and the version on one row above the controls, at the default width and at the panel's 200px, where the version is cut short, saved as `shots/foot-shut-down-narrow.png`;
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages recovering when the service returns.
 
-- **`side.mjs`** (93 steps): the side panel and the rail. Its mega is named `side-check` in its config. It checks the following:
+- **`side.mjs`** (127 steps): the side panel and the rail. Its mega is named `side-check` in its config. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
@@ -252,6 +253,26 @@ Where things go:
     - a report with no figure, with the status Claude gives;
     - a press outside closing it; from the rail, opening beside the rail; its close control;
     - the pop-out saved as `shots/plan-limits.png`;
+  - the order of conversations in a project:
+    - a row dragged past a sibling, the row moving marked and a line where it will land, saved as `shots/reorder-drop.png`;
+    - the new order in the tree, in the workspace, on the project page, and in a second browser's project page and tree from the stream alone;
+    - the selection kept through the drop, and another project's rows unmoved;
+    - Escape abandoning a drag, moving and opening nothing, and a click still opening a row;
+    - a row taken out into the main pane and released level with a sibling: the line gone, no move request sent, the order kept;
+    - a row held while the panel, in a short window, scrolls a row under the still pointer: the line moving to the sibling now under it, and the release landing there;
+    - a move the service refuses, sent naming a sibling in another project, said above the projects with the confirmed order kept;
+    - the needs-you list keeping its order through a move;
+    - after the restart at the end, the moved project in its moved order, not the order it was made in, in the tree and the workspace, and the other in its own;
+  - the live dot, a harness running between turns:
+    - an idle conversation with its runtime running, titled "Harness running, idle", beside a released one with the grey dot, and the project's dot in the live colour, saved as `shots/live-idle.png`;
+    - unread output still winning on the row and the project;
+    - the project's dot folded and on the rail;
+    - on a disconnected page, dimmed and titled as last known;
+    - released, the row and the project back to grey;
+  - the palette:
+    - a fresh browser in each system palette following it, with the live and the grey dot told apart in it, saved as `shots/live-idle-{light,dark}.png`;
+    - the footer's toggle titled with the palette it switches to, switching the page and its native controls, kept in the browser, and holding over the system's after a reload;
+    - at the panel's 200px, every footer control inside the panel and pressable, the toggle working both ways, saved as `shots/foot-narrow.png`;
   - on a first load, before the first workspace read lands, nothing saying Live; after a reconnect, before the workspace read lands, the footer saying "Catching up" and the rail's dot an empty ring, not Live; and Live once it lands. It saves the footer as `shots/foot-catching-up.png`;
   - after a reconnect, a change announced while the read is held: once that read lands with another queued behind it, still "Catching up", not Live;
   - where the operator left off, in two new projects:

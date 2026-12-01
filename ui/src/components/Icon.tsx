@@ -43,12 +43,16 @@ import visibilityOff from '@material-design-icons/svg/filled/visibility_off.svg?
 import save from '@material-design-icons/svg/filled/save.svg?raw'
 import info from '@material-design-icons/svg/outlined/info.svg?raw'
 import dataUsage from '@material-design-icons/svg/outlined/data_usage.svg?raw'
+import darkMode from '@material-design-icons/svg/outlined/dark_mode.svg?raw'
+import lightMode from '@material-design-icons/svg/outlined/light_mode.svg?raw'
 import extension from '@material-design-icons/svg/outlined/extension.svg?raw'
 import warning from '@material-design-icons/svg/outlined/warning_amber.svg?raw'
 import type { ButtonHTMLAttributes } from 'react'
 
 const icons = {
   data_usage: dataUsage,
+  dark_mode: darkMode,
+  light_mode: lightMode,
   save,
   info,
   extension,

@@ -34,7 +34,15 @@
 // codex saying none has reported, then each window, how full, when it
 // resets and when the report came, the newest from whichever conversation,
 // one past its reset saying so, one with no figure, focus, Escape, a press
-// outside, and from the rail; saved as shots/plan-limits.png.
+// outside, and from the rail; saved as shots/plan-limits.png. and the order
+// of a project's conversations: a row dragged past a sibling, shown in the
+// tree, the project page and a second browser, the selection kept, Escape,
+// a refusal, the needs-you list's own order, and the order after a restart.
+// and the live dot: an idle conversation whose harness is running, its
+// project's dot folded and on the rail, a higher mark winning, last known on
+// disconnect, and grey once released. and the palette: a fresh browser in
+// each system palette, the footer's toggle, the choice kept across a reload,
+// and every footer control in reach at the panel's 200px.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
@@ -149,13 +157,15 @@ await rail.waitFor()
 check((await box.inputValue()) === 'another draft' && (await page.getByRole('button', { name: "Expand the side panel (Ctrl+')" }).getAttribute('title')) === "Expand the side panel (Ctrl+')", "Ctrl+' from the reply box collapses the panel to the rail, typing nothing; the expand control names it")
 const alphaMark = rail.getByRole('button', { name: /^Alpha$/ }).locator('.mark')
 const railCount = rail.locator('.rail-count')
-await until('the idler has no unread output', async () => (await alphaMark.getAttribute('title')) === '1 idle')
+// the idler's harness is still running between turns.
+const alphaIdle = '1 idle, 1 with the harness running'
+await until('the idler has no unread output', async () => (await alphaMark.getAttribute('title')) === alphaIdle)
 const beforeOutput = Number(await railCount.textContent())
 await prompt(I, 'echo\nnew output while the rail is open')
 await until('unread output on the rail', async () => (await alphaMark.getAttribute('title')) === '1 unread' && Number(await railCount.textContent()) === beforeOutput + 1)
 check(page.url().endsWith(`#/c/${U}`), 'a reply in an unopened conversation adds its unread mark and count to the rail')
 await api('POST', `/api/conversations/${I}/read`, { seq: (await convOf(I)).last_seq })
-await until('the idler is read', async () => (await alphaMark.getAttribute('title')) === '1 idle' && Number(await railCount.textContent()) === beforeOutput)
+await until('the idler is read', async () => (await alphaMark.getAttribute('title')) === alphaIdle && Number(await railCount.textContent()) === beforeOutput)
 await page.locator('.conversation-head h1').click()
 await page.keyboard.press('Control+Quote')
 await until('the panel back', async () => (await rail.count()) === 0 && (await page.locator('nav.sidebar').count()) === 1)
@@ -313,8 +323,8 @@ check(about.name === 'side-check' && about.name_from === 'config', `the service 
 check(/^(\(\d+\) )?mega · side-check$/.test(await page.title()), `the tab title carries it: "${await page.title()}"`)
 check(
   (await megaName.textContent()) === 'side-check' &&
-    (await page.locator('.side-foot').evaluate((foot) => {
-      const parts = [...foot.children].map((e) => e.className)
+    (await page.locator('.side-foot .side-foot-status').evaluate((row) => {
+      const parts = [...row.children].map((e) => e.className)
       return parts.indexOf('mega-name') === parts.findIndex((c) => c.startsWith('stream')) + 1
     })),
   `the footer shows it beside the connection status: "${await megaName.textContent()}"`,
@@ -575,6 +585,309 @@ await popOut.getByRole('button', { name: 'Close plan limits' }).click()
 await until('the pop-out closed by its button', async () => (await popOut.count()) === 0)
 await page.getByRole('button', { name: /^Expand the side panel/ }).click()
 
+// the order of conversations in a project: a row dragged past a sibling sets
+// the project's order everywhere, the tree, the project page and a second
+// browser, from the confirmed order the stream brings. the selection stays
+// where it was, another project's rows keep theirs, Escape abandons a drag,
+// a click still opens a row, a refused move leaves the confirmed order, and
+// the needs-you list keeps its own order.
+if ((await rail.count()) === 1) await page.getByRole('button', { name: /^Expand the side panel/ }).click()
+const ordered = await reg('order')
+const otherOrdered = await reg('order-other')
+const o1 = await launch(ordered, 'first', 'echo\nhello')
+const o2 = await launch(ordered, 'second', 'echo\nhello')
+const o3 = await launch(ordered, 'third', 'echo\nhello')
+const p1 = await launch(otherOrdered, 'one-a', 'echo\nhello')
+const p2 = await launch(otherOrdered, 'one-b', 'echo\nhello')
+for (const id of [o1, o2, o3, p1, p2]) {
+  await t.idle(id)
+  await api('POST', `/api/conversations/${id}/read`, { seq: (await convOf(id)).last_seq })
+}
+for (const name of ['order', 'order-other']) {
+  if ((await row(name).locator('.fold').getAttribute('aria-expanded')) === 'false') await row(name).locator('.fold').click()
+}
+const rowsOf = (name, p = page) =>
+  p.locator('.projects .project-row', { has: p.locator('.tree-label', { hasText: new RegExp(`^${name}$`) }) }).locator('xpath=..').locator('.tree-children .tree-item .tree-label').allTextContents()
+const rowOf = (name, label) => children(name).filter({ has: page.locator('.tree-label', { hasText: new RegExp(`^${label}$`) }) })
+const orderOf = async (projectId) => (await workspace()).conversations.filter((c) => c.project_id === projectId).map((c) => c.name).join()
+await until('the two projects unfolded', async () => (await rowsOf('order')).length === 3 && (await rowsOf('order-other')).length === 2)
+// drag drags the row labelled from to land before or after the row labelled
+// to, pressing, travelling in steps and releasing as a hand would; during is
+// run while the row is held over its landing, and abandon presses Escape
+// there.
+const drag = async (project, from, to, where, { during, abandon = false } = {}) => {
+  const a = await rowOf(project, from).boundingBox()
+  const b = await rowOf(project, to).boundingBox()
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(a.x + a.width / 2, where === 'before' ? b.y + b.height * 0.25 : b.y + b.height * 0.75, { steps: 8 })
+  if (during) await during()
+  if (abandon) await page.keyboard.press('Escape')
+  await page.mouse.up()
+}
+// a second browser, on the project's page, before the move.
+const secondPage = await t.page()
+await secondPage.goto(`${url}/#/p/${ordered.id}`)
+await secondPage.locator('.side-foot .stream-connected').waitFor()
+const projectList = (p) => p.locator('.conversation-list .tree-label').allTextContents()
+await until('the second page lists the project', async () => (await projectList(secondPage)).join() === 'first,second,third')
+await rowOf('order', 'first').click()
+await until('first selected', async () => page.url().endsWith(`#/c/${o1}`))
+check(JSON.stringify(await rowsOf('order')) === '["first","second","third"]', `a project's conversations start in the order they were added: ${JSON.stringify(await rowsOf('order'))}`)
+let shown = {}
+await drag('order', 'third', 'first', 'before', {
+  during: async () => {
+    shown = await page.evaluate(() => ({
+      dragging: [...document.querySelectorAll('.tree-children li.dragging')].map((li) => li.textContent),
+      before: [...document.querySelectorAll('.tree-children li.drop-before')].map((li) => li.textContent),
+      after: document.querySelectorAll('.tree-children li.drop-after').length,
+    }))
+    await row('order').locator('xpath=..').screenshot({ path: `${t.dir}/shots/reorder-drop.png` })
+  },
+})
+check(shown.dragging?.length === 1 && shown.dragging[0].startsWith('third') && shown.before?.length === 1 && shown.before[0].startsWith('first') && shown.after === 0, `while dragged, the row moving is marked and a line shows where it will land: ${JSON.stringify(shown)}`)
+await until('the new order in the tree', async () => JSON.stringify(await rowsOf('order')) === '["third","first","second"]')
+check((await orderOf(ordered.id)) === 'third,first,second', 'dragging a row past a sibling moves it in the tree and in the workspace the service keeps')
+check(page.url().endsWith(`#/c/${o1}`) && (await rowOf('order', 'first').getAttribute('class')).includes('selected') && (await page.locator('.conversation-head h1').textContent()) === 'first', 'the drop keeps the selection where it was')
+check(JSON.stringify(await rowsOf('order-other')) === '["one-a","one-b"]' && (await orderOf(otherOrdered.id)) === 'one-a,one-b', "another project's rows keep their order")
+await until('the second page follows', async () => (await projectList(secondPage)).join() === 'third,first,second')
+check(true, 'a second browser, on the project page, shows the new order from the stream alone')
+await secondPage.locator('.projects .project-row', { has: secondPage.locator('.tree-label', { hasText: /^order$/ }) }).getByRole('button', { name: 'Show the conversations in order' }).click()
+await until('the second tree', async () => (await rowsOf('order', secondPage)).join() === 'third,first,second')
+check(true, "and its tree shows the project's new order too")
+await page.evaluate((id) => {
+  location.hash = `#/p/${id}`
+}, ordered.id)
+await until('this page lists the project', async () => (await projectList(page)).join() === 'third,first,second')
+check(true, "the project page lists the project's new order")
+// Escape abandons a drag, and the release opens nothing; a click still opens
+// a row.
+await rowOf('order', 'second').click()
+await until('second selected', async () => page.url().endsWith(`#/c/${o2}`))
+await drag('order', 'first', 'third', 'before', { abandon: true })
+await page.waitForTimeout(500)
+check(JSON.stringify(await rowsOf('order')) === '["third","first","second"]' && (await page.locator('.tree-children li.dragging, .tree-children li.drop-before, .tree-children li.drop-after').count()) === 0 && page.url().endsWith(`#/c/${o2}`), 'Escape abandons a drag: nothing moves and nothing opens')
+// a row taken out into the main pane and released level with a sibling lands
+// nowhere: the line goes as the pointer leaves the list, and no move is sent.
+const moves = []
+const countMove = (request) => {
+  if (request.url().includes('/move')) moves.push(request.url())
+}
+page.on('request', countMove)
+{
+  const a = await rowOf('order', 'first').boundingBox()
+  const b = await rowOf('order', 'third').boundingBox()
+  const pane = await page.locator('.main').boundingBox()
+  const level = b.y + b.height * 0.25
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(a.x + a.width / 2, level, { steps: 8 })
+  await until('the line over third', async () => (await page.locator(`.tree-children li.drop-before[data-conversation="${o3}"]`).count()) === 1)
+  await page.mouse.move(pane.x + pane.width / 2, level, { steps: 8 })
+  const lineInPane = await page.locator('.tree-children li.drop-before, .tree-children li.drop-after').count()
+  await page.mouse.up()
+  await page.waitForTimeout(500)
+  check(
+    lineInPane === 0 && moves.length === 0 && JSON.stringify(await rowsOf('order')) === '["third","first","second"]' && (await orderOf(ordered.id)) === 'third,first,second' && page.url().endsWith(`#/c/${o2}`),
+    `a row released in the main pane, level with a sibling, lands nowhere: the line gone, no move sent, the order kept: ${JSON.stringify({ lineInPane, moves: moves.length })}`,
+  )
+}
+page.off('request', countMove)
+// a refused move: the page's move is sent naming a sibling in another
+// project, which the service refuses; the tree keeps the confirmed order.
+await page.route('**/api/conversations/*/move', (route) => route.continue({ postData: JSON.stringify({ before: p1 }) }), { times: 1 })
+await drag('order', 'second', 'third', 'before')
+const refusal = page.locator('.projects > .error')
+await until('the refusal', async () => (await refusal.count()) === 1)
+await page.waitForTimeout(300)
+check(
+  (await refusal.textContent()).includes('another project') && JSON.stringify(await rowsOf('order')) === '["third","first","second"]' && (await orderOf(ordered.id)) === 'third,first,second' && (await orderOf(otherOrdered.id)) === 'one-a,one-b',
+  `a refused move says why and leaves the confirmed order: "${await refusal.textContent()}"`,
+)
+// moving a conversation leaves the needs-you list and Ctrl+/ in their
+// existing attention order.
+await page.evaluate((id) => {
+  location.hash = `#/p/${id}`
+}, ordered.id)
+await until('the project page', async () => (await projectList(page)).length === 3)
+await prompt(o3, 'echo\nthird has news')
+await t.idle(o3)
+await prompt(o2, 'echo\nsecond has news')
+await t.idle(o2)
+const needsNames = () => page.locator('.needs-you .tree-label').allTextContents()
+await until('both waiting', async () => (await needsNames()).includes('third') && (await needsNames()).includes('second'))
+const needsBefore = await needsNames()
+await drag('order', 'second', 'third', 'before')
+await until('second moved first', async () => JSON.stringify(await rowsOf('order')) === '["second","third","first"]')
+check((await refusal.count()) === 0 && JSON.stringify(await needsNames()) === JSON.stringify(needsBefore) && JSON.stringify((await workspace()).needs_you.filter((id) => id === o2 || id === o3)) === JSON.stringify([o3, o2]), `a move clears the refusal, and the needs-you list keeps its order: ${JSON.stringify(needsBefore)}`)
+for (const id of [o2, o3]) await api('POST', `/api/conversations/${id}/read`, { seq: (await convOf(id)).last_seq })
+// a row held while the panel scrolls: the line follows the sibling that
+// passes under a still pointer, and the release lands where the line says.
+// the window is made short, so the panel has room to scroll.
+{
+  await page.setViewportSize({ width: 1280, height: 420 })
+  const sidebar = page.locator('nav.sidebar')
+  await row('order').evaluate((e) => e.scrollIntoView({ block: 'center' }))
+  // second, third, first: second is held, the pointer goes after first, and
+  // the panel scrolls third under it. the order it leaves, third, second,
+  // first, is not the order they were added in, so the restart below shows
+  // a move kept.
+  const a = await rowOf('order', 'second').boundingBox()
+  const b = await rowOf('order', 'first').boundingBox()
+  const c = await rowOf('order', 'third').boundingBox()
+  const step = Math.round(b.y - c.y)
+  const top = await sidebar.evaluate((e) => e.scrollTop)
+  must(top >= step, `the panel can scroll a row back: ${top}px of room, a row is ${step}px`)
+  const lineOn = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.tree-children li.drop-before, .tree-children li.drop-after')]
+        .map((li) => `${li.classList.contains('drop-before') ? 'before' : 'after'} ${li.querySelector('.tree-label').textContent}`)
+        .join(),
+    )
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.75, { steps: 8 })
+  await until('the line after first', async () => (await lineOn()) === 'after first')
+  await page.mouse.wheel(0, -step)
+  await until('the panel scrolled a row', async () => (await sidebar.evaluate((e) => e.scrollTop)) <= top - step + 1)
+  await until('the line after third', async () => (await lineOn()) === 'after third')
+  check(true, 'held while the panel scrolls a row under the still pointer, the line moves to the sibling now under it')
+  await page.mouse.up()
+  await until('the order settled', async () => (await orderOf(ordered.id)) !== 'second,third,first')
+  await until('the tree confirms it', async () => (await rowsOf('order')).join() === (await orderOf(ordered.id)))
+  check((await orderOf(ordered.id)) === 'third,second,first' && (await lineOn()) === '', `released there, the row lands where the line said, and the order is confirmed: ${await orderOf(ordered.id)}`)
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+await secondPage.close()
+
+// a harness running between turns: an idle conversation whose runtime is
+// running has the idle dot in the live colour, titled so, and a stopped one
+// the grey dot; its project's idle dot takes the colour too, folded and on
+// the rail. a higher mark still wins, a disconnected page says it is only
+// last known, and once released both go grey.
+const live = await reg('live')
+const held = await launch(live, 'held', 'echo\nhello')
+const letGo = await launch(live, 'let go', 'echo\nhello')
+for (const id of [held, letGo]) {
+  await t.idle(id)
+  await api('POST', `/api/conversations/${id}/read`, { seq: (await convOf(id)).last_seq })
+}
+await api('POST', `/api/conversations/${letGo}/release`)
+await until('let go released', async () => (await convOf(letGo)).state === 'none' && (await convOf(held)).state === 'running')
+if ((await row('live').locator('.fold').getAttribute('aria-expanded')) === 'false') await row('live').locator('.fold').click()
+const heldMark = rowOf('live', 'held').locator('.mark')
+const letGoMark = rowOf('live', 'let go').locator('.mark')
+const liveMark = row('live').locator('.mark')
+const markOf = async (loc) => ({ cls: await loc.getAttribute('class'), title: await loc.getAttribute('title'), label: await loc.getAttribute('aria-label') })
+await until('the live dot', async () => (await markOf(heldMark)).cls.includes('mark-live'))
+const heldNow = await markOf(heldMark)
+const letGoNow = await markOf(letGoMark)
+check(heldNow.cls.includes('mark-idle') && heldNow.title === 'Harness running, idle' && heldNow.label === 'Harness running, idle', `an idle conversation whose harness is running has the live dot: ${JSON.stringify(heldNow)}`)
+check(letGoNow.cls.includes('mark-idle') && !letGoNow.cls.includes('mark-live') && letGoNow.title === 'Nothing waiting', `one whose runtime is stopped has the grey dot: ${JSON.stringify(letGoNow)}`)
+check((await markOf(liveMark)).cls.includes('mark-live') && (await liveMark.getAttribute('title')) === '2 idle, 1 with the harness running', `the idle project's dot takes the live colour: "${await liveMark.getAttribute('title')}"`)
+await row('live').locator('xpath=..').screenshot({ path: `${t.dir}/shots/live-idle.png` })
+// a higher mark wins: unread output in the held conversation.
+await prompt(held, 'echo\nunread news')
+await until('held unread', async () => (await markOf(heldMark)).cls.includes('mark-unread'))
+check(!(await markOf(heldMark)).cls.includes('mark-live') && (await liveMark.getAttribute('title')) === '1 unread' && !(await markOf(liveMark)).cls.includes('mark-live'), 'unread output still shows as unread, on the row and the project')
+await api('POST', `/api/conversations/${held}/read`, { seq: (await convOf(held)).last_seq })
+await until('held live again', async () => (await markOf(heldMark)).cls.includes('mark-live'))
+// folded, and on the rail.
+await row('live').getByRole('button', { name: 'Hide the conversations in live' }).click()
+await until('live folded', async () => (await children('live').count()) === 0)
+check((await markOf(liveMark)).cls.includes('mark-live'), "a folded project keeps the live dot")
+await page.getByRole('button', { name: /^Collapse the side panel/ }).click()
+await rail.waitFor()
+const liveRail = rail.getByRole('button', { name: 'live' }).locator('.mark')
+check((await markOf(liveRail)).cls.includes('mark-live') && (await liveRail.getAttribute('title')) === '2 idle, 1 with the harness running', 'and so does its mark on the rail')
+await page.getByRole('button', { name: /^Expand the side panel/ }).click()
+await row('live').getByRole('button', { name: 'Show the conversations in live' }).click()
+// on disconnect, only last known.
+const lp = await t.page()
+const lpStream = await reconnectable(lp)
+await lp.goto(`${url}/#/p/${live.id}`)
+await lp.locator('.side-foot .stream-connected').waitFor()
+const lpHeld = lp.locator('.conversation-list .tree-item', { hasText: 'held' }).locator('.mark')
+await until('the live dot on the project page', async () => ((await lpHeld.getAttribute('class')) ?? '').includes('mark-live'))
+await lpStream.drop()
+await until('last known', async () => (await lpHeld.getAttribute('title')) === 'Last known: harness running, idle')
+check((await lpHeld.getAttribute('class')).includes('mark-stale') && (await lpHeld.getAttribute('class')).includes('mark-live'), 'on disconnect, the live dot is dimmed and titled as last known')
+await lpStream.catchUp()
+await lp.close()
+
+// the palette: a fresh browser follows its system's palette until the
+// operator switches with the footer's toggle; the choice is kept in that
+// browser across a reload, and native controls follow it. the live and idle
+// dots differ in both palettes.
+const BG = { light: 'rgb(247, 246, 243)', dark: 'rgb(27, 28, 30)' }
+const LIVE = { light: 'rgb(18, 134, 59)', dark: 'rgb(70, 217, 122)' }
+const GREY = { light: 'rgba(109, 107, 99, 0.45)', dark: 'rgba(155, 153, 143, 0.45)' }
+for (const system of ['light', 'dark']) {
+  const other = system === 'light' ? 'dark' : 'light'
+  const pp = await t.page({ colorScheme: system })
+  await pp.goto(`${url}/#/p/${live.id}`)
+  await pp.locator('.side-foot .stream-connected').waitFor()
+  const look = () =>
+    pp.evaluate(() => ({
+      bg: getComputedStyle(document.body).backgroundColor,
+      scheme: getComputedStyle(document.documentElement).colorScheme,
+      field: getComputedStyle(document.querySelector('#project-name')).colorScheme,
+      chosen: document.documentElement.dataset.palette ?? null,
+      stored: localStorage.getItem('mega.palette'),
+    }))
+  const toggle = pp.locator('nav.sidebar .side-foot .palette-toggle')
+  const dots = async () => ({
+    held: await pp.locator('.conversation-list .tree-item', { hasText: 'held' }).locator('.mark').evaluate((m) => getComputedStyle(m).backgroundImage),
+    letGo: await pp.locator('.conversation-list .tree-item', { hasText: 'let go' }).locator('.mark').evaluate((m) => getComputedStyle(m).backgroundImage),
+  })
+  await until('the dots', async () => (await pp.locator('.conversation-list .mark-live').count()) === 1)
+  const fresh = await look()
+  check(fresh.bg === BG[system] && fresh.chosen === null && fresh.stored === null && (await toggle.getAttribute('title')) === `Switch to the ${other} palette` && (await toggle.getAttribute('aria-label')) === `Switch to the ${other} palette`, `a fresh browser with a ${system} system shows the ${system} palette, and the toggle offers the ${other}: ${JSON.stringify(fresh)}`)
+  const d = await dots()
+  check(d.held.includes(LIVE[system]) && d.letGo.includes(GREY[system]) && d.held !== d.letGo, `in the ${system} palette, the live dot and the grey dot differ: ${JSON.stringify(d)}`)
+  await pp.locator('.conversation-list').screenshot({ path: `${t.dir}/shots/live-idle-${system}.png` })
+  await toggle.click()
+  await until('switched', async () => (await look()).bg === BG[other])
+  const switched = await look()
+  check(switched.scheme === other && switched.field === other && switched.chosen === other && switched.stored === other && (await toggle.getAttribute('title')) === `Switch to the ${system} palette`, `the toggle switches to the ${other} palette, native controls with it, and the choice is kept: ${JSON.stringify(switched)}`)
+  await pp.reload()
+  await pp.locator('.side-foot .stream-connected').waitFor()
+  const reloaded = await look()
+  check(reloaded.bg === BG[other] && reloaded.chosen === other && (await toggle.getAttribute('title')) === `Switch to the ${system} palette`, `after a reload, the chosen ${other} palette holds over the ${system} system: ${JSON.stringify(reloaded)}`)
+  await pp.close()
+}
+// at the panel's narrowest, 200px, every footer control is still in the
+// panel and can be pressed, the toggle with them.
+await handle.focus()
+for (let i = 0; i < 30; i++) await handle.press('ArrowLeft')
+await until('the narrowest again', async () => (await width()) === 200)
+const footControls = () =>
+  page.evaluate(() => {
+    document.querySelector('nav.sidebar .side-foot').scrollIntoView({ block: 'end' })
+    const side = document.querySelector('.side').getBoundingClientRect()
+    return [...document.querySelectorAll('nav.sidebar .side-foot button')].map((b) => {
+      const r = b.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return { name: b.getAttribute('aria-label'), left: Math.round(r.left), right: Math.round(r.right), reachable: r.width >= 8 && r.left >= side.left && r.right <= side.right && (hit === b || b.contains(hit)) }
+    })
+  })
+const narrow = await footControls()
+check(narrow.length === 5 && narrow.every((c) => c.reachable), `at 200px every footer control is in the panel and can be pressed: ${JSON.stringify(narrow)}`)
+await page.locator('nav.sidebar .side-foot').screenshot({ path: `${t.dir}/shots/foot-narrow.png` })
+const narrowToggle = page.locator('nav.sidebar .side-foot .palette-toggle')
+await narrowToggle.click()
+await until('dark at 200px', async () => (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === BG.dark)
+await narrowToggle.click()
+await until('light again', async () => (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === BG.light)
+check(true, 'and the toggle works there, both ways')
+for (let i = 0; i < 5; i++) await handle.press('ArrowRight')
+await until('280 again', async () => (await width()) === 280)
+
+// released, the held conversation's dot and its project's go grey.
+await api('POST', `/api/conversations/${held}/release`)
+await until('held grey', async () => !(await markOf(heldMark)).cls.includes('mark-live') && (await heldMark.getAttribute('title')) === 'Nothing waiting')
+check(!(await markOf(liveMark)).cls.includes('mark-live') && (await liveMark.getAttribute('title')) === '2 idle', 'released, the conversation and its project go back to the grey dot')
+
 // every control in the panel and on the rail, past the tree's own rows,
 // names itself in a title and a label.
 const unnamed = async () =>
@@ -642,6 +955,7 @@ await until('the default name', async () => (await page.locator('.side-foot .meg
 if ((await rail.count()) === 1) await page.getByRole('button', { name: /^Expand the side panel/ }).click()
 await until('the footer name', async () => (await page.locator('.side-foot .mega-name').count()) === 1)
 check(defaultAbout.name === host && defaultAbout.name_from === 'hostname', 'by default, the service is called by the machine’s hostname (not printed here)')
+check(JSON.stringify(await rowsOf('order')) === '["third","second","first"]' && (await orderOf(ordered.id)) === 'third,second,first' && (await orderOf(otherOrdered.id)) === 'one-a,one-b', "after a restart, the moved project shows its order as it was moved, not the order it was made in, and the other keeps its own")
 check((await page.title()).endsWith(`mega · ${host}`), 'the tab title carries the hostname')
 check((await page.locator('.side-foot .mega-name').textContent()) === host, 'and so does the footer')
 await page.getByRole('button', { name: /^Collapse the side panel/ }).click()

@@ -653,3 +653,56 @@ func TestInstructedAtOnTheWire(t *testing.T) {
 		t.Errorf("after the turn: instructed_at %v, was %v; turn active %v", got["instructed_at"], at, got["turn_active"])
 	}
 }
+
+// a move answers 204, and the workspace read lists the conversations in the
+// new order; a cross-project move, an unknown sibling and a body naming no
+// sibling are refused with their codes.
+func TestMoveOnTheWire(t *testing.T) {
+	f := start(t)
+	first, _ := f.startConversation(t)
+	ws := func() []string {
+		_, body := f.do(t, http.MethodGet, "/api/workspace", "")
+		var ids []string
+		for _, c := range body["conversations"].([]any) {
+			ids = append(ids, c.(map[string]any)["id"].(string))
+		}
+		return ids
+	}
+	projectID := f.conversation(t, first)["project_id"].(string)
+	status, conv := f.do(t, http.MethodPost, "/api/projects/"+projectID+"/conversations", jsonBody(map[string]string{"harness": "claude", "prompt": "second"}))
+	if status != http.StatusCreated {
+		t.Fatalf("second conversation: %d %v", status, conv)
+	}
+	second := conv["id"].(string)
+	if got := strings.Join(ws(), " "); got != first+" "+second {
+		t.Fatalf("before the move: %s", got)
+	}
+	if status, body := f.do(t, http.MethodPost, "/api/conversations/"+second+"/move", jsonBody(map[string]string{"before": first})); status != http.StatusNoContent {
+		t.Fatalf("move: %d %v", status, body)
+	}
+	if got := strings.Join(ws(), " "); got != second+" "+first {
+		t.Errorf("after the move: %s", got)
+	}
+
+	status, other := f.do(t, http.MethodPost, "/api/projects", createBody("other", t.TempDir()))
+	if status != http.StatusCreated {
+		t.Fatalf("other project: %d %v", status, other)
+	}
+	status, conv = f.do(t, http.MethodPost, fmt.Sprintf("/api/projects/%s/conversations", other["id"]), jsonBody(map[string]string{"harness": "claude", "prompt": "elsewhere"}))
+	if status != http.StatusCreated {
+		t.Fatalf("other conversation: %d %v", status, conv)
+	}
+	elsewhere := conv["id"].(string)
+	if status, body := f.do(t, http.MethodPost, "/api/conversations/"+elsewhere+"/move", jsonBody(map[string]string{"after": first})); status != http.StatusBadRequest || body["code"] != "invalid" {
+		t.Errorf("a cross-project move: %d %v", status, body)
+	}
+	if status, body := f.do(t, http.MethodPost, "/api/conversations/"+first+"/move", jsonBody(map[string]string{"after": "nope"})); status != http.StatusNotFound || body["code"] != "not_found" {
+		t.Errorf("an unknown sibling: %d %v", status, body)
+	}
+	if status, body := f.do(t, http.MethodPost, "/api/conversations/"+first+"/move", `{}`); status != http.StatusBadRequest || body["code"] != "invalid" {
+		t.Errorf("no sibling named: %d %v", status, body)
+	}
+	if got := strings.Join(ws(), " "); got != second+" "+first+" "+elsewhere {
+		t.Errorf("after the refusals: %s", got)
+	}
+}

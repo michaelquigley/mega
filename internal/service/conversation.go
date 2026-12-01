@@ -857,6 +857,54 @@ func (s *Service) UpdateConversation(conversationID, name, label string) (Conver
 	return s.view(conversationID)
 }
 
+// Place is where a move puts a conversation: just before or just after a
+// sibling in its project. exactly one is set.
+type Place struct {
+	Before string
+	After  string
+}
+
+// MoveConversation puts a conversation just before or just after a sibling in
+// its project. the registry's list of conversations is each project's order
+// wherever it is shown, so the move is made to that list as it stands now,
+// in one write: what was added since the page that asked last read it stays,
+// and every other conversation keeps its order relative to the rest. both
+// must exist and share a project.
+func (s *Service) MoveConversation(id string, place Place) error {
+	sibling, after := place.Before, false
+	if place.After != "" {
+		sibling, after = place.After, true
+	}
+	if (place.Before == "") == (place.After == "") {
+		return newError(CodeInvalid, "give one of before or after: the sibling to move next to")
+	}
+	if sibling == id {
+		return newError(CodeInvalid, "a conversation cannot move next to itself")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.update(func(doc *registry.Document) error {
+		i := slices.IndexFunc(doc.Conversations, func(c model.Conversation) bool { return c.ID == id })
+		if i < 0 {
+			return newError(CodeNotFound, fmt.Sprintf("no conversation '%s'", id))
+		}
+		moved := doc.Conversations[i]
+		rest := slices.Delete(doc.Conversations, i, i+1)
+		j := slices.IndexFunc(rest, func(c model.Conversation) bool { return c.ID == sibling })
+		if j < 0 {
+			return newError(CodeNotFound, fmt.Sprintf("no conversation '%s'", sibling))
+		}
+		if rest[j].ProjectID != moved.ProjectID {
+			return newError(CodeInvalid, fmt.Sprintf("conversation '%s' is in another project; a conversation moves only within its own", rest[j].Name))
+		}
+		if after {
+			j++
+		}
+		doc.Conversations = slices.Insert(rest, j, moved)
+		return nil
+	})
+}
+
 // RemoveConversation takes one conversation out of the workspace and deletes
 // its event log, the conversation's own history and reading state. it never
 // touches the checkout or the native session, which discovery lists again

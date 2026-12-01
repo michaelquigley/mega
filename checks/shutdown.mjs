@@ -11,8 +11,10 @@
 // reason, on the page and by the API; a blocker's name opening it; Shut down
 // not offered, and refused, before idle; cancelling lifting it on both pages;
 // at idle, Shut down offered, the title saying so and one notification; Shut
-// down ending the service with status 0; the page that asked saying when, the
-// other showing only what it last knew, and a read refused because the
+// down ending the service with status 0; the page that asked saying when,
+// its footer's longest status with the name and the version on one row
+// above the controls, at the default width and at 200px; the other showing
+// only what it last knew, and a read refused because the
 // service has closed shown as the shutdown, not a read error; and both
 // recovering when the service returns, the gate lifted. the service runs in
 // one time zone and the pages in another, UTC, as a hardened browser
@@ -147,6 +149,37 @@ const footName = page.locator('.side-foot .mega-name')
 const nameFits = await footName.evaluate((e) => ({ text: e.textContent, whole: e.scrollWidth <= e.clientWidth, width: e.clientWidth }))
 check(nameFits.text === 'mega-check' && nameFits.whole && nameFits.width > 0, `beside it, the mega's name is shown whole: ${JSON.stringify(nameFits)}`)
 await page.locator('.side-foot').screenshot({ path: `${t.dir}/shots/foot-shut-down.png` })
+// with that status, the footer's first row holds together: the status, the
+// name and the version on one row above the controls, at the default width
+// and at the panel's narrowest, 200px, where the version is cut short, not
+// moved to a row of its own.
+const firstRow = () =>
+  page.evaluate(() => {
+    const box = (sel) => document.querySelector(`nav.sidebar .side-foot ${sel}`).getBoundingClientRect()
+    const [status, name, version, actions] = ['.stream', '.mega-name', '.version-label', '.side-foot-actions'].map(box)
+    const mid = (r) => r.top + r.height / 2
+    const label = document.querySelector('nav.sidebar .side-foot .version-label')
+    const megaName = document.querySelector('nav.sidebar .side-foot .mega-name')
+    return {
+      together: Math.abs(mid(status) - mid(name)) < 2 && Math.abs(mid(name) - mid(version)) < 2,
+      above: actions.top >= Math.max(status.bottom, name.bottom, version.bottom) - 0.5,
+      versionCut: label.scrollWidth > label.clientWidth,
+      nameWhole: megaName.scrollWidth <= megaName.clientWidth,
+    }
+  })
+const atDefault = await firstRow()
+check(atDefault.together && atDefault.above && atDefault.nameWhole, `with the longest status, the status, the name and the version share the footer's first row, above the controls: ${JSON.stringify(atDefault)}`)
+const handle = page.getByRole('separator', { name: 'Resize the side panel' })
+const panelWidth = async () => Math.round((await page.locator('.side').boundingBox()).width)
+const before = await panelWidth()
+await handle.focus()
+for (let i = 0; i < 30; i++) await handle.press('ArrowLeft')
+await until('the narrowest panel', async () => (await panelWidth()) === 200)
+const atNarrowest = await firstRow()
+check(atNarrowest.together && atNarrowest.above && atNarrowest.nameWhole && atNarrowest.versionCut, `and at 200px, the version cut short, not moved to a row of its own: ${JSON.stringify(atNarrowest)}`)
+await page.locator('.side-foot').screenshot({ path: `${t.dir}/shots/foot-shut-down-narrow.png` })
+for (let i = 0; i < 30 && (await panelWidth()) < before; i++) await handle.press('ArrowRight')
+await until('the panel as it was', async () => (await panelWidth()) === before)
 await until('the other page loses it', async () => (await other.locator('.side-foot .stream').textContent()) !== 'Live')
 await until('the other page shows the last known gate', async () => (await banner(other).locator('strong').textContent()) === 'Last known: Every agent is idle')
 check((await banner(other).getByRole('button', { name: 'Shut down mega now' }).count()) === 0, `the other page shows only what it last knew, offering nothing: "${await other.locator('.side-foot .stream').textContent()}"`)

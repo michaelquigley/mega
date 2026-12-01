@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+FEATURE: drag a conversation within its project in the side panel to change the project's order. The new order shows in the tree and on the project page in every browser, and survives a restart; the needs-you list keeps its own order.
+
+FEATURE: an idle conversation whose harness is still running shows its small dot in green instead of grey, and so does an idle project with any harness running, on the rail too.
+
+FEATURE: a toggle in the side panel's footer switches between the light and dark palettes. The page follows the system until you choose, and then keeps your choice in that browser.
+
+CHANGE: the side panel's footer is two rows: the connection status, name and version, then its controls, so every control stays in reach at the panel's narrowest.
+
 FEATURE: the side panel's foot, and the rail, have a plan limits item that opens a pop-out with each Claude and Codex window, how full it is, when it resets and when it was reported, collected from whichever conversations ran. It reads nothing on its own and forgets everything when mega restarts.
 
 FEATURE: a Claude, Codex or pi conversation's control bar shows how much of the model's context window its session holds, such as "context 41% of 200k", with when it was reported in its title. It stays after the runtime stops, until mega restarts.

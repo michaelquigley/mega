@@ -5,6 +5,14 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>mega</title>
+    <script>
+      // the palette the operator chose in this browser, before the first
+      // paint, so a page in the other palette never flashes; prefs.ts keeps it.
+      try {
+        const palette = localStorage.getItem('mega.palette')
+        if (palette === 'light' || palette === 'dark') document.documentElement.dataset.palette = palette
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

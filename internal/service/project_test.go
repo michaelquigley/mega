@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/michaelquigley/mega/internal/model"
+	"github.com/michaelquigley/mega/internal/registry"
 )
 
 func star(starred bool) ProjectChange { return ProjectChange{Starred: &starred} }
@@ -90,5 +93,128 @@ func TestUpdateProjectRules(t *testing.T) {
 	// a rename alone leaves the star.
 	if renamed, err := svc.RenameProject(project.ID, "c"); err != nil || !renamed.Starred {
 		t.Errorf("rename dropped the star: %+v, %v", renamed, err)
+	}
+}
+
+// seedConversations writes conversations into the registry behind the
+// service, in the order given, as a launch or an adoption appends them.
+func seedConversations(t *testing.T, svc *Service, convs ...model.Conversation) {
+	t.Helper()
+	svc.mu.Lock()
+	err := svc.reg.Update(func(d *registry.Document) error {
+		d.Conversations = append(d.Conversations, convs...)
+		return nil
+	})
+	svc.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func conversationOrder(t *testing.T, svc *Service) string {
+	t.Helper()
+	var ids []string
+	for _, c := range workspaceOf(t, svc).Conversations {
+		ids = append(ids, c.ID)
+	}
+	return strings.Join(ids, " ")
+}
+
+// a move puts a conversation just before or just after a sibling in the
+// registry's list, which is each project's order. the other project's
+// conversations, interleaved with them, keep their places, browsers are told,
+// and the order survives a restart.
+func TestMoveConversationIsPersistedAcrossRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.yaml")
+	svc := newService(t, path, allTrusted)
+	p, err := svc.RegisterProject("p", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := svc.RegisterProject("q", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedConversations(t, svc,
+		model.Conversation{ID: "a", Name: "a", ProjectID: p.ID},
+		model.Conversation{ID: "x", Name: "x", ProjectID: q.ID},
+		model.Conversation{ID: "b", Name: "b", ProjectID: p.ID},
+		model.Conversation{ID: "c", Name: "c", ProjectID: p.ID},
+		model.Conversation{ID: "y", Name: "y", ProjectID: q.ID})
+	sub := svc.Subscribe()
+	defer sub.Close()
+
+	if err := svc.MoveConversation("c", Place{Before: "a"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := conversationOrder(t, svc); got != "c a x b y" {
+		t.Errorf("c before a: %s", got)
+	}
+	if update := <-sub.Updates(); !update.WorkspaceChanged {
+		t.Errorf("browsers were not told: %+v", update)
+	}
+	if err := svc.MoveConversation("c", Place{After: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := conversationOrder(t, svc); got != "a x b c y" {
+		t.Errorf("c after b: %s", got)
+	}
+	if err := svc.MoveConversation("a", Place{After: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := conversationOrder(t, svc); got != "x b a c y" {
+		t.Errorf("a after b: %s", got)
+	}
+
+	svc.Close()
+	again := newService(t, path, allTrusted)
+	if got := conversationOrder(t, again); got != "x b a c y" {
+		t.Errorf("after a restart: %s", got)
+	}
+	// what is added after a move follows the conversations already there.
+	seedConversations(t, again, model.Conversation{ID: "d", Name: "d", ProjectID: p.ID})
+	if err := again.MoveConversation("c", Place{Before: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := conversationOrder(t, again); got != "x c b a y d" {
+		t.Errorf("a move made after an addition keeps it: %s", got)
+	}
+}
+
+// a move is refused, with nothing written, across projects, for an unknown
+// conversation or sibling, next to itself, and with neither or both places.
+func TestMoveConversationRefusals(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.yaml")
+	svc := newService(t, path, allTrusted)
+	p, err := svc.RegisterProject("p", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := svc.RegisterProject("q", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedConversations(t, svc,
+		model.Conversation{ID: "a", Name: "a", ProjectID: p.ID},
+		model.Conversation{ID: "b", Name: "b", ProjectID: p.ID},
+		model.Conversation{ID: "x", Name: "x", ProjectID: q.ID})
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wantCode(t, svc.MoveConversation("a", Place{Before: "x"}), CodeInvalid)
+	wantCode(t, svc.MoveConversation("x", Place{After: "b"}), CodeInvalid)
+	wantCode(t, svc.MoveConversation("nope", Place{Before: "a"}), CodeNotFound)
+	wantCode(t, svc.MoveConversation("a", Place{Before: "nope"}), CodeNotFound)
+	wantCode(t, svc.MoveConversation("a", Place{Before: "a"}), CodeInvalid)
+	wantCode(t, svc.MoveConversation("a", Place{}), CodeInvalid)
+	wantCode(t, svc.MoveConversation("a", Place{Before: "b", After: "b"}), CodeInvalid)
+
+	if got := conversationOrder(t, svc); got != "a b x" {
+		t.Errorf("a refused move changed the order: %s", got)
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Errorf("a refused move wrote the registry:\n%s", after)
 	}
 }

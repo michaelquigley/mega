@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { starProject } from '../api'
-import { folds, isFolded } from '../prefs'
+import { moveConversation, starProject, type Place } from '../api'
+import { folds, isFolded, palette } from '../prefs'
+import { useReorder } from '../reorder'
 import { select, type Selection } from '../selection'
 import { connectionLabel, connectionOf, failing, serviceAddress, type Knowledge, type StreamState } from '../stream'
 import { useWallNow } from '../clock'
@@ -51,7 +52,8 @@ interface SidebarProps {
 // starred first, each group by name, each project folding to its row and its
 // rollup mark. a starred project is unfolded and any other folded, until the
 // operator folds or unfolds it himself, which this browser keeps; stars are
-// workspace state, written through the service.
+// workspace state, written through the service. so is a project's order of
+// conversations, which a row dragged within its project sets.
 export function Sidebar(props: SidebarProps) {
   const { projects, conversations, needsYou, selection, streamState, stale, loaded, knowledge, onRegister, onCollapse } = props
   const { gate, shutDownAt, shutDownHeard, gateBusy, onArm, onCancelShutdown } = props
@@ -65,7 +67,10 @@ export function Sidebar(props: SidebarProps) {
         : 'Not known yet: connecting.'
   const unknown = !loaded ? <p className="muted unknown-line">{unknownText}</p> : null
   const foldState = useSyncExternalStore(folds.subscribe, folds.get)
-  const [starError, setStarError] = useState<string | null>(null)
+  // a refused star or move, said above the projects; the tree keeps the
+  // confirmed state.
+  const [treeError, setTreeError] = useState<string | null>(null)
+  const shownPalette = useSyncExternalStore(palette.subscribe, palette.get)
   const isSelected = (kind: Selection['kind'], id: string) => selection?.kind === kind && selection.id === id
   const byId = new Map(conversations.map((conversation) => [conversation.id, conversation]))
   const projectNames = new Map(projects.map((project) => [project.id, project.name]))
@@ -95,17 +100,22 @@ export function Sidebar(props: SidebarProps) {
     }
   }, [selectedProject])
 
-  const toggleStar = async (project: Project) => {
-    setStarError(null)
+  const attempt = async (action: () => Promise<unknown>) => {
+    setTreeError(null)
     try {
-      await starProject(project.id, !project.starred)
+      await action()
     } catch (failure) {
-      setStarError(failure instanceof Error ? failure.message : String(failure))
+      setTreeError(failure instanceof Error ? failure.message : String(failure))
     }
   }
+  const toggleStar = (project: Project) => attempt(() => starProject(project.id, !project.starred))
+  const reorder = useReorder((id: string, place: Place) => void attempt(() => moveConversation(id, place)))
 
   // where the operator left off in each project; not attention.
   const leftOff = lastInstructed(conversations)
+  // a row while one is dragged: the one moving, and where it would land.
+  const rowPlace = (id: string) =>
+    [reorder.dragging === id && 'dragging', reorder.landing?.target === id && `drop-${reorder.landing.place}`].filter(Boolean).join(' ') || undefined
   const projectItem = (project: Project) => {
     const inProject = conversations.filter((conversation) => conversation.project_id === project.id)
     const folded = isFolded(foldState, project)
@@ -144,12 +154,17 @@ export function Sidebar(props: SidebarProps) {
         {!folded && (
           <ul className="tree-children">
             {inProject.map((conversation) => (
-              <li key={conversation.id}>
+              <li key={conversation.id} data-conversation={conversation.id} className={rowPlace(conversation.id)}>
                 <button
                   type="button"
                   className={isSelected('conversation', conversation.id) ? 'tree-item selected' : 'tree-item'}
                   aria-current={isSelected('conversation', conversation.id) ? 'true' : undefined}
-                  onClick={() => select({ kind: 'conversation', id: conversation.id })}
+                  onPointerDown={(event) => reorder.onPointerDown(event, conversation.id)}
+                  onClick={() => {
+                    if (!reorder.endsDrag()) {
+                      select({ kind: 'conversation', id: conversation.id })
+                    }
+                  }}
                 >
                   <AttentionMark conversation={conversation} stale={stale} />
                   <span className="tree-label">{conversation.name}</span>
@@ -167,7 +182,7 @@ export function Sidebar(props: SidebarProps) {
   }
 
   return (
-    <nav className="sidebar">
+    <nav className={reorder.dragging ? 'sidebar reordering' : 'sidebar'}>
       <section className="needs-you">
         <div className="section-head">
           <h2>Needs you</h2>
@@ -211,7 +226,7 @@ export function Sidebar(props: SidebarProps) {
             onClick={onRegister}
           />
         </div>
-        {starError && <p className="error">{starError}</p>}
+        {treeError && <p className="error">{treeError}</p>}
         {unknown}
         {loaded && projects.length === 0 && <p className="muted">No projects yet.</p>}
         {starred.length > 0 && (
@@ -227,22 +242,32 @@ export function Sidebar(props: SidebarProps) {
       </section>
       {!shutDownAt && <FooterGate gate={gate} stale={stale} busy={gateBusy} onCancel={onCancelShutdown} />}
       <footer className="side-foot">
-        <ConnectionStatus
-          className={`stream stream-${failing(knowledge) || down ? 'disconnected' : showNewer ? 'newer' : connectionOf(knowledge, streamState)}`}
-          label={down ? shutDownFooter(shutDownHeard) : showNewer ? newerLabel : connectionLabel(knowledge, streamState)}
-          waiting={waitingFor}
-        />
-        {about?.name && (
-          <span className="mega-name" title={`This mega is ${about.name}`}>
-            {about.name}
-          </span>
-        )}
-        {about && (
-          <button type="button" className="version-label" title={aboutTitle(about)} aria-label={aboutTitle(about)} onClick={onAbout}>
-            {about.version}
-          </button>
-        )}
+        {/* the first row: the status, the name and the version, one row
+            whatever their length, so the version yields first. */}
+        <span className="side-foot-status">
+          <ConnectionStatus
+            className={`stream stream-${failing(knowledge) || down ? 'disconnected' : showNewer ? 'newer' : connectionOf(knowledge, streamState)}`}
+            label={down ? shutDownFooter(shutDownHeard) : showNewer ? newerLabel : connectionLabel(knowledge, streamState)}
+            waiting={waitingFor}
+          />
+          {about?.name && (
+            <span className="mega-name" title={`This mega is ${about.name}`}>
+              {about.name}
+            </span>
+          )}
+          {about && (
+            <button type="button" className="version-label" title={aboutTitle(about)} aria-label={aboutTitle(about)} onClick={onAbout}>
+              {about.version}
+            </button>
+          )}
+        </span>
         <span className="side-foot-actions">
+          <IconButton
+            className="palette-toggle"
+            icon={shownPalette === 'dark' ? 'light_mode' : 'dark_mode'}
+            label={shownPalette === 'dark' ? 'Switch to the light palette' : 'Switch to the dark palette'}
+            onClick={palette.toggle}
+          />
           <PlanLimits statuses={props.harnesses} side="up" />
           {!gate?.armed && !shutDownAt && (
             <IconButton icon="power_settings_new" label="Shut down when every agent is idle" disabled={gateBusy || !loaded || stale} onClick={onArm} />

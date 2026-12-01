@@ -22,11 +22,10 @@ horizon:
   - harness-session-names.md
   - retired-conversations.md
 researching:
-  - darklight-mode-toggle.md
-  - harness-running-indicator.md
-  - reorder-conversations-in-side-panel.md
-  - escape-interrupts-a-running-turn.md
+  - progress-bars-for-plan-usage.md
+  - live-indicator.md
   - keyboard-shortcut-pop-open.md
+  - escape-interrupts-a-running-turn.md
   - markdown-links.md
   - queued-operator-messages.md
   - codex-approval-policy.md
@@ -47,6 +46,9 @@ researching:
   - a-checks-suite-empties-its-scratch-before-it-knows-its-port-is-free.md
   - the-shutdown-step-can-miss-the-asking-pages-banner.md
 evaluating:
+  - harness-running-indicator.md
+  - reorder-conversations-in-side-panel.md
+  - darklight-mode-toggle.md
   - copy-question-blocks.md
   - answering-a-question-moves-the-last-instructed-pointer.md
   - harden-requests-stops-and-restarts.md

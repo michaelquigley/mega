@@ -9,6 +9,9 @@ const keys = {
   // kept before choices were, read once to carry it over.
   folds: 'mega.projectFolds',
   folded: 'mega.foldedProjects',
+  // palette: 'light' or 'dark' once the operator has chosen; none follows the
+  // system. index.html reads the same key before the first paint.
+  palette: 'mega.palette',
 }
 
 export const panelWidth = { min: 200, max: 480, initial: 280 }
@@ -153,6 +156,55 @@ export const folds = {
     if (ids.some((id) => !known.has(id)) || [...current.viewing].some((id) => !known.has(id))) {
       const choices = Object.fromEntries(Object.entries(current.choices).filter(([id]) => known.has(id)))
       setFolds({ choices, viewing: new Set([...current.viewing].filter((id) => known.has(id))) }, true)
+    }
+  },
+}
+
+// the palette: the system's preference until the operator chooses one with
+// the footer's toggle, then his choice, kept in this browser. the choice is
+// data-palette on the document's root, which the stylesheet's color-scheme
+// follows; with none, color-scheme follows the system.
+export type Palette = 'light' | 'dark'
+
+const systemDark = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
+
+function readPalette(): Palette | null {
+  const stored = read(keys.palette)
+  return stored === 'light' || stored === 'dark' ? stored : null
+}
+
+let chosen = readPalette()
+const paletteListeners = new Set<() => void>()
+
+function showPalette() {
+  if (chosen) {
+    document.documentElement.dataset.palette = chosen
+  } else {
+    delete document.documentElement.dataset.palette
+  }
+}
+showPalette()
+
+// palette is the page's palette: the choice, else the system's, which a
+// change of the system's preference moves while nothing is chosen.
+export const palette = {
+  subscribe(listener: () => void) {
+    paletteListeners.add(listener)
+    const query = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null
+    query?.addEventListener('change', listener)
+    return () => {
+      paletteListeners.delete(listener)
+      query?.removeEventListener('change', listener)
+    }
+  },
+  get: (): Palette => chosen ?? (systemDark() ? 'dark' : 'light'),
+  // toggle chooses the other palette, and keeps the choice.
+  toggle() {
+    chosen = palette.get() === 'dark' ? 'light' : 'dark'
+    write(keys.palette, chosen)
+    showPalette()
+    for (const listener of paletteListeners) {
+      listener()
     }
   },
 }

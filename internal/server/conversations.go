@@ -208,6 +208,13 @@ type updateConversationRequest struct {
 	Label string
 }
 
+// moveRequest names the sibling a conversation moves just before or just
+// after, within its project.
+type moveRequest struct {
+	Before string
+	After  string
+}
+
 type promptRequest struct {
 	Text string
 }
@@ -330,6 +337,18 @@ func (s *Server) updateConversation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, r, http.StatusOK, newConversationView(conv))
+}
+
+func (s *Server) moveConversation(w http.ResponseWriter, r *http.Request) {
+	var req moveRequest
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := s.svc.MoveConversation(r.PathValue("id"), service.Place{Before: req.Before, After: req.After}); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) deleteConversation(w http.ResponseWriter, r *http.Request) {

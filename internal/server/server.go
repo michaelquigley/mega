@@ -67,6 +67,7 @@ func (s *Server) api() http.Handler {
 	mux.HandleFunc("GET /api/projects/{id}/environment/approved", s.approvedVersion)
 	mux.HandleFunc("PATCH /api/conversations/{id}", s.updateConversation)
 	mux.HandleFunc("DELETE /api/conversations/{id}", s.deleteConversation)
+	mux.HandleFunc("POST /api/conversations/{id}/move", s.moveConversation)
 	mux.HandleFunc("GET /api/conversations/{id}/events", s.getEvents)
 	mux.HandleFunc("GET /api/conversations/{id}/events/{seq}/invocation", s.getInvocation)
 	mux.HandleFunc("GET /api/conversations/{id}/mcp", s.getMCP)
