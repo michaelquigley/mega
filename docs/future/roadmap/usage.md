@@ -208,3 +208,9 @@ Not known: whether it answers at a turn's end in the mode mega drives pi in, and
 - the fake pi sends a report, so a check shows the item on a pi conversation.
 
 It is run as the card's other steps are: the same three rules for a finding, the same gates with `make e2e`, since the pi adapter changes, and no figure from Michael's sessions in a test, a fixture or the report.
+
+### as built, 2026-12-01
+
+pi reports context use on the conversation's control bar at an idle start and after a turn. A resumed session shows its figure before the next prompt. Each ask holds one lock from fetching the figure through reporting it, so an older answer cannot overwrite a newer one.
+
+The ordering test passed five times under the race detector at handoff. The implementer's final gates passed, including all 662 browser steps and all 26 harness round trips. Terminus `e6b2d31f4022` was clean with no findings. Step 2 follows Michael's commit of this step.

@@ -30,9 +30,16 @@ type sink struct {
 	// turnStarts holds, for each turn start declared, how many events had
 	// been reported before it.
 	turnStarts []int
+	// contexts holds every context use reported, and contextAt how many
+	// events had been reported before each; lateContext counts those that
+	// came after the exit.
+	contexts    []model.ContextUse
+	contextAt   []int
+	lateContext int
 	// done closes once the runtime exited, with exit its error.
 	done    chan struct{}
 	exit    error
+	exited  bool
 	changed chan struct{}
 }
 
@@ -81,9 +88,20 @@ func (s *sink) Resolved(id, outcome string) {
 }
 func (s *sink) Background([]model.BackgroundJob) {}
 func (s *sink) MCPServers([]model.MCPServer)     {}
-func (s *sink) Context(model.ContextUse)         {}
+func (s *sink) Context(use model.ContextUse) {
+	s.mu.Lock()
+	if s.exited {
+		s.lateContext++
+	}
+	s.contexts = append(s.contexts, use)
+	s.contextAt = append(s.contextAt, len(s.events))
+	s.mu.Unlock()
+	s.poke()
+}
 func (s *sink) Exited(err error) {
-	s.exit = err
+	s.mu.Lock()
+	s.exit, s.exited = err, true
+	s.mu.Unlock()
 	close(s.done)
 }
 
@@ -785,6 +803,9 @@ func TestADialogPastItsDeadlineIsExpiredWhateverSettlesIt(t *testing.T) {
 	t.Run("an aborted run", func(t *testing.T) {
 		s := newSink()
 		r := newRuntime(s)
+		// pi has gone: the ask for the context use the turn's end makes
+		// fails at once.
+		r.conn = &conn{closed: true, calls: map[string]chan reply{}, done: make(chan struct{})}
 		past(r)
 		r.turnActive = true
 		r.handle(map[string]any{"type": "agent_settled", "aborted": true}, time.Now())

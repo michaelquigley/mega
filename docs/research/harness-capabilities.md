@@ -1184,6 +1184,25 @@ What Claude and Codex report about a session's context use and the plan's limits
 - **Claude's plan limits need a running query.** They rest on a call the SDK marks experimental and on a field its event carries that its types do not declare. An idle launch that is never prompted leaves no transcript and is not listed (2026-11-10, above), so the shim could ask them as its `models` verb asks the model list. That route was not run.
 - **A five-hour window is offered by neither on this login.** Both answers name windows by kind or length, so what is shown would follow what the harness sends.
 
+## Observation (2026-11-30): pi's context use
+
+What pi reports about a session's context use, for the roadmap card `usage`, after Michael brought pi's context use into it ("for pi... i care about context usage, but not plan usage"). Names and shapes came from pi's own files first: `docs/rpc-commands.md` and `ContextUsage` and `SessionStats` in the package's type files. Then one probe ran against `pi-rt1` in a new session, `probes/pi/usage.mjs`, which prints a summary of shapes only through `probes/common/shape.mjs`, with relations computed from the figures and reported as true or false. The log holds every frame whole and is git-ignored (`probes/pi/logs/usage-2026-11-30*`). No token count from the operator's session is recorded here.
+
+### pi 1.6.1
+
+`probes/pi/usage.mjs --local eleven` on `pi-rt1`, with no `--model` and no `--approve`. It reads `get_state` first and sends no prompt unless the model pi runs comes from a provider `--local` names: it ran on pi's own default, the operator's local model, `eleven/qwen3.8-27b`. It asks `get_session_stats` before any prompt, sends one prompt for a one-word reply and no tools, and asks again at the reply's first text delta, at `agent_settled` and 3 s after. A second pi then resumes the session with `--session` and sends no prompt, and asks once `get_state` has answered. **One model turn, on the local model.** No dialog was raised.
+
+- **The call is a read that runs no turn, idle or mid-turn** `[observed]`. It answered in 1 ms before any prompt, 3 ms as the reply streamed, 2 ms at `agent_settled`, 12 ms after, and 3 ms on the resumed process with no prompt.
+- **Shape** `[observed]`: `sessionFile`, `sessionId`, `userMessages`, `assistantMessages`, `toolCalls`, `toolResults`, `totalMessages`, `tokens` (`input`, `output`, `cacheRead`, `cacheWrite`, `total`), `cost` and `contextUsage`, as the documentation gives them. `contextUsage` is `{tokens, contextWindow, percent}`, all numbers in every answer here.
+- **The local model gives a figure** `[observed]`. `contextUsage` was present in all five answers, `tokens` and `percent` never null, and the window the same in each.
+- **`percent` is the unrounded share of the whole window** `[observed]`. It equals `100 × tokens / contextWindow` in every answer, and is a fraction wherever the ratio is one. It was an integer only before any prompt.
+- **A new session holds 0 tokens** `[observed]` until its first turn. The documentation says `contextUsage` is omitted with no model or window, and that `tokens` and `percent` are null right after a compaction until the next response (types: "Estimated context tokens, or null if unknown"). Neither was seen.
+- **It follows the turn** `[observed]`. The figure at `agent_settled` was above the one before the prompt, the same 3 s later, and the same again on the resumed process with no prompt. So a resume can show the figure the session left off with, at no turn.
+- **Nothing pushes `contextUsage`** `[observed]`. Each `message_update` and the assistant's `message_end` carry the response's own `usage`: `input`, `output`, `cacheRead`, `cacheWrite`, `reasoning` (from the reply on), `totalTokens` and a `cost` block. None names the window, so only the read gives a share of it.
+- **Compaction** is not in the answer: `contextUsage` names no threshold and no setting.
+
+**What mega did with it before this observation** (from the code): nothing. The pi adapter asked `get_state` at a start and never `get_session_stats`.
+
 ## Recommendations
 
 - Early versions rely on Michael's operator-care decision: close the previous writer before resuming a session elsewhere. Claude interactive sessions and pi do not refuse a second writer. mega should track its own managed processes, but its registry does not prove that an independently launched native process is absent. Stronger exclusion remains deferred, not an implementation requirement.

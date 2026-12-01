@@ -149,6 +149,11 @@ func TestPiRoundTrip(t *testing.T) {
 	if facts := s.view().Facts; facts == nil || facts.Session != conv.NativeID || facts.Model != settings.Model || facts.PermissionMode != "" {
 		t.Errorf("runtime facts = %+v, bound to %s", facts, conv.NativeID)
 	}
+	// pi is asked for its context use after the turn's end is recorded, and
+	// as the runtime came up, before it; it says nothing of compaction.
+	if use := s.contextSince("the context use after the marker turn", s.lastTurnEnd().Add(-time.Nanosecond)); use.CompactAt != 0 || use.AutoCompact {
+		t.Error("pi was taken to report its compaction")
+	}
 
 	// the extension's plain question, a select the model words.
 	s.prompt(piQuestionPrompt)

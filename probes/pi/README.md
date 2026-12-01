@@ -59,3 +59,14 @@ The probe was written against pi 1.1.0 and rerun against 1.5.2 on 2026-11-16 (ca
 - `inspect.mjs <checkout>` prints, with no model turn: the model and thinking level `get_state` reports, the model list, the thinking levels the model allows, the commands, and the MCP servers' status, which pi gives only as the text answering `/mcp`.
 - `scenarios/outside.json` (2026-11-16) asks for a file outside the checkout four times, with `~` and absolute, and with a space in its name. Its paths name the scratch folder `roundhouse-fixtures/outside-spike/`, made for the run and removed after: `node probe.mjs run --cwd <pi-rt1> --session-id $(uuidgen) --turns scenarios/outside.json --log logs/v<version>/outside.jsonl`. No dialog is expected, so none is answered.
 - `close-with-dialog.mjs . close|abort-then-close`, run in the fixture, leaves the extension's approval dialog pending and measures how pi ends when its input closes, then after one and two SIGTERMs.
+
+## Context use (2026-11-30)
+
+`usage.mjs` asks `get_session_stats` for the session's context use before any prompt, as the reply streams, at `agent_settled`, 3 s after, and on a second pi that resumes the session with no prompt. It runs on pi's own default model and sends no prompt unless that model comes from a provider `--local` names, so it never spends a hosted turn. One model turn.
+
+```sh
+node usage.mjs --cwd ../../../roundhouse-fixtures/pi-rt1 --local eleven --log logs/usage-2026-11-30.jsonl
+node usage.mjs --summarize logs/usage-2026-11-30.jsonl   # the summary again, no pi and no turn
+```
+
+The log holds every frame whole and stays in the git-ignored `logs/`. The summary prints shapes only, through `../common/shape.mjs`, with relations computed from the figures as true or false: whether `percent` is the ratio, rounded or not, whether the tokens are zero, within the window, the same window each time, and whether the figure grew over the turn and came back the same on the resume. Results: the capability report, "Observation (2026-11-30): pi's context use".

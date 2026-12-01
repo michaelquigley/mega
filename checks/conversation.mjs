@@ -67,7 +67,8 @@
 // alone, its title with
 // the figures, when they were reported and, for claude, where it compacts;
 // the tokens alone where codex names no window; kept on release, saying the
-// runtime has stopped since; none on pi; saved as shots/context-claude.png.
+// runtime has stopped since; and pi's, with nothing of compaction; saved as
+// shots/context-claude.png.
 // it saves the centred conversation, light
 // and dark, with the panel open and collapsed, and the start lines,
 // shots/start-{tested,newer,older}.png, and the pi conversation,
@@ -833,7 +834,11 @@ await page.evaluate((id) => {
 }, Pi)
 await until('the pi reply', async () => (await page.locator('.events .message.assistant', { hasText: 'hello from pi' }).count()) === 1)
 const piNote = await page.locator('.conversation .harness-notice').textContent()
-check((await page.locator('.context-use').count()) === 0 && (await convOf(Pi)).context === undefined, 'pi reports no context use, and has no item for it')
+// pi's context use, from the fake pi's made-up figures: its first turn's
+// three messages put 16500 of 100000 tokens in the session, pi's own 16.5%.
+await until('the pi context item', async () => (await contextText()) === 'context 17% of 100k', 30000)
+const piTitle = await contextItem.getAttribute('title')
+check(piTitle.startsWith('16,500 of 100,000 tokens in use. Reported at ') && !piTitle.includes('ompact'), `pi's context use is on its control bar, rounded from pi's own percentage, with nothing of compaction: "${piTitle}"`)
 check(piNote.includes('pi asks for nothing unless an extension asks') && piNote.includes('which mega cannot list'), `the conversation says how pi asks, under its header: "${piNote}"`)
 const gated = 'ask 4000'
 const ask = await api('POST', `/api/conversations/${Pi}/prompt`, { text: gated })

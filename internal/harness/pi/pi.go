@@ -170,6 +170,8 @@ func (h *Harness) Launch(spec harness.Spec, sink harness.Sink) (harness.Runtime,
 		},
 		Text: trustNotice(spec.Env, spec.Cwd),
 	})
+	// a resumed session has its figure with no turn.
+	r.askContext()
 	go r.work()
 	go r.watch()
 	return r, nil

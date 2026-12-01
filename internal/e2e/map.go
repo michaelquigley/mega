@@ -150,7 +150,7 @@ var Map = []Row{
 	none(hPi, ListSink, "MCPServers", piNoMCP),
 	by(hClaude, ListSink, "Context", "TestClaudeRoundTrip", "TestClaudeStartWithoutPrompt"),
 	by(hCodex, ListSink, "Context", "TestCodexRoundTrip", "TestCodexStartWithoutPrompt"),
-	none(hPi, ListSink, "Context", "the pi adapter never calls it: mega does not ask pi for its context use, as pi is mostly run on local models (roadmap card usage)"),
+	by(hPi, ListSink, "Context", "TestPiRoundTrip", "TestPiModelSwitchWhileIdle"),
 	by(hClaude, ListSink, "Exited", "TestClaudeRoundTrip"),
 	by(hCodex, ListSink, "Exited", "TestCodexRoundTrip", "TestCodexReleaseDuringCommand"),
 	by(hPi, ListSink, "Exited", "TestPiRoundTrip", "TestPiResumesAfterPiIsKilled"),

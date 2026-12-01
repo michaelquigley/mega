@@ -61,13 +61,13 @@ Where things go:
     - a sign-in followed in the open list and the item;
     - never attention;
     - cleared on release;
-  - context use, for the fake Claude and the fake Codex, with their made-up figures:
+  - context use, for the fake Claude, the fake Codex and the fake pi, with their made-up figures:
     - one item on the control bar after a turn, first on the side with the mode, model and effort, as the share of the whole window and its size, and the tokens alone where Codex names no window;
     - in view with the history scrolled to its top, and nothing of it in the header, whose first line is the harness and its version alone;
     - its title giving the figures in full and when they were reported, and for Claude where it compacts, and nothing of compaction for Codex;
     - following a turn's end, carried by the workspace read, and never attention;
     - kept on release, its title saying the runtime has stopped since;
-    - no item on a pi conversation;
+    - on a pi conversation, its figure rounded from pi's own unrounded percentage, with nothing of compaction;
   - a pi conversation, on the fake pi:
     - pi's own words under its header about how it asks;
     - its prompt, tool call and reply in the history as the others', the prompt shown once, its record of pi's identity hidden with the native events;

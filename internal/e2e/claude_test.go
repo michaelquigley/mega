@@ -813,6 +813,24 @@ func (s *session) contextSince(what string, since time.Time) model.ContextUse {
 	return use
 }
 
+// lastTurnEnd is when the conversation's latest turn_end was recorded. pi
+// reports a context use as its runtime comes up too, so a report after a turn
+// is one that arrived after this.
+func (s *session) lastTurnEnd() time.Time {
+	s.t.Helper()
+	evs, err := s.svc.Events(s.id, 0)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	for i := len(evs) - 1; i >= 0; i-- {
+		if evs[i].Kind == model.EventTurnEnd {
+			return evs[i].At
+		}
+	}
+	s.t.Fatal("no turn has ended")
+	return time.Time{}
+}
+
 // mcpReported waits for the runtime's report of its MCP servers and that it
 // reads without error. what it holds is the operator's own configuration, so
 // it is neither checked nor printed.

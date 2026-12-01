@@ -233,7 +233,13 @@ func TestPiModelSwitchWhileIdle(t *testing.T) {
 	s := &session{t: t, svc: svc, id: conv.ID}
 	s.idle()
 	s.skipUnanswered()
+	// the runtime's report after the marker turn has arrived before the
+	// release, so the next report is the start's.
+	s.contextSince("the context use after the marker turn", s.lastTurnEnd().Add(-time.Nanosecond))
+	released := time.Now().UTC()
 	startedSession(t, svc, s)
+	// the start with no prompt asks pi for the context use, at no turn.
+	s.contextSince("the context use at the idle start", released)
 	chosen, runsAs, _ := idleSwitch(t, svc, s, project.ID, model.HarnessPi, env("MEGA_E2E_PI_MODEL", "openai-codex/gpt-6-sol"), service.ModeConfirmed, true)
 	s.prompt("Reply with the word BETA-SWITCH-4c2d. Nothing else.")
 	s.idle()

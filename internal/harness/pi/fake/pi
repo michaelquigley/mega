@@ -32,6 +32,9 @@
 //   twins        two replies, "first" and "second", with the same millisecond
 //                timestamp, as pi may write two messages of one role
 //   echo TEXT    a reply of TEXT
+//   context N    a reply of "ok", and from then on get_session_stats says
+//                the session holds N tokens; with none in place of N, it
+//                gives no tokens, as pi does right after a compaction
 //   anything     a reply of "ok"
 // as pi's do, a pending dialog holds an abort until it is answered or
 // dismissed, and holds the process through its input closing and a first
@@ -42,6 +45,13 @@
 // in the agent directory (PI_CODING_AGENT_DIR, else ~/.pi/agent) names as
 // defaultProvider, defaultModel and defaultThinkingLevel, else fake/large at
 // medium. --version prints 1.5.2.
+//
+// context use: get_session_stats answers as pi 1.6.1's does (capability
+// report, 2026-11-30), with a window of 100000 tokens and pi's own percent,
+// the unrounded share. a session with no message holds 0 tokens, and one
+// with messages 12000 and 1500 more for each, read from its entries, so a
+// resumed session gives the figure it left off with. a context turn sets the
+// figure instead, until the process ends. the figures are made up.
 import { randomUUID, randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -282,6 +292,10 @@ const run = async (text) => {
     case 'echo':
       reply(rest.join(' ') || 'ok')
       break
+    case 'context':
+      contextSet = rest[0] === 'none' ? null : Number(rest[0])
+      reply('ok')
+      break
     default:
       reply('ok')
   }
@@ -298,9 +312,32 @@ const run = async (text) => {
   if (closing) process.exit(0)
 }
 
+// contextSet is what a context turn named: a number of tokens, or null for
+// none; undefined when no context turn has run.
+let contextSet
+const contextWindow = 100000
+const sessionStats = () => {
+  const messages = entries.filter((e) => e.type === 'message').length
+  const tokens = contextSet !== undefined ? contextSet : messages === 0 ? 0 : 12000 + 1500 * messages
+  return {
+    sessionFile,
+    sessionId,
+    userMessages: 0,
+    assistantMessages: 0,
+    toolCalls: 0,
+    toolResults: 0,
+    totalMessages: messages,
+    tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+    cost: 0,
+    contextUsage: { tokens, contextWindow, percent: tokens === null ? null : (100 * tokens) / contextWindow },
+  }
+}
+
 const handle = (cmd) => {
   const { id, type } = cmd
   switch (type) {
+    case 'get_session_stats':
+      return respond(id, type, sessionStats())
     case 'get_state':
       return respond(id, type, { model: modelObject(current), thinkingLevel: thinking, isStreaming: streaming, sessionFile, sessionId, messageCount: 0 })
     case 'get_available_models':

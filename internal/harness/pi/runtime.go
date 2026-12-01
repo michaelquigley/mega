@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -30,6 +31,9 @@ const (
 	// survivorGrace is how long the exit waits for what pi started to go
 	// before naming it still running.
 	survivorGrace = 5 * time.Second
+	// contextTimeout bounds an ask for the session's context use, which pi
+	// answers in milliseconds (capability report, 2026-11-30).
+	contextTimeout = 5 * time.Second
 )
 
 // dialog methods pi raises as extension_ui_request records and waits on; the
@@ -70,6 +74,14 @@ type runtime struct {
 	frames  chan received
 	worked  chan struct{}
 	discard chan struct{}
+	// asking counts the asks for the context use in flight; the exit waits
+	// for them, so it stays the last thing the sink hears.
+	asking sync.WaitGroup
+	// contextMu is held by an ask for the context use from its fetch to its
+	// report, so one runs at a time: the one that runs last fetched the
+	// newest figure, and its report is the last. a lock of its own, never
+	// the runtime's, which pi's frames are handled under.
+	contextMu sync.Mutex
 
 	mu         sync.Mutex
 	sessionID  string
@@ -391,6 +403,8 @@ func (r *runtime) watch() {
 	// thing a sink hears.
 	close(r.frames)
 	<-r.worked
+	// an ask still in flight fails at once, as pi has exited.
+	r.asking.Wait()
 	r.mu.Lock()
 	for id := range r.dialogs {
 		r.settleLocked(id, model.OutcomeUnanswered)
@@ -474,6 +488,8 @@ func (r *runtime) handle(f map[string]any, at time.Time) {
 			end.Status, end.Text = model.TurnError, failure
 		}
 		r.sink.Event(end)
+		// relayed first: the ask never holds the turn's end back.
+		r.askContext()
 	case "extension_ui_request":
 		r.uiRequest(f, at)
 	case "extension_error":
@@ -482,6 +498,62 @@ func (r *runtime) handle(f map[string]any, at time.Time) {
 		kind, _ := f["type"].(string)
 		r.sink.Event(&model.Event{Kind: model.EventNative, Origin: model.OriginManaged, Text: kind, Raw: f})
 	}
+}
+
+// askContext asks pi how much of the model's context window the session
+// holds, on a goroutine of its own, and passes on what it answers: at a
+// runtime's start, so a resumed session has a figure with no turn, and after
+// each turn's end is relayed. get_session_stats answers idle or mid-turn, in
+// milliseconds (pi 1.6.1, capability report, 2026-11-30). an ask that fails
+// or takes longer than contextTimeout, or an answer with no tokens, reports
+// nothing. asks take turns under contextMu, fetch and report together, so a
+// report is never followed by an older figure; the timeout starts once an
+// ask has its turn. callers are the launch, before watch starts, and work,
+// which watch waits for, so no ask begins once watch is waiting on them.
+func (r *runtime) askContext() {
+	r.asking.Add(1)
+	go func() {
+		defer r.asking.Done()
+		r.contextMu.Lock()
+		defer r.contextMu.Unlock()
+		ctx, cancel := context.WithTimeout(context.Background(), contextTimeout)
+		defer cancel()
+		stats := &sessionStats{}
+		if err := r.conn.call(ctx, map[string]any{"type": "get_session_stats"}, stats); err != nil {
+			return
+		}
+		if use, ok := stats.use(); ok {
+			r.sink.Context(use)
+		}
+	}()
+}
+
+// sessionStats is the part of get_session_stats the adapter reads (pi
+// 1.6.1). contextUsage is absent with no model or window, and its tokens and
+// percent are null right after a compaction until the next response.
+type sessionStats struct {
+	ContextUsage *contextUsage `dd:"contextUsage,+nullable"`
+}
+
+type contextUsage struct {
+	Tokens        *int64   `dd:"tokens,+nullable"`
+	ContextWindow int64    `dd:"contextWindow,+nullable"`
+	Percent       *float64 `dd:"percent,+nullable"`
+}
+
+// use is the context use pi reported: its tokens, its window and its own
+// percentage, which is the unrounded share of the whole window, rounded
+// here. false when it gave no tokens.
+func (s *sessionStats) use() (model.ContextUse, bool) {
+	u := s.ContextUsage
+	if u == nil || u.Tokens == nil {
+		return model.ContextUse{}, false
+	}
+	percent := model.ShareOf(*u.Tokens, u.ContextWindow)
+	if u.Percent != nil {
+		percent = int(math.Round(*u.Percent))
+	}
+	return model.ContextUse{Tokens: *u.Tokens, Window: u.ContextWindow, Percent: percent}, true
 }
 
 // confirm's two answers, and the one field of an input or editor form.
