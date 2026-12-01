@@ -22,6 +22,10 @@
 //   {"type":"mcp_status","id":...,"servers":[...]}  mcpServerStatus(), verbatim
 //   {"type":"mcp_status","id":...,"error":...}
 //   {"type":"ready","version":...,"model":...}  --idle only: claude answered initialize
+//   {"type":"context","totalTokens":N,"maxTokens":N,"percentage":N,
+//    "autoCompactThreshold":N,"isAutoCompactEnabled":B}
+//        how much of the window the session holds, from getContextUsage's
+//        summary: asked at an idle start and after each turn's result
 //   {"type":"error","message":...}
 //   {"type":"exit","code":N}
 // run, service to shim:
@@ -45,6 +49,12 @@
 // a turn starts, so the shim reports what claude answers without one: its
 // version from the initialize reply and the session's model from
 // getContextUsage's summary, which runs no turn (capability report, 2.1.318).
+//
+// the same summary is how much of the window the session holds, and it is
+// asked again after each turn's result is relayed, on the session itself: it
+// answers in milliseconds, idle or mid-turn, and costs no turn (capability
+// report, 2026-11-30). the result is never held back for it, and an answer
+// that fails, or comes after contextTimeout or after the exit, is dropped.
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -189,30 +199,57 @@ export async function run(opt, sdk, io) {
   });
   lines.on('close', close);
 
+  // nothing is relayed after the exit: a context answer that comes later is
+  // dropped.
+  let exited = false;
+  const askContext = () => within(q.getContextUsage({ detail: 'summary' }), contextTimeout)
+    .then(usage => { if (!exited) emitContext(emit, usage); }, () => {});
+
   let code = 0;
   try {
     q = sdk.query({ prompt: input.iterate(), options });
     if (opt.idle) void ready(q, emit);
-    for await (const msg of q) emit({ type: 'event', msg });
+    for await (const msg of q) {
+      emit({ type: 'event', msg });
+      if (msg?.type === 'result') void askContext();
+    }
   } catch (e) {
     emit({ type: 'error', message: String(e?.message ?? e) });
     code = 1;
   }
+  exited = true;
   lines.close();
   emit({ type: 'exit', code });
   return code;
 }
 
 // readyTimeout bounds each question ready asks; what is not answered in time
-// is reported empty.
+// is reported empty. contextTimeout bounds the ask after a turn's result.
 const readyTimeout = 30000;
+const contextTimeout = 5000;
+
+// within rejects if p has not settled in ms.
+function within(p, ms) {
+  return Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error(`no answer within ${ms / 1000}s`)), ms).unref?.())]);
+}
+
+// emitContext passes on what of getContextUsage's summary mega shows: the
+// total, the window, claude's own percentage, and where it says it will
+// compact and whether it will. an answer without a total and a window is
+// not passed on.
+function emitContext(emit, usage) {
+  if (typeof usage?.totalTokens !== 'number' || typeof usage?.maxTokens !== 'number') return;
+  const { totalTokens, maxTokens, percentage, autoCompactThreshold, isAutoCompactEnabled } = usage;
+  emit({ type: 'context', totalTokens, maxTokens, percentage, autoCompactThreshold, isAutoCompactEnabled });
+}
 
 // ready reports an idle session up once claude has answered initialize, with
-// its version and the session's model. the model is a courtesy, empty if
-// unanswered; an initialize that fails or times out is reported as an error and
+// its version and the session's model, then how much of the window the
+// session holds. the model and the context are a courtesy, empty or left out
+// if unanswered; an initialize that fails or times out is reported as an error and
 // no ready, so the runtime is never shown started on no answer from claude.
 async function ready(q, emit) {
-  const bounded = p => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error(`no answer within ${readyTimeout / 1000}s`)), readyTimeout).unref?.())]);
+  const bounded = p => within(p, readyTimeout);
   const [init, usage] = await Promise.all([
     bounded(q.initializationResult()).then(r => ({ ok: r ?? {} }), e => ({ error: e })),
     bounded(q.getContextUsage({ detail: 'summary' })).catch(() => ({})),
@@ -222,6 +259,7 @@ async function ready(q, emit) {
     return;
   }
   emit({ type: 'ready', version: init.ok.claude_code_version ?? '', model: usage?.model ?? '' });
+  emitContext(emit, usage);
 }
 
 // messages prints the session's history as the sdk's reader gives it. a

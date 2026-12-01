@@ -25,6 +25,7 @@ type recordingSink struct {
 	// background holds every list reported, in order; mcp every MCP list.
 	background [][]model.BackgroundJob
 	mcp        [][]model.MCPServer
+	contexts   []model.ContextUse
 	next       int
 	// atExit is what had been resolved when the exit was reported.
 	exited bool
@@ -41,6 +42,12 @@ func (s *recordingSink) MCPServers(servers []model.MCPServer) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.mcp = append(s.mcp, servers)
+}
+
+func (s *recordingSink) Context(use model.ContextUse) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.contexts = append(s.contexts, use)
 }
 
 func (s *recordingSink) Background(jobs []model.BackgroundJob) {

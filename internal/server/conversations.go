@@ -61,6 +61,10 @@ type conversationView struct {
 	// reported them, and with no runtime. the servers themselves are on
 	// their own read.
 	MCP *mcpSummaryView `dd:",+omitempty"`
+	// Context is how much of the model's context window the session held at
+	// its runtime's last report, and when that arrived; absent when no
+	// runtime has reported one since mega started. it outlives the runtime.
+	Context *contextView `dd:",+omitempty"`
 	// Environment is what the running runtime was launched with, as names and
 	// fingerprints; absent when no runtime runs. EnvironmentStale says it
 	// would start in another environment now.
@@ -76,6 +80,19 @@ type backgroundView struct {
 	Description string
 	Kind        string
 	StartedAt   time.Time `dd:",+omitempty"`
+}
+
+// contextView is a conversation's context use. Window is absent where the
+// harness named none, and Percent, the share of the whole window, then means
+// nothing. CompactAt and AutoCompact are Claude's: where it says it will
+// compact the session, and whether it will.
+type contextView struct {
+	Tokens      int64
+	Window      int64 `dd:",+omitempty"`
+	Percent     int
+	CompactAt   int64 `dd:",+omitempty"`
+	AutoCompact bool  `dd:",+omitempty"`
+	At          time.Time
 }
 
 type requestView struct {
@@ -127,6 +144,9 @@ func newConversationView(conv service.ConversationView) *conversationView {
 		view.Pending = append(view.Pending, &requestView{ID: req.ID, Kind: req.Kind, Payload: req.Payload, At: conv.PendingAt[req.ID]})
 	}
 	view.MCP = newMCPSummary(conv)
+	if c := conv.Context; c != nil {
+		view.Context = &contextView{Tokens: c.Tokens, Window: c.Window, Percent: c.Percent, CompactAt: c.CompactAt, AutoCompact: c.AutoCompact, At: c.At}
+	}
 	return view
 }
 

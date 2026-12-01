@@ -29,6 +29,9 @@
 //   late-stream  streams "STALE-STREAM" for the turn before and
 //                "STREAMING-NOW" for this one; this turn waits until it is
 //                interrupted
+//   context N W  a reply of "ok", and from this turn the thread holds N
+//                tokens of a window of W, or of no window codex names when W
+//                is none
 //   anything     a reply of "ok"
 // turn/interrupt resolves a pending elicitation and ends the turn interrupted.
 // each turn/steer received is appended to steers.jsonl beside threads.json.
@@ -46,6 +49,13 @@
 // threads.json in $CODEX_HOME, else ~/.fake-codex, never codex's own
 // ~/.codex, so thread/list lists a checkout's threads and thread/read reads
 // one back, in a later process, as codex's own store does.
+//
+// context use: a turn that completes pushes thread/tokenUsage/updated just
+// before turn/completed, and thread/resume pushes the thread's last one, as
+// codex-cli 0.172.0 does (capability report, 2026-11-30). a thread's first
+// completed turn holds 20000 tokens of a 400000 window and each adds 3000,
+// unless a context turn names them. the figure is kept with the thread. the
+// figures are made up.
 //
 // MCP servers: thread/start and thread/resume announce each server's
 // startup with mcpServer/startupStatus/updated, and mcpServerStatus/list,
@@ -175,10 +185,31 @@ const ask = (method, params) =>
 
 const agent = (turn, text) =>
   notify('item/completed', { threadId: threadID, turnId: turn, item: { type: 'agentMessage', id: `msg-${id()}`, text } })
+// contextSet is what a context turn named, for its end.
+let contextSet = null
+const pushContext = (turnId) => {
+  const held = loadThreads()[threadID]?.context
+  if (!held) return
+  const usage = (n) => ({ totalTokens: n, inputTokens: n, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 })
+  notify('thread/tokenUsage/updated', { threadId: threadID, turnId, tokenUsage: { total: usage(held.total), last: usage(held.tokens), modelContextWindow: held.window } })
+}
 const finish = (turn, status = 'completed') => {
   if (activeTurn !== turn) return
   activeTurn = null
   lastTurn = turn
+  if (status === 'completed') {
+    const threads = loadThreads()
+    const t = threads[threadID]
+    if (t) {
+      const was = t.context
+      const tokens = contextSet?.tokens ?? (was ? was.tokens + 3000 : 20000)
+      const window = contextSet ? contextSet.window : (was?.window ?? 400000)
+      t.context = { tokens, window, total: (was?.total ?? 0) + tokens }
+      saveThreads(threads)
+      pushContext(turn)
+    }
+  }
+  contextSet = null
   notify('turn/completed', { threadId: threadID, turn: { id: turn, status, items: [], error: null } })
 }
 
@@ -238,6 +269,9 @@ async function runTurn(turn, text) {
     finish(turn)
     notify('item/completed', { threadId: threadID, turnId: turn, item: { type: 'webSearch', id: `search-${id()}`, query: 'fake late search' } })
     return
+  } else if (verb === 'context') {
+    contextSet = { tokens: Number(rest[0]), window: rest[1] === 'none' ? null : Number(rest[1]) }
+    agent(turn, 'ok')
   } else if (verb === 'mcp-sign-in') {
     docsSignedIn = true
     startup('docs', 'ready')
@@ -309,6 +343,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       keepThread(threadID, p.cwd ?? process.cwd())
       send({ id: msg.id, result: started(threadID) })
       announceStartup()
+      pushContext(lastTurn ?? '')
       break
     case 'mcpServerStatus/list':
       if (p.threadId !== threadID) {

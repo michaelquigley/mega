@@ -80,6 +80,11 @@ func TestCodexRoundTrip(t *testing.T) {
 		t.Errorf("runtime facts = %+v, bound to %s", facts, conv.NativeID)
 	}
 	s.mcpReported()
+	// codex pushes the context use with the turn's response; it says nothing
+	// of compaction.
+	if use := s.contextSince("the context use after the marker turn", time.Time{}); use.CompactAt != 0 || use.AutoCompact {
+		t.Error("codex was taken to report its compaction")
+	}
 
 	// X2: a genuine approval waits for a delayed answer, and nothing is
 	// written until it comes.
@@ -436,10 +441,13 @@ func TestCodexStartWithoutPrompt(t *testing.T) {
 	}
 	s := &session{t: t, svc: svc, id: conv.ID}
 	s.idle()
+	released := time.Now().UTC()
 	view := startedSession(t, svc, s)
 	if view.Facts.Version == "" || view.Facts.Model == "" || view.Facts.Model != view.Model {
 		t.Errorf("idle facts = %+v", view.Facts)
 	}
+	// codex pushes the thread's context use on the resume, with no turn.
+	s.contextSince("the context use at the idle start", released)
 	s.prompt("Reply with the word BETA-START-9e1f. Do not run any commands. Nothing else.")
 	s.idle()
 	s.expectReply("BETA-START-9e1f")

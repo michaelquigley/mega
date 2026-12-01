@@ -106,3 +106,7 @@ See `NOTES.md` for the first investigation and `NOTES-followup.md` for the recon
 - `--kill` kills the fixture server's process, found below the probe, and lists again.
 
 The summary names the servers called `fixture`, `project` and `broken`, and counts the operator's own by status. Run it with `CODEX_HOME` set to a scratch directory to try a configuration without writing the operator's.
+
+## Context use and plan limits (2026-11-30)
+
+`node usage.mjs --cwd DIR --log logs/x.jsonl [--idle SECONDS]` runs on a private app-server and declines every server request. It asks `account/rateLimits/read` before any thread exists, starts a new thread, and waits `--idle` seconds (5 by default). It then sends one prompt for a long reply with no commands, and reads the limits again when the first message delta arrives and after `turn/completed`, with `account/usage/read` for the thread. A second app-server then resumes the thread and sends no turn, for `--idle` seconds. It costs one model turn. It records every `thread/tokenUsage/updated` and `account/rateLimits/updated` and when each came. The log holds every frame whole, figures included. The summary on stdout holds shapes only (`../common/shape.mjs`), the windows named by their length, a timeline, and relations computed from the figures. `node usage.mjs --summarize logs/x.jsonl` prints the summary again from a log, with no app-server. Logs are `logs/usage-*`.

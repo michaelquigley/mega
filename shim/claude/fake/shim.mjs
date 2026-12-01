@@ -51,7 +51,15 @@
 //                    in place of the model requested, as claude falling back
 //                    to another model would; one assistant message, "ok".
 //                    the next turn reports the requested model again
+//   context N        one assistant message, "ok", and from this turn's end
+//                    the session holds N tokens of its window
 //   anything else    one assistant message, "ok"
+//
+// context use: as ../shim.mjs does, it reports how much of the window the
+// session holds at an idle start and after each turn's result. the window is
+// 200000 tokens and claude compacts at 167000. each run starts at 18000
+// tokens and each turn adds 2000, unless a context turn names the figure.
+// the figures are made up.
 //
 // mcp_status answers with three MCP servers, shaped as claude code 2.1.318's
 // mcpServerStatus() shapes them (capability report, 2026-11-12): fixture,
@@ -176,8 +184,19 @@ const delta = (text) =>
       event: { type: 'content_block_delta', delta: { type: 'text_delta', text } },
     },
   })
-const end = (subtype = 'success') =>
+// the context use: how many tokens the session holds, and what a context turn
+// set it to, if one did.
+let contextTokens = 18000
+let contextSet = null
+const contextWindow = 200000
+const reportContext = () =>
+  out({ type: 'context', totalTokens: contextTokens, maxTokens: contextWindow, percentage: Math.round((100 * contextTokens) / contextWindow), autoCompactThreshold: 167000, isAutoCompactEnabled: true })
+const end = (subtype = 'success') => {
   keep({ type: 'result', subtype, is_error: subtype !== 'success', uuid: randomUUID(), session_id: session })
+  contextTokens = contextSet ?? contextTokens + 2000
+  contextSet = null
+  reportContext()
+}
 // toolCall records a tool call, waits ms as if it ran, then records its result.
 async function toolCall(name, input, ms, result = 'ok', isError = false) {
   const id = 'tu-' + randomUUID().slice(0, 8)
@@ -229,6 +248,7 @@ const init = (model = current) =>
   })
 if (rest.includes('--idle') && !existsSync(join(store, 'stall-ready'))) {
   out({ type: 'ready', version: claudeVersion, model: current })
+  reportContext()
 }
 
 async function turn(text) {
@@ -316,6 +336,10 @@ async function turn(text) {
     deaf = true
   } else if (verb === 'mcp-sign-in') {
     say('signed in')
+    end()
+  } else if (verb === 'context') {
+    contextSet = Number(a)
+    say('ok')
     end()
   } else if (verb === 'busy') {
     const ms = Number(a) || 1000

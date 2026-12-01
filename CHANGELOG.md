@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: a Claude or Codex conversation's header shows how much of the model's context window its session holds, such as "context 41% of 200k", with when it was reported in its title. It stays after the runtime stops, until mega restarts.
+
 FEATURE: a question can be copied as it was asked, as markdown or as plain text, from two controls on its card and on its row in the history, so it can be handed to another agent.
 
 CHANGE: answering a question now moves the marker of the conversation you last instructed, as a prompt does. An approval does not.

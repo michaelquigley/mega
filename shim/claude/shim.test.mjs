@@ -66,7 +66,16 @@ function fakeSdk(seen) {
         if (seen.initFails) throw new Error('cli gone');
         return { claude_code_version: '2.1.318' };
       };
-      gen.getContextUsage = async opts => { seen.usage = opts; return { model: 'claude-opus-5-5' }; };
+      // seen.context is what the summary adds to the model; contextFails
+      // makes the ask fail, and contextHeld holds its answer until the test
+      // calls seen.releaseContext.
+      gen.getContextUsage = async opts => {
+        seen.usage = opts;
+        seen.contextAsks = (seen.contextAsks ?? 0) + 1;
+        if (seen.contextFails) throw new Error('usage gone');
+        if (seen.contextHeld) await new Promise(r => { seen.releaseContext = r; });
+        return { model: 'claude-opus-5-5', ...seen.context };
+      };
       gen.setPermissionMode = async mode => {
         if (mode === 'refuse') throw new Error('unsupported mode');
         seen.modes.push(mode);
@@ -208,6 +217,62 @@ test('an idle launch reports ready without a prompt, and takes one later', async
   h2.send({ type: 'close' });
   assert.equal(await done2, 0);
   assert.equal(h2.frames.some(f => f.type === 'ready'), false, 'a launch with a prompt coming reports no ready');
+});
+
+// made-up figures, with a category the bridge does not pass on.
+const summary = { totalTokens: 41000, maxTokens: 200000, percentage: 21, autoCompactThreshold: 167000, isAutoCompactEnabled: true, categories: [{ name: 'Messages', tokens: 30000 }] };
+const contextFrame = { type: 'context', totalTokens: 41000, maxTokens: 200000, percentage: 21, autoCompactThreshold: 167000, isAutoCompactEnabled: true };
+
+test('passes on the context use at an idle start and after each turn\'s result', async () => {
+  const h = harness();
+  const seen = { prompts: [], modes: [], context: summary };
+  const done = main(['run', '--cwd', '/tmp/x', '--exec', '/bin/claude', '--resume', 's-20', '--idle'], fakeSdk(seen), h.io);
+  await h.next(f => f.type === 'ready');
+  assert.deepEqual(await h.next(f => f.type === 'context'), contextFrame, 'the idle start\'s summary, without its categories');
+  assert.equal(seen.contextAsks, 1, 'one ask at the idle start, for the model and the context');
+
+  h.send({ type: 'prompt', uuid: 'u-1', text: 'go' });
+  await h.next(f => f.type === 'request');
+  h.send({ type: 'answer', id: 'req-1', decision: 'deny' });
+  await h.next(f => f.type === 'event' && f.msg.type === 'result');
+  await new Promise(r => setTimeout(r, 20));
+  const result = h.frames.findIndex(f => f.type === 'event' && f.msg.type === 'result');
+  const after = h.frames.findIndex((f, i) => i > result && f.type === 'context');
+  assert.ok(after > result, 'the turn\'s result is relayed first, then the context');
+  assert.deepEqual(h.frames[after], contextFrame);
+  assert.deepEqual(seen.usage, { detail: 'summary' }, 'the summary, which runs no turn');
+  assert.equal(seen.contextAsks, 2);
+  h.send({ type: 'close' });
+  assert.equal(await done, 0);
+});
+
+test('a context ask that fails, or is answered after the exit, passes on nothing', async () => {
+  const h = harness();
+  const seen = { prompts: [], modes: [], context: summary, contextFails: true };
+  const done = main(['run', '--cwd', '/tmp/x', '--exec', '/bin/claude', '--session-id', 's-21'], fakeSdk(seen), h.io);
+  h.send({ type: 'prompt', uuid: 'u-1', text: 'go' });
+  await h.next(f => f.type === 'request');
+  h.send({ type: 'answer', id: 'req-1', decision: 'deny' });
+  await h.next(f => f.type === 'event' && f.msg.type === 'result');
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(seen.contextAsks, 1);
+  h.send({ type: 'close' });
+  assert.equal(await done, 0);
+  assert.equal(h.frames.some(f => f.type === 'context' || f.type === 'error'), false, 'a failed ask is dropped, and is no error');
+
+  const h2 = harness();
+  const seen2 = { prompts: [], modes: [], context: summary, contextHeld: true };
+  const done2 = main(['run', '--cwd', '/tmp/x', '--exec', '/bin/claude', '--session-id', 's-22'], fakeSdk(seen2), h2.io);
+  h2.send({ type: 'prompt', uuid: 'u-1', text: 'go' });
+  await h2.next(f => f.type === 'request');
+  h2.send({ type: 'answer', id: 'req-1', decision: 'deny' });
+  await h2.next(f => f.type === 'event' && f.msg.type === 'result');
+  h2.send({ type: 'close' });
+  assert.equal(await done2, 0, 'the exit does not wait on the ask');
+  seen2.releaseContext();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(h2.frames.at(-1).type, 'exit', 'nothing is relayed after the exit');
+  assert.equal(h2.frames.some(f => f.type === 'context'), false);
 });
 
 test('an idle launch whose initialize fails reports an error and no ready', async () => {

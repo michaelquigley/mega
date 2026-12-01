@@ -411,6 +411,11 @@ type Sink interface {
 	// attention.
 	MCPServers(servers []model.MCPServer)
 
+	// Context reports how much of the model's context window the session
+	// holds, whole: each call replaces the last. it is a fact for display,
+	// never recorded and never attention.
+	Context(use model.ContextUse)
+
 	// Exited reports that the runtime process ended. err is nil for a clean
 	// exit. it is the last call a sink receives.
 	Exited(err error)

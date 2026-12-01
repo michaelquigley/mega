@@ -289,6 +289,11 @@ func TestClaudeRoundTrip(t *testing.T) {
 		t.Errorf("runtime facts = %+v, bound to %s", facts, conv.NativeID)
 	}
 	s.mcpReported()
+	// claude is asked for its context use after the turn's end, and says
+	// where it will compact.
+	if use := s.contextSince("the context use after the marker turn", time.Time{}); use.AutoCompact && (use.CompactAt <= 0 || use.CompactAt > use.Window) {
+		t.Error("claude compacts outside the window")
+	}
 
 	// C2: AskUserQuestion reaches the operator and the answer returns.
 	s.prompt(questionPrompt)
@@ -331,6 +336,9 @@ func TestClaudeRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.waitFor("the runtime to exit", func(v service.ConversationView) bool { return v.State == model.RuntimeNone })
+	if s.view().Context == nil {
+		t.Error("the release cleared the context use")
+	}
 
 	after, err := svc.Events(s.id, 0)
 	if err != nil {
@@ -788,6 +796,23 @@ func (s *session) oneVersion() {
 	}
 }
 
+// contextSince waits for a context use the runtime reported after since,
+// and checks it is a share of a named window: what claude answers at an idle
+// start and after each turn, and what codex pushes with each response and on
+// a resume. the figures are the operator's, so they are never printed.
+func (s *session) contextSince(what string, since time.Time) model.ContextUse {
+	s.t.Helper()
+	view := s.waitFor(what, func(v service.ConversationView) bool { return v.Context != nil && v.Context.At.After(since) })
+	use := *view.Context
+	if use.Tokens <= 0 || use.Window <= 0 || use.Tokens > use.Window {
+		s.t.Errorf("%s: the context use is not a share of a window (tokens positive %v, window positive %v, within it %v)", what, use.Tokens > 0, use.Window > 0, use.Tokens <= use.Window)
+	}
+	if share := model.ShareOf(use.Tokens, use.Window); use.Percent < share-1 || use.Percent > share+1 {
+		s.t.Errorf("%s: the percentage is not the share of the whole window, rounded", what)
+	}
+	return use
+}
+
 // mcpReported waits for the runtime's report of its MCP servers and that it
 // reads without error. what it holds is the operator's own configuration, so
 // it is neither checked nor printed.
@@ -977,10 +1002,13 @@ func TestClaudeStartWithoutPrompt(t *testing.T) {
 	}
 	s := &session{t: t, svc: svc, id: conv.ID}
 	s.idle()
+	released := time.Now().UTC()
 	view := startedSession(t, svc, s)
 	if view.Facts.Version == "" || view.Facts.Model == "" || view.PermissionMode == "" || view.Facts.PermissionMode != view.PermissionMode {
 		t.Errorf("idle facts = %+v", view.Facts)
 	}
+	// the idle start reports the context use with its model, at no turn.
+	s.contextSince("the context use at the idle start", released)
 	// plan, and out of it again: each switch confirmed, and the live mode
 	// following it.
 	for _, mode := range []string{"plan", "acceptEdits"} {

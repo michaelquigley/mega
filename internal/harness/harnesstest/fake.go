@@ -706,6 +706,9 @@ func (r *Runtime) Background(jobs []model.BackgroundJob) { r.sink.Background(job
 // MCPServers reports the runtime's MCP servers, as an adapter would.
 func (r *Runtime) MCPServers(servers []model.MCPServer) { r.sink.MCPServers(servers) }
 
+// Context reports the session's context use, as an adapter would.
+func (r *Runtime) Context(use model.ContextUse) { r.sink.Context(use) }
+
 func (r *Runtime) Emit(ev *model.Event) {
 	if ev.Origin == "" {
 		ev.Origin = model.OriginManaged

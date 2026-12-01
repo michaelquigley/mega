@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"os/exec"
 	"slices"
 	"strings"
@@ -44,6 +45,12 @@ type shimFrame struct {
 	Version        string `dd:",+nullable"`
 	Model          string `dd:",+nullable"`
 	Servers        any    `dd:",+opaque,+nullable"`
+	// the context frame: getContextUsage's summary, as the shim passes it on.
+	TotalTokens          int64   `dd:"totalTokens,+nullable"`
+	MaxTokens            int64   `dd:"maxTokens,+nullable"`
+	Percentage           float64 `dd:"percentage,+nullable"`
+	AutoCompactThreshold int64   `dd:"autoCompactThreshold,+nullable"`
+	IsAutoCompactEnabled bool    `dd:"isAutoCompactEnabled,+nullable"`
 }
 
 // command frames sent to the shim.
@@ -536,6 +543,8 @@ func (r *runtime) handle(line []byte) {
 		r.askMCP()
 	case "mcp_status":
 		r.mcpAnswered(frame)
+	case "context":
+		r.context(frame)
 	case "interrupted", "exit":
 	default:
 		dl.Debugf("unknown frame '%s' from claude shim for '%s'", frame.Type, r.nativeID)
@@ -567,6 +576,19 @@ func (r *runtime) ready(frame *shimFrame) {
 	}
 	r.mu.Unlock()
 	r.sink.Event(&model.Event{Kind: model.EventRuntime, Status: model.StatusStarted, Origin: model.OriginManaged, Text: "started with no prompt", Facts: facts})
+}
+
+// context passes on how much of the window the session holds, as claude
+// answered getContextUsage at an idle start or a turn's end: its own
+// percentage of the whole window, and where it says it will compact.
+func (r *runtime) context(frame *shimFrame) {
+	r.sink.Context(model.ContextUse{
+		Tokens:      frame.TotalTokens,
+		Window:      frame.MaxTokens,
+		Percent:     int(math.Round(frame.Percentage)),
+		CompactAt:   frame.AutoCompactThreshold,
+		AutoCompact: frame.IsAutoCompactEnabled,
+	})
 }
 
 // sameSession checks a session claude reports, in any frame that names one,

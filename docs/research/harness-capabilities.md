@@ -1101,6 +1101,89 @@ Claude Code 2.1.331, Agent SDK 0.3.318, through `probes/claude/run-interrupts.sh
 - **A standalone `sleep 40` is refused** by 2.1.331 `[observed]`. The tool result says to wait another way, and the model runs it again in the background, so the turn ends before any interrupt. `int-active.json` no longer interrupts a running command; `int-active2.json` runs a Python sleep in the foreground instead.
 - **Seen on the way, not this observation's subject** `[observed]`: the backgrounded sleep's completion came back as a user record whose content is a `<task-notification>` string, with an `origin` of kind `task-notification` and no `isMeta`. The history reader gives it back with that `origin`.
 
+## Observation (2026-11-30): context use and plan limits
+
+What Claude and Codex report about a session's context use and the plan's limits, for the spike on the roadmap card `usage`. Names and shapes came from the protocols' types first: the Agent SDK's `sdk.d.ts` and `codex app-server generate-ts --experimental`. Then one probe for each ran against its disposable fixture, in a new session: `probes/claude/usage.mjs` and `probes/codex/usage.mjs`. Each prints a summary of shapes only, through `probes/common/shape.mjs`, plus relations computed from the figures and reported as true or false. The logs hold every frame whole and are git-ignored (`probes/*/logs/usage-2026-11-30*`). No utilization, token count, cost or account detail from the operator's login is recorded here. The windows a login has are named, since which limits exist is what was asked. Older probe logs in both `logs/` folders, recorded from 2026-11-05 on, were counted for how often each push arrives. That cost no turns.
+
+### Claude Code 2.1.331, Agent SDK 0.3.318
+
+`probes/claude/usage.mjs` on `claude-rt1`, with `--permission-mode default` and every tool denied. It starts a new session and asks two questions with no prompt, after 5 s idle. It sends one prompt asking for a long reply and asks again as soon as the reply streams. It asks once more 3 s after the turn's `result`. The questions are `getContextUsage({detail: 'summary'})` and the experimental `usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({skipBehaviors: true})`. **Two model turns:** the first run's summary got two relations wrong, so the probe was corrected and run once more. The figures here are from the second run, and the first agreed on every shape.
+
+**Context use: `getContextUsage`.**
+- **It answers in every state** `[observed]`. It took 50 ms with no turn ever run, 24 ms while the reply streamed, before the `result`, and 29 ms after the turn.
+- **No turn is spent** `[observed]`. The `summary` detail answers from the last response's usage and local estimates (types). The `full` detail calls the token-count API for each category and was not asked.
+- **Shape** `[observed]`:
+  - `totalTokens`, `maxTokens`, `rawMaxTokens`, `percentage`, `model`, `autoCompactThreshold`, `isAutoCompactEnabled`, `autocompactSource` and `apiUsage` (the last response's `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`);
+  - `categories[]` of `{id, name, tokens, color, kind}`. Here they were `system_prompt`, `system_tools`, `mcp_instructions`, `memory_files`, `skills` and `messages` (`used`), `mcp_tools_deferred` and `system_tools_deferred` (`deferred`), `autocompact_buffer` (`buffer`) and `free_space` (`free`);
+  - per-item lists: `memoryFiles`, `mcpTools`, `mcpInstructions`, `skills`, `agents`, `slashCommands`, `messageBreakdown` and `gridRows`;
+  - two fields the types do not declare, `autocompactSource` and `coldResumeQuota`.
+- **How it stands against the window** `[observed]`:
+  - `percentage` is an integer, `round(100 × totalTokens / maxTokens)`, in all three answers.
+  - `maxTokens` equals `rawMaxTokens`, and equals the `contextWindow` the turn's `result` gives for the model.
+  - `autoCompactThreshold` is below `maxTokens`.
+  - The categories other than `deferred` sum to `maxTokens`, and the `used` ones to `totalTokens`.
+- **It moves within a turn** `[observed]`. The total in the answer during the turn differed from the total before the prompt and from the total after the turn. It grew over the turn.
+- **Each assistant message carries `message.usage`** `[observed]`: input, cache read, cache creation, output, `service_tier`, `inference_geo` and `speed`. After the turn, the last message's input with its cache reads and writes was within 5% of the context answer's `totalTokens`. That holds with or without its output added. This turn had one model response. In the older logs every assistant message carried `usage`, in 104 turns with up to two tool calls. So the stream pushes a context figure with each model response, and the question can be asked at any moment between.
+- **The turn's `result`** `[observed]`: `usage` (the main loop's tokens for the turn, with `iterations[]`), `modelUsage` keyed by model (tokens, `costUSD`, `contextWindow` and `maxOutputTokens`, plus undeclared `canonicalModel`, `provider` and `costBasis`) and `total_cost_usd`. `modelUsage` named two models for this turn, the session's and a smaller one Claude called by itself. The types call the cost an estimate and running across the query.
+
+**Plan limits: the experimental usage call.**
+- **It answers with no turn** `[observed]`, in 284 ms before any prompt, 9 ms during the turn and 158 ms after. Its figures differed from one read to the next, so it is not a value fixed at start. The types say it may change or be removed in any release, and that its name will change when it is stable.
+- **Shape** `[observed]`:
+  - `session` (cost and tokens for the session, by model), `subscription_type`, `rate_limits_available`, `rate_limits` and `behaviors` (null when skipped).
+  - `rate_limits` has a key for each window the server knows: `five_hour`, `seven_day`, `seven_day_opus`, `seven_day_sonnet`, `seven_day_oauth_apps` and others. About thirty more keys are undeclared codenames, `pace`, `indicator`, `message_limit` and `usage_scopes`. A filled window is `{utilization, resets_at, limit_dollars, used_dollars, remaining_dollars, locked_reason}`, utilization 0 to 100 (types), `resets_at` ISO 8601.
+  - `limits[]` is the server's own rows, `{kind, group, percent, severity, resets_at, scope, is_active}`. The types say a client should show them verbatim and classify on `kind`. Here they were `weekly_all` and `weekly_scoped`, both in group `weekly`, the scoped one with a model's display name. `weekly_all`'s `percent` equals `seven_day.utilization`.
+  - There are also `extra_usage`, `spend`, `seven_day_breakdown`, `weekly_scoped_shares`, `model_scoped` and two more fields.
+- **Which limits this login has** `[observed]`: one seven-day window for everything, and one for a single model. `five_hour` is null, as is every other named window.
+
+**Plan limits: `rate_limit_event`.**
+- **It is pushed near a turn's end** `[observed]`. One arrived 28 ms before the `result`, after the turn's last assistant message, and none came while idle. In the older logs a turn brought none, one or two, whether or not it ran tools. The types say it is "emitted when rate limit info changes". It is not a per-turn report.
+- **Shape** `[observed]`: `rate_limit_info` with `status`, `resetsAt`, `rateLimitType`, `overageStatus`, `overageDisabledReason`, `isUsingOverage`, and `unifiedWindows`, which the types do not declare. The declared top-level `utilization` was absent. `unifiedWindows` holds `{utilization, resetsAt, status}` for each window by name.
+  - **Utilization is a fraction of 1 there,** where the usage call gives 0 to 100 for the same window.
+  - **`resetsAt` is in epoch seconds,** the same moment as the call's `resets_at`.
+- **`rateLimitType` was only ever `seven_day`** `[observed]`, here and in every older log since 2026-11-05.
+
+**What mega does with these today** (from the code). The idle launch's `ready` asks `getContextUsage` and keeps only the model. Every `rate_limit_event` and every `result` already reach the conversation's log whole, in `raw`: the first as a `native` event and the second as `turn_end`. So does each assistant message's `usage`. Nothing reads them.
+
+### codex-cli 0.172.0
+
+`probes/codex/usage.mjs` on `codex-rt1`, on a private `codex app-server` over stdio with `experimentalApi`. Every server request is declined. It asks `account/rateLimits/read` before any thread exists. It starts a new thread and waits 5 s, then sends one prompt asking for a long reply and no commands. It asks again when the first message delta arrives, and 3 s after `turn/completed`, with `account/usage/read` for the thread beside it. That app-server is then closed, and a second one sends `thread/resume` and no turn, for 5 s. **One model turn.**
+
+**Plan limits: `account/rateLimits/read`.**
+- **It is a read that needs no thread and no turn** `[observed]`. It answered in 546 ms before any thread existed, in 405 ms during the turn and in 369 ms after it. The figures are account-wide.
+- **Shape** `[observed]`:
+  - `ordinaryUsageAllowed`, `accountId` and `rateLimitUpsell`;
+  - `rateLimits`, the single-bucket view the types call backward-compatible;
+  - `rateLimitsByLimitId`, keyed by limit id. The only key here was `codex`;
+  - `rateLimitResetCredits` (`availableCount`, `credits[]`).
+- **Each snapshot** `[observed]`:
+  - `limitId`, `limitName`, `normalModelSlug`;
+  - `primary` and `secondary` windows, each `{usedPercent, windowDurationMins, resetsAt}`. `usedPercent` was an integer, and `resetsAt` is epoch seconds;
+  - `credits` (`hasCredits`, `unlimited`, `balance`), `individualLimit`, `spendControlReached`, `planType` and `rateLimitReachedType`.
+- **Which limits this login has** `[observed]`: one window, `primary`, of seven days (`windowDurationMins` 10080), under the limit id `codex`. `secondary` is null. The types allow two windows a snapshot and several limit ids.
+- **`account/usage/read` for the thread** `[observed]` answered in 220 ms with every field null: `summary` (lifetime and streak counts), `dailyUsageBuckets` and `threadUsage`. It is about credits and activity, not a plan's windows, and is no use here.
+
+**Plan limits: `account/rateLimits/updated`.**
+- **It is pushed with each model response** `[observed]`. In this turn it came once, 22 ms before `turn/completed`, beside `thread/tokenUsage/updated`. In the older logs, always paired, a turn with one command brought two of each and a turn with two commands three to six. A turn with no command brought none to three, none where it was interrupted before any response finished.
+- **Its snapshot has the read's shape** `[observed]`, and after the turn its windows matched the read's. The types call it sparse: a client merges it into the last read, and a null in it clears nothing.
+
+**Context use: `thread/tokenUsage/updated`.**
+- **It is pushed with each model response** `[observed]`, as above. In this turn it came once, at the response's end. No request answers it.
+- **Shape** `[observed]`: `{threadId, turnId, tokenUsage}`.
+  - `tokenUsage` has `total` and `last`, each `{totalTokens, inputTokens, cachedInputTokens, cacheWriteInputTokens, outputTokens, reasoningOutputTokens}`, and `modelContextWindow`.
+  - `last.totalTokens` is `inputTokens + outputTokens`, below `modelContextWindow`. `total` runs across the thread and is at least `last`.
+- **A resume with no turn pushes it at once** `[observed]`, at the same moment as the idle `thread/status/changed`. Its figures were exactly those last pushed before the first app-server closed, so a thread's context can be had by resuming it.
+- **No figure comes with `thread/start` or `turn/started`** `[observed]`. A new thread has none until its first response.
+
+**What mega does with these today** (from the code). The adapter drops both pushes as transport chatter (`internal/harness/codex/runtime.go`), and asks no `account/` method.
+
+### What this permits
+
+- **Context use, for both harnesses, whenever a runtime is up.** Claude can be asked at any moment, idle or mid-turn, and pushes the figure with each model response. Codex pushes it with each response and on resume. The window is in the same answer or push in both, so a percentage needs nothing else.
+- **Context use with no runtime** is not offered by either. The last pushed figure, with when it came, is the honest stand-in.
+- **Codex's plan limits can be read at any time,** with no thread, through a short-lived app-server as discovery runs, and are pushed with each response.
+- **Claude's plan limits need a running query.** They rest on a call the SDK marks experimental and on a field its event carries that its types do not declare. An idle launch that is never prompted leaves no transcript and is not listed (2026-11-10, above), so the shim could ask them as its `models` verb asks the model list. That route was not run.
+- **A five-hour window is offered by neither on this login.** Both answers name windows by kind or length, so what is shown would follow what the harness sends.
+
 ## Recommendations
 
 - Early versions rely on Michael's operator-care decision: close the previous writer before resuming a session elsewhere. Claude interactive sessions and pi do not refuse a second writer. mega should track its own managed processes, but its registry does not prove that an independently launched native process is absent. Stronger exclusion remains deferred, not an implementation requirement.

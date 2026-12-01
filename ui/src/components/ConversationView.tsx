@@ -7,6 +7,7 @@ import { waitingLabel, type Waiting } from '../waiting'
 import { EventList } from './EventList'
 import { IconButton } from './Icon'
 import { InputPanel } from './InputPanel'
+import { contextLabel, contextTitle } from '../context'
 import { harnessLabel, harnessOf } from '../harnesses'
 
 interface ConversationViewProps {
@@ -110,12 +111,23 @@ export function ConversationView(props: ConversationViewProps) {
             {stale ? `${stateLabels[state]} (last known)` : stateLabels[state]}
           </span>
         </div>
-        {/* identity, rarely consulted: the harness and its version in words.
-            what the operator acts on or needs to notice (the model, effort and
-            permission mode, what the next send will do, the MCP servers, an
-            environment that needs attention) is on the control bar, which is
-            always in view. */}
-        <p className="facts">{[harnessLabel(conversation.harness), conversation.version && `v${conversation.version}`].filter(Boolean).join(' · ')}</p>
+        {/* identity, rarely consulted: the harness and its version in words,
+            and how much of the model's context window the session holds,
+            with when it was reported in its title. what the operator acts on
+            or needs to notice (the model, effort and permission mode, what
+            the next send will do, the MCP servers, an environment that needs
+            attention) is on the control bar, which is always in view. */}
+        <p className="facts">
+          {[harnessLabel(conversation.harness), conversation.version && `v${conversation.version}`].filter(Boolean).join(' · ')}
+          {conversation.context && (
+            <>
+              {' · '}
+              <span className="context-use" title={contextTitle(conversation, conversation.context)}>
+                {contextLabel(conversation.context)}
+              </span>
+            </>
+          )}
+        </p>
         {conversation.environment && (
           <p className="facts">
             environment {conversation.environment.fingerprint}

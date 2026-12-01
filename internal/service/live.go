@@ -48,7 +48,11 @@ type ConversationView struct {
 	// says the runtime has reported them; both are empty with no runtime.
 	MCPServers  []model.MCPServer
 	MCPReported bool
-	Facts       *model.RuntimeFacts
+	// Context is how much of the model's context window the session held at
+	// the runtime's last report, with when it arrived; nil when no runtime
+	// has reported one since mega started. a runtime that stops leaves it.
+	Context *model.ContextUse
+	Facts   *model.RuntimeFacts
 	// EnvironmentStale says the running runtime would start in another
 	// environment now: its project's activation, or the fingerprint of the
 	// project's latest resolution, has changed since it started. it is
@@ -110,8 +114,12 @@ type live struct {
 	// mcp is the runtime's MCP servers as it last reported them, and
 	// mcpReported whether it has reported any yet; they go with the
 	// runtime, and are never attention.
-	mcp          []model.MCPServer
-	mcpReported  bool
+	mcp         []model.MCPServer
+	mcpReported bool
+	// context is the context use a runtime last reported, with when it
+	// arrived. unlike the facts above it outlives the runtime, while mega
+	// runs, and it is never recorded or attention.
+	context      *model.ContextUse
 	facts        *model.RuntimeFacts
 	pending      []*model.Request
 	pendingAt    map[string]time.Time // when each pending request was recorded
@@ -352,6 +360,10 @@ func (s *Service) viewLocked(conv model.Conversation) ConversationView {
 	}
 	view.Background = slices.Clone(l.background)
 	view.MCPServers, view.MCPReported = cloneMCP(l.mcp), l.mcpReported
+	if l.context != nil {
+		use := *l.context
+		view.Context = &use
+	}
 	if l.turnActive {
 		asked := l.turnAsked
 		view.TurnAsked = &asked
@@ -624,6 +636,22 @@ func (k *sink) MCPServers(servers []model.MCPServer) {
 		return
 	}
 	k.l.mcp, k.l.mcpReported = cloneMCP(servers), true
+	s.changed()
+}
+
+// Context keeps the context use the runtime reported, with when it arrived.
+// like the MCP servers it is held in memory, never recorded and never
+// attention; unlike them it stays when the runtime exits, so a stopped
+// conversation still shows its last figure, and its time.
+func (k *sink) Context(use model.ContextUse) {
+	s := k.s
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !k.relays() {
+		return
+	}
+	use.At = time.Now().UTC()
+	k.l.context = &use
 	s.changed()
 }
 

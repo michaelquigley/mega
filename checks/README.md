@@ -23,7 +23,7 @@ Where things go:
 
 ## What each suite covers
 
-- **`conversation.mjs`** (139 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
+- **`conversation.mjs`** (149 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
   - opening reads only the tail: ten turns, at the newest reply, saying how much is earlier;
   - Show earlier and Show all, each holding the view;
   - the native events toggle refetching what is shown;
@@ -61,6 +61,12 @@ Where things go:
     - a sign-in followed in the open list and the item;
     - never attention;
     - cleared on release;
+  - context use, for the fake Claude and the fake Codex, with their made-up figures:
+    - one item at the end of the header's first line after a turn, as the share of the whole window and its size, and the tokens alone where Codex names no window;
+    - its title giving the figures in full and when they were reported, and for Claude where it compacts, and nothing of compaction for Codex;
+    - following a turn's end, carried by the workspace read, and never attention;
+    - kept on release, its title saying the runtime has stopped since;
+    - no item on a pi conversation;
   - a pi conversation, on the fake pi:
     - pi's own words under its header about how it asks;
     - its prompt, tool call and reply in the history as the others', the prompt shown once, its record of pi's identity hidden with the native events;
@@ -75,7 +81,7 @@ Where things go:
     - a web search the fake Codex reports for a turn after that turn's end (its `late-search` verb): it opens no turn, and shows no spinner, only "no result recorded"; and text it streams for the turn before while the next streams (`late-stream`), which is not part of that reply, with "Writing" shown.
   - a question's row in the history, once answered, copying the question as its card did while pending, as markdown and as plain text, with no answer in it, and the same after a reload.
 
-  It saves the centred conversation as `shots/centred-{light,dark}-{panel,rail}.png`, the answered question's row with its copy controls as `shots/question-row-copy.png`, the MCP list as `shots/mcp-claude.png`, a turn at rest, hovered and mismatched as `shots/turn-{rest,hover,mismatch}.png`, the start lines as `shots/start-{tested,newer,older}.png`, and each harness's expanded command and input as `shots/action-{claude,codex,pi}{,-input}.png`.
+  It saves the centred conversation as `shots/centred-{light,dark}-{panel,rail}.png`, the answered question's row with its copy controls as `shots/question-row-copy.png`, the MCP list as `shots/mcp-claude.png`, the header with its context use as `shots/context-claude.png`, a turn at rest, hovered and mismatched as `shots/turn-{rest,hover,mismatch}.png`, the start lines as `shots/start-{tested,newer,older}.png`, and each harness's expanded command and input as `shots/action-{claude,codex,pi}{,-input}.png`.
 - **`firstrun.mjs`** (63 steps): the first run on a machine that has never had mega, with no harness installed, then with Claude Code and Codex. It is a bare suite: no fakes, no Claude settings, a config naming no harness path, and no harness on any `PATH` it gives. Claude Code's default, the bare name `claude`, is on no `PATH`, and the scratch `HOME` has no build in the installer's versions folder; Codex's and pi's, bare names, are on no `PATH`. It checks the following:
   - the start-up log's line for each harness, Claude Code, Codex and pi, saying it cannot run and why, Claude Code's naming the versions folder it looked in;
   - the empty workspace's first page, light and dark: each harness missing with its reason and the config file mega read, the register control named in words, and the control carrying a word;

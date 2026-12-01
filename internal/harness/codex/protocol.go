@@ -207,6 +207,21 @@ type deltaNotification struct {
 	Delta  string `dd:"delta"`
 }
 
+// tokenUsageNotification is thread/tokenUsage/updated, which codex pushes
+// with each model response and once on a resume (capability report,
+// 2026-11-30, codex-cli 0.172.0). last is the latest response's, which is
+// what the thread holds; total runs across the thread, and is not read.
+type tokenUsageNotification struct {
+	ThreadID   string `dd:"threadId"`
+	TokenUsage struct {
+		Last struct {
+			TotalTokens int64 `dd:"totalTokens"`
+		} `dd:"last"`
+		// ModelContextWindow is null where codex does not know the window.
+		ModelContextWindow int64 `dd:"modelContextWindow,+nullable"`
+	} `dd:"tokenUsage"`
+}
+
 type resolvedNotification struct {
 	RequestID any `dd:"requestId,+opaque,+nullable"`
 }

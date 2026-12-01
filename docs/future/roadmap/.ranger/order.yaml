@@ -1,4 +1,5 @@
 building:
+  - usage.md
 horizon:
   - start-up-reads-every-log.md
   - request-and-what-ran-follow-ups.md
@@ -22,7 +23,6 @@ horizon:
   - harness-session-names.md
   - retired-conversations.md
 researching:
-  - usage.md
   - darklight-mode-toggle.md
   - strange-streaming-in-claude.md
   - escape-interrupts-a-running-turn.md

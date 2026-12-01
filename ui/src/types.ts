@@ -181,6 +181,23 @@ export interface Conversation {
   // the runtime's MCP servers, counted by status; absent until it has
   // reported them, and with no runtime. the servers are on their own read.
   mcp?: McpSummary
+  // how much of the model's context window the session held at its
+  // runtime's last report, and when that arrived; absent when no runtime has
+  // reported one since mega started. it outlives the runtime.
+  context?: ContextUse
+}
+
+// a conversation's context use. window is absent where the harness named
+// none, and percent, the share of the whole window, then means nothing.
+// compact_at and auto_compact are Claude's: where it says it will compact
+// the session, and whether it will.
+export interface ContextUse {
+  tokens: number
+  window?: number
+  percent: number
+  compact_at?: number
+  auto_compact?: boolean
+  at: string
 }
 
 export interface McpSummary {

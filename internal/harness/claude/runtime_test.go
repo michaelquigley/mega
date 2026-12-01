@@ -27,6 +27,7 @@ type recordingSink struct {
 	// background holds every list reported, in order; mcp every MCP list.
 	background [][]model.BackgroundJob
 	mcp        [][]model.MCPServer
+	contexts   []model.ContextUse
 	turnStarts []int
 	next       int
 }
@@ -34,6 +35,8 @@ type recordingSink struct {
 func (s *recordingSink) MCPServers(servers []model.MCPServer) {
 	s.mcp = append(s.mcp, servers)
 }
+
+func (s *recordingSink) Context(use model.ContextUse) { s.contexts = append(s.contexts, use) }
 
 func (s *recordingSink) Background(jobs []model.BackgroundJob) {
 	s.background = append(s.background, jobs)

@@ -81,6 +81,7 @@ func (s *sink) Resolved(id, outcome string) {
 }
 func (s *sink) Background([]model.BackgroundJob) {}
 func (s *sink) MCPServers([]model.MCPServer)     {}
+func (s *sink) Context(model.ContextUse)         {}
 func (s *sink) Exited(err error) {
 	s.exit = err
 	close(s.done)

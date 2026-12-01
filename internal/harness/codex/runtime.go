@@ -506,10 +506,19 @@ func (r *runtime) notify(method string, params map[string]any) {
 		if ok {
 			r.sink.Resolved(id, model.OutcomeAborted)
 		}
+	case "thread/tokenUsage/updated":
+		// how much of the window the thread holds: the latest response's
+		// tokens, against the model's window where codex names one.
+		n := &tokenUsageNotification{}
+		if !bind(n, params) {
+			return
+		}
+		tokens, window := n.TokenUsage.Last.TotalTokens, n.TokenUsage.ModelContextWindow
+		r.sink.Context(model.ContextUse{Tokens: tokens, Window: window, Percent: model.ShareOf(tokens, window)})
 	case "error":
 		r.sink.Event(&model.Event{Kind: model.EventNative, Origin: model.OriginManaged, Text: "error", Raw: params})
 	default:
-		// transport chatter: status flags, token usage, reasoning and output
+		// transport chatter: status flags, rate limits, reasoning and output
 		// deltas. the items carry the conversation.
 	}
 }
