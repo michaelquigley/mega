@@ -79,7 +79,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { seedExchange } from '../shim/claude/fake/sessionStore.mjs'
 import { appendImported, appendNative, appendTurns } from './lib/gen.mjs'
-import { reconnectable, suite, tested } from './lib/mega.mjs'
+import { footStatus, reconnectable, suite, tested } from './lib/mega.mjs'
 
 // the service runs in one time zone and the pages in another, UTC, as a
 // hardened browser reports; every time the page says is the service's.
@@ -768,7 +768,7 @@ check(
   `a read that failed after a reconnect is tried again on that connection, and what it covers arrives: ${rpReads.join(', ')}`,
 )
 await rpStream.catchUp()
-await until('rp caught up', async () => (await rp.locator('.side-foot .stream').textContent()) === 'Live')
+await until('rp caught up', async () => (await footStatus(rp)) === 'Live')
 await until('read through where B is now', async () => (await convOf(B)).read_seq === (await convOf(B)).last_seq)
 check(true, `after the reconnect the page read on from ${sinceAsked[0]} to where B is now, and its reading position followed: ${(await convOf(B)).last_seq}`)
 await rp.unroute(rpSince, failFirst)

@@ -83,7 +83,8 @@ check(needs.includes(review) && needs.includes(limits) && !needs.includes(flaky)
 check((await convOf(summary)).turn_active, 'the pi turn is running')
 // every project unfolded, and the last action of the last turn open, so the
 // picture shows what an expanded row holds.
-const folded = page.locator('nav.sidebar button[aria-expanded="false"]')
+// the fold controls only: the footer's pop-out items say aria-expanded too.
+const folded = page.locator('nav.sidebar .project-row .fold[aria-expanded="false"]')
 while ((await folded.count()) > 0) await folded.first().click()
 const lastAction = page.locator('.events details.tool').last()
 await lastAction.locator('summary').click()

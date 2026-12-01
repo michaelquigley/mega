@@ -73,6 +73,21 @@ export async function until(what, pred, ms = 20000) {
   throw new Error(`timed out waiting for ${what}${last ? ` (last error: ${last.message})` : ''}`)
 }
 
+// footStatus is the side panel footer's connection status as the operator
+// meets it: the healthy connection's glyph by its accessible name, "Live",
+// and every other state by its words. a glyph carrying words, or words in
+// place of the glyph, never reads "Live", so a wait for Live, or for it to
+// go, still tests the connection. null while the panel is collapsed.
+export async function footStatus(page) {
+  const status = page.locator('.side-foot .stream')
+  if ((await status.count()) === 0) return null
+  return status.evaluate((e) => {
+    const glyph = e.getAttribute('role') === 'img' && e.querySelector('svg') !== null && e.textContent === ''
+    if (glyph) return e.getAttribute('aria-label')
+    return e.textContent === 'Live' ? 'the word Live, not the glyph' : e.textContent
+  })
+}
+
 // suite sets up a check: its scratch directory, the binary, the fakes, the
 // service and the browser.
 //

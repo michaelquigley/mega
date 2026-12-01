@@ -38,6 +38,13 @@ function HarnessLimits({ label, status }: { label: string; status: HarnessStatus
                 <span className="limit-label">{line.label}</span>
                 <span className={`limit-figure${line.stale ? ' stale' : ''}`}>{line.figure}</span>
                 {line.status && <span className="limit-status">{line.status}</span>}
+                {/* the share used, drawn; the figure beside it says it in
+                    words, so the bar is hidden from assistive technology. */}
+                {line.bar !== null && (
+                  <span className="limit-bar" aria-hidden="true">
+                    <span className="limit-bar-used" style={{ width: `${line.bar}%` }} />
+                  </span>
+                )}
                 <span className="limit-times muted">{[line.resets, line.reported].filter(Boolean).join(' · ')}</span>
               </li>
             )

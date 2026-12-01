@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+FEATURE: a keyboard shortcuts item beside plan limits, in the side panel's footer and on the rail, lists the keys mega handles by where they work, including when Ctrl+Enter sends a draft and when it allows an approval. The `Ctrl+/` hint has moved there from the "Needs you" heading.
+
+CHANGE: the plan limits pop-out draws each current figure as a bar filled by the share used, beside the exact percentage. A window past its reset or with no figure has no bar.
+
+CHANGE: the side panel's footer shows a healthy connection as a small link glyph instead of the word "Live". Its title says what it means; every other connection state still says itself in words.
+
 FEATURE: drag a conversation within its project in the side panel to change the project's order. The new order shows in the tree and on the project page in every browser, and survives a restart; the needs-you list keeps its own order.
 
 FEATURE: an idle conversation whose harness is still running shows its small dot in green instead of grey, and so does an idle project with any harness running, on the rail too.

@@ -4,6 +4,7 @@ import { treeGroups } from '../tree'
 import type { About, Conversation, HarnessStatus, Project, ShutdownGate } from '../types'
 import { RailGate } from './Gate'
 import { PlanLimits } from './Limits'
+import { KeyboardShortcuts } from './Shortcuts'
 import { ProjectMark } from './AttentionMark'
 import { missingReason } from '../checkout'
 import { IconButton } from './Icon'
@@ -81,6 +82,7 @@ export function Rail({ projects, conversations, needsYou, streamState, stale, lo
         ))}
       </ul>
       <PlanLimits statuses={harnesses} side="right" />
+      <KeyboardShortcuts side="right" />
       <IconButton className="rail-version" icon="info" label={aboutTitle(about)} disabled={!about} onClick={onAbout} />
       <span
         className={`rail-stream stream-${failing(knowledge) || down ? 'disconnected' : showNewer ? 'newer' : connectionOf(knowledge, streamState)}${loaded ? '' : ' unknown'}`}

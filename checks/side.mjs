@@ -33,8 +33,11 @@
 // limits: the foot's item and its pop-out, a section for claude code and for
 // codex saying none has reported, then each window, how full, when it
 // resets and when the report came, the newest from whichever conversation,
-// one past its reset saying so, one with no figure, focus, Escape, a press
-// outside, and from the rail; saved as shots/plan-limits.png. and the order
+// a bar for each current figure following it, an empty track at 0%, one past
+// its reset saying so and one with no figure, each with no bar, focus,
+// Escape, a press outside, and from the rail; saved as shots/plan-limits.png.
+// and the keyboard shortcuts beside them, in the footer and on the rail, its
+// entries by where the keys work; saved as shots/shortcuts.png. and the order
 // of a project's conversations: a row dragged past a sibling, shown in the
 // tree, the project page and a second browser, the selection kept, Escape,
 // a refusal, the needs-you list's own order, and the order after a restart.
@@ -42,11 +45,13 @@
 // project's dot folded and on the rail, a higher mark winning, last known on
 // disconnect, and grey once released. and the palette: a fresh browser in
 // each system palette, the footer's toggle, the choice kept across a reload,
-// and every footer control in reach at the panel's 200px.
+// and every footer control in reach at the panel's 200px. and the healthy
+// connection as the footer's glyph, named Live, with no word, and words for
+// every other state.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { reconnectable, suite, tested } from './lib/mega.mjs'
+import { footStatus, reconnectable, suite, tested } from './lib/mega.mjs'
 
 const t = await suite('side', { megaName: 'side-check' })
 const { url, check, must, until, api, convOf, workspace } = t
@@ -144,7 +149,7 @@ await box.click()
 await box.fill('a draft')
 await box.press('Control+Slash')
 await until('Ctrl+/ from the reply box', async () => (await heading()) === 'unread')
-check((await page.locator('.needs-you .shortcut').textContent()) === 'Ctrl+/' && (await page.locator('.needs-you .shortcut').getAttribute('title')) === 'Next waiting conversation: Ctrl+/, anywhere but in a dialog', 'Ctrl+/ works from the reply box, and the hint reads "Ctrl+/"')
+check((await page.locator('.needs-you .section-head').textContent()) === 'Needs you', 'Ctrl+/ works from the reply box, and the "Needs you" heading carries no hint now: the keyboard shortcuts list it')
 
 // Ctrl+' shows and hides the side panel, from anywhere, the reply box too.
 const rail = page.locator('nav.rail')
@@ -411,7 +416,7 @@ await until('the footer says so', async () => (await status.textContent()) === n
 check((await status.getAttribute('class')).includes('stream-newer') && (await page.evaluate(() => window.__stayed)) === true, `the footer says "${newer}" where the connection status is, and the page has not reloaded`)
 await page.unroute('**/api/workspace')
 await api('PATCH', `/api/projects/${Alpha.id}`, { starred: false })
-await until('Live again', async () => (await status.textContent()) === 'Live')
+await until('Live again', async () => (await footStatus(page)) === 'Live')
 check(true, 'a read with the same interface as the page says Live again')
 
 // where the operator left off: in each project, the conversation he last
@@ -524,6 +529,15 @@ const popOut = page.getByRole('dialog', { name: 'Plan limits' })
 const limitsOf = (label) => popOut.locator('section.limits-harness', { has: page.locator('h3', { hasText: new RegExp(`^${label}$`) }) })
 const windowOf = (label, id) => limitsOf(label).locator(`li.limit[data-window="${id}"]`)
 const partOf = async (line, part) => (await line.locator(`.limit-${part}`).count()) === 1 ? await line.locator(`.limit-${part}`).textContent() : null
+// barOf is a window's bar as drawn: the share of its track filled, to the
+// hundredth, or null where it has none.
+const barOf = async (line) => {
+  if ((await line.locator('.limit-bar').count()) === 0) return null
+  return line.locator('.limit-bar').evaluate((bar) => {
+    const used = bar.querySelector('.limit-bar-used').getBoundingClientRect().width
+    return Math.round((used / bar.getBoundingClientRect().width) * 100) / 100
+  })
+}
 await limitsItem.click()
 await popOut.waitFor()
 check(
@@ -550,16 +564,24 @@ check(
   (await partOf(claudeWeek, 'label')) === 'Weekly' && (await partOf(claudeWeek, 'figure')) === '41% used' && /^resets .+ · reported \S+/.test(claudeTimes) && (await partOf(claudeWeek, 'status')) === null,
   `a claude conversation's report: its weekly window, how full, when it resets and when it was reported: "${await claudeWeek.textContent()}"`,
 )
+check((await barOf(claudeWeek)) === 0.41 && (await claudeWeek.locator('.limit-bar').getAttribute('aria-hidden')) === 'true', `beside its figure, a bar 41% filled, hidden from assistive technology since the figure says it: ${await barOf(claudeWeek)}`)
 check((await limitsOf('Codex').textContent()).includes('No report since mega started.'), 'codex still has none')
 const coder = (await t.launch(two.id, 'codex', 'hello', { name: 'codex limits' })).id
 const codexWeek = windowOf('Codex', 'codex/primary')
 await until('codex\'s weekly window, while the pop-out is open', async () => (await codexWeek.count()) === 1, 30000)
-check((await partOf(codexWeek, 'label')) === 'Weekly' && (await partOf(codexWeek, 'figure')) === '12% used', `a codex conversation's push shows in the open pop-out: "${await codexWeek.textContent()}"`)
+check((await partOf(codexWeek, 'label')) === 'Weekly' && (await partOf(codexWeek, 'figure')) === '12% used' && (await barOf(codexWeek)) === 0.12, `a codex conversation's push shows in the open pop-out, its bar 12% filled: "${await codexWeek.textContent()}", ${await barOf(codexWeek)}`)
 await t.idle(coder)
 await popOut.screenshot({ path: `${t.dir}/shots/plan-limits.png` })
 check((await api('POST', `/api/conversations/${reviewer}/prompt`, { text: 'limits 63' })).status === 202, 'another claude conversation reports a newer figure')
 await until('the newest report held', async () => (await partOf(claudeWeek, 'figure')) === '63% used')
-check(true, 'the window shows the newest report, from whichever conversation brought it')
+await until('the bar following it', async () => (await barOf(claudeWeek)) === 0.63)
+check(true, 'the window shows the newest report, from whichever conversation brought it, and its bar follows the fresh figure while the pop-out is open')
+await t.idle(reviewer)
+check((await api('POST', `/api/conversations/${reviewer}/prompt`, { text: 'limits 0' })).status === 202, 'a report of 0%')
+await until('the window at 0%', async () => (await partOf(claudeWeek, 'figure')) === '0% used')
+await until('an empty track', async () => (await barOf(claudeWeek)) === 0)
+check((await claudeWeek.locator('.limit-bar').isVisible()) && (await claudeWeek.locator('.limit-bar').evaluate((b) => b.getBoundingClientRect().width)) > 100, 'a reported 0% shows an empty track, not no bar')
+await t.idle(reviewer)
 check((await api('POST', `/api/conversations/${limited}/prompt`, { text: 'limits 70 past' })).status === 202, 'a report whose reset has already passed')
 await until('the window past its reset', async () => ((await partOf(claudeWeek, 'figure')) ?? '').startsWith('reset at '))
 const pastFigure = await partOf(claudeWeek, 'figure')
@@ -567,9 +589,10 @@ check(
   /^reset at \S.*, not reported since$/.test(pastFigure) && !(await claudeWeek.textContent()).includes('70%') && (await claudeWeek.locator('.limit-figure.stale').count()) === 1 && !((await partOf(claudeWeek, 'times')) ?? '').includes('resets'),
   `a window past its reset says when it reset and that nothing has come since, not its old figure: "${pastFigure}"`,
 )
+check((await barOf(claudeWeek)) === null, 'and has no bar')
 check((await api('POST', `/api/conversations/${limited}/prompt`, { text: 'limits bare' })).status === 202, 'an event with no windows')
 await until('the window with no figure', async () => (await partOf(claudeWeek, 'figure')) === 'no figure reported')
-check((await partOf(claudeWeek, 'status')) === 'near the limit' && (await claudeWeek.locator('.limit-figure.stale').count()) === 1, `with no figure, the status claude gives: "${await claudeWeek.textContent()}"`)
+check((await partOf(claudeWeek, 'status')) === 'near the limit' && (await claudeWeek.locator('.limit-figure.stale').count()) === 1 && (await barOf(claudeWeek)) === null, `with no figure, the status claude gives, and no bar: "${await claudeWeek.textContent()}"`)
 await page.mouse.click(700, 300)
 await until('the pop-out closed by a press outside', async () => (await popOut.count()) === 0)
 check(true, 'a press outside it closes it')
@@ -583,7 +606,70 @@ const popBox = await popOut.boundingBox()
 check(popBox.x >= railBox.x + railBox.width && (await windowOf('Codex', 'codex/primary').count()) === 1, `from the rail, the pop-out opens beside it, with the same windows: rail ${JSON.stringify(railBox)}, pop-out ${JSON.stringify(popBox)}`)
 await popOut.getByRole('button', { name: 'Close plan limits' }).click()
 await until('the pop-out closed by its button', async () => (await popOut.count()) === 0)
+
+// the keyboard shortcuts: an item beside the plan limits, in the footer and
+// on the rail, opening a reference to the keys mega already handles, grouped
+// by where they work. it is the same pop-out, so it is no modal dialog, and
+// Escape closes it and gives focus back to its item.
+const keysPop = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+const keysRead = () =>
+  keysPop.evaluate((p) =>
+    [...p.querySelectorAll('section.shortcuts-group')].map((g) => ({
+      where: g.querySelector('h3').textContent,
+      note: g.querySelector('.shortcuts-note')?.textContent ?? null,
+      keys: [...g.querySelectorAll('.shortcut-entry')].map((e) => `${e.querySelector('dt').textContent}: ${e.querySelector('dd').textContent}`),
+    })),
+  )
+const keysWanted = [
+  {
+    where: 'Anywhere',
+    note: null,
+    keys: [
+      'Ctrl+/: Open the next conversation waiting for you, except in a dialog',
+      "Ctrl+': Show or hide the side panel",
+      'Ctrl+Space: Put the cursor in the open conversation’s reply box, except in a dialog',
+    ],
+  },
+  {
+    where: 'While writing',
+    note: null,
+    keys: [
+      'Ctrl+Enter: Send the draft in the reply box, or start a new conversation from its opening prompt',
+      'Escape: Leave the reply box for the history, so the arrow and page keys scroll it; with the @ list open, close the list first',
+    ],
+  },
+  {
+    where: 'Approvals',
+    note: 'With the reply box empty, from the box or the history, and no dialog open.',
+    keys: ['Ctrl+Enter: Allow the oldest docked approval', 'Ctrl+Shift+Enter: Allow its tool for the session, where offered'],
+  },
+]
+const railKeys = rail.getByRole('button', { name: 'Keyboard shortcuts', exact: true })
+const railItems = await rail.evaluate((r) => [...r.querySelectorAll('.pop-out > button')].map((b) => b.getAttribute('aria-label')))
+check(JSON.stringify(railItems) === '["Plan limits","Keyboard shortcuts"]', `on the rail, the keyboard shortcuts sit beside the plan limits: ${JSON.stringify(railItems)}`)
+await railKeys.click()
+await keysPop.waitFor()
+const railKeysBox = await keysPop.boundingBox()
+check(railKeysBox.x >= railBox.x + railBox.width && railKeysBox.y >= 0 && JSON.stringify(await keysRead()) === JSON.stringify(keysWanted), `from the rail, it opens beside the rail, inside the window though it is taller than the room above its item, with the same entries: ${JSON.stringify(railKeysBox)}`)
+await page.keyboard.press('Escape')
+await until('closed by Escape on the rail', async () => (await keysPop.count()) === 0)
+check((await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'Keyboard shortcuts', 'Escape closes it there and gives focus back to its rail item')
 await page.getByRole('button', { name: /^Expand the side panel/ }).click()
+const footKeys = page.locator('nav.sidebar .side-foot').getByRole('button', { name: 'Keyboard shortcuts', exact: true })
+const footItems = await page.locator('nav.sidebar .side-foot-actions').evaluate((a) => [...a.querySelectorAll(':scope > button, :scope > .pop-out > button')].map((b) => b.getAttribute('aria-label')))
+check(footItems.indexOf('Keyboard shortcuts') === footItems.indexOf('Plan limits') + 1, `in the footer, the keyboard shortcuts sit beside the plan limits: ${JSON.stringify(footItems)}`)
+await footKeys.click()
+await keysPop.waitFor()
+const keysGot = await keysRead()
+check(JSON.stringify(keysGot) === JSON.stringify(keysWanted), `the footer item opens the reference, grouped by where the keys work: ${JSON.stringify(keysGot)}`)
+check(
+  (await page.locator('dialog[open]').count()) === 0 && (await keysPop.evaluate((p) => p.contains(document.activeElement))) && (await footKeys.getAttribute('aria-expanded')) === 'true' && (await keysPop.locator('kbd').count()) === 7,
+  'it is no modal dialog, takes focus, its item says it is open, and each key is in its own box',
+)
+await keysPop.screenshot({ path: `${t.dir}/shots/shortcuts.png` })
+await page.keyboard.press('Escape')
+await until('the reference closed by Escape', async () => (await keysPop.count()) === 0)
+check((await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'Keyboard shortcuts', 'Escape closes it and gives focus back to its item')
 
 // the order of conversations in a project: a row dragged past a sibling sets
 // the project's order everywhere, the tree, the project page and a second
@@ -822,6 +908,9 @@ await lp.close()
 const BG = { light: 'rgb(247, 246, 243)', dark: 'rgb(27, 28, 30)' }
 const LIVE = { light: 'rgb(18, 134, 59)', dark: 'rgb(70, 217, 122)' }
 const GREY = { light: 'rgba(109, 107, 99, 0.45)', dark: 'rgba(155, 153, 143, 0.45)' }
+const MUTED = { light: 'rgb(109, 107, 99)', dark: 'rgb(155, 153, 143)' }
+const LINE = { light: 'rgb(217, 215, 207)', dark: 'rgb(56, 57, 61)' }
+const ACCENT = { light: 'rgb(31, 95, 139)', dark: 'rgb(122, 179, 217)' }
 for (const system of ['light', 'dark']) {
   const other = system === 'light' ? 'dark' : 'light'
   const pp = await t.page({ colorScheme: system })
@@ -846,6 +935,25 @@ for (const system of ['light', 'dark']) {
   const d = await dots()
   check(d.held.includes(LIVE[system]) && d.letGo.includes(GREY[system]) && d.held !== d.letGo, `in the ${system} palette, the live dot and the grey dot differ: ${JSON.stringify(d)}`)
   await pp.locator('.conversation-list').screenshot({ path: `${t.dir}/shots/live-idle-${system}.png` })
+  // the footer's glyph and the two pop-outs, saved in each palette to be
+  // looked at: the glyph in the muted tone, the bars on their track.
+  const ppGlyph = pp.locator('.side-foot').getByRole('img', { name: 'Live', exact: true })
+  const glyphColour = await ppGlyph.evaluate((g) => getComputedStyle(g).color)
+  check(glyphColour === MUTED[system], `in the ${system} palette, the connection glyph is in the muted tone: ${glyphColour}`)
+  await pp.locator('.side-foot').screenshot({ path: `${t.dir}/shots/foot-live-${system}.png` })
+  await pp.locator('nav.sidebar .side-foot').getByRole('button', { name: 'Plan limits', exact: true }).click()
+  const ppLimits = pp.getByRole('dialog', { name: 'Plan limits' })
+  await ppLimits.waitFor()
+  const track = await ppLimits.locator('.limit-bar').first().evaluate((b) => ({ track: getComputedStyle(b).backgroundColor, used: getComputedStyle(b.firstElementChild).backgroundColor }))
+  check(track.track === LINE[system] && track.used === ACCENT[system], `in the ${system} palette, a bar is the accent on the line colour's track: ${JSON.stringify(track)}`)
+  await ppLimits.screenshot({ path: `${t.dir}/shots/plan-limits-${system}.png` })
+  await pp.keyboard.press('Escape')
+  await pp.locator('nav.sidebar .side-foot').getByRole('button', { name: 'Keyboard shortcuts', exact: true }).click()
+  const ppKeys = pp.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await ppKeys.waitFor()
+  await ppKeys.screenshot({ path: `${t.dir}/shots/shortcuts-${system}.png` })
+  await pp.keyboard.press('Escape')
+  await until('the reference closed', async () => (await ppKeys.count()) === 0)
   await toggle.click()
   await until('switched', async () => (await look()).bg === BG[other])
   const switched = await look()
@@ -872,8 +980,20 @@ const footControls = () =>
     })
   })
 const narrow = await footControls()
-check(narrow.length === 5 && narrow.every((c) => c.reachable), `at 200px every footer control is in the panel and can be pressed: ${JSON.stringify(narrow)}`)
+const collapseAt = await page.getByRole('button', { name: /^Collapse the side panel/ }).boundingBox()
+const lowest = Math.max(...(await page.locator('nav.sidebar .side-foot button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().top))))
+check(
+  narrow.length === 6 && narrow.every((c) => c.reachable) && narrow.some((c) => c.name === 'Keyboard shortcuts') && Math.round(collapseAt.y) === Math.round(lowest) && Math.round(collapseAt.x + collapseAt.width) === Math.max(...narrow.map((c) => c.right)),
+  `at 200px every footer control, the keyboard shortcuts with them, is in the panel and can be pressed, the collapse control still at the bottom right: ${JSON.stringify(narrow)}`,
+)
 await page.locator('nav.sidebar .side-foot').screenshot({ path: `${t.dir}/shots/foot-narrow.png` })
+await page.locator('nav.sidebar .side-foot').getByRole('button', { name: 'Keyboard shortcuts', exact: true }).click()
+await keysPop.waitFor()
+const narrowKeys = await keysPop.boundingBox()
+const viewport = page.viewportSize()
+check(narrowKeys.x >= 0 && narrowKeys.y >= 0 && narrowKeys.x + narrowKeys.width <= viewport.width && narrowKeys.y + narrowKeys.height <= viewport.height, `and the reference opens from it inside the window: ${JSON.stringify(narrowKeys)}`)
+await page.keyboard.press('Escape')
+await until('the reference closed at 200px', async () => (await keysPop.count()) === 0)
 const narrowToggle = page.locator('nav.sidebar .side-foot .palette-toggle')
 await narrowToggle.click()
 await until('dark at 200px', async () => (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === BG.dark)
@@ -914,14 +1034,25 @@ await cp.goto(url)
 const cpStatus = cp.locator('.side-foot .stream')
 await until('the first read held', async () => firstReads.length > 0)
 await cp.waitForTimeout(800)
-check(!['Live'].includes(await cpStatus.textContent()) && !(await cp.locator('.stream-connected').count()), `on a first load, before the first workspace read lands, nothing says Live: "${await cpStatus.textContent()}"`)
+check((await footStatus(cp)) !== 'Live' && (await cpStatus.locator('svg').count()) === 0 && !(await cp.locator('.stream-connected').count()), `on a first load, before the first workspace read lands, nothing says Live and there is no glyph: "${await cpStatus.textContent()}"`)
 const firstHeld = firstReads.splice(0)
 await cp.unroute('**/api/workspace')
 for (const route of firstHeld) await route.continue().catch(() => undefined)
-await until('the catching-up page live', async () => (await cpStatus.textContent()) === 'Live')
+await until('the catching-up page live', async () => (await footStatus(cp)) === 'Live')
+// the healthy connection is a glyph, not the word: named Live, titled with
+// the connection, and no word in the footer.
+const cpGlyph = cp.locator('.side-foot').getByRole('img', { name: 'Live', exact: true })
+check(
+  (await cpGlyph.count()) === 1 &&
+    (await cpGlyph.getAttribute('title')) === `Live: connected to mega at 127.0.0.1:${new URL(url).port}, showing what it holds now` &&
+    (await cpGlyph.locator('svg').isVisible()) &&
+    !(await cp.locator('.side-foot-status').innerText()).includes('Live'),
+  `once the first read lands, the footer shows the connection glyph, named "Live" and titled "${await cpGlyph.getAttribute('title')}", with no word`,
+)
+await cp.locator('.side-foot').screenshot({ path: `${t.dir}/shots/foot-live.png` })
 await cpStream.drop()
 await until('the footer catching up', async () => (await cpStatus.textContent()) === 'Catching up' && cpStream.held() > 0)
-check((await cpStatus.getAttribute('class')).includes('stream-catching-up'), 'after a reconnect, before the workspace read lands, the footer says "Catching up", not Live')
+check((await cpStatus.getAttribute('class')).includes('stream-catching-up') && (await cpStatus.locator('svg').count()) === 0, 'after a reconnect, before the workspace read lands, the footer says "Catching up" in words, with no glyph')
 await cp.locator('.side-foot').screenshot({ path: `${t.dir}/shots/foot-catching-up.png` })
 await cp.keyboard.press('Control+Quote')
 const cpDot = cp.locator('nav.rail .rail-stream')
@@ -939,8 +1070,8 @@ await cpStream.catchUp()
 await api('PATCH', `/api/projects/${Alpha.id}`, { starred: false })
 await until('the rail live', async () => (await cpDot.getAttribute('title')) === 'Live')
 await cp.keyboard.press('Control+Quote')
-await until('the footer live', async () => (await cpStatus.textContent()) === 'Live')
-check((await cpStatus.getAttribute('class')).includes('stream-connected'), 'once the read lands, the rail and the footer say Live')
+await until('the footer live', async () => (await footStatus(cp)) === 'Live')
+check((await cpStatus.getAttribute('class')).includes('stream-connected') && (await cpGlyph.count()) === 1, 'once the read lands, the rail says Live and the footer shows the glyph again')
 await cp.close()
 
 // with no name in the config, the machine's hostname, up to its first dot.

@@ -24,6 +24,9 @@ export interface LimitLine {
   figure: string
   // a figure that is not one: past its reset, or not given.
   stale: boolean
+  // the share used, 0 to 100, for the bar beside the figure; null where the
+  // figure is not current, which has no bar.
+  bar: number | null
   // where it stands, as the adapter says it, while the figure is current.
   status: string | null
   // when it resets, and when the report arrived.
@@ -43,6 +46,7 @@ export function limitLine(w: LimitWindow, now: number): LimitLine {
     label: windowLabel(w),
     figure,
     stale: passed || w.percent === undefined,
+    bar: passed || w.percent === undefined ? null : Math.min(100, Math.max(0, w.percent)),
     status: passed ? null : (w.status ?? null),
     resets: resetsAt && !passed ? `resets ${shortTime(resetsAt, new Date(now))}` : null,
     reported: `reported ${shortTime(new Date(w.at), new Date(now))}`,

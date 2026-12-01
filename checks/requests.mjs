@@ -44,7 +44,7 @@
 // request: it answers nothing.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { reconnectable, suite } from './lib/mega.mjs'
+import { footStatus, reconnectable, suite } from './lib/mega.mjs'
 
 const t = await suite('requests')
 const { url, check, must, until, api, convOf } = t
@@ -664,7 +664,7 @@ await new Promise((r) => setTimeout(r, 800))
 check((await pending(C)).length === 1, 'and Ctrl+Enter from the empty box answers nothing')
 await rDocked.first().screenshot({ path: `${t.dir}/shots/request-held.png` })
 await stream.catchUp()
-await until('caught up', async () => (await rp.locator('.side-foot .stream').textContent()) === 'Live')
+await until('caught up', async () => (await footStatus(rp)) === 'Live')
 await until('the card answerable again', async () => !(await rDeny.isDisabled()) && (await heldNote.count()) === 0)
 await rDeny.click()
 await until('answered once caught up', async () => (await pending(C)).length === 0)

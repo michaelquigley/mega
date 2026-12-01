@@ -232,13 +232,13 @@ Where things go:
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages recovering when the service returns.
 
-- **`side.mjs`** (127 steps): the side panel and the rail. Its mega is named `side-check` in its config. It checks the following:
+- **`side.mjs`** (144 steps): the side panel and the rail. Its mega is named `side-check` in its config. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
   - stars seen by a second page from the stream alone;
   - the panel's width within 200 to 480, kept across a reload;
-  - shortcuts: Ctrl+/ from the page and from the reply box, no bare n, Ctrl+' collapsing and expanding from either, typing nothing, and the hint and titles naming them;
+  - shortcuts: Ctrl+/ from the page and from the reply box, no bare n, Ctrl+' collapsing and expanding from either, typing nothing, the titles naming them, and the "Needs you" heading carrying no hint now;
   - the rail: the count, one mark per project in tree order, unread output in an unopened conversation updating its mark and the count, the working arc, its width, kept across a reload, and a mark opening the panel on its project;
   - a missing checkout's mark in the tree and on the rail, lifting when it is back;
   - project removal refused while a runtime lives and naming it, then deleting the project's logs;
@@ -247,12 +247,20 @@ Where things go:
     - the foot's item opening a pop-out with a section for Claude Code and for Codex and none for pi, each saying no report has come since mega started;
     - no modal dialog, taking focus, its item saying it is open, and Escape closing it and giving focus back;
     - a Claude conversation's report: its weekly window, how full, when it resets and when it was reported, while Codex still has none;
-    - a Codex conversation's push showing in the open pop-out;
-    - another Claude conversation's newer figure held in its place;
-    - a window past its reset saying when it reset and that nothing has come since, not its old figure;
-    - a report with no figure, with the status Claude gives;
+    - beside a figure, a bar filled by the share used, 41%, hidden from assistive technology;
+    - a Codex conversation's push showing in the open pop-out, its bar 12% filled;
+    - another Claude conversation's newer figure held in its place, its bar following it while the pop-out is open;
+    - a reported 0% as an empty track, not no bar;
+    - a window past its reset saying when it reset and that nothing has come since, not its old figure, with no bar;
+    - a report with no figure, with the status Claude gives, and no bar;
     - a press outside closing it; from the rail, opening beside the rail; its close control;
     - the pop-out saved as `shots/plan-limits.png`;
+  - the keyboard shortcuts:
+    - an item beside the plan limits on the rail and in the footer;
+    - from the rail, opening beside it and inside the window, though it is taller than the room above its item, and Escape giving focus back to its rail item;
+    - from the footer, its entries read in full, grouped as Anywhere, While writing and Approvals, with the approvals' condition, each key in its box;
+    - no modal dialog, taking focus, its item saying it is open, and Escape closing it and giving focus back;
+    - saved as `shots/shortcuts.png`;
   - the order of conversations in a project:
     - a row dragged past a sibling, the row moving marked and a line where it will land, saved as `shots/reorder-drop.png`;
     - the new order in the tree, in the workspace, on the project page, and in a second browser's project page and tree from the stream alone;
@@ -271,9 +279,10 @@ Where things go:
     - released, the row and the project back to grey;
   - the palette:
     - a fresh browser in each system palette following it, with the live and the grey dot told apart in it, saved as `shots/live-idle-{light,dark}.png`;
+    - in each palette, the footer's connection glyph in the muted tone, saved as `shots/foot-live-{light,dark}.png`, a limit's bar the accent on a track in the line colour, saved as `shots/plan-limits-{light,dark}.png`, and the keyboard shortcuts, saved as `shots/shortcuts-{light,dark}.png`;
     - the footer's toggle titled with the palette it switches to, switching the page and its native controls, kept in the browser, and holding over the system's after a reload;
-    - at the panel's 200px, every footer control inside the panel and pressable, the toggle working both ways, saved as `shots/foot-narrow.png`;
-  - on a first load, before the first workspace read lands, nothing saying Live; after a reconnect, before the workspace read lands, the footer saying "Catching up" and the rail's dot an empty ring, not Live; and Live once it lands. It saves the footer as `shots/foot-catching-up.png`;
+    - at the panel's 200px, every footer control, the keyboard shortcuts among them, inside the panel and pressable, the collapse control still at the bottom right, the toggle working both ways, and the shortcut reference opening inside the window, saved as `shots/foot-narrow.png`;
+  - on a first load, before the first workspace read lands, nothing saying Live and no glyph; once it lands, the footer's connection glyph, named "Live", titled with the connection, with no word, saved as `shots/foot-live.png`; after a reconnect, before the workspace read lands, the footer saying "Catching up" in words, with no glyph, and the rail's dot an empty ring, not Live; and Live once it lands. It saves the footer as `shots/foot-catching-up.png`;
   - after a reconnect, a change announced while the read is held: once that read lands with another queued behind it, still "Catching up", not Live;
   - where the operator left off, in two new projects:
     - the glyph on the conversation last instructed in each, one per project, after its name;
@@ -319,6 +328,8 @@ await t.done()
 - `page({ width, height, colorScheme, init, timezoneId })` opens a page in its own context, in the zone `timezoneId` names when given. `shot(page, name)` saves a screenshot under `shots/`.
 - `stop()` asks the service to stop and waits for it; `start()` starts it again on the same data. `stopped()` waits for a service a page shut down, and reports how it exited.
 - `done()` adds the page-wide steps, closes everything, prints the summary the runner reads, and exits.
+
+`footStatus(page)`, exported beside `suite`, reads the footer's connection status as the operator meets it: "Live" for the glyph, by its accessible name, and the words of every other state. A wait for Live, or for it to go, uses it, so it still tests the connection: words reading "Live" never pass for the glyph.
 
 `reconnectable(page)`, exported beside `suite`, lets a step take a page's stream and workspace reads in hand, without stopping the service, so pending requests stay pending. Install it before the page loads. It returns:
 - `drop()` closes the page's end of the stream, and holds the workspace reads after it.

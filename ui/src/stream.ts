@@ -34,6 +34,10 @@ export const connectionLabel = (knowledge: Knowledge, streamState: StreamState) 
 // served from.
 export const serviceAddress = () => window.location.host
 
+// liveTitle explains the footer's live glyph, which shows the healthy
+// connection in place of the word; the glyph's accessible name stays "Live".
+export const liveTitle = () => `Live: connected to mega at ${serviceAddress()}, showing what it holds now`
+
 export const streamLabels: Record<Connection, string> = {
   connecting: 'Connecting',
   connected: 'Live',

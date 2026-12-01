@@ -150,7 +150,7 @@ code {
 .waiting-project,
 .elapsed,
 .activity,
-.shortcut,
+kbd,
 .who,
 .system,
 .tool summary,
@@ -539,6 +539,20 @@ pre {
 /* the connection status in the footer wraps before the name gives way. */
 .side-foot .stream {
   min-width: 0;
+}
+
+/* the healthy connection, as a glyph in place of the word: a link, steady
+   and muted, a shape apart from the round marks that describe harnesses.
+   every other state says itself in words. */
+.side-foot .stream-glyph {
+  display: inline-flex;
+  flex: none;
+  line-height: 0;
+}
+
+.stream-glyph .icon svg {
+  height: 16px;
+  width: 16px;
 }
 
 .version-label:hover,
@@ -1004,11 +1018,6 @@ dialog .actions {
   flex: none;
   font-size: calc(12px * var(--fs));
   margin: 0 0 0 auto;
-}
-
-.shortcut {
-  font-size: calc(12px * var(--fs));
-  margin: 0;
 }
 
 .conversation-list .tree-item {
@@ -2679,4 +2688,65 @@ dialog.adopt-dialog .actions {
 
 .limit-times {
   flex-basis: 100%;
+}
+
+/* the share used, drawn under the figure across the window's line: an empty
+   track at 0%, full at 100%. a window with no current figure has none. */
+.limit-bar {
+  background: var(--line);
+  border-radius: 3px;
+  flex-basis: 100%;
+  height: 6px;
+  margin: 2px 0 1px;
+  overflow: hidden;
+}
+
+.limit-bar-used {
+  background: var(--accent);
+  display: block;
+  height: 100%;
+}
+
+/* the keyboard shortcuts: a section for where the keys work, a line per key
+   with the key in its box and what it does, a little wider than the plan
+   limits so the longest key leaves its words room. */
+.shortcuts .pop-out-panel {
+  width: 360px;
+}
+
+.shortcuts-group h3 {
+  font-size: calc(13px * var(--fs));
+  margin: 10px 0 4px;
+}
+
+.shortcuts-note {
+  font-size: calc(12px * var(--fs));
+  margin: 0 0 4px;
+}
+
+.shortcuts-group dl {
+  column-gap: 10px;
+  display: grid;
+  font-size: calc(12px * var(--fs));
+  /* one key column in every group, unless a key is wider than it. */
+  grid-template-columns: minmax(max-content, 10em) minmax(0, 1fr);
+  margin: 0;
+  row-gap: 5px;
+}
+
+.shortcut-entry {
+  display: contents;
+}
+
+.shortcuts-group dd {
+  margin: 0;
+}
+
+kbd {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: calc(11px * var(--fs));
+  padding: 0 4px;
+  white-space: nowrap;
 }

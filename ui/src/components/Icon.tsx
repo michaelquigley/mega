@@ -42,6 +42,8 @@ import west from '@material-design-icons/svg/filled/west.svg?raw'
 import visibilityOff from '@material-design-icons/svg/filled/visibility_off.svg?raw'
 import save from '@material-design-icons/svg/filled/save.svg?raw'
 import info from '@material-design-icons/svg/outlined/info.svg?raw'
+import keyboard from '@material-design-icons/svg/outlined/keyboard.svg?raw'
+import link from '@material-design-icons/svg/outlined/link.svg?raw'
 import dataUsage from '@material-design-icons/svg/outlined/data_usage.svg?raw'
 import darkMode from '@material-design-icons/svg/outlined/dark_mode.svg?raw'
 import lightMode from '@material-design-icons/svg/outlined/light_mode.svg?raw'
@@ -55,6 +57,8 @@ const icons = {
   light_mode: lightMode,
   save,
   info,
+  keyboard,
+  link,
   extension,
   warning_amber: warning,
   visibility_off: visibilityOff,

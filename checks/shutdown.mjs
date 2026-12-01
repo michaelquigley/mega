@@ -19,7 +19,7 @@
 // recovering when the service returns, the gate lifted. the service runs in
 // one time zone and the pages in another, UTC, as a hardened browser
 // reports; the time the asking page gives is the service's.
-import { reconnectable, suite } from './lib/mega.mjs'
+import { footStatus, reconnectable, suite } from './lib/mega.mjs'
 
 const serviceZone = 'Asia/Kolkata'
 const t = await suite('shutdown', { tz: serviceZone })
@@ -180,7 +180,7 @@ check(atNarrowest.together && atNarrowest.above && atNarrowest.nameWhole && atNa
 await page.locator('.side-foot').screenshot({ path: `${t.dir}/shots/foot-shut-down-narrow.png` })
 for (let i = 0; i < 30 && (await panelWidth()) < before; i++) await handle.press('ArrowRight')
 await until('the panel as it was', async () => (await panelWidth()) === before)
-await until('the other page loses it', async () => (await other.locator('.side-foot .stream').textContent()) !== 'Live')
+await until('the other page loses it', async () => ![null, 'Live'].includes(await footStatus(other)))
 await until('the other page shows the last known gate', async () => (await banner(other).locator('strong').textContent()) === 'Last known: Every agent is idle')
 check((await banner(other).getByRole('button', { name: 'Shut down mega now' }).count()) === 0, `the other page shows only what it last knew, offering nothing: "${await other.locator('.side-foot .stream').textContent()}"`)
 await until('the other page to read during the shutdown', async () => refusedReads > 0)

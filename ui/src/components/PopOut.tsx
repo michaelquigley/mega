@@ -58,11 +58,22 @@ export function PopOut({
       const column = wrapRef.current?.closest('nav')?.getBoundingClientRect().right ?? at.right
       const left = side === 'up' ? at.left : Math.max(at.right, column) + 6
       const bottom = side === 'up' ? window.innerHeight - at.top + 6 : window.innerHeight - at.bottom
-      setPlace({ left: Math.max(6, Math.min(left, window.innerWidth - width - 6)), bottom: Math.max(6, bottom) })
+      // never past the window's top either: a panel taller than the room
+      // above an item high on the rail rises only as far as the window allows.
+      const highest = window.innerHeight - panel.offsetHeight - 6
+      setPlace({ left: Math.max(6, Math.min(left, window.innerWidth - width - 6)), bottom: Math.max(6, Math.min(bottom, highest)) })
     }
     measure()
+    // and again as the panel grows or shrinks with what it shows.
+    const sized = new ResizeObserver(measure)
+    if (panelRef.current) {
+      sized.observe(panelRef.current)
+    }
     window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
+    return () => {
+      sized.disconnect()
+      window.removeEventListener('resize', measure)
+    }
   }, [open, side])
 
   // focus moves in once the panel is placed: until then it is hidden, and a

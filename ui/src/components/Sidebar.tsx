@@ -3,7 +3,7 @@ import { moveConversation, starProject, type Place } from '../api'
 import { folds, isFolded, palette } from '../prefs'
 import { useReorder } from '../reorder'
 import { select, type Selection } from '../selection'
-import { connectionLabel, connectionOf, failing, serviceAddress, type Knowledge, type StreamState } from '../stream'
+import { connectionLabel, connectionOf, failing, liveTitle, serviceAddress, type Knowledge, type StreamState } from '../stream'
 import { useWallNow } from '../clock'
 import { waitingLabel, type Waiting } from '../waiting'
 import { treeGroups } from '../tree'
@@ -13,6 +13,7 @@ import { LastInstructed } from './LastInstructed'
 import { lastInstructed } from '../instructed'
 import { FooterGate } from './Gate'
 import { PlanLimits } from './Limits'
+import { KeyboardShortcuts } from './Shortcuts'
 import { Icon, IconButton } from './Icon'
 import { missingReason } from '../checkout'
 import { panelShortcut } from './SidePanel'
@@ -81,6 +82,7 @@ export function Sidebar(props: SidebarProps) {
   // itself.
   const down = shutDownAt !== null && streamState !== 'connected'
   const showNewer = newer && !down && connectionOf(knowledge, streamState) === 'connected' && !failing(knowledge)
+  const connection = failing(knowledge) || down ? 'disconnected' : showNewer ? 'newer' : connectionOf(knowledge, streamState)
 
   // a fold choice for a project that no longer exists is forgotten, once the
   // workspace has been read and its absence means something.
@@ -186,9 +188,6 @@ export function Sidebar(props: SidebarProps) {
       <section className="needs-you">
         <div className="section-head">
           <h2>Needs you</h2>
-          <span className="muted shortcut" title="Next waiting conversation: Ctrl+/, anywhere but in a dialog">
-            Ctrl+/
-          </span>
         </div>
         {unknown ?? (waiting.length === 0 ? (
           <p className="muted">Nothing waiting.</p>
@@ -246,8 +245,9 @@ export function Sidebar(props: SidebarProps) {
             whatever their length, so the version yields first. */}
         <span className="side-foot-status">
           <ConnectionStatus
-            className={`stream stream-${failing(knowledge) || down ? 'disconnected' : showNewer ? 'newer' : connectionOf(knowledge, streamState)}`}
+            className={`stream stream-${connection}`}
             label={down ? shutDownFooter(shutDownHeard) : showNewer ? newerLabel : connectionLabel(knowledge, streamState)}
+            live={connection === 'connected'}
             waiting={waitingFor}
           />
           {about?.name && (
@@ -269,6 +269,7 @@ export function Sidebar(props: SidebarProps) {
             onClick={palette.toggle}
           />
           <PlanLimits statuses={props.harnesses} side="up" />
+          <KeyboardShortcuts side="up" />
           {!gate?.armed && !shutDownAt && (
             <IconButton icon="power_settings_new" label="Shut down when every agent is idle" disabled={gateBusy || !loaded || stale} onClick={onArm} />
           )}
@@ -279,19 +280,33 @@ export function Sidebar(props: SidebarProps) {
   )
 }
 
-// ConnectionStatus is the footer's connection label. while the page waits on
-// something, its title names it, timed; only then does it read the clock.
-function ConnectionStatus({ className, label, waiting }: { className: string; label: string; waiting: Waiting | null }) {
+// ConnectionStatus is the footer's connection label. the healthy connection
+// is a glyph, named "Live", and every other state says itself in words. while
+// the page waits on something, its title names it, timed; only then does it
+// read the clock.
+function ConnectionStatus({ className, label, live, waiting }: { className: string; label: string; live: boolean; waiting: Waiting | null }) {
   if (!waiting) {
-    return <span className={className}>{label}</span>
+    return <StatusLabel className={className} label={label} live={live} title={live ? liveTitle() : undefined} />
   }
-  return <TimedStatus className={className} label={label} waiting={waiting} />
+  return <TimedStatus className={className} label={label} live={live} waiting={waiting} />
 }
 
-function TimedStatus({ className, label, waiting }: { className: string; label: string; waiting: Waiting }) {
+function TimedStatus({ className, label, live, waiting }: { className: string; label: string; live: boolean; waiting: Waiting }) {
   const now = useWallNow()
+  const waitLine = waitingLabel(waiting, now)
+  return <StatusLabel className={className} label={label} live={live} title={live ? `${liveTitle()}\n${waitLine}` : waitLine} />
+}
+
+function StatusLabel({ className, label, live, title }: { className: string; label: string; live: boolean; title: string | undefined }) {
+  if (live) {
+    return (
+      <span className={`${className} stream-glyph`} role="img" aria-label={label} title={title}>
+        <Icon name="link" />
+      </span>
+    )
+  }
   return (
-    <span className={className} title={waitingLabel(waiting, now)}>
+    <span className={className} title={title}>
       {label}
     </span>
   )
