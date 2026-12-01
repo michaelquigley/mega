@@ -1,7 +1,8 @@
 ---
 title: markdown links
-state: inbox
+state: researching
 created: 2026-12-01
+tags: [enhancement]
 ---
 
 markdown links don't seem to be working in the conversation view. i'll often see codex models embedding things like:
