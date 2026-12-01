@@ -22,6 +22,8 @@
 // turn without a result has run, so none is shown as running. pi raises an
 // extension's dialog before the tool it gates executes, and runs nothing
 // else of that batch until it is settled (pi 1.5.2, agent-loop.js).
+// reportsLimits: the harness reports its plan's limits as its conversations
+// run, which the side panel's plan limits pop-out shows (claude, codex).
 // noLock: the harness takes no lock on a session, so mega cannot tell
 // whether a terminal has it open (pi).
 // notice: what the launch dialog and the conversation say about how the
@@ -35,6 +37,7 @@ export interface Harness {
   iconScale?: number
   permissionModes?: boolean
   listsMcp?: boolean
+  reportsLimits?: boolean
   loneEffort?: boolean
   dialogsHoldActions?: boolean
   noLock?: boolean
@@ -42,8 +45,8 @@ export interface Harness {
 }
 
 export const harnesses: Harness[] = [
-  { value: 'claude', label: 'Claude Code', attachesMentions: true, icon: 'claude-code.svg', permissionModes: true, listsMcp: true },
-  { value: 'codex', label: 'Codex', attachesMentions: false, icon: 'codex.svg', iconMono: true, iconScale: 2, listsMcp: true },
+  { value: 'claude', label: 'Claude Code', attachesMentions: true, icon: 'claude-code.svg', permissionModes: true, listsMcp: true, reportsLimits: true },
+  { value: 'codex', label: 'Codex', attachesMentions: false, icon: 'codex.svg', iconMono: true, iconScale: 2, listsMcp: true, reportsLimits: true },
   {
     value: 'pi',
     label: 'pi',

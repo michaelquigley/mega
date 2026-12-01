@@ -1,6 +1,6 @@
 ---
 title: usage
-state: building
+state: evaluating
 created: 2026-11-27
 tags: [feature, spike]
 ---
@@ -214,3 +214,9 @@ It is run as the card's other steps are: the same three rules for a finding, the
 pi reports context use on the conversation's control bar at an idle start and after a turn. A resumed session shows its figure before the next prompt. Each ask holds one lock from fetching the figure through reporting it, so an older answer cannot overwrite a newer one.
 
 The ordering test passed five times under the race detector at handoff. The implementer's final gates passed, including all 662 browser steps and all 26 harness round trips. Terminus `e6b2d31f4022` was clean with no findings. Step 2 follows Michael's commit of this step.
+
+## step 2 as built, 2026-12-01
+
+“Plan limits” opens from the foot of the side panel or from the rail. It shows the Claude and Codex windows reported by conversations since mega started. Each adapter supplies the window's readable name, its length when known, and any status. The page orders the windows by length and shows when each figure arrived. Once a window passes its reset time, its row gives that time until a fresh report arrives.
+
+The adapter change resolves the finding about the page interpreting Claude's identifiers. The mapping, merge, service and wire tests passed again at handoff. The implementer's final gates passed, including 676 browser steps and all 26 harness round trips. Terminus `5165fe508627` was clean with no findings.

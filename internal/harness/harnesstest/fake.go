@@ -709,6 +709,9 @@ func (r *Runtime) MCPServers(servers []model.MCPServer) { r.sink.MCPServers(serv
 // Context reports the session's context use, as an adapter would.
 func (r *Runtime) Context(use model.ContextUse) { r.sink.Context(use) }
 
+// Limits reports windows of the plan's limits, as an adapter would.
+func (r *Runtime) Limits(windows []model.LimitWindow) { r.sink.Limits(windows) }
+
 func (r *Runtime) Emit(ev *model.Event) {
 	if ev.Origin == "" {
 		ev.Origin = model.OriginManaged

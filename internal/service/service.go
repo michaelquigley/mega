@@ -91,6 +91,11 @@ type Service struct {
 	logPath     func(conversationID string) string
 	harnesses   map[string]harness.Harness
 	live        map[string]*live
+	// limits is each harness's plan limits, by harness and then by window
+	// id, as the last report of each window left it, from whichever
+	// conversation brought it. in memory only: never stored, never recorded,
+	// and gone at a restart.
+	limits map[string]map[string]model.LimitWindow
 	// logsClosed is set once Close has closed the logs and let the live state
 	// go: none is opened again and every read is refused (lockOpen), so
 	// nothing is kept to answer one from.
@@ -138,6 +143,7 @@ func New(reg *registry.Registry, opts Options) (*Service, error) {
 		logPath:     opts.EventLogPath,
 		harnesses:   make(map[string]harness.Harness),
 		live:        make(map[string]*live),
+		limits:      make(map[string]map[string]model.LimitWindow),
 		envs:        make(map[string]*ResolvedEnv),
 		resolver:    opts.Resolver,
 		base:        environ.Base(os.Environ()),

@@ -6,11 +6,12 @@ import { connectionLabel, connectionOf, failing, serviceAddress, type Knowledge,
 import { useWallNow } from '../clock'
 import { waitingLabel, type Waiting } from '../waiting'
 import { treeGroups } from '../tree'
-import type { About, Conversation, Project, ShutdownGate } from '../types'
+import type { About, Conversation, HarnessStatus, Project, ShutdownGate } from '../types'
 import { AttentionMark, BackgroundLabel, Elapsed, ProjectMark } from './AttentionMark'
 import { LastInstructed } from './LastInstructed'
 import { lastInstructed } from '../instructed'
 import { FooterGate } from './Gate'
+import { PlanLimits } from './Limits'
 import { Icon, IconButton } from './Icon'
 import { missingReason } from '../checkout'
 import { panelShortcut } from './SidePanel'
@@ -33,6 +34,8 @@ interface SidebarProps {
   waiting: Waiting | null
   onRegister: () => void
   onCollapse: () => void
+  // the harnesses as the workspace last said them, with their plan limits.
+  harnesses: HarnessStatus[] | undefined
   gate: ShutdownGate | undefined
   shutDownAt: Date | null
   shutDownHeard: boolean
@@ -240,6 +243,7 @@ export function Sidebar(props: SidebarProps) {
           </button>
         )}
         <span className="side-foot-actions">
+          <PlanLimits statuses={props.harnesses} side="up" />
           {!gate?.armed && !shutDownAt && (
             <IconButton icon="power_settings_new" label="Shut down when every agent is idle" disabled={gateBusy || !loaded || stale} onClick={onArm} />
           )}

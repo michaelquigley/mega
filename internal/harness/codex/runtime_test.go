@@ -26,6 +26,7 @@ type recordingSink struct {
 	background [][]model.BackgroundJob
 	mcp        [][]model.MCPServer
 	contexts   []model.ContextUse
+	limits     [][]model.LimitWindow
 	next       int
 	// atExit is what had been resolved when the exit was reported.
 	exited bool
@@ -48,6 +49,12 @@ func (s *recordingSink) Context(use model.ContextUse) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.contexts = append(s.contexts, use)
+}
+
+func (s *recordingSink) Limits(windows []model.LimitWindow) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.limits = append(s.limits, windows)
 }
 
 func (s *recordingSink) Background(jobs []model.BackgroundJob) {

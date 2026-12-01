@@ -29,6 +29,9 @@
 //   late-stream  streams "STALE-STREAM" for the turn before and
 //                "STREAMING-NOW" for this one; this turn waits until it is
 //                interrupted
+//   limits P [past]  a reply of "ok", and from this turn the plan's weekly
+//                window is P percent used, resetting in three days, or an
+//                hour ago with past
 //   context N W  a reply of "ok", and from this turn the thread holds N
 //                tokens of a window of W, or of no window codex names when W
 //                is none
@@ -56,6 +59,12 @@
 // completed turn holds 20000 tokens of a 400000 window and each adds 3000,
 // unless a context turn names them. the figure is kept with the thread. the
 // figures are made up.
+//
+// plan limits: a turn that completes pushes account/rateLimits/updated with
+// its token usage, as codex-cli 0.172.0 does: the default limit, codex, with
+// one weekly window, primary, 12 percent used at the first and 1 more each
+// turn, resetting in three days, unless a limits turn names it; secondary
+// null, which clears nothing. the figures are made up.
 //
 // MCP servers: thread/start and thread/resume announce each server's
 // startup with mcpServer/startupStatus/updated, and mcpServerStatus/list,
@@ -187,6 +196,18 @@ const agent = (turn, text) =>
   notify('item/completed', { threadId: threadID, turnId: turn, item: { type: 'agentMessage', id: `msg-${id()}`, text } })
 // contextSet is what a context turn named, for its end.
 let contextSet = null
+// limitsUsed is how full the weekly window was at the last push, and
+// limitsSet what a limits turn named for the next; pushLimits works out the
+// reset as it pushes.
+let limitsUsed = 11
+let limitsSet = null
+const pushLimits = () => {
+  const now = Math.floor(Date.now() / 1000)
+  limitsUsed = limitsSet?.used ?? limitsUsed + 1
+  const resetsAt = limitsSet?.past ? now - 3600 : now + 3 * 86400
+  limitsSet = null
+  notify('account/rateLimits/updated', { rateLimits: { limitId: 'codex', limitName: null, normalModelSlug: null, primary: { usedPercent: limitsUsed, windowDurationMins: 10080, resetsAt }, secondary: null, credits: null, individualLimit: null, spendControlReached: null, planType: null, rateLimitReachedType: null } })
+}
 const pushContext = (turnId) => {
   const held = loadThreads()[threadID]?.context
   if (!held) return
@@ -208,6 +229,7 @@ const finish = (turn, status = 'completed') => {
       saveThreads(threads)
       pushContext(turn)
     }
+    pushLimits()
   }
   contextSet = null
   notify('turn/completed', { threadId: threadID, turn: { id: turn, status, items: [], error: null } })
@@ -269,6 +291,9 @@ async function runTurn(turn, text) {
     finish(turn)
     notify('item/completed', { threadId: threadID, turnId: turn, item: { type: 'webSearch', id: `search-${id()}`, query: 'fake late search' } })
     return
+  } else if (verb === 'limits') {
+    limitsSet = { used: Number(rest[0]), past: rest[1] === 'past' }
+    agent(turn, 'ok')
   } else if (verb === 'context') {
     contextSet = { tokens: Number(rest[0]), window: rest[1] === 'none' ? null : Number(rest[1]) }
     agent(turn, 'ok')

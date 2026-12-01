@@ -85,6 +85,8 @@ func TestCodexRoundTrip(t *testing.T) {
 	if use := s.contextSince("the context use after the marker turn", time.Time{}); use.CompactAt != 0 || use.AutoCompact {
 		t.Error("codex was taken to report its compaction")
 	}
+	// codex pushes the plan's limits with the turn's response.
+	s.limitsSince(model.HarnessCodex, time.Time{})
 
 	// X2: a genuine approval waits for a delayed answer, and nothing is
 	// written until it comes.

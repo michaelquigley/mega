@@ -416,6 +416,12 @@ type Sink interface {
 	// never recorded and never attention.
 	Context(use model.ContextUse)
 
+	// Limits reports windows of the plan's limits, as the harness pushed
+	// them: only those the report names, each merged into what is held for
+	// the harness (model.MergeLimit). it is a fact for display, never
+	// recorded and never attention.
+	Limits(windows []model.LimitWindow)
+
 	// Exited reports that the runtime process ended. err is nil for a clean
 	// exit. it is the last call a sink receives.
 	Exited(err error)

@@ -60,10 +60,36 @@ type harnessStatusView struct {
 	Tested   string `dd:",+omitempty"`
 	Standing string `dd:",+omitempty"`
 	Note     string `dd:",+omitempty"`
+	// Limits are the plan's limits as the harness's conversations last
+	// reported them; absent until one has reported since mega started.
+	Limits []*limitView `dd:",+omitempty"`
+}
+
+// limitView is one window of a plan's limits, in the adapter's words: its
+// opaque id, its name, its length in minutes (absent when not known), how
+// full (absent when the report gave no figure), when it resets, where it
+// stands (absent when there is nothing to say), and when the report arrived.
+type limitView struct {
+	ID       string
+	Name     string    `dd:",+omitempty"`
+	Minutes  int64     `dd:",+omitempty"`
+	Percent  *int      `dd:",+omitempty"`
+	ResetsAt time.Time `dd:",+omitempty"`
+	Status   string    `dd:",+omitempty"`
+	At       time.Time
 }
 
 func newHarnessStatusView(h service.HarnessStatus) *harnessStatusView {
-	return &harnessStatusView{Name: h.Name, Found: h.Found, Where: h.Where, Path: h.Path, Reason: h.Reason, Version: h.Version, Tested: h.Tested, Standing: h.Standing, Note: h.Note}
+	view := &harnessStatusView{Name: h.Name, Found: h.Found, Where: h.Where, Path: h.Path, Reason: h.Reason, Version: h.Version, Tested: h.Tested, Standing: h.Standing, Note: h.Note}
+	for _, w := range h.Limits {
+		limit := &limitView{ID: w.ID, Name: w.Name, Minutes: w.Minutes, ResetsAt: w.ResetsAt, Status: w.Status, At: w.At}
+		if w.HasPercent {
+			percent := w.Percent
+			limit.Percent = &percent
+		}
+		view.Limits = append(view.Limits, limit)
+	}
+	return view
 }
 
 // shutdownView is the "shut down when idle" gate: whether it is armed, since

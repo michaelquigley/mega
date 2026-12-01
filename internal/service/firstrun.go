@@ -13,6 +13,7 @@ import (
 	"github.com/michaelquigley/df/dl"
 
 	"github.com/michaelquigley/mega/internal/harness"
+	"github.com/michaelquigley/mega/internal/model"
 )
 
 // HarnessStatus is whether a harness can run in the operator's shell
@@ -40,6 +41,10 @@ type HarnessStatus struct {
 	Tested   string
 	Standing string
 	Note     string
+	// Limits are the plan's limits as its conversations last reported them,
+	// each window with when it arrived, in id order; empty until one has
+	// reported since mega started.
+	Limits []model.LimitWindow
 }
 
 // versionRead is a harness's version as last read, where its programs were
@@ -206,7 +211,7 @@ func (s *Service) harnessStatusLocked() []HarnessStatus {
 	}()
 	for _, name := range names {
 		h := s.harnesses[name]
-		status := HarnessStatus{Name: name}
+		status := HarnessStatus{Name: name, Limits: s.limitsLocked(name)}
 		var missing *harness.MissingError
 		switch err := h.Check(s.harnessFind); {
 		case err == nil:

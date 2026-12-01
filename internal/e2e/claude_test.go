@@ -813,6 +813,43 @@ func (s *session) contextSince(what string, since time.Time) model.ContextUse {
 	return use
 }
 
+// limitsSince waits for a window of the plan's limits the harness reported
+// after since, and checks each window it holds has an id and a name in
+// words, and a figure, where there is one, from 0 to 100. the figures are the operator's, so they are
+// never printed.
+func (s *session) limitsSince(name string, since time.Time) {
+	s.t.Helper()
+	deadline := time.Now().Add(turnTimeout)
+	for {
+		statuses, err := s.svc.Harnesses()
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		for _, h := range statuses {
+			if h.Name != name {
+				continue
+			}
+			fresh := false
+			for _, w := range h.Limits {
+				fresh = fresh || w.At.After(since)
+			}
+			if !fresh {
+				continue
+			}
+			for _, w := range h.Limits {
+				if w.ID == "" || w.Name == "" || (w.HasPercent && (w.Percent < 0 || w.Percent > 100)) {
+					s.t.Errorf("a window of %s's limits is not one: id %q, name %q, figure within 0 to 100 %v", name, w.ID, w.Name, w.Percent >= 0 && w.Percent <= 100)
+				}
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			s.t.Fatalf("%s reported no plan limits since the start", name)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+}
+
 // lastTurnEnd is when the conversation's latest turn_end was recorded. pi
 // reports a context use as its runtime comes up too, so a report after a turn
 // is one that arrived after this.

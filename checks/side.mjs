@@ -29,7 +29,12 @@
 // mega's name: in the tab title, the footer beside the connection status,
 // the rail's title and the version panel, first as the config names it,
 // side-check, then by default, the machine's hostname, which the steps
-// compare without printing it and with no screenshot taken.
+// compare without printing it and with no screenshot taken. and the plan
+// limits: the foot's item and its pop-out, a section for claude code and for
+// codex saying none has reported, then each window, how full, when it
+// resets and when the report came, the newest from whichever conversation,
+// one past its reset saying so, one with no figure, focus, Escape, a press
+// outside, and from the rail; saved as shots/plan-limits.png.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
@@ -493,6 +498,82 @@ check(
   Date.parse(plannerAt) > Date.parse(implementerAt) && Date.parse(plannerAt) === Date.parse(resolvedAt),
   `answering the planner's question moves the marker to it, at the answer's time: ${plannerAt}`,
 )
+
+// the plan limits: an item at the side panel's foot opens a pop-out, with a
+// section for each harness that reports them, Claude Code and Codex, and
+// none for pi. each window as the harness last reported it, from whichever
+// of its conversations ran, with when it resets and when the report came; a
+// harness with no report since mega started says so. the pop-out is no
+// modal dialog: it takes focus, and gives it back on Escape, closes on a
+// press outside it, and follows the workspace while open. from the rail it
+// opens beside the rail. the fakes' figures are made up: the fake claude
+// sends its rate_limit_event on a limits turn only, as claude sends one only
+// when the figure changes, and the fake codex with every completed turn.
+const limitsItem = page.locator('nav.sidebar .side-foot').getByRole('button', { name: 'Plan limits', exact: true })
+const popOut = page.getByRole('dialog', { name: 'Plan limits' })
+const limitsOf = (label) => popOut.locator('section.limits-harness', { has: page.locator('h3', { hasText: new RegExp(`^${label}$`) }) })
+const windowOf = (label, id) => limitsOf(label).locator(`li.limit[data-window="${id}"]`)
+const partOf = async (line, part) => (await line.locator(`.limit-${part}`).count()) === 1 ? await line.locator(`.limit-${part}`).textContent() : null
+await limitsItem.click()
+await popOut.waitFor()
+check(
+  (await popOut.locator('section.limits-harness h3').allTextContents()).join() === 'Claude Code,Codex' &&
+    (await limitsOf('Claude Code').textContent()).includes('No report since mega started.') &&
+    (await limitsOf('Codex').textContent()).includes('No report since mega started.'),
+  'the foot item opens a pop-out with a section for Claude Code and for Codex, none for pi, each saying no report has come since mega started',
+)
+check(
+  (await page.locator('dialog[open]').count()) === 0 && (await popOut.evaluate((p) => p.contains(document.activeElement))) && (await limitsItem.getAttribute('aria-expanded')) === 'true',
+  'it is no modal dialog, it takes focus, and its item says it is open',
+)
+await page.keyboard.press('Escape')
+await until('the pop-out closed by Escape', async () => (await popOut.count()) === 0)
+check((await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'Plan limits', 'Escape closes it and gives focus back to its item')
+const limited = (await t.launch(one.id, 'claude', 'limits 41', { name: 'limits' })).id
+await t.idle(limited)
+await limitsItem.click()
+await popOut.waitFor()
+const claudeWeek = windowOf('Claude Code', 'seven_day')
+await until('claude\'s weekly window', async () => (await claudeWeek.count()) === 1)
+const claudeTimes = (await partOf(claudeWeek, 'times')) ?? ''
+check(
+  (await partOf(claudeWeek, 'label')) === 'Weekly' && (await partOf(claudeWeek, 'figure')) === '41% used' && /^resets .+ · reported \S+/.test(claudeTimes) && (await partOf(claudeWeek, 'status')) === null,
+  `a claude conversation's report: its weekly window, how full, when it resets and when it was reported: "${await claudeWeek.textContent()}"`,
+)
+check((await limitsOf('Codex').textContent()).includes('No report since mega started.'), 'codex still has none')
+const coder = (await t.launch(two.id, 'codex', 'hello', { name: 'codex limits' })).id
+const codexWeek = windowOf('Codex', 'codex/primary')
+await until('codex\'s weekly window, while the pop-out is open', async () => (await codexWeek.count()) === 1, 30000)
+check((await partOf(codexWeek, 'label')) === 'Weekly' && (await partOf(codexWeek, 'figure')) === '12% used', `a codex conversation's push shows in the open pop-out: "${await codexWeek.textContent()}"`)
+await t.idle(coder)
+await popOut.screenshot({ path: `${t.dir}/shots/plan-limits.png` })
+check((await api('POST', `/api/conversations/${reviewer}/prompt`, { text: 'limits 63' })).status === 202, 'another claude conversation reports a newer figure')
+await until('the newest report held', async () => (await partOf(claudeWeek, 'figure')) === '63% used')
+check(true, 'the window shows the newest report, from whichever conversation brought it')
+check((await api('POST', `/api/conversations/${limited}/prompt`, { text: 'limits 70 past' })).status === 202, 'a report whose reset has already passed')
+await until('the window past its reset', async () => ((await partOf(claudeWeek, 'figure')) ?? '').startsWith('reset at '))
+const pastFigure = await partOf(claudeWeek, 'figure')
+check(
+  /^reset at \S.*, not reported since$/.test(pastFigure) && !(await claudeWeek.textContent()).includes('70%') && (await claudeWeek.locator('.limit-figure.stale').count()) === 1 && !((await partOf(claudeWeek, 'times')) ?? '').includes('resets'),
+  `a window past its reset says when it reset and that nothing has come since, not its old figure: "${pastFigure}"`,
+)
+check((await api('POST', `/api/conversations/${limited}/prompt`, { text: 'limits bare' })).status === 202, 'an event with no windows')
+await until('the window with no figure', async () => (await partOf(claudeWeek, 'figure')) === 'no figure reported')
+check((await partOf(claudeWeek, 'status')) === 'near the limit' && (await claudeWeek.locator('.limit-figure.stale').count()) === 1, `with no figure, the status claude gives: "${await claudeWeek.textContent()}"`)
+await page.mouse.click(700, 300)
+await until('the pop-out closed by a press outside', async () => (await popOut.count()) === 0)
+check(true, 'a press outside it closes it')
+const railBefore = await rail.count()
+if (railBefore === 0) await page.getByRole('button', { name: /^Collapse the side panel/ }).click()
+await rail.waitFor()
+await rail.getByRole('button', { name: 'Plan limits', exact: true }).click()
+await popOut.waitFor()
+const railBox = await rail.boundingBox()
+const popBox = await popOut.boundingBox()
+check(popBox.x >= railBox.x + railBox.width && (await windowOf('Codex', 'codex/primary').count()) === 1, `from the rail, the pop-out opens beside it, with the same windows: rail ${JSON.stringify(railBox)}, pop-out ${JSON.stringify(popBox)}`)
+await popOut.getByRole('button', { name: 'Close plan limits' }).click()
+await until('the pop-out closed by its button', async () => (await popOut.count()) === 0)
+await page.getByRole('button', { name: /^Expand the side panel/ }).click()
 
 // every control in the panel and on the rail, past the tree's own rows,
 // names itself in a title and a label.

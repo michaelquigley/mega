@@ -632,6 +632,13 @@ func (r *runtime) event(raw map[string]any) {
 		// still recorded below, as before.
 		r.backgroundChanged(raw)
 	}
+	if msg.Type == "rate_limit_event" {
+		// the plan's limits, sent when they change; the native event is
+		// still recorded below, as before.
+		if windows := limitWindows(raw); len(windows) > 0 {
+			r.sink.Limits(windows)
+		}
+	}
 	if msg.Type == "stream_event" {
 		if text := delta(msg); text != "" {
 			r.sink.Delta(text)
@@ -764,6 +771,109 @@ func logStderr(nativeID string, stderr io.Reader) {
 			dl.Debugf("claude '%s': %s", nativeID, line)
 		}
 	}
+}
+
+// limitWindows reads a rate_limit_event's windows. on 2.1.331 they are in
+// rate_limit_info.unifiedWindows, which the sdk's types do not declare, each
+// by its name with a utilization as a fraction of 1, a reset in epoch
+// seconds and a status (capability report, 2026-11-30): each is passed on
+// in words (claudeWindow), with its figure as a percentage. where there are
+// none, the limit the event names (rateLimitType) is passed on with its
+// status and reset and no figure, as the declared fields give no figure on a
+// scale the types state. the window's own name stays its id.
+func limitWindows(raw map[string]any) []model.LimitWindow {
+	info, _ := raw["rate_limit_info"].(map[string]any)
+	if info == nil {
+		return nil
+	}
+	resets := func(v any) time.Time {
+		if secs, ok := v.(float64); ok && secs > 0 {
+			return time.Unix(int64(secs), 0).UTC()
+		}
+		return time.Time{}
+	}
+	window := func(name string, status any, reset any) model.LimitWindow {
+		label, minutes := claudeWindow(name)
+		word, _ := status.(string)
+		return model.LimitWindow{ID: name, Name: label, Minutes: minutes, ResetsAt: resets(reset), Status: claudeStatus(word)}
+	}
+	if unified, ok := info["unifiedWindows"].(map[string]any); ok && len(unified) > 0 {
+		names := slices.Sorted(maps.Keys(unified))
+		out := make([]model.LimitWindow, 0, len(names))
+		for _, name := range names {
+			w, ok := unified[name].(map[string]any)
+			if !ok {
+				continue
+			}
+			next := window(name, w["status"], w["resetsAt"])
+			if used, ok := w["utilization"].(float64); ok {
+				next.Percent, next.HasPercent = int(math.Round(used*100)), true
+			}
+			out = append(out, next)
+		}
+		return out
+	}
+	name, _ := info["rateLimitType"].(string)
+	if name == "" {
+		return nil
+	}
+	return []model.LimitWindow{window(name, info["status"], info["resetsAt"])}
+}
+
+// claude's windows by its own names, in words and length, as the sdk's
+// types and 2.1.331's events name them.
+var claudeWindows = map[string]struct {
+	label   string
+	minutes int64
+}{
+	"five_hour":                  {"5-hour", 300},
+	"seven_day":                  {"Weekly", 10080},
+	"seven_day_opus":             {"Weekly, Opus", 10080},
+	"seven_day_sonnet":           {"Weekly, Sonnet", 10080},
+	"seven_day_oauth_apps":       {"Weekly, apps", 10080},
+	"seven_day_overage_included": {"Weekly, overage included", 10080},
+	"overage":                    {"Overage", 0},
+}
+
+// claudeWindow is a window's name in words and its length in minutes. one
+// it does not know keeps claude's own name, made readable, with the length
+// its five_hour or seven_day prefix gives.
+func claudeWindow(name string) (string, int64) {
+	if known, ok := claudeWindows[name]; ok {
+		return known.label, known.minutes
+	}
+	var minutes int64
+	switch {
+	case strings.HasPrefix(name, "five_hour"):
+		minutes = 300
+	case strings.HasPrefix(name, "seven_day"):
+		minutes = 10080
+	}
+	return readable(name), minutes
+}
+
+// claudeStatus is where a window stands, in words: nothing for allowed, and
+// an unfamiliar word made readable.
+func claudeStatus(status string) string {
+	switch status {
+	case "", "allowed":
+		return ""
+	case "allowed_warning":
+		return "near the limit"
+	case "rejected":
+		return "limit reached"
+	}
+	return readable(status)
+}
+
+// readable is one of claude's names as words: its underscores as spaces, its
+// first letter a capital.
+func readable(name string) string {
+	words := strings.ReplaceAll(name, "_", " ")
+	if words == "" {
+		return ""
+	}
+	return strings.ToUpper(words[:1]) + words[1:]
 }
 
 // backgroundChanged reports a background_tasks_changed snapshot to the sink as

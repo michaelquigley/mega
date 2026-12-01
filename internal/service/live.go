@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/michaelquigley/mega/internal/events"
@@ -653,6 +654,55 @@ func (k *sink) Context(use model.ContextUse) {
 	use.At = time.Now().UTC()
 	k.l.context = &use
 	s.changed()
+}
+
+// Limits merges the windows of a plan's limits the runtime reported into
+// what is held for its harness, each with when it arrived. like the context
+// use it is held in memory, never recorded and never attention; it belongs
+// to the harness, not the conversation, so a runtime's exit leaves it, and
+// the newest report of each window stands, from whichever conversation.
+func (k *sink) Limits(windows []model.LimitWindow) {
+	s := k.s
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !k.relays() || len(windows) == 0 {
+		return
+	}
+	conv, err := s.conversationLocked(k.l.id)
+	if err != nil {
+		return
+	}
+	held := s.limits[conv.Harness]
+	if held == nil {
+		held = make(map[string]model.LimitWindow)
+		s.limits[conv.Harness] = held
+	}
+	at := time.Now().UTC()
+	for _, w := range windows {
+		var was *model.LimitWindow
+		if prior, ok := held[w.ID]; ok {
+			was = &prior
+		}
+		next := model.MergeLimit(was, w)
+		next.At = at
+		held[w.ID] = next
+	}
+	s.changed()
+}
+
+// limitsLocked is a harness's held windows in id order, a copy. callers
+// hold s.mu.
+func (s *Service) limitsLocked(name string) []model.LimitWindow {
+	held := s.limits[name]
+	if len(held) == 0 {
+		return nil
+	}
+	out := make([]model.LimitWindow, 0, len(held))
+	for _, w := range held {
+		out = append(out, w)
+	}
+	slices.SortFunc(out, func(a, b model.LimitWindow) int { return strings.Compare(a.ID, b.ID) })
+	return out
 }
 
 func sameMCPServer(a, b model.MCPServer) bool {

@@ -1,8 +1,9 @@
 import { select } from '../selection'
 import { connectionLabel, connectionOf, failing, type Knowledge, type StreamState } from '../stream'
 import { treeGroups } from '../tree'
-import type { About, Conversation, Project, ShutdownGate } from '../types'
+import type { About, Conversation, HarnessStatus, Project, ShutdownGate } from '../types'
 import { RailGate } from './Gate'
+import { PlanLimits } from './Limits'
 import { ProjectMark } from './AttentionMark'
 import { missingReason } from '../checkout'
 import { IconButton } from './Icon'
@@ -25,6 +26,8 @@ interface RailProps {
   about: About | null
   newer: boolean
   onAbout: () => void
+  // the harnesses as the workspace last said them, with their plan limits.
+  harnesses: HarnessStatus[] | undefined
 }
 
 // Rail is the collapsed side panel: the control to expand, how many
@@ -32,7 +35,7 @@ interface RailProps {
 // connection. nothing that signals attention or activity is lost by
 // collapsing: each project's mark is the same rollup the tree shows, working
 // arc included.
-export function Rail({ projects, conversations, needsYou, streamState, stale, loaded, knowledge, onExpand, gate, shutDownAt, shutDownHeard, about, newer, onAbout }: RailProps) {
+export function Rail({ projects, conversations, needsYou, streamState, stale, loaded, knowledge, onExpand, gate, shutDownAt, shutDownHeard, about, newer, onAbout, harnesses }: RailProps) {
   const { starred, rest } = treeGroups(projects)
   const waiting = needsYou.length
   // before the first read the count is unknown, never zero.
@@ -77,6 +80,7 @@ export function Rail({ projects, conversations, needsYou, streamState, stale, lo
           </li>
         ))}
       </ul>
+      <PlanLimits statuses={harnesses} side="right" />
       <IconButton className="rail-version" icon="info" label={aboutTitle(about)} disabled={!about} onClick={onAbout} />
       <span
         className={`rail-stream stream-${failing(knowledge) || down ? 'disconnected' : showNewer ? 'newer' : connectionOf(knowledge, streamState)}${loaded ? '' : ' unknown'}`}

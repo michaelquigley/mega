@@ -42,11 +42,13 @@ import west from '@material-design-icons/svg/filled/west.svg?raw'
 import visibilityOff from '@material-design-icons/svg/filled/visibility_off.svg?raw'
 import save from '@material-design-icons/svg/filled/save.svg?raw'
 import info from '@material-design-icons/svg/outlined/info.svg?raw'
+import dataUsage from '@material-design-icons/svg/outlined/data_usage.svg?raw'
 import extension from '@material-design-icons/svg/outlined/extension.svg?raw'
 import warning from '@material-design-icons/svg/outlined/warning_amber.svg?raw'
 import type { ButtonHTMLAttributes } from 'react'
 
 const icons = {
+  data_usage: dataUsage,
   save,
   info,
   extension,

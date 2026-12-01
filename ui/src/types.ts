@@ -321,6 +321,25 @@ export interface HarnessStatus {
   tested?: string
   standing?: string
   note?: string
+  // the plan's limits as the harness's conversations last reported them;
+  // absent until one has reported since mega started.
+  limits?: LimitWindow[]
+}
+
+// one window of a plan's limits, as the harness last reported it, in the
+// adapter's words: its id, opaque, for telling windows apart; its name, such
+// as "Weekly" or "5-hour"; its length in minutes, absent when not known; how
+// full (absent when the report gave no figure); when it resets; where it
+// stands, such as "near the limit", absent when there is nothing to say;
+// and when the report arrived.
+export interface LimitWindow {
+  id: string
+  name?: string
+  minutes?: number
+  percent?: number
+  resets_at?: string
+  status?: string
+  at: string
 }
 
 // Blocker is one conversation holding the shutdown gate, by kind.

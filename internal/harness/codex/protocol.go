@@ -222,6 +222,28 @@ type tokenUsageNotification struct {
 	} `dd:"tokenUsage"`
 }
 
+// rateLimitsNotification is account/rateLimits/updated, which codex pushes
+// with each model response (capability report, 2026-11-30, codex-cli
+// 0.172.0). it is sparse: a null leaves what was known.
+type rateLimitsNotification struct {
+	RateLimits *rateLimitSnapshot `dd:"rateLimits,+nullable"`
+}
+
+// rateLimitSnapshot is the part of a RateLimitSnapshot the adapter reads:
+// which limit, and its two windows.
+type rateLimitSnapshot struct {
+	LimitID   string           `dd:"limitId,+nullable"`
+	LimitName string           `dd:"limitName,+nullable"`
+	Primary   *rateLimitWindow `dd:"primary,+nullable"`
+	Secondary *rateLimitWindow `dd:"secondary,+nullable"`
+}
+
+type rateLimitWindow struct {
+	UsedPercent        float64 `dd:"usedPercent"`
+	WindowDurationMins int64   `dd:"windowDurationMins,+nullable"`
+	ResetsAt           int64   `dd:"resetsAt,+nullable"`
+}
+
 type resolvedNotification struct {
 	RequestID any `dd:"requestId,+opaque,+nullable"`
 }

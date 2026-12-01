@@ -53,6 +53,13 @@
 //                    the next turn reports the requested model again
 //   context N        one assistant message, "ok", and from this turn's end
 //                    the session holds N tokens of its window
+//   limits P [past]  one assistant message, "ok", and before the turn's
+//                    result a rate_limit_event whose unifiedWindows hold
+//                    seven_day at P percent (a fraction of 1, as claude code
+//                    2.1.331 sends it), resetting in three days, or an hour
+//                    ago with past
+//   limits bare      the same, but an event with no unifiedWindows: its
+//                    rateLimitType, seven_day, allowed_warning, and a reset
 //   anything else    one assistant message, "ok"
 //
 // context use: as ../shim.mjs does, it reports how much of the window the
@@ -191,7 +198,15 @@ let contextSet = null
 const contextWindow = 200000
 const reportContext = () =>
   out({ type: 'context', totalTokens: contextTokens, maxTokens: contextWindow, percentage: Math.round((100 * contextTokens) / contextWindow), autoCompactThreshold: 167000, isAutoCompactEnabled: true })
+// limitsEvent is the rate_limit_event a limits turn sends before its result,
+// or null; claude sends one only when the figure changes, so no other turn
+// does. the figures are made up.
+let limitsEvent = null
 const end = (subtype = 'success') => {
+  if (limitsEvent) {
+    out({ type: 'event', msg: { type: 'rate_limit_event', uuid: randomUUID(), session_id: session, rate_limit_info: limitsEvent } })
+    limitsEvent = null
+  }
   keep({ type: 'result', subtype, is_error: subtype !== 'success', uuid: randomUUID(), session_id: session })
   contextTokens = contextSet ?? contextTokens + 2000
   contextSet = null
@@ -336,6 +351,16 @@ async function turn(text) {
     deaf = true
   } else if (verb === 'mcp-sign-in') {
     say('signed in')
+    end()
+  } else if (verb === 'limits') {
+    const now = Math.floor(Date.now() / 1000)
+    if (a === 'bare') {
+      limitsEvent = { status: 'allowed_warning', resetsAt: now + 3 * 86400, rateLimitType: 'seven_day', overageStatus: 'rejected', isUsingOverage: false }
+    } else {
+      const resetsAt = b === 'past' ? now - 3600 : now + 3 * 86400
+      limitsEvent = { status: 'allowed', resetsAt, rateLimitType: 'seven_day', overageStatus: 'rejected', isUsingOverage: false, unifiedWindows: { seven_day: { utilization: Number(a) / 100, resetsAt, status: 'allowed' } } }
+    }
+    say('ok')
     end()
   } else if (verb === 'context') {
     contextSet = Number(a)

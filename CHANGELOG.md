@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: the side panel's foot, and the rail, have a plan limits item that opens a pop-out with each Claude and Codex window, how full it is, when it resets and when it was reported, collected from whichever conversations ran. It reads nothing on its own and forgets everything when mega restarts.
+
 FEATURE: a Claude, Codex or pi conversation's control bar shows how much of the model's context window its session holds, such as "context 41% of 200k", with when it was reported in its title. It stays after the runtime stops, until mega restarts.
 
 FEATURE: a question can be copied as it was asked, as markdown or as plain text, from two controls on its card and on its row in the history, so it can be handed to another agent.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -515,12 +516,88 @@ func (r *runtime) notify(method string, params map[string]any) {
 		}
 		tokens, window := n.TokenUsage.Last.TotalTokens, n.TokenUsage.ModelContextWindow
 		r.sink.Context(model.ContextUse{Tokens: tokens, Window: window, Percent: model.ShareOf(tokens, window)})
+	case "account/rateLimits/updated":
+		// the plan's limits, account-wide: passed on window by window.
+		n := &rateLimitsNotification{}
+		if bind(n, params) && n.RateLimits != nil {
+			if windows := limitWindows(n.RateLimits); len(windows) > 0 {
+				r.sink.Limits(windows)
+			}
+		}
 	case "error":
 		r.sink.Event(&model.Event{Kind: model.EventNative, Origin: model.OriginManaged, Text: "error", Raw: params})
 	default:
-		// transport chatter: status flags, rate limits, reasoning and output
-		// deltas. the items carry the conversation.
+		// transport chatter: status flags, reasoning and output deltas. the
+		// items carry the conversation.
 	}
+}
+
+// defaultLimit is the limit codex's read names for the plan as a whole; a
+// snapshot that names no limit is taken to be it.
+const defaultLimit = "codex"
+
+// limitWindows maps a rate-limit snapshot to the windows it names. each is
+// identified by its limit and its slot, primary or secondary, and named in
+// words by its length, with the limit's own name after it for a limit other
+// than the default. a window, a length or a reset left null says nothing of
+// it, so what was known stands (model.MergeLimit). codex gives no status for
+// a window.
+func limitWindows(snap *rateLimitSnapshot) []model.LimitWindow {
+	limit := snap.LimitID
+	if limit == "" {
+		limit = defaultLimit
+	}
+	scope := ""
+	if limit != defaultLimit {
+		scope = snap.LimitName
+		if scope == "" {
+			scope = limit
+		}
+	}
+	var out []model.LimitWindow
+	for _, slot := range []struct {
+		name   string
+		window *rateLimitWindow
+	}{{"primary", snap.Primary}, {"secondary", snap.Secondary}} {
+		w := slot.window
+		if w == nil {
+			continue
+		}
+		window := model.LimitWindow{
+			ID:         limit + "/" + slot.name,
+			Minutes:    max(w.WindowDurationMins, 0),
+			Percent:    int(math.Round(w.UsedPercent)),
+			HasPercent: true,
+		}
+		if name := windowName(w.WindowDurationMins); name != "" {
+			window.Name = name
+			if scope != "" {
+				window.Name += ", " + scope
+			}
+		}
+		if w.ResetsAt > 0 {
+			window.ResetsAt = time.Unix(w.ResetsAt, 0).UTC()
+		}
+		out = append(out, window)
+	}
+	return out
+}
+
+// windowName names a window in words by its length: "5-hour" and "Weekly",
+// and any other length in whole days, hours or minutes, such as "1-day". a
+// length of zero, as codex leaves null, names nothing.
+func windowName(mins int64) string {
+	switch {
+	case mins <= 0:
+		return ""
+	case mins == 10080:
+		return "Weekly"
+	case mins%1440 == 0:
+		return fmt.Sprintf("%d-day", mins/1440)
+	case mins%60 == 0:
+		return fmt.Sprintf("%d-hour", mins/60)
+	}
+	return fmt.Sprintf("%d-minute", mins)
 }
 
 // hasEnded is whether codex has reported turn ended. ended is written only

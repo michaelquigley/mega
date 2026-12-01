@@ -28,6 +28,7 @@ type recordingSink struct {
 	background [][]model.BackgroundJob
 	mcp        [][]model.MCPServer
 	contexts   []model.ContextUse
+	limits     [][]model.LimitWindow
 	turnStarts []int
 	next       int
 }
@@ -37,6 +38,8 @@ func (s *recordingSink) MCPServers(servers []model.MCPServer) {
 }
 
 func (s *recordingSink) Context(use model.ContextUse) { s.contexts = append(s.contexts, use) }
+
+func (s *recordingSink) Limits(windows []model.LimitWindow) { s.limits = append(s.limits, windows) }
 
 func (s *recordingSink) Background(jobs []model.BackgroundJob) {
 	s.background = append(s.background, jobs)

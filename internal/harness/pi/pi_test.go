@@ -98,6 +98,7 @@ func (s *sink) Context(use model.ContextUse) {
 	s.mu.Unlock()
 	s.poke()
 }
+func (s *sink) Limits([]model.LimitWindow) {}
 func (s *sink) Exited(err error) {
 	s.mu.Lock()
 	s.exit, s.exited = err, true
