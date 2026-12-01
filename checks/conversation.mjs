@@ -62,7 +62,9 @@
 // status, an error, the harness's own place to sign in, tools on expansion,
 // and nothing to change; a sign-in followed; never attention; nothing with no
 // runtime; for claude and for codex. and the context use, for claude and for
-// codex: one item on the header's first line after a turn, its title with
+// codex: one item on the control bar after a turn, before the mode, model
+// and effort and in view, the header keeping the harness and its version
+// alone, its title with
 // the figures, when they were reported and, for claude, where it compacts;
 // the tokens alone where codex names no window; kept on release, saying the
 // runtime has stopped since; none on pi; saved as shots/context-claude.png.
@@ -643,12 +645,13 @@ check((await fixtureTools.first().textContent()) === 'echo Echo the given text b
 await dialog.getByRole('button', { name: 'Close' }).click()
 await until('the codex list closed', async () => (await dialog.count()) === 0)
 
-// context use: one item on the header's first line, after the harness and
-// its version, as the share of the whole window and the window's size; its
-// title gives the figures in full, when they were reported and, for claude,
-// where it compacts. the fakes' figures are made up. it outlives the
+// context use: one item on the control bar, which is always in view, before
+// the mode, model and effort, as the share of the whole window and the
+// window's size; its title gives the figures in full, when they were
+// reported and, for claude, where it compacts. the header keeps the harness
+// and its version alone. the fakes' figures are made up. it outlives the
 // runtime, and is never attention.
-const contextItem = page.locator('.conversation-head .facts').first().locator('.context-use')
+const contextItem = page.locator('form.reply .control-bar .context-use')
 const contextText = async () => ((await contextItem.count()) === 1 ? await contextItem.textContent() : null)
 await until('the codex context item', async () => (await contextText()) === 'context 5% of 400k', 30000)
 check(true, 'a codex conversation shows its context use after its turn: "context 5% of 400k"')
@@ -664,7 +667,13 @@ check(true, 'a claude conversation shows its context use after its turns: "conte
 check((await api('POST', `/api/conversations/${M}/prompt`, { text: 'context 82000' })).status === 202, 'the fake claude holds 82000 tokens after its next turn')
 await until('the claude context moved', async () => (await contextText()) === 'context 41% of 200k')
 const claudeLine = await page.locator('.conversation-head .facts').first().textContent()
-check(/^Claude.* · vfake · context 41% of 200k$/.test(claudeLine), `it follows the turn's end, at the end of the harness's line: "${claudeLine}"`)
+check(/^Claude.* · vfake$/.test(claudeLine) && (await page.locator('.conversation-head .context-use').count()) === 0, `it follows the turn's end, and the header keeps the harness and its version alone: "${claudeLine}"`)
+// the history scrolled to its top: the item is still on screen, first of the
+// bar's controls on the right, before the mode.
+await page.locator('.main').evaluate((main) => main.scrollTo({ top: 0, behavior: 'instant' }))
+const itemBox = await contextItem.boundingBox()
+const onBar = await contextItem.evaluate((item) => item.parentElement.classList.contains('bar-end') && item === item.parentElement.firstElementChild && item.nextElementSibling?.classList.contains('mode-control'))
+check(itemBox !== null && itemBox.y >= 0 && itemBox.y + itemBox.height <= page.viewportSize().height && onBar, `on the control bar, in view with the history at its top, before the mode: ${JSON.stringify(itemBox)}`)
 const claudeTitle = await contextItem.getAttribute('title')
 check(
   claudeTitle.startsWith('82,000 of 200,000 tokens in use. Reported at ') && claudeTitle.endsWith('. Claude compacts at 167,000 tokens.') && !claudeTitle.includes('stopped'),
@@ -673,7 +682,7 @@ check(
 await until('the context turn read', async () => !(await convOf(M)).turn_active && (await convOf(M)).attention === 'idle')
 const heldContext = (await convOf(M)).context
 check(heldContext.tokens === 82000 && heldContext.window === 200000 && heldContext.percent === 41 && heldContext.compact_at === 167000 && heldContext.auto_compact === true && !(await workspace()).needs_you.includes(M), 'the workspace read carries it, and it is not attention')
-await page.locator('.conversation-head').screenshot({ path: `${t.dir}/shots/context-claude.png` })
+await page.locator('form.reply .control-bar').screenshot({ path: `${t.dir}/shots/context-claude.png` })
 
 // released, the servers go with the runtime, and so does the mark.
 await page.evaluate((id) => {
@@ -824,7 +833,7 @@ await page.evaluate((id) => {
 }, Pi)
 await until('the pi reply', async () => (await page.locator('.events .message.assistant', { hasText: 'hello from pi' }).count()) === 1)
 const piNote = await page.locator('.conversation .harness-notice').textContent()
-check((await page.locator('.conversation-head .context-use').count()) === 0 && (await convOf(Pi)).context === undefined, 'pi reports no context use, and its header has no item for it')
+check((await page.locator('.context-use').count()) === 0 && (await convOf(Pi)).context === undefined, 'pi reports no context use, and has no item for it')
 check(piNote.includes('pi asks for nothing unless an extension asks') && piNote.includes('which mega cannot list'), `the conversation says how pi asks, under its header: "${piNote}"`)
 const gated = 'ask 4000'
 const ask = await api('POST', `/api/conversations/${Pi}/prompt`, { text: gated })

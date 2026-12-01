@@ -338,10 +338,8 @@ await page.keyboard.press('Escape')
 await outside()
 
 // the header keeps identity only: the harness and its version in words, and
-// no model, effort or permission mode, which the control bar shows. the
-// context use that may follow them on the line is the conversation suite's.
-const harnessFacts = async () => ((await page.locator('.conversation-head .facts').first().textContent()) ?? '').replace(/ · context .*$/, '')
-const headFacts = await harnessFacts()
+// no model, effort or permission mode, which the control bar shows.
+const headFacts = await page.locator('.conversation-head .facts').first().textContent()
 const head = await headerText()
 check(headFacts === 'Claude Code · vfake' && !head.includes('fake-opus') && !head.includes('effort') && !head.includes('permissions') && !head.includes('long-lived'), `the header names the harness and version in words, and no model, effort or mode: "${headFacts}"`)
 
@@ -395,7 +393,7 @@ check((await shorts()) === 'plan · Fake Sonnet · low', 'the next response runs
 
 // a codex conversation: its request in short values, then a change.
 await go(X)
-await until('X shown', async () => (await harnessFacts()) === 'Codex · vfake')
+await until('X shown', async () => (await page.locator('.conversation-head .facts').first().textContent()) === 'Codex · vfake')
 check((await convOf(X)).model === 'fake-large' && (await convOf(X)).effort === 'medium', 'a codex conversation runs fake-large at medium')
 await until('the codex shorts', async () => (await shorts()) === 'Fake Large · medium')
 check((await mode.count()) === 0 && !sourceWords.test(await words()) && (await oneRow()), 'a codex bar shows "Fake Large · medium", no mode, and no source or next words, on one row')

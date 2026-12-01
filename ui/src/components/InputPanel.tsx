@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
+import { contextLabel, contextTitle } from '../context'
 import { interruptConversation, releaseConversation, removeConversation, resumeConversation, sendPrompt, setModel, setPermissionMode, startRuntime, updateConversation } from '../api'
 import { harnessLabel, harnessOf, harnesses } from '../harnesses'
 import { place } from '../latest'
@@ -589,6 +590,13 @@ export function InputPanel(props: InputPanelProps) {
             )}
           </div>
           <div className="bar-end">
+            {/* how much of the model's context window the session holds, as
+                its runtime last reported it, beside what it runs with. */}
+            {conversation.context && (
+              <span className="context-use" title={contextTitle(conversation, conversation.context)}>
+                {contextLabel(conversation.context)}
+              </span>
+            )}
             {harness?.permissionModes && state !== 'unsupervised' && (
               <ModeControl
                 mode={conversation.permission_mode_choice ?? ''}

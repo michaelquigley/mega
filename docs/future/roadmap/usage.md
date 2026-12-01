@@ -168,3 +168,43 @@ Context use is built. `internal/service` went from 5,980 non-test lines to 6,008
 `make test`, all of `make checks`, 661 steps, and `make e2e` passed, with no round trip skipped and no range changed. Terminus on the working tree was `clean` twice with no findings.
 
 Listed at handoff, none of them this card's: the README's picture was not remade and would now show the item; a comment in `internal/harness/harnesstest/fake.go` sits above the wrong function; and Codex left an empty `/tmp/.git` during the round trips again, which the two cards on that hold.
+
+## a correction to step 1, 2026-11-30
+
+The item was built into the conversation's header, as the spike proposed and the plan repeated. Michael restarted on it and could not find the figure. The header is at the top of the conversation and scrolls out of view with its history, so in a long conversation, read from the bottom, it is never on screen. Michael, once he had scrolled up to it: "that's the most useless possible location for that information."
+
+It moves to the control bar, which is always in view, beside the model, the effort and the mode, with the same label and tooltip. The header's facts line goes back to the harness and its version. Nothing in the service, the adapters or the bridge changes. It is handed off on its own, before step 2.
+
+The header's own comment in `ConversationView.tsx` says what belongs where: identity that is rarely consulted in the header, and what the operator acts on or needs to notice on the control bar. The plan did not read it.
+
+### as built
+
+Built on 2026-11-30 and handed off on its own. The item is the first thing on the right of the control bar, before the mode, the model and the effort, in the muted tone, with the same label and tooltip. The header's facts line is the harness and its version again. Only `ConversationView.tsx`, `InputPanel.tsx` and one style changed. A step in the `conversation` suite scrolls the history to its top and checks the item is still on screen. `make test` and all of `make checks`, 662 steps, passed.
+
+Terminus on the working tree, `ecda487e3edf`, was `not_clean` on one finding in code this correction did not touch: `conversation-copy-check-answers-question`, in the check written for `copy-question-blocks`. It answers the fake's question with a choice to get an answered row to copy from. It is with Michael, as a question about the rule.
+
+## pi's context use, 2026-11-30
+
+pi was taken out of the spike whole on 2026-11-30, on the planning agent's reading of "we don't need to worry about this for pi". That was too wide. Michael, 2026-11-30: "for pi... i care about context usage, but not plan usage." And he pointed out that pi shows the figure in its own terminal.
+
+So pi's plan limits stay out, and pi's context use comes in, as a step of its own after the correction to step 1. The build plan's line that pi "reports neither" no longer holds for context use.
+
+### what is known, from pi's type files and not from a run
+
+pi 1.6.1's RPC has a call for a session's statistics, `get_session_stats`. Its answer has an optional `contextUsage`: the tokens in the session, which the types call an estimate and which can be null, the model's window, and a percentage, which can be null.
+
+Not known: whether it answers at a turn's end in the mode mega drives pi in, and what it gives on Michael's local model.
+
+### what changes
+
+- **It starts by observing,** through the pi probe, on pi's own default model: whether the call answers after a turn and at a start with no prompt, and the shape of what it gives. Shapes only, as in the spike. If it gives no figure on the local model, the work stops and says so.
+- **The pi adapter asks at each turn's end,** after the turn's end has been passed on, and once when a runtime comes up, so a resumed conversation shows a figure with no turn. It passes the tokens, the window and the percentage on through the callback step 1 added. An answer with no tokens reports nothing. An ask that fails or runs long is dropped, and never holds a turn's end back.
+- **Nothing in the service or on the page changes.** The item on the control bar shows for any harness that reports.
+
+### how it is shown
+
+- a mapping test from made-up figures, with and without tokens;
+- an assertion on a pi round trip there already is, with no model turn added, and pi's row for the callback in `internal/e2e`'s map names it where it now gives a reason;
+- the fake pi sends a report, so a check shows the item on a pi conversation.
+
+It is run as the card's other steps are: the same three rules for a finding, the same gates with `make e2e`, since the pi adapter changes, and no figure from Michael's sessions in a test, a fixture or the report.

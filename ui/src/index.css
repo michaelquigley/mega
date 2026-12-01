@@ -1716,6 +1716,13 @@ hr.turn {
   gap: 6px;
 }
 
+/* the context use, a fact beside the controls: muted, on one line. */
+.context-use {
+  color: var(--muted);
+  font-size: calc(12px * var(--fs));
+  white-space: nowrap;
+}
+
 /* a closed control shows a short value; the native select lies over it,
    transparent, so its list, its keyboard and its name are the browser's own,
    with the full descriptions. the short value is capped so mode, model and

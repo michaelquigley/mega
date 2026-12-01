@@ -31,7 +31,7 @@ The words mega's documents, cards and interface use, and what each one means her
 - **Native events.** What a harness emits that mega passes through without interpreting: status, bookkeeping, reasoning summaries. Hidden unless the native events box is ticked, and never counted as output.
 - **Background job.** Work an agent left running after its turn ended. It is activity, not attention.
 - **MCP server.** A program a harness connects to for more tools, configured in the harness's own settings, as an MCP tool approval's server is. A running conversation reports its servers, each **connected**, **connecting**, **failed**, **needs sign-in** or **disabled**, with its tools. mega shows them and changes nothing: signing in is done in the harness's own terminal. Like a background job, it is state to see, not attention.
-- **Context use.** How much of the model's context window a conversation's session holds, as its harness last reported it, shown as a share of the whole window on the header. Claude reports it at an idle start and at each turn's end, Codex with each model response and on a resume; pi reports none. mega keeps the last report while it runs, after the runtime stops too, and records none. It is state to see, not attention.
+- **Context use.** How much of the model's context window a conversation's session holds, as its harness last reported it, shown as a share of the whole window on the control bar. Claude reports it at an idle start and at each turn's end, Codex with each model response and on a resume; pi reports none. mega keeps the last report while it runs, after the runtime stops too, and records none. It is state to see, not attention.
 - **The recent tail.** The last several turns of a conversation, which is what opening it loads. Earlier history is reached with "Show earlier" or "Show all".
 
 ## Attention
@@ -45,10 +45,11 @@ The words mega's documents, cards and interface use, and what each one means her
 ## The interface
 
 - **Side panel.** The left column: the needs-you list and the project tree. Collapsed, it is the **rail**.
-- **Conversation view.** The main column: the header, the history, and the input panel. The **header** is identity, rarely consulted, and scrolls away with the history: name, label, state, harness and version with the context use, the environment's fingerprint and names, checkout and session id.
+- **Conversation view.** The main column: the header, the history, and the input panel. The **header** is identity, rarely consulted, and scrolls away with the history: name, label, state, harness and version, the environment's fingerprint and names, checkout and session id.
 - **Input panel.** The reply box and the **control bar** beneath it, where the conversation's controls cluster. The control bar is always in view, so it carries what the operator acts on or needs to notice:
   - the harness mark;
   - the **request**: the mode, model and effort, each shown closed as a short value;
+  - the **context use**, beside the request;
   - an environment that needs attention;
   - the More menu, with the MCP servers.
 - **Projects root.** Where the register dialog's folder picker starts, `projects_root` in the config, else the home directory. The picker lists and completes only folders inside it, and never goes above it; a path typed in full is registered wherever it is.
