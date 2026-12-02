@@ -31,6 +31,10 @@ export function EnvironmentSection({ project }: { project: Project }) {
   if (!env) {
     return null
   }
+  // values belong to the resolution they were read with; once the service
+  // reports another, they are not drawn and the control offers them again.
+  const r = env.resolved
+  const shown = values && r && !r.error && values.at === r.at && values.source === r.source && values.fingerprint === r.fingerprint ? values : null
 
   const attempt = async (action: () => Promise<unknown>) => {
     setError(null)
@@ -60,7 +64,7 @@ export function EnvironmentSection({ project }: { project: Project }) {
         <h2>Environment</h2>
         <span className="section-actions">
           <IconButton icon="refresh" label="Resolve the environment now" disabled={busy || (!!env.refusal && env.status !== 'names_changed')} onClick={() => void attempt(() => resolveEnvironment(project.id, false))} />
-          {values ? (
+          {shown ? (
             <IconButton icon="visibility_off" label="Hide the values" onClick={() => setValues(null)} />
           ) : (
             <IconButton icon="visibility" label="Show the values of the variables the activation changes" disabled={busy || !!env.refusal} onClick={showValues} />
@@ -85,7 +89,7 @@ export function EnvironmentSection({ project }: { project: Project }) {
           />
         )
       )}
-      <Resolution env={env} values={values} />
+      <Resolution env={env} values={shown} />
       {env.missing.length > 0 && (
         <ul className="env-missing">
           {env.missing.map((m) => (

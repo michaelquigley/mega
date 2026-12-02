@@ -74,4 +74,4 @@ The last terminus review, `71eba39f3e59`, was `clean`. An earlier one raised `co
 
 The full `make checks` passed after the first round of review fixes, and `dialogs` alone was run again on the final code. `environment` and `panel` also open discovery and were not run again.
 
-Captured during the gates: `the-shutdown-step-can-miss-the-asking-pages-banner`.
+Captured during the gates: "the shutdown step can miss the asking page's banner", a card removed on 2026-12-02. The step has not failed again.

@@ -207,6 +207,9 @@ export async function suite(name, { bare = false, tz, searchDirs = [], megaName 
   if (reserved(port)) {
     cannotRun(`port ${port} is the operator’s mega, the default or the one before it; checks use another (MEGA_CHECK_PORT)`)
   }
+  // the port is asked before the scratch is emptied: a suite that will not
+  // run must not take the scratch of one running there.
+  await requireScratchPort(port)
   const url = `http://127.0.0.1:${port}`
   const root = resolve(process.env.MEGA_CHECKS_DIR || join(tmpdir(), 'mega-checks'))
   const dir = join(root, name)

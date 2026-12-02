@@ -2,6 +2,7 @@
 title: live indicator
 state: evaluating
 created: 2026-12-01
+tags: [enhancement]
 ---
 
 instead of the text `Live` in the side panel... let's switch this to a glyph, instead.

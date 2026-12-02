@@ -1,6 +1,6 @@
 ---
 title: the codex round trips leave an empty /tmp/.git behind
-state: researching
+state: building
 created: 2026-11-25
 tags: [defect]
 ---
@@ -16,3 +16,11 @@ It is not harmless. Anything that walks up from a directory under `/tmp` looking
 ## what this card does not fix
 
 The round trips are one source. The other is ordinary use: any Codex session on the host, in mega, in a terminal or as a broker's reviewer, whose sandboxed command is cut off. The one found on 2026-11-25 was made at 13:45:41 while one of Michael's own Codex conversations was running commands, not by a test. Stopping that is a matter of Codex's own settings or version, which are Michael's.
+
+## the batch before v0.1.1, 2026-12-02
+
+One of five small fixes built as one handoff. The batch's rule and gates are on `a-build-with-uncommitted-changes-says-the-tags-version`. Read against the tree on this date: nothing under `internal/e2e` looks at `/tmp/.git`. An empty one from 2026-12-01 was on the host on this date, with Codex 0.172.0 installed.
+
+- **`TestMain` in `internal/e2e/summary_test.go` notes before the run whether `/tmp/.git` exists.** After the run it removes it if it was not there before and is an empty directory, and the summary says that it did.
+- **One that was there before is left,** empty or not. So are `/tmp/.codex`, `/tmp/.aws` and `/tmp/.agents`, which stop nothing.
+- **Ordinary use is not this card's:** `codex-sessions-leave-an-empty-tmpgit-on-the-host` holds it.

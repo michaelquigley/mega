@@ -31,14 +31,6 @@ That card was written on 2026-11-11 and joined this one on 2026-11-18, since nei
 
 ## spike
 
-What the Agent SDK's licence allows for redistribution, which decides between installing on the operator's machine and bundling. Whether the SDK's optional platform package, which bundles a Claude binary, can stand in for a separate install. One question from the old card is answered: a Claude Code newer than the pinned SDK works, across the tested range.
-
-## not in this card
-
-Replacing the bridge altogether, which waits for a Go SDK or a stable control protocol, as the spec's seam census records. Prebuilt binaries for macOS, which wait on `mega-on-macos-and-windows`.
-
-## spike
-
 What the Agent SDK's licence allows for redistribution, which decides between installing on the operator's machine and bundling. Its package names its own licence file, not an open one. Whether the SDK's optional platform package, which bundles a Claude binary, can stand in for a separate install. One question from the old card is answered: a Claude Code newer than the pinned SDK works, across the tested range.
 
 ## not in this card

@@ -10,7 +10,9 @@ From 2026-11-13 the work in front was the epic for an external operator installi
 
 From 2026-11-19 to 2026-11-30 the work in front was the epic `simplify-the-core`: a sequence of small pieces that made the core smaller so that whole kinds of fault have nowhere to live. It closed with the first tag, `v0.1.0`. Its rulings are in `docs/future/simplify-the-core-inventory.md`. From `v0.1.0`, a change to what the registry or a log holds owes a conversion or a stated rule.
 
-The work in front is now new user-facing features, taken from the roadmap. Beside it, `harden-requests-stops-and-restarts` goes on: full-tree terminus passes that align the design, the code and the canon until a review of ordinary work can be counted on to come back `clean`. That card has the rules for working a finding: a batch fixes only what it changed, a fix needs a fault an operator could hit, and a second finding in one function stops the fixing.
+The work in front is now new user-facing features, taken from the roadmap. The full-tree terminus passes of `harden-requests-stops-and-restarts` are stopped for now, by Michael's decision of 2026-12-02, after pass 9 came back `clean`; terminus still reviews each batch. That card keeps the rules for working a finding: a batch fixes only what it changed, a fix needs a fault an operator could hit, and a second finding in one function stops the fixing.
+
+New functionality comes before the last corner case. Mega is early, and staying nimble and simple matters more than closing every gap: fix a defect when an operator meets it in ordinary use and the fix is small, and leave off the board one that needs a mechanism or a proof larger than itself.
 
 Read the most recent entries in `docs/journal/` on arrival. The investigation that produced the capability report is complete; do not reopen it unless a change contradicts a recorded observation, in which case record the new observation with its version.
 

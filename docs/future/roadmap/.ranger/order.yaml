@@ -1,7 +1,9 @@
 building:
-  - progress-bars-for-plan-usage.md
-  - live-indicator.md
-  - keyboard-shortcut-pop-open.md
+  - a-build-with-uncommitted-changes-says-the-tags-version.md
+  - shown-environment-values-can-outlive-their-resolution.md
+  - the-failed-model-list-sentence-overstates-the-refusal.md
+  - a-checks-suite-empties-its-scratch-before-it-knows-its-port-is-free.md
+  - the-codex-round-trips-leave-an-empty-tmpgit-behind.md
 horizon:
   - start-up-reads-every-log.md
   - request-and-what-ran-follow-ups.md
@@ -20,32 +22,30 @@ horizon:
   - hand-off-between-conversations.md
   - re-entry-briefing.md
   - updating-harnesses-from-mega.md
-  - a-directory-mega-creates-may-not-be-synced.md
+researching:
+  - tag-v011.md
+  - mega-installs-without-its-checkout.md
+  - conversation-metadata.md
+  - the-side-panels-header-and-footer-stay-in-place.md
   - dfw-window-mode.md
   - harness-session-names.md
-  - retired-conversations.md
-researching:
+  - mega-on-macos-and-windows.md
+  - mega-on-windows-under-cygwin.md
   - escape-interrupts-a-running-turn.md
   - markdown-links.md
-  - queued-operator-messages.md
   - codex-approval-policy.md
+  - queued-operator-messages.md
   - strange-streaming-in-claude.md
   - project-mcp-servers-and-hooks-run-without-approval.md
   - the-checks-run-in-a-browser-michael-does-not-use.md
   - reviewing-changes-from-outside.md
-  - mega-on-macos-and-windows.md
-  - mega-installs-without-its-checkout.md
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
-  - a-build-with-uncommitted-changes-says-the-tags-version.md
-  - the-register-dialogs-prefill-can-land-on-what-is-typed.md
   - imported-turns-carry-their-own-times.md
-  - shown-environment-values-can-outlive-their-resolution.md
-  - the-failed-model-list-sentence-overstates-the-refusal.md
-  - a-new-conversation-with-no-model-list-gets-the-claude-effort-sentence.md
-  - the-codex-round-trips-leave-an-empty-tmpgit-behind.md
-  - a-checks-suite-empties-its-scratch-before-it-knows-its-port-is-free.md
-  - the-shutdown-step-can-miss-the-asking-pages-banner.md
 evaluating:
+  - progress-bars-for-plan-usage.md
+  - live-indicator.md
+  - usage.md
+  - keyboard-shortcut-pop-open.md
   - harness-running-indicator.md
   - reorder-conversations-in-side-panel.md
   - darklight-mode-toggle.md

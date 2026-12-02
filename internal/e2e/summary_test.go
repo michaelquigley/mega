@@ -247,11 +247,23 @@ func orUnread(v string) string {
 
 // TestMain reads each harness's build once before the first round trip and
 // once after the last, so that a build that changed during the run, as
-// claude code updating itself would, is admitted for nothing.
+// claude code updating itself would, is admitted for nothing. it also takes
+// away an empty /tmp/.git that appeared during the run, which is usually one
+// of the round trips' own: codex makes one while a sandboxed command runs and
+// leaves it when the command is cut off, and anything that walks up from a
+// directory under /tmp for a repository stops at it. one that was there
+// before the run is left.
 func TestMain(m *testing.M) {
 	before := builds()
+	_, err := os.Lstat(tmpGit)
+	tmpGitBefore := err == nil
 	code := m.Run()
 	after := builds()
 	fmt.Print(summarize(before, after))
+	if fi, err := os.Lstat(tmpGit); !tmpGitBefore && err == nil && fi.IsDir() && os.Remove(tmpGit) == nil {
+		fmt.Printf("removed an empty %s that appeared during the run\n", tmpGit)
+	}
 	os.Exit(code)
 }
+
+const tmpGit = "/tmp/.git"

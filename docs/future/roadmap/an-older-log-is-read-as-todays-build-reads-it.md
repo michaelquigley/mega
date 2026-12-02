@@ -85,4 +85,4 @@ The last terminus review, `cffc32eba7ca`, was `clean`. An earlier one raised `an
 
 `make test` and all of `make checks` (612 steps) passed on the final code. `make e2e` passed 18 of 20 with no skips. `TestPiRoundTrip` and `TestPiReleaseWithADialogPending` failed on what the model replied, the same way on `HEAD`: pi on `fortyfive` was answering from a hosted model, not its local default. The journal for 2026-11-27 has what was found. Michael corrected pi's settings and updated pi, and on 2026-11-27 all five pi round trips passed on this tree, none skipped, on pi 1.6.1 with its own default, the local model. So every round trip has passed on this card's code: Claude Code 2.1.331, codex-cli 0.166.0 and pi 1.6.1.
 
-Captured during the build: `a-new-conversation-with-no-model-list-gets-the-claude-effort-sentence`.
+Captured during the build: "a new conversation with no model list gets the Claude effort sentence", a card removed on 2026-12-02.

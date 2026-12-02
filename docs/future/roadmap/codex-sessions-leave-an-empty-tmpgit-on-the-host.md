@@ -26,3 +26,7 @@ Anything that walks up from a directory under `/tmp` looking for a repository st
 Mega never overrides a harness's sandbox today. A setting passed for the runtimes mega starts would narrow the sandbox and not widen it, but it is still mega changing native behaviour, and the same directory comes from Codex in a terminal and from the review brokers. So the first answer may be the operator's own Codex configuration and a note in mega's documents, with nothing built.
 
 `the-codex-round-trips-leave-an-empty-tmpgit-behind` is the round trips' own part of this.
+
+## seen again, 2026-12-02
+
+One of the things to find out is answered: a newer Codex still leaves it. On this host, with Codex 0.172.0 installed, an empty `/tmp/.git` made on 2026-12-01 at 11:04 was still there a day later, with `/tmp/.codex`, `/tmp/.aws` and `/tmp/.agents` made in the same minute. What made them was not traced; both a Codex conversation and the round trips ran that day. It was left in place.

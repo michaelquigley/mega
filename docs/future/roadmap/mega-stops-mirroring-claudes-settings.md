@@ -19,7 +19,7 @@ Claude's precedence is Claude's own. It is partly documented and partly observed
 
 ## what it has cost
 
-Pass 7 and its batch raised three findings in it: a worktree's main checkout, a home directory that the project's environment moves, and a `.git` file that names no directory. Earlier cards came from the same copy: "a failed model list launches claude in default mode", `the-failed-model-list-sentence-overstates-the-refusal`, `a-new-conversation-with-no-model-list-gets-the-claude-effort-sentence`, and the refusal `an-older-log-is-read-as-todays-build-reads-it` had to write for a request with no effort.
+Pass 7 and its batch raised three findings in it: a worktree's main checkout, a home directory that the project's environment moves, and a `.git` file that names no directory. Earlier cards came from the same copy: "a failed model list launches claude in default mode", `the-failed-model-list-sentence-overstates-the-refusal`, "a new conversation with no model list gets the Claude effort sentence", a card removed on 2026-12-02, and the refusal `an-older-log-is-read-as-todays-build-reads-it` had to write for a request with no effort.
 
 ## directions, not designs
 

@@ -1,6 +1,6 @@
 ---
 title: dfw window mode
-state: horizon
+state: researching
 created: 2026-11-20
 tags: [feature]
 ---

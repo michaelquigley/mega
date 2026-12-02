@@ -238,3 +238,39 @@ It carried one advisory, `quoted-harness-status`, under `golang-conventions/quot
 **What a clean pass does and does not say.** It is the first since this card was written on 2026-11-19, and it is what the card was for: a review of ordinary work can now come back clean unless the work itself is not. A pass is still a sample. The findings listed above from the batch reviews were raised by reviews working near that code, and neither of the last two full passes raised them. If a review of later work raises one, it is worked under the rules in "the posture for the first tag".
 
 **What got it here.** Not more fixing. The simplification removed the places most findings lived. The canon was read whole against the design and changed in fifteen places over three days, so that it says what the design means. And the last finding was a real fault, fixed as one.
+
+## listed since pass 9, from the side-panel batches of 2026-12-01
+
+Not worked. Each was listed on Michael's ruling in the journal of 2026-12-01 and was missing from this card until the board was triaged on 2026-12-02. A review that raises one again is matched here.
+
+- **`plan-limit-checks-depend-on-native-window-ids`** (blocking, `checks/side.mjs`): the side suite finds the plan-limit rows by the adapters' window ids. No operator meets it.
+- **`negative-live-checks-ignore-live-text`** (advisory, `checks/side.mjs` and `checks/shutdown.mjs`): two steps test that the footer's status is not the glyph, so neither would catch the footer saying Live in words.
+- **`pop-out-can-exceed-viewport-width`** (advisory, `PopOut`): a window under about 372px cuts off the shortcut reference's right side, and one under about 332px the plan limits'. The guide names the gap.
+- **`narrow-footer-can-obscure-connection-status`** (advisory, `ui/src/index.css`): a long configured name at the panel's 200px minimum can crowd a long status or the version. Michael: "I'd wait to see it interfere with use."
+- **`interface-build-omits-palette-bootstrap`** (advisory, `ui/build.go`): the palette script in `ui/index.html` is outside the interface's identity, so a change to it alone would not show the reload notice. Raised under three names in one day.
+- **`approval-reference-omits-page-focus`** (advisory): the shortcut reference's approvals note leaves out a press with nothing focused. The wording is kept, on his ruling.
+
+Two more from those batches were accepted, not listed, and are in `docs/current/mega.md` as residuals: `idle-dot-clears-before-exit` and `drop-preview-misses-workspace-layout-changes`.
+
+## removed from the board as over-hardening, 2026-12-02
+
+Michael, 2026-12-02: "we're going to need to balance fixing reasonable defects against being careful not to over-harden the code... we should fix what's reasonable", and then: "we should remove anything that falls into 'over-hardening' like that." These left the board on that word. None is to be built, and a review that raises one again is matched here. Their cards are in git at `203c060`.
+
+- **A directory mega creates may not be synced** (`first-append-misses-unsynced-directory-entry`). Losing anything takes a failed sync or a crash at the instant a directory is made, and then a power loss before the kernel writes it back. What is lost is mega's log of one new conversation, whose native session can be adopted again.
+- **The register dialog's prefill can land on what is typed.** Met only by typing or pasting in the moment between the dialog opening and its first listing. It shows a doubled path and a refusal, and registers nothing wrongly.
+- **A new conversation with no model list gets the Claude effort sentence** (`launch-refusal-docs-conflate-creation-and-resume`). It needs the settings read to succeed while the list read fails, and the fix changes what `copyFor` reports.
+- **The copy guesses when the list has no default.** `copyFor` takes the list's first model when no row is marked default, and no harness produces such a list.
+- **The shutdown step can miss the asking page's banner.** A browser step that failed once on a loaded machine, on 2026-11-26, and not since.
+
+## the full-tree passes stop for now, 2026-12-02
+
+Michael, 2026-12-02, asked whether the passes go on now that pass 9 was clean and new functionality comes first: "i think we can stop the full-tree passes for now."
+
+No pass 10 is planned. Terminus still reviews each batch on its working tree, and the rules above for working a finding still hold there. The lists on this card stay as the place a finding raised again is matched. `AGENTS.md` says the same.
+
+## listed from the batch before v0.1.1, 2026-12-02
+
+From terminus `f60ea2031ff0` on that batch. Not worked, on Michael's rulings of the day.
+
+- **The environment values' time can come from another resolution** (blocking, `internal/service/environment.go`, `single-authority`). `ResolveEnvironment` takes the values from its own resolution and the time from whatever `s.envs` holds a moment later, so two resolves of one project that overlap can cross. The page draws the table only while time, source and fingerprint match the resolution the service reports, and a matching fingerprint is the same environment, so the worst case is a table not drawn and Show values pressed again. The fix would change `resolveProject`, which the batch did not touch.
+- **`plan-limit-checks-depend-on-native-window-ids`,** raised again. It is the one listed above from 2026-12-01, and is matched to it.

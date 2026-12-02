@@ -103,3 +103,13 @@ The rehearsal had its own card. It did what it was for and is closed:
 - **A second machine.** Michael installed mega on his laptop, another Ubuntu 24 system, from the rewritten README, and it is in daily use there. External operators have built it from source since.
 
 What it never reached is the pass under a fresh WSL2 on Michael's Windows machine, with real logins through to a working conversation. That is the Windows half of this card, and it is still to do.
+
+## picked up again, 2026-12-02
+
+Michael, 2026-12-02: "we _do_ have a macos user, and it would probably be smart to get this working on windows as we have a development environment on windows."
+
+- **The wait this card was parked on is over.** It was parked "for a local macos user", and there is one. The work list, the CI route and what only a person with a Mac can do are in the sections above, unchanged. The exception that let an implementer commit to a `darwin` branch was taken out of `AGENTS.md` at the park, and is Michael's to grant again.
+- **Windows has a reason of its own now:** a development environment of his is there. Michael, the same day: "my development environment uses cygwin." That is not WSL2, so it is the native Windows work this card rules out, and it has its own card, `mega-on-windows-under-cygwin`. This card's Windows half stays what it was: WSL2, never tried.
+- **Kin.** `mega-installs-without-its-checkout` leaves prebuilt macOS binaries to this card, and `dfw-window-mode` needs cgo and each platform's webview.
+
+The card was moved up the researching lane on this date, to sit after `harness-session-names`.

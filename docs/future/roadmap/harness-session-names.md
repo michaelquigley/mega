@@ -1,6 +1,6 @@
 ---
 title: harness session names
-state: horizon
+state: researching
 created: 2026-11-19
 tags: [enhancement]
 ---

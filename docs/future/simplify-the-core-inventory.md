@@ -186,7 +186,7 @@ Michael: "give the entire roadmap a pass... order anything that is unordered. fe
 - **Then three small defects,** which could go as one batch: the flaky `dialogs` suite, the shared turn record, and the test that writes the registry behind the service.
 - **Parked findings now have cards:** "a copied event shares its turn record" for the turn record, and `codex-interrupt-while-a-turn-is-starting` placed after piece 4, where its window lives. "an answer racing a release retires a live pi dialog" sits after piece 9.
 - **Ruling 2 has its card,** `an-older-log-is-read-as-todays-build-reads-it`, placed after `adoption-reaches-any-session-in-the-checkout`, which it waited on. The adoption card was built on 2026-11-26 by removing the cut, and Michael confirmed the same day that his other two machines have been taking new builds, so the start-up fill has run everywhere it had work.
-- **To horizon:** `a-directory-mega-creates-may-not-be-synced`, and three of Michael's own captures, tagged: `dfw-window-mode`, `harness-session-names` and `retired-conversations`.
+- **To horizon:** "a directory mega creates may not be synced", a card removed on 2026-12-02, and three of Michael's own captures, tagged: `dfw-window-mode`, `harness-session-names` and "retired conversations", which was folded into `conversation-metadata` on 2026-12-02.
 - **Pieces 9, 10 and 11 keep their old places** until the plan questions about them are answered.
 
 ### P3. Pieces 10 and 11 are removed (ruled 2026-11-24)

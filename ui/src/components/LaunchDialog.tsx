@@ -145,8 +145,8 @@ export function LaunchDialog({ projectId, unavailable, onClose, onLaunched }: La
         {models === null && !modelsError && !cannotRun && <p className="muted">Asking the harness for its models…</p>}
         {modelsError && !cannotRun && (
           <p className="muted">
-            The harness did not list its models: {modelsError}. A launch takes the model and effort your settings name, and is refused if
-            they name none.
+            The harness did not list its models: {modelsError}. A launch asks for the list again. It takes what you left unchosen from
+            your settings, and from the list if it can be read then, and is refused if the model or its effort level is still unsettled.
             {harnessOf(harness)?.permissionModes && ' Unless you choose a permission mode, it starts in the one your settings name.'}
           </p>
         )}

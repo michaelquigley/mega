@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+FIX: a project's environment values, once shown, no longer stay on the page under a later resolution, such as one of a newly saved override. When the service reports another resolution the table goes, and Show values reads them again.
+
+FIX: a `make` from a checkout with uncommitted changes no longer calls itself the release when its commit is tagged. It says the next patch version with `+dirty` after it, such as `v0.1.2-dev.20261202.1a2b3c4d+dirty`.
+
 FEATURE: a keyboard shortcuts item beside plan limits, in the side panel's footer and on the rail, lists the keys mega handles by where they work, including when Ctrl+Enter sends a draft and when it allows an approval. The `Ctrl+/` hint has moved there from the "Needs you" heading.
 
 CHANGE: the plan limits pop-out draws each current figure as a bar filled by the share used, beside the exact percentage. A window past its reset or with no figure has no bar.

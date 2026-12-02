@@ -127,6 +127,26 @@ await env.getByRole('button', { name: 'Show the values of the variables the acti
 await env.locator('table.env-values').waitFor()
 const table = await env.locator('table.env-values').textContent()
 check(table.includes('MEGA_MARKER') && table.includes('alpha-check-marker') && table.includes('EXTRA'), 'the values show on request')
+// they belong to the resolution they were read with: an override saved and
+// resolved is another, and its values wait for Show again.
+const before = (await projectOf(A.id)).environment.resolved.at
+await env.locator('details.env-override summary').click()
+await env.locator('details.env-override textarea').fill('export MEGA_MARKER=override-check-marker')
+await env.getByRole('button', { name: "Save this activation as the local override, to run in place of the repository's file" }).click()
+await until('the override is the source', async () => (await projectOf(A.id)).environment.source === 'override')
+await env.getByRole('button', { name: 'Resolve the environment now' }).click()
+let after
+await until('the override resolved', async () => {
+  after = (await projectOf(A.id)).environment.resolved
+  return after && after.at !== before && after.source === 'override'
+})
+await until('the page shows the new resolution', async () => (await env.locator('.env-resolution .facts').textContent()).includes(after.fingerprint))
+check((await env.locator('table.env-values').count()) === 0, 'values read under one resolution are not drawn under another')
+check((await env.getByRole('button', { name: 'Show the values of the variables the activation changes' }).count()) === 1, 'and the control offers them again')
+await env.getByRole('button', { name: "Use the repository's file again" }).click()
+await until('the file again', async () => (await projectOf(A.id)).environment.source === 'file')
+await env.getByRole('button', { name: 'Show the values of the variables the activation changes' }).click()
+await env.locator('table.env-values').waitFor()
 await env.getByRole('button', { name: 'Hide the values' }).click()
 check((await env.locator('table.env-values').count()) === 0, 'hiding them removes them from the page')
 

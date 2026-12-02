@@ -21,13 +21,3 @@ Low priority. Michael, 2026-11-14: "i don't really use plan mode these days... o
 ## the default row is not a name
 
 A conversation whose settings name no model the list holds copies the list's default row, and the bar shows "Default". Claude resolves it to a real model that moves with its versions. The bar could show what the row resolves to now, so the request reads as a model and not as the unset state this work removed. Michael's own settings name a model, so he does not see it.
-
-## the copy guesses when the list has no default
-
-`copyFor` takes the list's first model when no row is marked default. Neither harness produces such a list today. It should ask or refuse, as a missing Claude effort does, not pick.
-
-## no round trip asserts a clean turn
-
-Partly met on 2026-11-15. The version probe under `probes/versions/` checks at every step that no turn's line reports a false difference, and it has run against the real installed builds. The e2e round trips themselves still do not assert it.
-
-The e2e round trips pass, and none asserts that a real turn records no difference between what was asked and what ran. A mismatch in how a harness names a model against how its list resolves it would mark every turn. Add the assertion to the model and effort round trips for both harnesses.
