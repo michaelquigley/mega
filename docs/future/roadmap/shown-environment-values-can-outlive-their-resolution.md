@@ -1,6 +1,6 @@
 ---
 title: shown environment values can outlive their resolution
-state: building
+state: evaluating
 created: 2026-11-25
 tags: [defect]
 ---

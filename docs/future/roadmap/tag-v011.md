@@ -1,13 +1,13 @@
 ---
 title: tag v0.1.1
-state: researching
+state: building
 created: 2026-12-02
 tags: [story]
 ---
 
 Mega gets its second version, `v0.1.1`: a tag on the source once the batch of small fixes planned on `a-build-with-uncommitted-changes-says-the-tags-version` is committed. It is what the first tag was, with no binary; `mega-installs-without-its-checkout` still holds that.
 
-Michael, 2026-12-02: "after these two defect batches, i think we're probably going to want to cut `v0.1.1`." Captured by the planning agent as the plan for the tag. It is not ready to build until that batch is in.
+Michael, 2026-12-02: "after these two defect batches, i think we're probably going to want to cut `v0.1.1`." Captured by the planning agent as the plan for the tag. That batch was committed on 2026-12-02 as `748c03a`, and this card is the whole plan for the tag; there is no work order.
 
 ## what the tag carries
 
@@ -30,7 +30,12 @@ Everything under `## Unreleased` in `CHANGELOG.md` when it is cut: context use a
 - **Michael tags.** After he commits: `git tag v0.1.1`, and the push that carries it. Agents do not tag.
 - **A finding is worked only if it is in code this card changes.** Anything else is listed for the next pass on `harden-requests-stops-and-restarts`.
 
-## to settle with Michael
+## settled, 2026-12-02
 
-- **Whether the look on `strange-streaming-in-claude` goes in first.** If it finds a small fix, that is a `FIX` an operator would notice.
-- **Whether his other machines take the tag** as their next build, as they took `v0.1.0`.
+- **The look on `strange-streaming-in-claude` does not go in first.** Michael: "we can defer the strange streaming issue... that rarely happens." That card is at rest in horizon.
+- **The stamp is in.** A clean build at `748c03a` says `v0.1.1-dev.20261202.748c03a2`, with no `+dirty`.
+- **The round trips ran on the batch's final tree** that day and admitted claude 2.1.331, codex 0.172.0 and pi 1.6.1 with no skips. Only documents change for the tag, so `make e2e` is needed again only if a harness build has moved.
+
+## still open
+
+Whether Michael's other machines take the tag as their next build. It is his, and nothing here waits on it.

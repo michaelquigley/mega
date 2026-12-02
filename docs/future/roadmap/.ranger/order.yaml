@@ -1,10 +1,7 @@
 building:
-  - a-build-with-uncommitted-changes-says-the-tags-version.md
-  - shown-environment-values-can-outlive-their-resolution.md
-  - the-failed-model-list-sentence-overstates-the-refusal.md
-  - a-checks-suite-empties-its-scratch-before-it-knows-its-port-is-free.md
-  - the-codex-round-trips-leave-an-empty-tmpgit-behind.md
+  - tag-v011.md
 horizon:
+  - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
   - request-and-what-ran-follow-ups.md
   - mega-as-the-development-hub.md
@@ -23,7 +20,6 @@ horizon:
   - re-entry-briefing.md
   - updating-harnesses-from-mega.md
 researching:
-  - tag-v011.md
   - mega-installs-without-its-checkout.md
   - conversation-metadata.md
   - the-side-panels-header-and-footer-stay-in-place.md
@@ -35,13 +31,17 @@ researching:
   - markdown-links.md
   - codex-approval-policy.md
   - queued-operator-messages.md
-  - strange-streaming-in-claude.md
   - project-mcp-servers-and-hooks-run-without-approval.md
   - the-checks-run-in-a-browser-michael-does-not-use.md
   - reviewing-changes-from-outside.md
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
   - imported-turns-carry-their-own-times.md
 evaluating:
+  - a-build-with-uncommitted-changes-says-the-tags-version.md
+  - shown-environment-values-can-outlive-their-resolution.md
+  - the-failed-model-list-sentence-overstates-the-refusal.md
+  - a-checks-suite-empties-its-scratch-before-it-knows-its-port-is-free.md
+  - the-codex-round-trips-leave-an-empty-tmpgit-behind.md
   - progress-bars-for-plan-usage.md
   - live-indicator.md
   - usage.md

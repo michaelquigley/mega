@@ -2,33 +2,33 @@
 
 ## Unreleased
 
-FIX: a project's environment values, once shown, no longer stay on the page under a later resolution, such as one of a newly saved override. When the service reports another resolution the table goes, and Show values reads them again.
+## v0.1.1
 
-FIX: a `make` from a checkout with uncommitted changes no longer calls itself the release when its commit is tagged. It says the next patch version with `+dirty` after it, such as `v0.1.2-dev.20261202.1a2b3c4d+dirty`.
+FEATURE: a Claude, Codex or pi conversation's control bar shows how much of the model's context window its session holds, such as "context 41% of 200k", with when it was reported in its title. It stays after the runtime stops, until mega restarts.
 
-FEATURE: a keyboard shortcuts item beside plan limits, in the side panel's footer and on the rail, lists the keys mega handles by where they work, including when Ctrl+Enter sends a draft and when it allows an approval. The `Ctrl+/` hint has moved there from the "Needs you" heading.
-
-CHANGE: the plan limits pop-out draws each current figure as a bar filled by the share used, beside the exact percentage. A window past its reset or with no figure has no bar.
-
-CHANGE: the side panel's footer shows a healthy connection as a small link glyph instead of the word "Live". Its title says what it means; every other connection state still says itself in words.
+FEATURE: the side panel's footer, and the rail, have a plan limits item that opens a pop-out with each Claude and Codex window: how full it is, as a bar beside the exact percentage, when it resets and when it was reported, collected from whichever conversations ran. It reads nothing on its own and forgets everything when mega restarts.
 
 FEATURE: drag a conversation within its project in the side panel to change the project's order. The new order shows in the tree and on the project page in every browser, and survives a restart; the needs-you list keeps its own order.
+
+FEATURE: a question can be copied as it was asked, as markdown or as plain text, from two controls on its card and on its row in the history, so it can be handed to another agent.
+
+FIX: a turn cut short by a release or by its runtime exiting is no longer joined to the next one. The next prompt's turn is timed from that prompt, the cut turn shows no outcome, and Show earlier pages the two apart.
 
 FEATURE: an idle conversation whose harness is still running shows its small dot in green instead of grey, and so does an idle project with any harness running, on the rail too.
 
 FEATURE: a toggle in the side panel's footer switches between the light and dark palettes. The page follows the system until you choose, and then keeps your choice in that browser.
 
+FEATURE: a keyboard shortcuts item beside plan limits, in the side panel's footer and on the rail, lists the keys mega handles by where they work, including when Ctrl+Enter sends a draft and when it allows an approval. The `Ctrl+/` hint has moved there from the "Needs you" heading.
+
+CHANGE: answering a question now moves the arrow that marks the conversation you last instructed, as a prompt does. An approval does not.
+
+CHANGE: the side panel's footer shows a healthy connection as a small link glyph instead of the word "Live". Its title says what it means; every other connection state still says itself in words.
+
 CHANGE: the side panel's footer is two rows: the connection status, name and version, then its controls, so every control stays in reach at the panel's narrowest.
 
-FEATURE: the side panel's foot, and the rail, have a plan limits item that opens a pop-out with each Claude and Codex window, how full it is, when it resets and when it was reported, collected from whichever conversations ran. It reads nothing on its own and forgets everything when mega restarts.
+FIX: a project's environment values, once shown, no longer stay on the page under a later resolution, such as one of a newly saved override. When the service reports another resolution the table goes, and Show values reads them again.
 
-FEATURE: a Claude, Codex or pi conversation's control bar shows how much of the model's context window its session holds, such as "context 41% of 200k", with when it was reported in its title. It stays after the runtime stops, until mega restarts.
-
-FEATURE: a question can be copied as it was asked, as markdown or as plain text, from two controls on its card and on its row in the history, so it can be handed to another agent.
-
-CHANGE: answering a question now moves the marker of the conversation you last instructed, as a prompt does. An approval does not.
-
-FIX: a turn cut short by a release or by its runtime exiting is no longer joined to the next one. The next prompt's turn is timed from that prompt, the cut turn shows no outcome, and Show earlier pages the two apart.
+FIX: a `make` from a checkout with uncommitted changes no longer calls itself the release when its commit is tagged. It says the next patch version with `+dirty` after it, such as `v0.1.2-dev.20261202.1a2b3c4d+dirty`.
 
 ## v0.1.0
 

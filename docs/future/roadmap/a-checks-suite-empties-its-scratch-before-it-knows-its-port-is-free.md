@@ -1,6 +1,6 @@
 ---
 title: a checks suite empties its scratch before it knows its port is free
-state: building
+state: evaluating
 created: 2026-11-24
 tags: [defect]
 ---

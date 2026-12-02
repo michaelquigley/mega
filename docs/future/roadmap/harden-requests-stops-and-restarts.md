@@ -274,3 +274,10 @@ From terminus `f60ea2031ff0` on that batch. Not worked, on Michael's rulings of 
 
 - **The environment values' time can come from another resolution** (blocking, `internal/service/environment.go`, `single-authority`). `ResolveEnvironment` takes the values from its own resolution and the time from whatever `s.envs` holds a moment later, so two resolves of one project that overlap can cross. The page draws the table only while time, source and fingerprint match the resolution the service reports, and a matching fingerprint is the same environment, so the worst case is a table not drawn and Show values pressed again. The fix would change `resolveProject`, which the batch did not touch.
 - **`plan-limit-checks-depend-on-native-window-ids`,** raised again. It is the one listed above from 2026-12-01, and is matched to it.
+
+## listed from the preparation of the second tag, 2026-12-02
+
+From terminus `77deee76dd28`, which was `clean`. Two advisory findings, both outside what that card changed, and both known already.
+
+- **The guide says a streaming reply renders "from its first character"** (`docs/current/mega.md`). A conversation opened during a reply shows only what arrives after. It is the second lead on `strange-streaming-in-claude`, which is deferred, and is matched to that card.
+- **The spec still holds the conversation order and the idle dot as design** (`docs/future/mega.md`). Michael ruled on those two paragraphs on 2026-12-01 and shortened them to the decisions a redesign should keep. It has been raised five times under four names, and his ruling stands.

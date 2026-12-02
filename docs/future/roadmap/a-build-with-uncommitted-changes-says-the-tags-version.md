@@ -1,6 +1,6 @@
 ---
 title: a build with uncommitted changes says the tag's version
-state: building
+state: evaluating
 created: 2026-11-30
 tags: [defect]
 ---

@@ -1,6 +1,6 @@
 ---
 title: strange streaming in claude
-state: researching
+state: horizon
 created: 2026-11-28
 tags: [defect, spike]
 ---
@@ -44,3 +44,9 @@ Anything that needs the service to hold a reply in flight, so that a page openin
 - **The gates:** `make test`, all of `make checks` on the final tree from a disposable copy, and terminus on the working tree. `make e2e` only if the adapter or the bridge changes.
 - **The browser.** The suites run Chromium and Michael's is LibreWolf. If nothing reproduces in Chromium, say so before concluding anything.
 - **Documents:** the guide's sentence on the streaming reply, the checks guide, and a `FIX` in the changelog if what he saw is fixed.
+
+## deferred, 2026-12-02
+
+Michael, the same day, asked whether the look should go in before `v0.1.1`: "we can defer the strange streaming issue... that rarely happens... when i noticed it, i just threw a card on the board."
+
+So nothing is handed off, and the card rests in horizon. The plan above stands for when it is picked up, and the two leads in it are still unrun.

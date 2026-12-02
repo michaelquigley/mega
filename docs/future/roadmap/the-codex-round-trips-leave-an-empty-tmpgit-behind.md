@@ -1,6 +1,6 @@
 ---
 title: the codex round trips leave an empty /tmp/.git behind
-state: building
+state: evaluating
 created: 2026-11-25
 tags: [defect]
 ---
