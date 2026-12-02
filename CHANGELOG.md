@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+CHANGE: in the side panel, the needs-you list stays at the top and the footer at the bottom, and the projects scroll between them. The needs-you list takes up to a third of the panel and scrolls within itself past that, its heading counts what waits, and a conversation opened by a click or Ctrl+/ is brought into view in each list.
+
 ## v0.1.1
 
 FEATURE: a Claude, Codex or pi conversation's control bar shows how much of the model's context window its session holds, such as "context 41% of 200k", with when it was reported in its title. It stays after the runtime stops, until mega restarts.

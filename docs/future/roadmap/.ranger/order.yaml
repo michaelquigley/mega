@@ -1,5 +1,5 @@
 building:
-  - tag-v011.md
+  - the-side-panels-header-and-footer-stay-in-place.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -22,7 +22,6 @@ horizon:
 researching:
   - mega-installs-without-its-checkout.md
   - conversation-metadata.md
-  - the-side-panels-header-and-footer-stay-in-place.md
   - dfw-window-mode.md
   - harness-session-names.md
   - mega-on-macos-and-windows.md
@@ -37,6 +36,7 @@ researching:
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
   - imported-turns-carry-their-own-times.md
 evaluating:
+  - tag-v011.md
   - a-build-with-uncommitted-changes-says-the-tags-version.md
   - shown-environment-values-can-outlive-their-resolution.md
   - the-failed-model-list-sentence-overstates-the-refusal.md

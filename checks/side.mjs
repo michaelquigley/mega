@@ -149,7 +149,7 @@ await box.click()
 await box.fill('a draft')
 await box.press('Control+Slash')
 await until('Ctrl+/ from the reply box', async () => (await heading()) === 'unread')
-check((await page.locator('.needs-you .section-head').textContent()) === 'Needs you', 'Ctrl+/ works from the reply box, and the "Needs you" heading carries no hint now: the keyboard shortcuts list it')
+check((await page.locator('.needs-you .section-head').textContent()) === 'Needs you (2)', 'Ctrl+/ works from the reply box, and the "Needs you" heading carries no hint now, only its count: the keyboard shortcuts list it')
 
 // Ctrl+' shows and hides the side panel, from anywhere, the reply box too.
 const rail = page.locator('nav.rail')
@@ -527,7 +527,8 @@ check(
 const limitsItem = page.locator('nav.sidebar .side-foot').getByRole('button', { name: 'Plan limits', exact: true })
 const popOut = page.getByRole('dialog', { name: 'Plan limits' })
 const limitsOf = (label) => popOut.locator('section.limits-harness', { has: page.locator('h3', { hasText: new RegExp(`^${label}$`) }) })
-const windowOf = (label, id) => limitsOf(label).locator(`li.limit[data-window="${id}"]`)
+// a window's row, by the name the pop-out shows for it, never the adapter's id.
+const windowOf = (label, name) => limitsOf(label).locator('li.limit', { has: page.locator('.limit-label', { hasText: new RegExp(`^${name}$`) }) })
 const partOf = async (line, part) => (await line.locator(`.limit-${part}`).count()) === 1 ? await line.locator(`.limit-${part}`).textContent() : null
 // barOf is a window's bar as drawn: the share of its track filled, to the
 // hundredth, or null where it has none.
@@ -557,7 +558,7 @@ const limited = (await t.launch(one.id, 'claude', 'limits 41', { name: 'limits' 
 await t.idle(limited)
 await limitsItem.click()
 await popOut.waitFor()
-const claudeWeek = windowOf('Claude Code', 'seven_day')
+const claudeWeek = windowOf('Claude Code', 'Weekly')
 await until('claude\'s weekly window', async () => (await claudeWeek.count()) === 1)
 const claudeTimes = (await partOf(claudeWeek, 'times')) ?? ''
 check(
@@ -567,7 +568,7 @@ check(
 check((await barOf(claudeWeek)) === 0.41 && (await claudeWeek.locator('.limit-bar').getAttribute('aria-hidden')) === 'true', `beside its figure, a bar 41% filled, hidden from assistive technology since the figure says it: ${await barOf(claudeWeek)}`)
 check((await limitsOf('Codex').textContent()).includes('No report since mega started.'), 'codex still has none')
 const coder = (await t.launch(two.id, 'codex', 'hello', { name: 'codex limits' })).id
-const codexWeek = windowOf('Codex', 'codex/primary')
+const codexWeek = windowOf('Codex', 'Weekly')
 await until('codex\'s weekly window, while the pop-out is open', async () => (await codexWeek.count()) === 1, 30000)
 check((await partOf(codexWeek, 'label')) === 'Weekly' && (await partOf(codexWeek, 'figure')) === '12% used' && (await barOf(codexWeek)) === 0.12, `a codex conversation's push shows in the open pop-out, its bar 12% filled: "${await codexWeek.textContent()}", ${await barOf(codexWeek)}`)
 await t.idle(coder)
@@ -603,7 +604,7 @@ await rail.getByRole('button', { name: 'Plan limits', exact: true }).click()
 await popOut.waitFor()
 const railBox = await rail.boundingBox()
 const popBox = await popOut.boundingBox()
-check(popBox.x >= railBox.x + railBox.width && (await windowOf('Codex', 'codex/primary').count()) === 1, `from the rail, the pop-out opens beside it, with the same windows: rail ${JSON.stringify(railBox)}, pop-out ${JSON.stringify(popBox)}`)
+check(popBox.x >= railBox.x + railBox.width && (await windowOf('Codex', 'Weekly').count()) === 1, `from the rail, the pop-out opens beside it, with the same windows: rail ${JSON.stringify(railBox)}, pop-out ${JSON.stringify(popBox)}`)
 await popOut.getByRole('button', { name: 'Close plan limits' }).click()
 await until('the pop-out closed by its button', async () => (await popOut.count()) === 0)
 
@@ -807,13 +808,13 @@ await drag('order', 'second', 'third', 'before')
 await until('second moved first', async () => JSON.stringify(await rowsOf('order')) === '["second","third","first"]')
 check((await refusal.count()) === 0 && JSON.stringify(await needsNames()) === JSON.stringify(needsBefore) && JSON.stringify((await workspace()).needs_you.filter((id) => id === o2 || id === o3)) === JSON.stringify([o3, o2]), `a move clears the refusal, and the needs-you list keeps its order: ${JSON.stringify(needsBefore)}`)
 for (const id of [o2, o3]) await api('POST', `/api/conversations/${id}/read`, { seq: (await convOf(id)).last_seq })
-// a row held while the panel scrolls: the line follows the sibling that
+// a row held while the projects scroll: the line follows the sibling that
 // passes under a still pointer, and the release lands where the line says.
-// the window is made short, so the panel has room to scroll.
+// the window is made short, so the projects have room to scroll.
 {
   await page.setViewportSize({ width: 1280, height: 420 })
-  const sidebar = page.locator('nav.sidebar')
-  await row('order').evaluate((e) => e.scrollIntoView({ block: 'center' }))
+  const sidebar = page.locator('nav.sidebar .project-scroll')
+  await rowOf('order', 'first').evaluate((e) => e.scrollIntoView({ block: 'end' }))
   // second, third, first: second is held, the pointer goes after first, and
   // the panel scrolls third under it. the order it leaves, third, second,
   // first, is not the order they were added in, so the restart below shows
@@ -823,7 +824,7 @@ for (const id of [o2, o3]) await api('POST', `/api/conversations/${id}/read`, { 
   const c = await rowOf('order', 'third').boundingBox()
   const step = Math.round(b.y - c.y)
   const top = await sidebar.evaluate((e) => e.scrollTop)
-  must(top >= step, `the panel can scroll a row back: ${top}px of room, a row is ${step}px`)
+  must(top >= step, `the projects can scroll a row back: ${top}px of room, a row is ${step}px`)
   const lineOn = () =>
     page.evaluate(() =>
       [...document.querySelectorAll('.tree-children li.drop-before, .tree-children li.drop-after')]
@@ -835,9 +836,37 @@ for (const id of [o2, o3]) await api('POST', `/api/conversations/${id}/read`, { 
   await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.75, { steps: 8 })
   await until('the line after first', async () => (await lineOn()) === 'after first')
   await page.mouse.wheel(0, -step)
-  await until('the panel scrolled a row', async () => (await sidebar.evaluate((e) => e.scrollTop)) <= top - step + 1)
+  await until('the projects scrolled a row', async () => (await sidebar.evaluate((e) => e.scrollTop)) <= top - step + 1)
   await until('the line after third', async () => (await lineOn()) === 'after third')
-  check(true, 'held while the panel scrolls a row under the still pointer, the line moves to the sibling now under it')
+  check(true, 'held while the projects scroll a row under the still pointer, the line moves to the sibling now under it')
+  // first is now hidden below the projects' region; the pointer moved down
+  // over it, between the region and the footer, lands on nothing, and back
+  // over third the line returns.
+  const shownBottom = await sidebar.evaluate((e) => e.getBoundingClientRect().bottom)
+  const hiddenFirst = await rowOf('order', 'first').boundingBox()
+  must(hiddenFirst.y + hiddenFirst.height / 2 > shownBottom, `first is hidden below the region: its middle at ${Math.round(hiddenFirst.y + hiddenFirst.height / 2)}, the region ending at ${Math.round(shownBottom)}`)
+  await page.mouse.move(b.x + b.width / 2, shownBottom + 6, { steps: 4 })
+  await until('no line below the region', async () => (await lineOn()) === '')
+  check(true, 'held below the projects\' region, over a row hidden there, the line goes: nothing lands on a row that is not shown')
+  // the region scrolled so first is cut off at its edge, its lower half
+  // partly shown: the pointer on that shown part would land after first,
+  // whose line is drawn on its hidden bottom edge, so there is no line. the
+  // region goes back after.
+  const backTo = await sidebar.evaluate((e) => e.scrollTop)
+  const cutFirst = await rowOf('order', 'first').boundingBox()
+  await sidebar.evaluate((e, by) => {
+    e.scrollTop += by
+  }, Math.round(cutFirst.y + cutFirst.height / 2 - shownBottom + 6))
+  const cut = await rowOf('order', 'first').boundingBox()
+  must(cut.y + cut.height / 2 < shownBottom - 2 && cut.y + cut.height > shownBottom, `first is cut off at the region's edge, its middle shown: ${Math.round(cut.y)} to ${Math.round(cut.y + cut.height)}, the region ending at ${Math.round(shownBottom)}`)
+  await page.mouse.move(b.x + b.width / 2, shownBottom - 2, { steps: 4 })
+  await page.waitForTimeout(300)
+  check((await lineOn()) === '', `held on the shown part of a row cut off at the region's edge, where its line would be hidden, there is no line: "${await lineOn()}"`)
+  await sidebar.evaluate((e, top) => {
+    e.scrollTop = top
+  }, backTo)
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.75, { steps: 4 })
+  await until('the line after third again', async () => (await lineOn()) === 'after third')
   await page.mouse.up()
   await until('the order settled', async () => (await orderOf(ordered.id)) !== 'second,third,first')
   await until('the tree confirms it', async () => (await rowsOf('order')).join() === (await orderOf(ordered.id)))
@@ -971,7 +1000,6 @@ for (let i = 0; i < 30; i++) await handle.press('ArrowLeft')
 await until('the narrowest again', async () => (await width()) === 200)
 const footControls = () =>
   page.evaluate(() => {
-    document.querySelector('nav.sidebar .side-foot').scrollIntoView({ block: 'end' })
     const side = document.querySelector('.side').getBoundingClientRect()
     return [...document.querySelectorAll('nav.sidebar .side-foot button')].map((b) => {
       const r = b.getBoundingClientRect()
@@ -1007,6 +1035,162 @@ await until('280 again', async () => (await width()) === 280)
 await api('POST', `/api/conversations/${held}/release`)
 await until('held grey', async () => !(await markOf(heldMark)).cls.includes('mark-live') && (await heldMark.getAttribute('title')) === 'Nothing waiting')
 check(!(await markOf(liveMark)).cls.includes('mark-live') && (await liveMark.getAttribute('title')) === '2 idle', 'released, the conversation and its project go back to the grey dot')
+
+// the panel's layout: the needs-you list at the top and the footer at the
+// foot stay where they are, and the projects scroll between them. in a short
+// window, with more waiting than fit, the needs-you list keeps to about a
+// third of the panel and scrolls within itself, its heading counting what
+// waits; Ctrl+/ to a row out of view brings it into view, in the list and in
+// the tree; and with nothing waiting the heading carries no count.
+{
+  const crowd = await reg('crowd')
+  const asks = []
+  for (let i = 1; i <= 10; i++) asks.push((await t.launch(crowd.id, 'claude', 'ask', { name: `waiting-${String(i).padStart(2, '0')}` })).id)
+  await until('the crowd waiting', async () => (await Promise.all(asks.map(convOf))).every((c) => c.pending.length === 1))
+  // what is only unread is read, so the list holds requests alone, which
+  // opening a conversation does not take off it, and its order holds.
+  await until('only requests waiting', async () => {
+    let only = true
+    for (const id of (await workspace()).needs_you) {
+      const c = await convOf(id)
+      if (c.pending.length > 0) continue
+      only = false
+      if (!c.turn_active) await api('POST', `/api/conversations/${id}/read`, { seq: c.last_seq })
+    }
+    return only
+  })
+  await page.setViewportSize({ width: 1280, height: 420 })
+  const needsHeading = page.locator('.needs-you h2')
+  const waitingRows = page.locator('.needs-you .tree-item')
+  await until('the crowd listed', async () => (await waitingRows.count()) === (await workspace()).needs_you.length && (await waitingRows.count()) >= asks.length)
+  const many = await waitingRows.count()
+  check((await needsHeading.textContent()) === `Needs you (${many})`, `with ${many} waiting, the heading counts them: "${await needsHeading.textContent()}"`)
+  // where each part of the panel is, and what scrolls.
+  const layout = () =>
+    page.evaluate(() => {
+      const box = (sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect()
+        return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) }
+      }
+      const nav = document.querySelector('nav.sidebar')
+      const list = document.querySelector('.needs-you > ul')
+      const tree = document.querySelector('.project-scroll')
+      const treeBox = tree.getBoundingClientRect()
+      const projectRows = [...tree.querySelectorAll('.project-row')].filter((r) => {
+        const b = r.getBoundingClientRect()
+        return b.top >= treeBox.top - 1 && b.bottom <= treeBox.bottom + 1
+      }).length
+      return {
+        window: innerHeight,
+        nav: box('nav.sidebar'),
+        navScrolls: nav.scrollHeight > nav.clientHeight,
+        needs: box('.needs-you'),
+        heading: box('.needs-you h2'),
+        projectsHead: box('.projects .section-head'),
+        foot: box('nav.sidebar .side-foot'),
+        listScrolls: list.scrollHeight > list.clientHeight,
+        treeScrolls: tree.scrollHeight > tree.clientHeight,
+        projectRows,
+      }
+    })
+  const at = await layout()
+  const inWindow = (b) => b.top >= 0 && b.bottom <= at.window
+  check(
+    !at.navScrolls && at.treeScrolls && inWindow(at.heading) && inWindow(at.projectsHead) && inWindow(at.foot) && at.foot.bottom >= at.nav.bottom - 20,
+    `at 420px tall with a tree long enough to scroll, the panel does not scroll; the needs-you heading, the projects' heading and the footer are in view, the footer at the foot, and the projects scroll between them: ${JSON.stringify(at)}`,
+  )
+  check(at.needs.height <= Math.ceil(at.nav.height / 3) && at.listScrolls, `the needs-you list is no taller than a third of the panel, ${at.needs.height}px of ${at.nav.height}px, and scrolls within itself`)
+  // scrolling the projects to their end moves nothing that stays.
+  await page.locator('.project-scroll').evaluate((e) => {
+    e.scrollTop = e.scrollHeight
+  })
+  await page.locator('.needs-you > ul').evaluate((e) => {
+    e.scrollTop = 0
+  })
+  const scrolled = await layout()
+  check(
+    JSON.stringify([scrolled.heading, scrolled.projectsHead, scrolled.foot]) === JSON.stringify([at.heading, at.projectsHead, at.foot]),
+    'scrolled to the end of the projects, the headings and the footer have not moved',
+  )
+  await page.locator('.side').screenshot({ path: `${t.dir}/shots/side-layout.png` })
+  // Ctrl+/ walks the list from the top: a row below the list's fold, and the
+  // same conversation's row in the tree, are brought into view.
+  // the page has handled a selection once its conversation is shown, so each
+  // press waits for that, as the shortcut steps above do.
+  const ws = await workspace()
+  const ids = ws.needs_you
+  const nameOf = new Map(ws.conversations.map((c) => [c.id, c.name]))
+  const opened = () => page.locator('.conversation-head h1').textContent()
+  await page.evaluate((id) => {
+    location.hash = `#/c/${id}`
+  }, ids[0])
+  await until('the first shown', async () => (await opened()) === nameOf.get(ids[0]))
+  const shown = (region, sel) =>
+    page.evaluate(
+      ([region, sel]) => {
+        const box = document.querySelector(region).getBoundingClientRect()
+        const row = document.querySelector(sel)
+        if (!row) return false
+        const r = row.getBoundingClientRect()
+        return r.top >= box.top - 1 && r.bottom <= box.bottom + 1
+      },
+      [region, sel],
+    )
+  const listRow = (id) => `.needs-you li:nth-child(${ids.indexOf(id) + 1}) .tree-item`
+  const treeRow = (id) => `.project-scroll li[data-conversation="${id}"] .tree-item`
+  let hidden = null
+  for (let i = 1; i < ids.length && !hidden; i++) {
+    if (!(await shown('.needs-you > ul', listRow(ids[i])))) hidden = ids[i]
+    await page.keyboard.press('Control+Slash')
+    await until(`the next shown (${i})`, async () => page.url().endsWith(`#/c/${ids[i]}`) && (await opened()) === nameOf.get(ids[i]))
+  }
+  must(hidden !== null, 'a row in the needs-you list starts out of view')
+  await until('the row brought into view', async () => (await shown('.needs-you > ul', listRow(hidden))) && (await shown('.project-scroll', treeRow(hidden))))
+  check(true, 'Ctrl+/ to a waiting row out of view brings it into view in the needs-you list, and its row in the tree into view among the projects')
+  // a project folded by the operator since the last selection in it opens
+  // again when Ctrl+/ moves to another of its conversations, recording no
+  // choice, and that row is brought into view.
+  await page.evaluate((id) => {
+    location.hash = `#/c/${id}`
+  }, asks[0])
+  await until('the first of the crowd shown', async () => (await opened()) === nameOf.get(asks[0]))
+  await row('crowd').getByRole('button', { name: 'Hide the conversations in crowd' }).click()
+  await until('crowd folded', async () => folded('crowd'))
+  const after = ids[ids.indexOf(asks[0]) + 1]
+  must(asks.includes(after), 'Ctrl+/ from the first of the crowd moves to another of its conversations')
+  await page.keyboard.press('Control+Slash')
+  await until('the next of the crowd shown', async () => (await opened()) === nameOf.get(after))
+  await until('crowd open again, the row in view', async () => !(await folded('crowd')) && (await shown('.project-scroll', treeRow(after))))
+  check((await choices())[crowd.id] === 'folded', 'a project folded since the last selection in it opens again when Ctrl+/ moves to another of its conversations, the row in view, and the folded choice is kept')
+  // the same layout in each palette, saved to be looked at.
+  for (const system of ['light', 'dark']) {
+    const sp = await t.page({ width: 1280, height: 420, colorScheme: system })
+    await sp.goto(`${url}/#/c/${hidden}`)
+    await sp.locator('.side-foot .stream-connected').waitFor()
+    await until(`the ${system} crowd`, async () => (await sp.locator('.needs-you .tree-item').count()) === many)
+    await sp.locator('.side').screenshot({ path: `${t.dir}/shots/side-layout-${system}.png` })
+    await sp.close()
+  }
+  // with nothing waiting, the heading carries no count. a denied turn runs
+  // on and its reply makes it unread, so the list is empty only once those
+  // turns have ended and their replies are read.
+  const denied = new Set()
+  await until('nothing waiting', async () => {
+    const w = await workspace()
+    for (const id of w.needs_you) {
+      const c = await convOf(id)
+      if (c.pending.length > 0) {
+        denied.add(id)
+        await api('POST', `/api/conversations/${id}/answer`, { request_id: c.pending[0].id, decision: 'deny' })
+      } else if (!c.turn_active) await api('POST', `/api/conversations/${id}/read`, { seq: c.last_seq })
+    }
+    const running = (await Promise.all([...denied].map(convOf))).some((c) => c.turn_active)
+    return !running && (await workspace()).needs_you.length === 0
+  }, 60000)
+  await until('the heading uncounted', async () => (await needsHeading.textContent()) === 'Needs you')
+  check((await page.locator('.needs-you').getByText('Nothing waiting.').count()) === 1, 'with nothing waiting, the heading reads "Needs you" with no count')
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
 
 // every control in the panel and on the rail, past the tree's own rows,
 // names itself in a title and a label.

@@ -16,10 +16,15 @@ export interface Landing {
 // list, each an li naming its conversation in data-conversation: before or
 // after the row under the pointer, by its half. it is null outside the list's
 // box, across as well as down, so a row taken out into the main pane lands
-// nowhere, and where the drop would leave the order as it is.
+// nowhere, and where the drop would leave the order as it is. only the part of
+// the list the projects' scrolling region shows counts, so a pointer over the
+// footer lands on no row hidden beneath it; and since the line is drawn on a
+// row's edge, a row whose edge the region cuts off, by more than a pixel's
+// rounding, takes no drop there.
 function landingAt(list: HTMLElement, id: string, x: number, y: number): Landing | null {
   const box = list.getBoundingClientRect()
-  if (x < box.left || x > box.right || y < box.top || y > box.bottom) {
+  const shown = (list.closest('.project-scroll') ?? list).getBoundingClientRect()
+  if (x < box.left || x > box.right || y < Math.max(box.top, shown.top) || y > Math.min(box.bottom, shown.bottom)) {
     return null
   }
   const rows = [...list.querySelectorAll<HTMLElement>(':scope > li[data-conversation]')]
@@ -32,6 +37,9 @@ function landingAt(list: HTMLElement, id: string, x: number, y: number): Landing
   }
   const rect = rows[index].getBoundingClientRect()
   const place = y < rect.top + rect.height / 2 ? 'before' : 'after'
+  if ((place === 'before' && rect.top < shown.top - 1) || (place === 'after' && rect.bottom > shown.bottom + 1)) {
+    return null
+  }
   const from = rows.findIndex((row) => row.dataset.conversation === id)
   if (index === from || (place === 'after' && index === from - 1) || (place === 'before' && index === from + 1)) {
     return null

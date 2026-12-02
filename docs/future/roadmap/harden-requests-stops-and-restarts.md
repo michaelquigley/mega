@@ -281,3 +281,9 @@ From terminus `77deee76dd28`, which was `clean`. Two advisory findings, both out
 
 - **The guide says a streaming reply renders "from its first character"** (`docs/current/mega.md`). A conversation opened during a reply shows only what arrives after. It is the second lead on `strange-streaming-in-claude`, which is deferred, and is matched to that card.
 - **The spec still holds the conversation order and the idle dot as design** (`docs/future/mega.md`). Michael ruled on those two paragraphs on 2026-12-01 and shortened them to the decisions a redesign should keep. It has been raised five times under four names, and his ruling stands.
+
+## one listed finding is fixed, 2026-12-02
+
+**`plan-limit-checks-depend-on-native-window-ids`** is gone. It was listed three times and then came back on the first pass of the side panel's layout, as a blocking finding on every review that touched `checks/side.mjs`, with two more handoffs on that suite ahead. Michael had it fixed in that handoff: `windowOf` now finds a plan-limit row by the name shown on screen. Four lines. The last two passes of that handoff were `clean`.
+
+A listed finding that blocks every review of a surface being worked is worth its few lines. The two entries for it above are history.

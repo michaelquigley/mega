@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { moveConversation, starProject, type Place } from '../api'
 import { folds, isFolded, palette } from '../prefs'
 import { useReorder } from '../reorder'
@@ -51,7 +51,10 @@ interface SidebarProps {
 
 // Sidebar is the expanded side panel: the needs-you list, then the projects,
 // starred first, each group by name, each project folding to its row and its
-// rollup mark. a starred project is unfolded and any other folded, until the
+// rollup mark, then the armed gate and the footer. the panel itself does not
+// scroll: the needs-you list takes up to a third of it and scrolls within
+// that, the projects scroll in what is left, and the footer stays at the
+// foot. a starred project is unfolded and any other folded, until the
 // operator folds or unfolds it himself, which this browser keeps; stars are
 // workspace state, written through the service. so is a project's order of
 // conversations, which a row dragged within its project sets.
@@ -94,13 +97,39 @@ export function Sidebar(props: SidebarProps) {
 
   // navigation never lands on something hidden: selecting a conversation, by
   // the needs-you list, the next-waiting shortcut or a link, unfolds its
-  // project. that is viewing, not a choice, so nothing is recorded.
+  // project, each time, so one folded since the last selection in it opens
+  // again. that is viewing, not a choice, so nothing is recorded.
+  const selectedKind = selection?.kind
+  const selectedId = selection?.id
   const selectedProject = selection?.kind === 'conversation' ? byId.get(selection.id)?.project_id : undefined
   useEffect(() => {
     if (selectedProject) {
       folds.view(selectedProject)
     }
-  }, [selectedProject])
+  }, [selectedProject, selectedId])
+
+  // and a new selection is brought into view, in each region that shows it,
+  // once its row is there: a project's conversations appear a render after
+  // the unfold above, and a page opened on a link has no rows until the
+  // first read. after that the operator's own scrolling is left alone.
+  const nav = useRef<HTMLElement>(null)
+  const reveal = useRef<Selection | null>(null)
+  useEffect(() => {
+    reveal.current = selectedKind && selectedId ? { kind: selectedKind, id: selectedId } : null
+  }, [selectedKind, selectedId])
+  useEffect(() => {
+    const wanted = reveal.current
+    if (!wanted || !nav.current) {
+      return
+    }
+    for (const row of nav.current.querySelectorAll('[aria-current="true"]')) {
+      row.scrollIntoView({ block: 'nearest' })
+    }
+    // the tree's row is the last to appear; once it has, this one is done.
+    if (nav.current.querySelector('.project-scroll [aria-current="true"]')) {
+      reveal.current = null
+    }
+  })
 
   const attempt = async (action: () => Promise<unknown>) => {
     setTreeError(null)
@@ -184,10 +213,10 @@ export function Sidebar(props: SidebarProps) {
   }
 
   return (
-    <nav className={reorder.dragging ? 'sidebar reordering' : 'sidebar'}>
+    <nav ref={nav} className={reorder.dragging ? 'sidebar reordering' : 'sidebar'}>
       <section className="needs-you">
         <div className="section-head">
-          <h2>Needs you</h2>
+          <h2>{!unknown && waiting.length > 0 ? `Needs you (${waiting.length})` : 'Needs you'}</h2>
         </div>
         {unknown ?? (waiting.length === 0 ? (
           <p className="muted">Nothing waiting.</p>
@@ -228,16 +257,18 @@ export function Sidebar(props: SidebarProps) {
         {treeError && <p className="error">{treeError}</p>}
         {unknown}
         {loaded && projects.length === 0 && <p className="muted">No projects yet.</p>}
-        {starred.length > 0 && (
-          <ul className="project-group starred-group" aria-label="Starred projects">
-            {starred.map(projectItem)}
-          </ul>
-        )}
-        {rest.length > 0 && (
-          <ul className="project-group" aria-label={starred.length > 0 ? 'Other projects' : 'Projects'}>
-            {rest.map(projectItem)}
-          </ul>
-        )}
+        <div className="project-scroll">
+          {starred.length > 0 && (
+            <ul className="project-group starred-group" aria-label="Starred projects">
+              {starred.map(projectItem)}
+            </ul>
+          )}
+          {rest.length > 0 && (
+            <ul className="project-group" aria-label={starred.length > 0 ? 'Other projects' : 'Projects'}>
+              {rest.map(projectItem)}
+            </ul>
+          )}
+        </div>
       </section>
       {!shutDownAt && <FooterGate gate={gate} stale={stale} busy={gateBusy} onCancel={onCancelShutdown} />}
       <footer className="side-foot">

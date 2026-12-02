@@ -232,13 +232,13 @@ Where things go:
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages recovering when the service returns.
 
-- **`side.mjs`** (144 steps): the side panel and the rail. Its mega is named `side-check` in its config. It checks the following:
+- **`side.mjs`** (157 steps): the side panel and the rail. Its mega is named `side-check` in its config. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
   - stars seen by a second page from the stream alone;
   - the panel's width within 200 to 480, kept across a reload;
-  - shortcuts: Ctrl+/ from the page and from the reply box, no bare n, Ctrl+' collapsing and expanding from either, typing nothing, the titles naming them, and the "Needs you" heading carrying no hint now;
+  - shortcuts: Ctrl+/ from the page and from the reply box, no bare n, Ctrl+' collapsing and expanding from either, typing nothing, the titles naming them, and the "Needs you" heading carrying no hint now, only its count;
   - the rail: the count, one mark per project in tree order, unread output in an unopened conversation updating its mark and the count, the working arc, its width, kept across a reload, and a mark opening the panel on its project;
   - a missing checkout's mark in the tree and on the rail, lifting when it is back;
   - project removal refused while a runtime lives and naming it, then deleting the project's logs;
@@ -267,7 +267,7 @@ Where things go:
     - the selection kept through the drop, and another project's rows unmoved;
     - Escape abandoning a drag, moving and opening nothing, and a click still opening a row;
     - a row taken out into the main pane and released level with a sibling: the line gone, no move request sent, the order kept;
-    - a row held while the panel, in a short window, scrolls a row under the still pointer: the line moving to the sibling now under it, and the release landing there;
+    - a row held while the projects, in a short window, scroll a row under the still pointer: the line moving to the sibling now under it, gone while the pointer is below the projects' region over a row hidden there, and on the shown part of a row cut off at the region's edge where its line would be hidden, and the release landing where it says;
     - a move the service refuses, sent naming a sibling in another project, said above the projects with the confirmed order kept;
     - the needs-you list keeping its order through a move;
     - after the restart at the end, the moved project in its moved order, not the order it was made in, in the tree and the workspace, and the other in its own;
@@ -277,6 +277,14 @@ Where things go:
     - the project's dot folded and on the rail;
     - on a disconnected page, dimmed and titled as last known;
     - released, the row and the project back to grey;
+  - the layout, at 420px tall with ten more conversations waiting in a new project:
+    - the heading counting what waits, "Needs you (11)";
+    - the panel not scrolling, the needs-you heading, the projects' heading and the footer in view, the footer at the foot, and the projects scrolling between them, with nothing that stays moving when they do;
+    - the needs-you list no taller than a third of the panel, scrolling within itself;
+    - Ctrl+/ walking the list to a row out of view, bringing it into view there and its row in the tree into view among the projects;
+    - a project the operator folded since the last selection in it opening again when Ctrl+/ moves to another of its conversations, that row in view, and the folded choice kept;
+    - saved as `shots/side-layout.png`, and in a fresh browser in each palette as `shots/side-layout-{light,dark}.png`;
+    - once every request is denied and every conversation read, the heading reading "Needs you" with no count;
   - the palette:
     - a fresh browser in each system palette following it, with the live and the grey dot told apart in it, saved as `shots/live-idle-{light,dark}.png`;
     - in each palette, the footer's connection glyph in the muted tone, saved as `shots/foot-live-{light,dark}.png`, a limit's bar the accent on a track in the line colour, saved as `shots/plan-limits-{light,dark}.png`, and the keyboard shortcuts, saved as `shots/shortcuts-{light,dark}.png`;

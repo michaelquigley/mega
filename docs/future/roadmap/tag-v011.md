@@ -1,6 +1,6 @@
 ---
 title: tag v0.1.1
-state: building
+state: evaluating
 created: 2026-12-02
 tags: [story]
 ---
