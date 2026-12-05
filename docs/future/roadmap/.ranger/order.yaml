@@ -1,5 +1,4 @@
 building:
-  - archive-a-conversation.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -36,6 +35,7 @@ researching:
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
   - imported-turns-carry-their-own-times.md
 evaluating:
+  - archive-a-conversation.md
   - the-side-panels-header-and-footer-stay-in-place.md
   - tag-v011.md
   - a-build-with-uncommitted-changes-says-the-tags-version.md

@@ -30,3 +30,7 @@ Mega never overrides a harness's sandbox today. A setting passed for the runtime
 ## seen again, 2026-12-02
 
 One of the things to find out is answered: a newer Codex still leaves it. On this host, with Codex 0.172.0 installed, an empty `/tmp/.git` made on 2026-12-01 at 11:04 was still there a day later, with `/tmp/.codex`, `/tmp/.aws` and `/tmp/.agents` made in the same minute. What made them was not traced; both a Codex conversation and the round trips ran that day. It was left in place.
+
+## seen again, 2026-12-05
+
+Codex 0.174.0 still leaves it. A `make e2e` on that build had a `/tmp/.git` appear during the run, which the round trips' own cleanup removed, the first time that cleanup ran for real.

@@ -1,6 +1,6 @@
 ---
 title: archive a conversation
-state: building
+state: evaluating
 created: 2026-12-02
 tags: [feature]
 ---

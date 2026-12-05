@@ -6,6 +6,8 @@ FEATURE: archive a conversation from its More menu to take it off the side panel
 
 CHANGE: in the side panel, the needs-you list stays at the top and the footer at the bottom, and the projects scroll between them. The needs-you list takes up to a third of the panel and scrolls within itself past that, its heading counts what waits, and a conversation opened by a click or Ctrl+/ is brought into view in each list.
 
+CHANGE: the tested ranges now reach Claude Code 2.1.337, Codex 0.174.0 and pi 1.8.0, so mega no longer calls those builds newer than it was tested with.
+
 ## v0.1.1
 
 FEATURE: a Claude, Codex or pi conversation's control bar shows how much of the model's context window its session holds, such as "context 41% of 200k", with when it was reported in its title. It stays after the runtime stops, until mega restarts.
