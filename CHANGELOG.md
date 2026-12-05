@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: archive a conversation from its More menu to take it off the side panel and out of needs-you without losing anything: its history and its session are kept. Its project's page lists it under "Archived", where it can be opened to read or re-activated in its place in the project's order.
+
 CHANGE: in the side panel, the needs-you list stays at the top and the footer at the bottom, and the projects scroll between them. The needs-you list takes up to a third of the panel and scrolls within itself past that, its heading counts what waits, and a conversation opened by a click or Ctrl+/ is brought into view in each list.
 
 ## v0.1.1

@@ -3,6 +3,7 @@
 // build. no icon font, nothing fetched at runtime. the svg text is ours, from
 // the package at build time, never message content.
 import addComment from '@material-design-icons/svg/filled/add_comment.svg?raw'
+import archive from '@material-design-icons/svg/filled/archive.svg?raw'
 import arrowDownward from '@material-design-icons/svg/filled/arrow_downward.svg?raw'
 import arrowUpward from '@material-design-icons/svg/filled/arrow_upward.svg?raw'
 import block from '@material-design-icons/svg/filled/block.svg?raw'
@@ -32,6 +33,7 @@ import star from '@material-design-icons/svg/filled/star.svg?raw'
 import starBorder from '@material-design-icons/svg/filled/star_border.svg?raw'
 import stop from '@material-design-icons/svg/filled/stop.svg?raw'
 import undo from '@material-design-icons/svg/filled/undo.svg?raw'
+import unarchive from '@material-design-icons/svg/filled/unarchive.svg?raw'
 import unfoldLess from '@material-design-icons/svg/filled/unfold_less.svg?raw'
 import unfoldMore from '@material-design-icons/svg/filled/unfold_more.svg?raw'
 import verticalAlignTop from '@material-design-icons/svg/filled/vertical_align_top.svg?raw'
@@ -66,6 +68,7 @@ const icons = {
   refresh,
   west,
   add_comment: addComment,
+  archive,
   arrow_downward: arrowDownward,
   arrow_upward: arrowUpward,
   block,
@@ -94,6 +97,7 @@ const icons = {
   star,
   star_border: starBorder,
   stop,
+  unarchive,
   undo,
   unfold_less: unfoldLess,
   unfold_more: unfoldMore,

@@ -34,6 +34,9 @@ type conversationView struct {
 	Attention    string
 	ReadSeq      int64
 	LastSeq      int64
+	// ArchivedAt is when the conversation was archived; absent while it is
+	// active.
+	ArchivedAt time.Time `dd:",+omitempty"`
 	// Model, Version and PermissionMode are what the running harness last
 	// reported; absent with no runtime.
 	Model          string `dd:",+omitempty"`
@@ -120,6 +123,7 @@ func newConversationView(conv service.ConversationView) *conversationView {
 		Attention:     conv.Attention,
 		ReadSeq:       conv.ReadSeq,
 		LastSeq:       conv.LastSeq,
+		ArchivedAt:    conv.ArchivedAt,
 
 		PermissionModeChoice: conv.PermissionMode,
 		ModelChoice:          conv.Model,
@@ -353,6 +357,24 @@ func (s *Server) moveConversation(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) deleteConversation(w http.ResponseWriter, r *http.Request) {
 	if err := s.svc.RemoveConversation(r.PathValue("id")); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// archiveConversation takes a conversation at rest off the active list.
+func (s *Server) archiveConversation(w http.ResponseWriter, r *http.Request) {
+	if err := s.svc.Archive(r.PathValue("id")); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// reactivateConversation makes an archived conversation active again.
+func (s *Server) reactivateConversation(w http.ResponseWriter, r *http.Request) {
+	if err := s.svc.Reactivate(r.PathValue("id")); err != nil {
 		writeError(w, r, err)
 		return
 	}

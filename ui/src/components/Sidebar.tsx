@@ -22,6 +22,7 @@ import { shutDownFooter } from '../gate'
 
 interface SidebarProps {
   projects: Project[]
+  // the active conversations: an archived one is on its project's page only.
   conversations: Conversation[]
   needsYou: string[]
   selection: Selection | null
@@ -126,7 +127,10 @@ export function Sidebar(props: SidebarProps) {
       row.scrollIntoView({ block: 'nearest' })
     }
     // the tree's row is the last to appear; once it has, this one is done.
-    if (nav.current.querySelector('.project-scroll [aria-current="true"]')) {
+    // so is one the tree never shows: a conversation that is archived, or
+    // not in the workspace read at all.
+    const unshown = loaded && wanted.kind === 'conversation' && !byId.has(wanted.id)
+    if (unshown || nav.current.querySelector('.project-scroll [aria-current="true"]')) {
       reveal.current = null
     }
   })

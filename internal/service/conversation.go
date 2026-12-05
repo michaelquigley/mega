@@ -275,13 +275,16 @@ func (s *Service) resolveForStart(conv model.Conversation, l *live) (harness.Pla
 }
 
 // idleCheckLocked finds a conversation that can take an operator action that
-// needs its runtime settled. callers hold s.mu.
+// needs its runtime settled, refusing an archived one. callers hold s.mu.
 func (s *Service) idleCheckLocked(conversationID string) (model.Conversation, *live, error) {
 	if s.closed {
 		return model.Conversation{}, nil, newError(CodeUnavailable, "the service is shutting down")
 	}
 	conv, err := s.conversationLocked(conversationID)
 	if err != nil {
+		return conv, nil, err
+	}
+	if err := refuseArchived(conv); err != nil {
 		return conv, nil, err
 	}
 	if conv.Runtime == model.RuntimeUnsupervised {
@@ -746,6 +749,9 @@ func (s *Service) Resume(conversationID string) error {
 	if err != nil {
 		return err
 	}
+	if err := refuseArchived(conv); err != nil {
+		return err
+	}
 	if conv.Runtime == model.RuntimeUnsupervised {
 		return s.updateConversation(conversationID, func(c *model.Conversation) { c.Runtime = model.RuntimeNone })
 	}
@@ -889,6 +895,9 @@ func (s *Service) MoveConversation(id string, place Place) error {
 			return newError(CodeNotFound, fmt.Sprintf("no conversation '%s'", id))
 		}
 		moved := doc.Conversations[i]
+		if err := refuseArchived(moved); err != nil {
+			return err
+		}
 		rest := slices.Delete(doc.Conversations, i, i+1)
 		j := slices.IndexFunc(rest, func(c model.Conversation) bool { return c.ID == sibling })
 		if j < 0 {

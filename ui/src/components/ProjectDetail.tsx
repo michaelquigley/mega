@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { select } from '../selection'
-import { removeProject, renameProject } from '../api'
+import { reactivateConversation, removeProject, renameProject } from '../api'
 import type { Conversation, Project } from '../types'
 import { AttentionMark } from './AttentionMark'
 import { EnvironmentSection } from './EnvironmentSection'
 import { LastInstructed } from './LastInstructed'
 import { lastInstructed } from '../instructed'
 import { IconButton } from './Icon'
+import { HarnessIcon } from './HarnessIcon'
+import { fullTime, shortTime } from '../zone'
 
 interface ProjectDetailProps {
   project: Project
@@ -30,8 +32,14 @@ export function ProjectDetail({ project, conversations, stale, onLaunch, onAdopt
   // conversations whose runtime is in any state other than none; the service
   // refuses the removal while any remains.
   const unsettled = conversations.filter((conversation) => conversation.state !== 'none')
-  // where the operator left off here; not attention.
-  const leftOff = lastInstructed(conversations)
+  // the active conversations, and under them the archived ones, newest
+  // archived first.
+  const active = conversations.filter((conversation) => !conversation.archived_at)
+  const archived = conversations
+    .filter((conversation) => conversation.archived_at)
+    .sort((a, b) => (Date.parse(b.archived_at ?? '') || 0) - (Date.parse(a.archived_at ?? '') || 0))
+  // where the operator left off here, among the active; not attention.
+  const leftOff = lastInstructed(active)
 
   const attempt = async (action: () => Promise<unknown>) => {
     setError(null)
@@ -91,11 +99,11 @@ export function ProjectDetail({ project, conversations, stale, onLaunch, onAdopt
             />
           </span>
         </div>
-        {conversations.length === 0 ? (
-          <p className="muted">No conversations yet.</p>
+        {active.length === 0 ? (
+          <p className="muted">{archived.length === 0 ? 'No conversations yet.' : 'No active conversations.'}</p>
         ) : (
           <ul className="conversation-list">
-            {conversations.map((conversation) => (
+            {active.map((conversation) => (
               <li key={conversation.id}>
                 <button
                   type="button"
@@ -112,6 +120,40 @@ export function ProjectDetail({ project, conversations, stale, onLaunch, onAdopt
           </ul>
         )}
       </section>
+      {archived.length > 0 && (
+        <section className="archived">
+          <div className="section-head">
+            <h2>Archived</h2>
+          </div>
+          <ul className="conversation-list archived-list">
+            {archived.map((conversation) => {
+              const at = new Date(conversation.archived_at ?? '')
+              return (
+                <li key={conversation.id}>
+                  <button
+                    type="button"
+                    className="tree-item"
+                    onClick={() => select({ kind: 'conversation', id: conversation.id })}
+                  >
+                    <HarnessIcon harness={conversation.harness} />
+                    <span className="tree-label">{conversation.name}</span>
+                    {conversation.label && <span className="tag">{conversation.label}</span>}
+                    <span className="muted archived-at" title={`Archived ${fullTime(at)}`}>
+                      archived {shortTime(at)}
+                    </span>
+                  </button>
+                  <IconButton
+                    icon="unarchive"
+                    label={`Re-activate ${conversation.name}`}
+                    word="Re-activate"
+                    onClick={() => void attempt(() => reactivateConversation(conversation.id))}
+                  />
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
       <form className="inline-form" onSubmit={onRename}>
         <label htmlFor="project-name">Name</label>
         <input id="project-name" value={name} onChange={(event) => setName(event.target.value)} />

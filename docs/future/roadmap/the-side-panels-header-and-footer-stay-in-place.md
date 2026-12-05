@@ -1,6 +1,6 @@
 ---
 title: the side panel's header and footer stay in place
-state: building
+state: evaluating
 created: 2026-12-02
 tags: [enhancement]
 ---

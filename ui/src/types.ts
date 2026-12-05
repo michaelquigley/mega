@@ -146,6 +146,9 @@ export interface Conversation {
   // a question answered; absent when neither was. a fact about the operator,
   // never attention.
   instructed_at?: string
+  // when the operator archived it; absent while it is active. an archived
+  // conversation is read, renamed, removed or re-activated, and nothing else.
+  archived_at?: string
   attention: Attention
   read_seq: number
   last_seq: number

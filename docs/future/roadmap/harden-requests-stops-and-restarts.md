@@ -287,3 +287,10 @@ From terminus `77deee76dd28`, which was `clean`. Two advisory findings, both out
 **`plan-limit-checks-depend-on-native-window-ids`** is gone. It was listed three times and then came back on the first pass of the side panel's layout, as a blocking finding on every review that touched `checks/side.mjs`, with two more handoffs on that suite ahead. Michael had it fixed in that handoff: `windowOf` now finds a plan-limit row by the name shown on screen. Four lines. The last two passes of that handoff were `clean`.
 
 A listed finding that blocks every review of a surface being worked is worth its few lines. The two entries for it above are history.
+
+## listed from the archive handoff, 2026-12-04
+
+From five terminus passes on `archive-a-conversation`, the last `clean`. Listed on Michael's word, not worked, and matched here if raised again. The third handoff, types with a filter, extends the same pages and will likely meet them.
+
+- **The README's quickstart** says opening a conversation puts the cursor in its reply box, and does not mention archive. It is a first session's guide, where nothing is archived.
+- **The guide's three Ctrl+Space sentences and the glossary's "Input panel"** assume every conversation has a reply box. An archived one has a line in its place, and the guide's bullet on an opened archived conversation says so.

@@ -71,6 +71,10 @@ func (s *Service) SetPermissionMode(conversationID, mode string) (ModeOutcome, e
 		s.mu.Unlock()
 		return ModeOutcome{}, err
 	}
+	if err := refuseArchived(conv); err != nil {
+		s.mu.Unlock()
+		return ModeOutcome{}, err
+	}
 	if mode == "" {
 		s.mu.Unlock()
 		return ModeOutcome{}, newError(CodeInvalid, "a permission mode is required")

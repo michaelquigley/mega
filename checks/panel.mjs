@@ -51,7 +51,10 @@
 // then scroll, and closing the path list first; Page Up and Page Down
 // scrolling the history from an empty box and ending following, and the
 // box's own with a draft; and the allow keys from a box the switch focused
-// and from the history.
+// and from the history. and archive from the More menu: disabled saying
+// why while a runtime runs, going to the project's page, the archived
+// conversation opened with its history and no reply box, its menu,
+// Re-activate and a prompt going through, and an archived one removed.
 import { mkdirSync, renameSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { suite } from './lib/mega.mjs'
@@ -1133,5 +1136,83 @@ for (const [id, name] of [
   const picked = await pickNewest(id)
   check(picked.value === `look at ${join(sandbox, 'shot one.png')} `, `for ${name}, the pick is the bare absolute path: "${picked.value}"`)
 }
+
+// archive, from the More menu: disabled and saying why while a runtime runs;
+// at rest, archiving goes to the project's page, which lists it. opened from
+// there, the history with no reply box, a line saying it is archived with
+// Re-activate, and a More menu of Re-activate, the rename, removal and the
+// native events. Re-activate brings the reply box back, and a prompt goes
+// through; an archived conversation is removed as any is.
+const A = await t.register('archive', t.checkout('archive'))
+const runner = (await t.launch(A.id, 'claude', 'echo\nhello', { name: 'runner' })).id
+const shelf = (await t.launch(A.id, 'claude', 'echo\nhello', { name: 'shelf' })).id
+for (const id of [runner, shelf]) await t.idle(id)
+const moreButton = page.getByRole('button', { name: 'More', exact: true })
+const archiveItem = page.getByRole('menuitem', { name: 'Archive', exact: true })
+await go(runner)
+await until('runner open', async () => (await page.locator('.conversation-head h1').textContent()) === 'runner')
+await moreButton.click()
+await archiveItem.waitFor()
+check(
+  (await archiveItem.isDisabled()) && (await archiveItem.getAttribute('title')) === 'Archive: Release its runtime before archiving it',
+  `with its runtime running, Archive sits beside Remove, disabled, saying why: "${await archiveItem.getAttribute('title')}"`,
+)
+const items = async () => page.locator('.menu [role^=menuitem]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+const activeItems = await items()
+check(activeItems.indexOf('Archive') + 1 === activeItems.indexOf('Remove from workspace'), `Archive sits just before "Remove from workspace": ${JSON.stringify(activeItems)}`)
+await page.keyboard.press('Escape')
+
+await api('POST', `/api/conversations/${shelf}/release`)
+await until('shelf released', async () => (await convOf(shelf)).state === 'none')
+await go(shelf)
+await until('shelf open, at rest', async () => (await page.locator('.conversation-head h1').textContent()) === 'shelf' && (await page.locator('.conversation-head .state').textContent()) === 'No runtime')
+await moreButton.click()
+await archiveItem.waitFor()
+check(!(await archiveItem.isDisabled()), 'at rest, Archive is enabled')
+await archiveItem.click()
+await until("the project's page", async () => page.url().endsWith(`#/p/${A.id}`))
+const shelved = page.locator('.detail section.archived li', { hasText: 'shelf' })
+await until('shelf under Archived', async () => (await shelved.count()) === 1)
+check(typeof (await convOf(shelf)).archived_at === 'string', "archiving shows the project's page, which lists it under Archived")
+
+await shelved.locator('.tree-item').click()
+await until('the archived conversation open', async () => page.url().endsWith(`#/c/${shelf}`) && (await page.locator('.archived-bar').count()) === 1)
+await until('its history', async () => (await page.locator('.events').innerText()).includes('hello'))
+const archivedLine = (await page.locator('.archived-bar .archived-line').textContent()) ?? ''
+const headState = (await page.locator('.conversation-head .state').textContent()) ?? ''
+check(
+  (await box.count()) === 0 && (await page.locator('form.reply').count()) === 0 && /^Archived \d{1,2}:\d\d( [AP]M)?$/.test(headState) && /^Archived \d{1,2}:\d\d( [AP]M)?: it takes no prompt until it is re-activated\.$/.test(archivedLine),
+  `opened, an archived conversation shows its history and no reply box; its header says "${headState}", and in the reply box's place: "${archivedLine}"`,
+)
+check((await page.locator('.projects .project-scroll [aria-current="true"]').count()) === 0, 'and the side panel shows no row for it')
+await page.screenshot({ path: `${t.dir}/shots/archived-conversation.png` })
+await moreButton.click()
+await page.getByRole('menuitem', { name: 'Re-activate' }).waitFor()
+const archivedItems = await items()
+check(JSON.stringify(archivedItems) === '["Re-activate","Name and label","Remove from workspace","Native events"]', `its More menu offers Re-activate, the rename, removal and the native events: ${JSON.stringify(archivedItems)}`)
+await page.keyboard.press('Escape')
+const refusedPrompt = await api('POST', `/api/conversations/${shelf}/prompt`, { text: 'no' })
+check(refusedPrompt.status === 409 && /archived/.test(refusedPrompt.body?.message ?? ''), `a prompt sent to it anyway is refused as a conflict: ${refusedPrompt.status} "${refusedPrompt.body?.message}"`)
+
+await page.locator('.archived-bar').getByRole('button', { name: 'Re-activate this conversation' }).click()
+await box.waitFor()
+check((await page.locator('.archived-bar').count()) === 0 && (await page.locator('.conversation-head .state').textContent()) === 'No runtime', 'Re-activate brings the reply box back, and the header its runtime state')
+await box.fill('echo\nagain')
+await box.press('Control+Enter')
+await until('the reply to the prompt', () => replyShown('again'), 30000)
+await t.idle(shelf)
+check(!('archived_at' in (await convOf(shelf))), 'and a prompt sent from it goes through, the reply shown')
+
+await api('POST', `/api/conversations/${shelf}/release`)
+await until('shelf released again', async () => (await convOf(shelf)).state === 'none')
+must((await api('POST', `/api/conversations/${shelf}/archive`)).status === 204, 'shelf archived again')
+await until('the archived bar', async () => (await page.locator('.archived-bar').count()) === 1)
+await moreButton.click()
+await page.getByRole('menuitem', { name: 'Remove from workspace' }).click()
+await page.locator('dialog[open]').getByRole('button', { name: 'Remove from workspace' }).click()
+await until("the project's page after removal", async () => page.url().endsWith(`#/p/${A.id}`))
+check((await convOf(shelf)) === undefined, 'an archived conversation is removed as any is')
+await until('the Archived section gone', async () => (await page.locator('.detail section.archived').count()) === 0)
+check(true, 'and the Archived section goes with its last row')
 
 await t.done()

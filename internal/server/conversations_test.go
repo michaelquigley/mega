@@ -706,3 +706,58 @@ func TestMoveOnTheWire(t *testing.T) {
 		t.Errorf("after the refusals: %s", got)
 	}
 }
+
+func TestArchiveOnTheWire(t *testing.T) {
+	f := start(t)
+	id, rt := f.startConversation(t)
+	rt.Emit(&model.Event{Kind: model.EventRuntime, Status: model.StatusStarted, Facts: &model.RuntimeFacts{Session: rt.NativeID()}})
+	path := "/api/conversations/" + id
+	if status, body := f.do(t, http.MethodPost, path+"/archive", ""); status != http.StatusConflict || body["code"] != "conflict" {
+		t.Errorf("archive with a runtime: %d %v", status, body)
+	}
+	if _, ok := f.conversation(t, id)["archived_at"]; ok {
+		t.Error("archived_at on an active conversation")
+	}
+	if status, _ := f.do(t, http.MethodPost, path+"/release", ""); status != http.StatusAccepted {
+		t.Fatalf("release: %d", status)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for f.conversation(t, id)["state"] != "none" {
+		if time.Now().After(deadline) {
+			t.Fatal("the runtime never stopped")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	if status, body := f.do(t, http.MethodPost, path+"/archive", ""); status != http.StatusNoContent {
+		t.Fatalf("archive: %d %v", status, body)
+	}
+	at, _ := f.conversation(t, id)["archived_at"].(string)
+	if _, err := time.Parse(time.RFC3339Nano, at); err != nil {
+		t.Errorf("archived_at = %q: %v", at, err)
+	}
+	for _, refused := range []struct{ path, body string }{
+		{"/prompt", `{"text":"again"}`},
+		{"/start", ""},
+		{"/resume", ""},
+		{"/permission-mode", `{"mode":"plan"}`},
+		{"/model", `{"model":"m"}`},
+	} {
+		if status, body := f.do(t, http.MethodPost, path+refused.path, refused.body); status != http.StatusConflict || body["code"] != "conflict" {
+			t.Errorf("%s while archived: %d %v", refused.path, status, body)
+		}
+	}
+
+	if status, body := f.do(t, http.MethodPost, path+"/reactivate", ""); status != http.StatusNoContent {
+		t.Fatalf("reactivate: %d %v", status, body)
+	}
+	if _, ok := f.conversation(t, id)["archived_at"]; ok {
+		t.Error("archived_at after re-activating")
+	}
+	if status, body := f.do(t, http.MethodPost, "/api/conversations/nope/archive", ""); status != http.StatusNotFound || body["code"] != "not_found" {
+		t.Errorf("archive an unknown conversation: %d %v", status, body)
+	}
+	if status, body := f.do(t, http.MethodPost, "/api/conversations/nope/reactivate", ""); status != http.StatusNotFound || body["code"] != "not_found" {
+		t.Errorf("reactivate an unknown conversation: %d %v", status, body)
+	}
+}

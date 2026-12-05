@@ -9,6 +9,7 @@ The words mega's documents, cards and interface use, and what each one means her
 - **Project.** The stable home for work: a name and a checkout. Conversations belong to a project and stay with it.
 - **Checkout.** The directory a project's work happens in, usually a git repository. Mega never modifies or deletes it on its own account.
 - **Conversation.** A durable identity wrapped around one native session of one harness. It keeps its history, name and place when its runtime stops.
+- **Archived.** A conversation the operator has taken off the active list, kept whole: its history and its native session stay. It is not in the side panel and raises no attention; its project's page lists it under "Archived". It is read, renamed, removed or **re-activated**, which makes it active again in its place in its project's order, and nothing else. Not removal, which deletes mega's history of it.
 - **Harness.** The coding agent program mega drives: Claude Code, Codex or pi. An **adapter** is mega's code for one harness; the **shim** is the small Node program the Claude adapter runs to reach Claude's SDK.
 - **Native session.** The harness's own record of a conversation, in the harness's own store. **Discovery** lists the sessions a checkout has that no conversation holds; **adopting** one makes it a conversation.
 
@@ -39,10 +40,10 @@ The words mega's documents, cards and interface use, and what each one means her
 ## Attention
 
 - **Attention.** What a conversation asks of the operator, computed by the service and never stored: a pending **request**, **unread** agent output recorded beyond the reading position, **working** while a turn runs, **idle**, an **error**, or **unsupervised**.
-- **Needs you.** The list of conversations with a pending request or unread output, across every project.
-- **Last instructed.** In each project, the conversation the operator most recently sent a prompt to through mega, or whose question he most recently answered: where he left off. A small muted glyph after its name marks it, in the side panel's tree and on the project's page, with when as its title. It is a fact about the operator, not attention: nothing an agent does moves it, and neither does an approval.
+- **Needs you.** The list of conversations with a pending request or unread output, among the active conversations of every project.
+- **Last instructed.** In each project, the active conversation the operator most recently sent a prompt to through mega, or whose question he most recently answered: where he left off. A small muted glyph after its name marks it, in the side panel's tree and on the project's page, with when as its title. It is a fact about the operator, not attention: nothing an agent does moves it, and neither does an approval.
 - **Reading position.** How far the operator has read in a conversation. Only a read moves it, and only through what is on screen: opening a conversation moves it, and so does new output while the view follows the newest output. Scrolled up, behind a dialog, or in a tab that is not visible, it waits, and moves when the newest output is on screen again. It never answers a request.
-- **Mark.** The small shape that shows a conversation's attention, in the side panel, the rail and the needs-you list. A project's mark shows the most urgent state among its conversations. An idle mark in the **live** colour says the harness is still running between turns. The **harness mark**, a vendor's logo on the control bar saying which harness a conversation runs on, is not attention. Nor are the control bar's environment mark and the dot on More for an MCP server that needs a look.
+- **Mark.** The small shape that shows a conversation's attention, in the side panel, the rail and the needs-you list. A project's mark shows the most urgent state among its active conversations. An idle mark in the **live** colour says the harness is still running between turns. The **harness mark**, a vendor's logo on the control bar saying which harness a conversation runs on, is not attention. Nor are the control bar's environment mark and the dot on More for an MCP server that needs a look.
 
 ## The interface
 

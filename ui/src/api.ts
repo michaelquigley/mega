@@ -157,6 +157,11 @@ export const updateConversation = (id: string, name: string, label: string) =>
 
 export const removeConversation = (id: string) => request<void>('DELETE', conversationPath(id))
 
+// archiveConversation takes a conversation at rest off the active list, kept
+// whole; reactivateConversation brings it back, in its place.
+export const archiveConversation = (id: string) => request<void>('POST', `${conversationPath(id)}/archive`)
+export const reactivateConversation = (id: string) => request<void>('POST', `${conversationPath(id)}/reactivate`)
+
 // HistoryRead names a part of a conversation's history: the newest turns
 // (turns alone), the turns before a seq (before, with turns), everything
 // before a seq (before alone), or everything after one (since).

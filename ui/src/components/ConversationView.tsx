@@ -8,6 +8,7 @@ import { EventList } from './EventList'
 import { IconButton } from './Icon'
 import { InputPanel } from './InputPanel'
 import { harnessLabel, harnessOf } from '../harnesses'
+import { fullTime, shortTime } from '../zone'
 
 interface ConversationViewProps {
   conversation: Conversation
@@ -106,9 +107,18 @@ export function ConversationView(props: ConversationViewProps) {
         <div className="title-row">
           <h1>{conversation.name}</h1>
           {conversation.label && <span className="tag">{conversation.label}</span>}
-          <span className={`state state-${state}${stale ? ' stale' : ''}`}>
-            {stale ? `${stateLabels[state]} (last known)` : stateLabels[state]}
-          </span>
+          {conversation.archived_at ? (
+            // archived: at rest, so its runtime state says nothing; when it
+            // was archived does.
+            <span className={`state state-archived${stale ? ' stale' : ''}`} title={`Archived ${fullTime(new Date(conversation.archived_at))}`}>
+              Archived {shortTime(new Date(conversation.archived_at))}
+              {stale && ' (last known)'}
+            </span>
+          ) : (
+            <span className={`state state-${state}${stale ? ' stale' : ''}`}>
+              {stale ? `${stateLabels[state]} (last known)` : stateLabels[state]}
+            </span>
+          )}
         </div>
         {/* identity, rarely consulted: the harness and its version in words.
             what the operator acts on or needs to notice (the model, effort and

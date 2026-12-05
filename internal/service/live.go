@@ -385,10 +385,10 @@ func (s *Service) viewLocked(conv model.Conversation) ConversationView {
 }
 
 // attention is computed from confirmed facts, in order: a pending request; an
-// unsupervised runtime, uncertain and never shown as running or idle; a turn in
-// flight; a runtime that ended badly; recorded agent output past
-// the reading position; and otherwise idle. reading never resolves a request.
-// callers hold s.mu.
+// archived conversation, which raises none; an unsupervised runtime, uncertain
+// and never shown as running or idle; a turn in flight; a runtime that ended
+// badly; recorded agent output past the reading position; and otherwise idle.
+// reading never resolves a request. callers hold s.mu.
 func (l *live) attention(conv model.Conversation) (string, time.Time) {
 	if l != nil && len(l.pending) > 0 {
 		var oldest time.Time
@@ -400,6 +400,9 @@ func (l *live) attention(conv model.Conversation) (string, time.Time) {
 		return model.AttentionRequest, oldest
 	}
 	switch {
+	case !conv.ArchivedAt.IsZero():
+		// archived: at rest and off the active list, whatever its log holds.
+		return model.AttentionIdle, time.Time{}
 	case conv.Runtime == model.RuntimeUnsupervised:
 		return model.AttentionUnsupervised, time.Time{}
 	case l == nil:

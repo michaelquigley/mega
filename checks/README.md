@@ -142,7 +142,7 @@ Where things go:
   - the override;
   - values only on request;
   - a project with no file.
-- **`panel.mjs`** (139 steps): the input panel. Its config names `~/Sandbox` and `~/Screenshots`, in its scratch `HOME`, beyond the checkout. It checks the following:
+- **`panel.mjs`** (152 steps): the input panel. Its config names `~/Sandbox` and `~/Screenshots`, in its scratch `HOME`, beyond the checkout. It checks the following:
   - the reply box resting at one line with the cursor in it when the page loads on a conversation, and its title naming Ctrl+Space;
   - focus alone leaving it at one line, the first character opening it to its height, and a draft opening it on focus;
   - the line above the panel staying put as the box opens and closes, and a view at the bottom staying there;
@@ -182,7 +182,14 @@ Where things go:
   - sent from above five times with the reply held, the prompt row in view above the dock before any output, each time;
   - while following, the reader's wheel during a streaming reply keeping the view where they put it, with "Newer activity below" offered;
   - while following, a move up with no input event at all during a streaming reply, the position set from the page, keeping the view where it was put. That stands in for the find bar and for a scrollbar the page cannot see;
-  - `@~/` opening the list of the named directory, shown with `~`, its own files newest first and then a newer one deeper, with nothing from a dot-directory or outside it, and a directory not named never listed; `@~/Screenshots/`, the second named directory, looked in and listing its own files; the pick written per harness, `@"~/Sandbox/shots/shot one.png"` for Claude and the bare absolute path for Codex and pi.
+  - `@~/` opening the list of the named directory, shown with `~`, its own files newest first and then a newer one deeper, with nothing from a dot-directory or outside it, and a directory not named never listed; `@~/Screenshots/`, the second named directory, looked in and listing its own files; the pick written per harness, `@"~/Sandbox/shots/shot one.png"` for Claude and the bare absolute path for Codex and pi;
+  - archive, from the More menu:
+    - Archive just before "Remove from workspace", disabled with its title saying why while the runtime runs, and enabled once it is released;
+    - archiving going to the project's page, which lists it under "Archived";
+    - the archived conversation, opened from there: its history, no reply box, its header saying "Archived" and when, a line in the reply box's place saying it takes no prompt until it is re-activated, and no row for it in the side panel, saved as `shots/archived-conversation.png`;
+    - its More menu holding Re-activate, Name and label, Remove from workspace and the native events, and a prompt sent anyway refused as a conflict;
+    - Re-activate bringing back the reply box, and a prompt sent from it going through;
+    - an archived conversation removed as any is, the Archived section going with its last row.
 
   The dock's steps turn off chromium's scroll anchoring, which re-pins a view at the bottom by itself and so hides the defect; firefox does not. The suite moves the view up with the mouse wheel (`wheel`), as a reader does. Any move up that mega did not make ends following, so a scripted one would do too, and step 7 relies on it. It saves the control bar for each harness, collapsed and open, light and dark, as `shots/bar-{claude,codex}-{collapsed,open}[-dark].png`, and pi's as `shots/bar-pi-{collapsed,small}.png` and `shots/bar-pi-{collapsed,open}-dark.png`, and the `@~/` lists as `shots/path-search-{outside,second}.png`.
 - **`readme.mjs`** (5 steps): the README's picture of a workspace. A scratch workspace of three projects, with conversations on all three harnesses in the states the side panel shows: a Claude Code approval waiting, a Codex reply unread, a pi turn running, one read and idle, and one Claude Code conversation holding hand-written turns from `lib/scene.mjs`, so its history reads as real work. It checks that needs-you holds the approval and the unread reply and that the pi turn is running. It then opens the hand-written conversation, unfolds every project, opens the last action, and saves the page at 1440×900 as `shots/workspace.png`. `make readme-image` runs it and copies the picture to `docs/images/workspace.png`.
@@ -232,7 +239,7 @@ Where things go:
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages recovering when the service returns.
 
-- **`side.mjs`** (157 steps): the side panel and the rail. Its mega is named `side-check` in its config. It checks the following:
+- **`side.mjs`** (167 steps): the side panel and the rail. Its mega is named `side-check` in its config. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
@@ -285,6 +292,11 @@ Where things go:
     - a project the operator folded since the last selection in it opening again when Ctrl+/ moves to another of its conversations, that row in view, and the folded choice kept;
     - saved as `shots/side-layout.png`, and in a fresh browser in each palette as `shots/side-layout-{light,dark}.png`;
     - once every request is denied and every conversation read, the heading reading "Needs you" with no count;
+  - archive, on a project of three conversations at rest, the middle one unread:
+    - before it, a second browser showing it in the tree and in the needs-you list with its count, and a third, collapsed to the rail, counting it and marking its project unread;
+    - archived through the service, gone from the second browser's tree and needs-you list, whose heading loses its count, and from the rail's count and its project's mark, from the stream alone, with `archived_at` on the workspace read and no attention;
+    - the project's page listing it under "Archived" below the active ones, with the harness's mark and when, titled with the full time, saved as `shots/archived-project.png`;
+    - Re-activate on its row bringing it back to its place in the tree, unread, and the rail counting it again;
   - the palette:
     - a fresh browser in each system palette following it, with the live and the grey dot told apart in it, saved as `shots/live-idle-{light,dark}.png`;
     - in each palette, the footer's connection glyph in the muted tone, saved as `shots/foot-live-{light,dark}.png`, a limit's bar the accent on a track in the line colour, saved as `shots/plan-limits-{light,dark}.png`, and the keyboard shortcuts, saved as `shots/shortcuts-{light,dark}.png`;

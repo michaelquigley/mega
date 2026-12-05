@@ -47,7 +47,10 @@
 // each system palette, the footer's toggle, the choice kept across a reload,
 // and every footer control in reach at the panel's 200px. and the healthy
 // connection as the footer's glyph, named Live, with no word, and words for
-// every other state.
+// every other state. and archive: a conversation at rest leaving the tree,
+// the needs-you list and the rail in a second browser from the stream alone,
+// listed on its project's page under Archived with when, and Re-activate
+// there bringing it back to its place.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
@@ -1257,6 +1260,80 @@ await cp.keyboard.press('Control+Quote')
 await until('the footer live', async () => (await footStatus(cp)) === 'Live')
 check((await cpStatus.getAttribute('class')).includes('stream-connected') && (await cpGlyph.count()) === 1, 'once the read lands, the rail says Live and the footer shows the glyph again')
 await cp.close()
+
+// archive: a conversation at rest leaves the tree, the needs-you list and
+// the rail, in a second browser from the stream alone, and its project's
+// page lists it under "Archived" with when; Re-activate there brings it back
+// to its place. three conversations at rest, the middle one unread.
+const parking = await t.register('parking', t.checkout('parking'))
+const keepOne = await launch(parking, 'keep-one', 'echo\nhello')
+const parked = await launch(parking, 'parked', 'echo\nhello')
+const keepTwo = await launch(parking, 'keep-two', 'echo\nhello')
+for (const id of [keepOne, parked, keepTwo]) await t.idle(id)
+for (const id of [keepOne, keepTwo]) await api('POST', `/api/conversations/${id}/read`, { seq: (await convOf(id)).last_seq })
+for (const id of [keepOne, parked, keepTwo]) await api('POST', `/api/conversations/${id}/release`)
+await until('the three released', async () => (await Promise.all([keepOne, parked, keepTwo].map(convOf))).every((c) => c.state === 'none'))
+must((await convOf(parked)).attention === 'unread', 'parked is unread')
+
+const ap = await t.page({ width: 1280, height: 900 })
+await ap.goto(`${url}/`)
+await ap.locator('.side-foot .stream-connected').waitFor()
+const apRow = (name) => ap.locator('.projects .project-row', { has: ap.locator('.tree-label', { hasText: new RegExp(`^${name}$`) }) })
+await apRow('parking').getByRole('button', { name: 'Show the conversations in parking' }).click()
+const apChildren = () => apRow('parking').locator('xpath=..').locator('.tree-children .tree-label').allTextContents()
+await until('the parking tree', async () => (await apChildren()).length === 3)
+const apNeeds = ap.locator('.needs-you')
+check(
+  JSON.stringify(await apChildren()) === '["keep-one","parked","keep-two"]' &&
+    (await apNeeds.locator('.section-head').textContent()) === 'Needs you (1)' &&
+    (await apNeeds.locator('.tree-item .tree-label').allTextContents()).join() === 'parked',
+  'before the archive, a second browser shows parked in the tree and, unread, in the needs-you list with its count',
+)
+const rp = await t.page({ width: 1280, height: 900 })
+await rp.goto(`${url}/`)
+await rp.locator('.side-foot .stream-connected').waitFor()
+await rp.getByRole('button', { name: /^Collapse the side panel/ }).click()
+const rpRail = rp.locator('nav.rail')
+await rpRail.waitFor()
+const rpMark = rpRail.getByRole('button', { name: 'parking', exact: true }).locator('.mark')
+check((await rpRail.locator('.rail-count').textContent()) === '1' && (await rpMark.getAttribute('title')) === '1 unread', 'and a third, collapsed to the rail, counts it and marks its project unread')
+
+const archived = await api('POST', `/api/conversations/${parked}/archive`)
+check(archived.status === 204 && typeof (await convOf(parked)).archived_at === 'string', `the archive answers 204 and the workspace read carries archived_at: ${archived.status}`)
+await until('the tree without parked', async () => JSON.stringify(await apChildren()) === '["keep-one","keep-two"]')
+await until('needs-you empty', async () => (await apNeeds.getByText('Nothing waiting.').count()) === 1)
+check((await apNeeds.locator('.section-head').textContent()) === 'Needs you', 'the second browser, from the stream alone, drops parked from the tree and the needs-you list, whose heading loses its count')
+await until('the rail without it', async () => (await rpRail.locator('.rail-count').textContent()) === '0')
+check((await rpMark.getAttribute('title')) === '2 idle', `and the rail's count and its project's mark lose it: "${await rpMark.getAttribute('title')}"`)
+check((await convOf(parked)).attention === 'idle' && (await workspace()).needs_you.length === 0, 'an archived conversation raises no attention, unread as its log is')
+
+// the project's page: the active ones, and under them "Archived", with when.
+await ap.goto(`${url}/#/p/${parking.id}`)
+const archivedSection = ap.locator('.detail section.archived')
+await archivedSection.waitFor()
+const activeNames = await ap.locator('.detail section:not(.archived) .conversation-list .tree-label').allTextContents()
+const archivedRow = archivedSection.locator('li', { hasText: 'parked' })
+const when = archivedRow.locator('.archived-at')
+const archivedAt = new Date((await convOf(parked)).archived_at)
+check(
+  JSON.stringify(activeNames) === '["keep-one","keep-two"]' &&
+    (await archivedSection.locator('h2').textContent()) === 'Archived' &&
+    /^archived \d{1,2}:\d\d( [AP]M)?$/.test(await when.textContent()) &&
+    ((await when.getAttribute('title')) ?? '').startsWith('Archived ') &&
+    (await archivedRow.getByRole('img', { name: 'Claude Code' }).count()) === 1,
+  `the project's page lists parked under "Archived", with the harness's mark and when: "${await when.textContent()}", titled "${await when.getAttribute('title')}"`,
+)
+check(Math.abs(Date.now() - archivedAt.getTime()) < 120000, 'archived_at is the time of the archive')
+await ap.screenshot({ path: `${t.dir}/shots/archived-project.png` })
+
+// Re-activate on its row: back in its place in the tree, in both browsers.
+await archivedRow.getByRole('button', { name: 'Re-activate parked' }).click()
+await until('the archived section gone', async () => (await archivedSection.count()) === 0)
+await until('parked back in its place', async () => JSON.stringify(await apChildren()) === '["keep-one","parked","keep-two"]')
+await until('the rail counting it again', async () => (await rpRail.locator('.rail-count').textContent()) === '1')
+check(!('archived_at' in (await convOf(parked))) && (await rpMark.getAttribute('title')) === '1 unread', 'Re-activate on its row brings it back to its place in the tree, unread again, and the rail counts it again')
+await ap.close()
+await rp.close()
 
 // with no name in the config, the machine's hostname, up to its first dot.
 // it is compared, never printed, and nothing from here on is saved.

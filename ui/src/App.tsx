@@ -427,6 +427,9 @@ export function App() {
 
   const projects = workspace?.projects ?? []
   const conversations = workspace?.conversations ?? []
+  // the side panel shows active conversations only: an archived one is on its
+  // project's page.
+  const active = conversations.filter((c) => !c.archived_at)
   const needsYou = workspace?.needs_you ?? []
 
   // next-waiting walks the needs-you list from the selected conversation; it
@@ -588,7 +591,7 @@ export function App() {
     <div className="app">
       <SidePanel
         projects={projects}
-        conversations={conversations}
+        conversations={active}
         needsYou={needsYou}
         selection={selection}
         streamState={streamState}

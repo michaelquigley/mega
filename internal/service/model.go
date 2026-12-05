@@ -169,6 +169,10 @@ func (s *Service) SetModel(conversationID, chosenModel, effort string) (ModeOutc
 		s.mu.Unlock()
 		return ModeOutcome{}, err
 	}
+	if err := refuseArchived(conv); err != nil {
+		s.mu.Unlock()
+		return ModeOutcome{}, err
+	}
 	if chosenModel == "" {
 		s.mu.Unlock()
 		return ModeOutcome{}, newError(CodeInvalid, "a model is required")

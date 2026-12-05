@@ -152,7 +152,7 @@ This section is where a reader starts. It gathers the rulings of the dated secti
 Michael, on how it is built: "three handoffs is fine." Each is handed off, tried and committed before the next is planned.
 
 1. **The side panel's layout.** `the-side-panels-header-and-footer-stay-in-place`, which has its plan.
-2. **Archive.** Not yet planned.
+2. **Archive.** `archive-a-conversation`, which has its plan.
    - An archived conversation is kept whole, its log and its native session, and leaves the side tree, the needs-you list and the rail.
    - Only a conversation at rest can be archived: no runtime and no pending request. It takes no prompt and starts no runtime until it is re-activated.
    - Its project's page lists it under "Archived", with when it was archived. From there it is opened to read, or re-activated.

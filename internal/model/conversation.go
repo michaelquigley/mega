@@ -1,5 +1,7 @@
 package model
 
+import "time"
+
 const (
 	HarnessClaude = "claude"
 	HarnessCodex  = "codex"
@@ -52,6 +54,12 @@ type Conversation struct {
 	Model          string `dd:",+omitempty"`
 	Effort         string `dd:",+omitempty"`
 	ReadSeq        int64  // reading position
+
+	// ArchivedAt is when the operator archived the conversation; zero while
+	// it is active. an archived conversation is read, renamed, removed or
+	// re-activated, and nothing else (service.refuseArchived). a registry
+	// written before the field reads as nothing archived.
+	ArchivedAt time.Time `dd:",+omitempty"`
 
 	// LastSeq is the newest event's seq, for replay. it is read from the event
 	// log rather than stored, so appending an event never rewrites the registry.

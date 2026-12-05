@@ -306,3 +306,33 @@ func TestASnapshotSharesNoApprovalOrOverride(t *testing.T) {
 		t.Errorf("changing a snapshot changed the registry: %+v %+v", held.EnvApproved, held.EnvOverride)
 	}
 }
+
+// a registry written before conversations could be archived reads as nothing
+// archived: the stated rule for older registries, with no conversion.
+func TestARegistryWithoutArchivedAtReadsAsNothingArchived(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.yaml")
+	old := []byte("version: 1\nconversations:\n  - id: c1\n    name: kept\n    runtime: none\n")
+	if err := os.WriteFile(path, old, 0600); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc := reg.Snapshot(); len(doc.Conversations) != 1 || !doc.Conversations[0].ArchivedAt.IsZero() {
+		t.Fatalf("loaded registry = %+v", doc)
+	}
+	if err := reg.Update(func(doc *Document) error {
+		doc.Conversations[0].Name = "renamed"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "archived_at") {
+		t.Errorf("an active conversation was written with archived_at: %s", body)
+	}
+}

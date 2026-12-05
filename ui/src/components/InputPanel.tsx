@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { contextLabel, contextTitle } from '../context'
-import { interruptConversation, releaseConversation, removeConversation, resumeConversation, sendPrompt, setModel, setPermissionMode, startRuntime, updateConversation } from '../api'
+import { archiveConversation, interruptConversation, reactivateConversation, releaseConversation, removeConversation, resumeConversation, sendPrompt, setModel, setPermissionMode, startRuntime, updateConversation } from '../api'
+import { select } from '../selection'
+import { fullTime, shortTime } from '../zone'
 import { harnessLabel, harnessOf, harnesses } from '../harnesses'
 import { place } from '../latest'
 import type { ConversationLog } from '../log'
@@ -465,6 +467,92 @@ export function InputPanel(props: InputPanelProps) {
     setMenu(false)
     setOpen(next)
   }
+  // archived: read, renamed, removed or re-activated, and nothing else. the
+  // reply box and its bar give way to a line saying so, with Re-activate.
+  const archivedAt = conversation.archived_at ? new Date(conversation.archived_at) : null
+  // why Archive waits, or null: only a conversation at rest is archived.
+  const archiveWait =
+    pending.length > 0
+      ? 'Answer its pending request before archiving it'
+      : state === 'unsupervised'
+        ? 'Resume it before archiving it'
+        : state !== 'none'
+          ? 'Release its runtime before archiving it'
+          : null
+  const reactivate = () => {
+    setMenu(false)
+    void attempt(() => reactivateConversation(conversation.id))
+  }
+  const archive = () => {
+    setMenu(false)
+    // archived, the conversation leaves the side panel, and the page goes to
+    // its project's, where it is listed under Archived.
+    void attempt(() => archiveConversation(conversation.id)).then((archived) => {
+      if (archived) {
+        select({ kind: 'project', id: conversation.project_id })
+      }
+    })
+  }
+
+  const more = (
+    <div
+      className="more"
+      ref={moreRef}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && menu) {
+          event.preventDefault()
+          setMenu(false)
+          moreRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
+        }
+      }}
+    >
+      <IconButton icon="more_vert" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} />
+      {!archivedAt && harness?.listsMcp && mcpTrouble(conversation) && <span className="more-mark" role="img" aria-label={mcpTroubleText} title={mcpTroubleText} />}
+      {menu && (
+        <div className="menu" role="menu">
+          {archivedAt ? (
+            <MenuItem icon="unarchive" word="Re-activate" disabled={busy} onClick={reactivate} />
+          ) : (
+            <>
+              {harness?.listsMcp && <MenuItem icon="extension" word={mcpSummaryText(conversation)} onClick={() => choose('mcp')} />}
+              <MenuItem icon="logout" word="Release" disabled={busy || state !== 'running'} onClick={() => choose('release')} />
+              {canResume && (
+                <MenuItem
+                  icon="play_arrow"
+                  word="Resume"
+                  disabled={busy}
+                  onClick={() => {
+                    setMenu(false)
+                    void attempt(() => resumeConversation(conversation.id))
+                  }}
+                />
+              )}
+            </>
+          )}
+          <MenuItem icon="edit" word="Name and label" onClick={() => choose('rename')} />
+          {!archivedAt && <MenuItem icon="archive" word="Archive" why={archiveWait ?? undefined} disabled={busy || archiveWait !== null} onClick={archive} />}
+          <MenuItem icon="delete" word="Remove from workspace" onClick={() => choose('remove')} />
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={showNative}
+            title="Show the harness's own events in the history"
+            aria-label="Native events"
+            className="menu-item"
+            disabled={!log?.loaded}
+            onClick={() => {
+              setMenu(false)
+              onShowNative(!showNative)
+            }}
+          >
+            <Icon name="visibility" />
+            <span className="word">Native events</span>
+            <span className="check">{showNative ? <Icon name="check" /> : null}</span>
+          </button>
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <div className={`panel-cluster${expanded ? ' expanded' : ''}`} ref={clusterRef} onFocus={onFocus} onBlur={onBlur}>
@@ -481,191 +569,156 @@ export function InputPanel(props: InputPanelProps) {
         </div>
       )}
       {error && <p className="error">{error}</p>}
-      <ActivityLine conversation={conversation} log={log} stale={stale} />
-      <form className="reply" ref={formRef} onSubmit={(event) => void onSend(event)}>
-        {expanded && (
-          <div
-            className="drag-handle"
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Resize the reply box"
-            title="Drag to resize the reply box"
-            tabIndex={0}
-            onPointerDown={onDragStart}
-            onKeyDown={onDragKey}
-          />
-        )}
-        <textarea
-          ref={boxRef}
-          rows={1}
-          aria-label="Reply"
-          title={`Reply: ${replyShortcut} puts the cursor here from anywhere on the page, Escape leaves it for the history, and Ctrl+Enter sends`}
-          aria-keyshortcuts="Control+Space"
-          placeholder={placeholder}
-          value={draft}
-          aria-autocomplete="list"
-          aria-controls={search.mention && search.paths.length > 0 ? listId : undefined}
-          aria-activedescendant={search.mention && search.paths.length > 0 ? `${listId}-${search.selected}` : undefined}
-          onChange={(event) => {
-            changeDraft(event.target.value)
-            if (event.target.value !== '') {
-              setExpanded(true)
-            }
-            search.track()
-          }}
-          onSelect={search.track}
-          onScroll={search.track}
-          onBlur={search.close}
-          onKeyDown={(event) => {
-            // Ctrl+Enter always sends a draft, list or no list; from an
-            // empty box it answers the oldest docked approval (allowByKey).
-            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-              event.preventDefault()
-              if (draft === '') {
-                allowByKey(event.nativeEvent)
-              } else {
-                void onSend()
-              }
-              return
-            }
-            if (search.onKeyDown(event)) {
-              event.preventDefault()
-              event.stopPropagation()
-              return
-            }
-            const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.nativeEvent.isComposing
-            // Escape, with the path list closed (it took the key above),
-            // leaves the box for the history, so the keys scroll it. the box
-            // closes as it would for any press outside, its draft kept.
-            if (event.key === 'Escape' && plain) {
-              const history = historyOf(clusterRef.current)
-              if (history) {
-                event.preventDefault()
-                setExpanded(false)
-                setMenu(false)
-                history.focus({ preventScroll: true })
-              }
-              return
-            }
-            // Page Up and Page Down read the history while the box is empty:
-            // the reader's own scroll, which ends following the bottom as a
-            // wheel does (latest.ts). with a draft they are the box's.
-            if ((event.key === 'PageUp' || event.key === 'PageDown') && plain && draft === '') {
-              const history = historyOf(clusterRef.current)
-              if (history) {
-                event.preventDefault()
-                const page = Math.max(history.clientHeight - (clusterRef.current?.offsetHeight ?? 0), 40) * 0.875
-                history.scrollBy({ top: event.key === 'PageUp' ? -page : page, behavior: 'instant' })
-              }
-            }
-          }}
-        />
-        <PathList search={search} id={listId} />
-        <div className="control-bar">
-          <div className="bar-start">
-            {/* which harness this conversation runs on, always first. */}
-            <HarnessIcon harness={conversation.harness} />
-            <IconButton
-              type="submit"
-              icon="send"
-              label={heldBy ??  'Send (Ctrl+Enter)'}
-              disabled={busy || blocked || draft.trim() === '' || heldBy !== null}
-            />
-            {canStart && (
-              <IconButton
-                icon="power_settings_new"
-                label={heldBy ??  'Start the runtime on this session, sending nothing'}
-                disabled={busy || heldBy !== null}
-                onClick={() => void attempt(() => startRuntime(conversation.id))}
-              />
-            )}
-            {hasRuntime && (active || pending.length > 0) && (
-              <IconButton icon="stop" label="Interrupt" disabled={busy} onClick={() => void attempt(() => interruptConversation(conversation.id))} />
-            )}
-            {environmentNote && (
-              <span className="bar-mark env-mark" role="img" aria-label={environmentNote} title={environmentNote}>
-                <Icon name="warning_amber" />
-                <span className="word">environment</span>
-              </span>
-            )}
-          </div>
-          <div className="bar-end">
-            {/* how much of the model's context window the session holds, as
-                its runtime last reported it, beside what it runs with. */}
-            {conversation.context && (
-              <span className="context-use" title={contextTitle(conversation, conversation.context)}>
-                {contextLabel(conversation.context)}
-              </span>
-            )}
-            {harness?.permissionModes && state !== 'unsupervised' && (
-              <ModeControl
-                mode={conversation.permission_mode_choice ?? ''}
-                disabled={busy || stale || settling || (state === 'running' && !conversation.permission_mode)}
-                onChange={switchMode}
-              />
-            )}
-            {state !== 'unsupervised' && (
-              <ModelControl
-                key={`${conversation.model_choice ?? ''}\n${conversation.effort_choice ?? ''}`}
-                conversation={conversation}
-                projectId={project.id}
-                disabled={busy || stale || settling || (state === 'running' && !conversation.model)}
-                onApply={applyModel}
-              />
-            )}
+      {archivedAt ? (
+        <div className="archived-bar">
+          <span className="archived-line" title={`Archived ${fullTime(archivedAt)}`}>
+            Archived {shortTime(archivedAt)}: it takes no prompt until it is re-activated.
+          </span>
+          <span className="archived-actions">
+            <IconButton icon="unarchive" label="Re-activate this conversation" word="Re-activate" disabled={busy} onClick={reactivate} />
+            {more}
+          </span>
+        </div>
+      ) : (
+        <>
+        <ActivityLine conversation={conversation} log={log} stale={stale} />
+        <form className="reply" ref={formRef} onSubmit={(event) => void onSend(event)}>
+          {expanded && (
             <div
-              className="more"
-              ref={moreRef}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape' && menu) {
-                  event.preventDefault()
-                  setMenu(false)
-                  moreRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
+              className="drag-handle"
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Resize the reply box"
+              title="Drag to resize the reply box"
+              tabIndex={0}
+              onPointerDown={onDragStart}
+              onKeyDown={onDragKey}
+            />
+          )}
+          <textarea
+            ref={boxRef}
+            rows={1}
+            aria-label="Reply"
+            title={`Reply: ${replyShortcut} puts the cursor here from anywhere on the page, Escape leaves it for the history, and Ctrl+Enter sends`}
+            aria-keyshortcuts="Control+Space"
+            placeholder={placeholder}
+            value={draft}
+            aria-autocomplete="list"
+            aria-controls={search.mention && search.paths.length > 0 ? listId : undefined}
+            aria-activedescendant={search.mention && search.paths.length > 0 ? `${listId}-${search.selected}` : undefined}
+            onChange={(event) => {
+              changeDraft(event.target.value)
+              if (event.target.value !== '') {
+                setExpanded(true)
+              }
+              search.track()
+            }}
+            onSelect={search.track}
+            onScroll={search.track}
+            onBlur={search.close}
+            onKeyDown={(event) => {
+              // Ctrl+Enter always sends a draft, list or no list; from an
+              // empty box it answers the oldest docked approval (allowByKey).
+              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                event.preventDefault()
+                if (draft === '') {
+                  allowByKey(event.nativeEvent)
+                } else {
+                  void onSend()
                 }
-              }}
-            >
-              <IconButton icon="more_vert" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} />
-              {harness?.listsMcp && mcpTrouble(conversation) && <span className="more-mark" role="img" aria-label={mcpTroubleText} title={mcpTroubleText} />}
-              {menu && (
-                <div className="menu" role="menu">
-                  {harness?.listsMcp && <MenuItem icon="extension" word={mcpSummaryText(conversation)} onClick={() => choose('mcp')} />}
-                  <MenuItem icon="logout" word="Release" disabled={busy || state !== 'running'} onClick={() => choose('release')} />
-                  {canResume && (
-                    <MenuItem
-                      icon="play_arrow"
-                      word="Resume"
-                      disabled={busy}
-                      onClick={() => {
-                        setMenu(false)
-                        void attempt(() => resumeConversation(conversation.id))
-                      }}
-                    />
-                  )}
-                  <MenuItem icon="edit" word="Name and label" onClick={() => choose('rename')} />
-                  <MenuItem icon="delete" word="Remove from workspace" onClick={() => choose('remove')} />
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={showNative}
-                    title="Show the harness's own events in the history"
-                    aria-label="Native events"
-                    className="menu-item"
-                    disabled={!log?.loaded}
-                    onClick={() => {
-                      setMenu(false)
-                      onShowNative(!showNative)
-                    }}
-                  >
-                    <Icon name="visibility" />
-                    <span className="word">Native events</span>
-                    <span className="check">{showNative ? <Icon name="check" /> : null}</span>
-                  </button>
-                </div>
+                return
+              }
+              if (search.onKeyDown(event)) {
+                event.preventDefault()
+                event.stopPropagation()
+                return
+              }
+              const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.nativeEvent.isComposing
+              // Escape, with the path list closed (it took the key above),
+              // leaves the box for the history, so the keys scroll it. the box
+              // closes as it would for any press outside, its draft kept.
+              if (event.key === 'Escape' && plain) {
+                const history = historyOf(clusterRef.current)
+                if (history) {
+                  event.preventDefault()
+                  setExpanded(false)
+                  setMenu(false)
+                  history.focus({ preventScroll: true })
+                }
+                return
+              }
+              // Page Up and Page Down read the history while the box is empty:
+              // the reader's own scroll, which ends following the bottom as a
+              // wheel does (latest.ts). with a draft they are the box's.
+              if ((event.key === 'PageUp' || event.key === 'PageDown') && plain && draft === '') {
+                const history = historyOf(clusterRef.current)
+                if (history) {
+                  event.preventDefault()
+                  const page = Math.max(history.clientHeight - (clusterRef.current?.offsetHeight ?? 0), 40) * 0.875
+                  history.scrollBy({ top: event.key === 'PageUp' ? -page : page, behavior: 'instant' })
+                }
+              }
+            }}
+          />
+          <PathList search={search} id={listId} />
+          <div className="control-bar">
+            <div className="bar-start">
+              {/* which harness this conversation runs on, always first. */}
+              <HarnessIcon harness={conversation.harness} />
+              <IconButton
+                type="submit"
+                icon="send"
+                label={heldBy ??  'Send (Ctrl+Enter)'}
+                disabled={busy || blocked || draft.trim() === '' || heldBy !== null}
+              />
+              {canStart && (
+                <IconButton
+                  icon="power_settings_new"
+                  label={heldBy ??  'Start the runtime on this session, sending nothing'}
+                  disabled={busy || heldBy !== null}
+                  onClick={() => void attempt(() => startRuntime(conversation.id))}
+                />
+              )}
+              {hasRuntime && (active || pending.length > 0) && (
+                <IconButton icon="stop" label="Interrupt" disabled={busy} onClick={() => void attempt(() => interruptConversation(conversation.id))} />
+              )}
+              {environmentNote && (
+                <span className="bar-mark env-mark" role="img" aria-label={environmentNote} title={environmentNote}>
+                  <Icon name="warning_amber" />
+                  <span className="word">environment</span>
+                </span>
               )}
             </div>
+            <div className="bar-end">
+              {/* how much of the model's context window the session holds, as
+                  its runtime last reported it, beside what it runs with. */}
+              {conversation.context && (
+                <span className="context-use" title={contextTitle(conversation, conversation.context)}>
+                  {contextLabel(conversation.context)}
+                </span>
+              )}
+              {harness?.permissionModes && state !== 'unsupervised' && (
+                <ModeControl
+                  mode={conversation.permission_mode_choice ?? ''}
+                  disabled={busy || stale || settling || (state === 'running' && !conversation.permission_mode)}
+                  onChange={switchMode}
+                />
+              )}
+              {state !== 'unsupervised' && (
+                <ModelControl
+                  key={`${conversation.model_choice ?? ''}\n${conversation.effort_choice ?? ''}`}
+                  conversation={conversation}
+                  projectId={project.id}
+                  disabled={busy || stale || settling || (state === 'running' && !conversation.model)}
+                  onApply={applyModel}
+                />
+              )}
+              {more}
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+        </>
+      )}
 
       {open === 'mcp' && <McpPanel conversation={conversation} onClose={() => setOpen(null)} />}
       {open === 'release' && (
@@ -756,9 +809,11 @@ export function InputPanel(props: InputPanelProps) {
   )
 }
 
-function MenuItem({ icon, word, disabled, onClick }: { icon: 'logout' | 'play_arrow' | 'edit' | 'delete' | 'extension' | 'notes'; word: string; disabled?: boolean; onClick: () => void }) {
+// MenuItem is one item of the More menu; why, when given, says why it waits,
+// in its title and its accessible description.
+function MenuItem({ icon, word, why, disabled, onClick }: { icon: 'logout' | 'play_arrow' | 'edit' | 'delete' | 'extension' | 'notes' | 'archive' | 'unarchive'; word: string; why?: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <button type="button" role="menuitem" className="menu-item" title={word} aria-label={word} disabled={disabled} onClick={onClick}>
+    <button type="button" role="menuitem" className="menu-item" title={why ? `${word}: ${why}` : word} aria-label={word} aria-description={why} disabled={disabled} onClick={onClick}>
       <Icon name={icon} />
       <span className="word">{word}</span>
     </button>
