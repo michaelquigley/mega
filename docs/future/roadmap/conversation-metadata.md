@@ -1,6 +1,6 @@
 ---
 title: conversation metadata
-state: researching
+state: building
 created: 2026-12-01
 tags: [feature]
 ---
@@ -147,7 +147,7 @@ Michael, asked whether the filter should match the opening prompt in this cut: "
 
 ## the shape as settled, and three handoffs, 2026-12-02
 
-This section is where a reader starts. It gathers the rulings of the dated sections above, and replaces them where they differ.
+From 2026-12-05 a reader starts at "where this stands", the last section of the card. This section gathered the rulings of the dated sections above it, and is still right about the two handoffs that are built; its third is superseded there.
 
 Michael, on how it is built: "three handoffs is fine." Each is handed off, tried and committed before the next is planned.
 
@@ -170,3 +170,139 @@ Michael, on how it is built: "three handoffs is fine." Each is handed off, tried
 From the review of the first handoff. The side panel now brings a newly selected conversation's row into view, and it keeps trying until that row is in the tree (`reveal` in `ui/src/components/Sidebar.tsx`). While it waits, each redraw scrolls the needs-you list back to the selection. Today every conversation has a row once its project unfolds, so the wait ends.
 
 Both later handoffs make a selected conversation with no row in the tree: an archived one opened from its project's page, and one the filter has hidden. Their plans must say that the wait ends for a selection the tree does not show.
+
+## telling conversations apart: thinking, 2026-12-05
+
+The third handoff is not planned yet. Before it was, Michael raised what it does not answer: "if i have multiple implementation agents in a project, how will we differentiate them. with ranger v2 in horizon, i think we'll have reasonably clear identifiers for work streams, and we might want to use those. but i'd also like to be able bring up ad-hoc design assistants for exploring concepts before it even gets into ranger." And: "we should spend a few cycles thinking about these issues and how this will look/work in the side panel." This section is that thinking, and decides nothing.
+
+### what the workspace shows
+
+Read on this date, names only: of the 37 conversations in Michael's workspace, sixteen share four names: "planning" five times, "implementer" five, "design" four, "combined" twice. No conversation has a label.
+
+So the name is doing the type's job, since nothing else can be set when a conversation starts. Within a project that works while there is one of each. Two implementers are both "implementer". And what a conversation is working on is recorded nowhere.
+
+### three things a row has to say
+
+- **What it is:** design, planning, implementation, or several. The types settled above.
+- **What it is on:** the piece of work. Nothing holds this today.
+- **Whether it needs him:** the mark, which exists.
+
+Once types say what a conversation is, the name is free to say what it is on.
+
+### where the name for a piece of work comes from
+
+- **From ranger, when the work is there.** Ranger's v2 convention is built and in use on ranger's own repository. An item is a directory, `docs/future/<slug>/`, and its slug is its identifier. A plan lists stages by name, and an implementer posts a stage's status. So an implementer's work is an item, or an item and a stage.
+- **From the operator, when it is not there yet.** An ad-hoc design assistant explores a concept that has no item. Its work is a phrase he types. If the concept becomes an item, the same conversation is then that item's design conversation, which ranger's `link-an-item-to-its-design-conversation` asks for from its side.
+- **So the work is optional, starts as a phrase, and can be pointed at an item later.** Mega would hold the pointer and never a copy of the item.
+
+### lifetimes differ
+
+A planning conversation is long-lived and crosses many pieces of work: the one that wrote this crossed a triage, a batch of fixes, a tag and three handoffs. It has no single piece of work. An implementer has one and is short-lived. An ad-hoc design assistant has one concept, and either ends or becomes an item's design conversation.
+
+### what running two at once adds
+
+Two implementers at the same time in one checkout collide, which is why Michael has run them one after another. Ranger has `parallel-work-across-worktrees` in horizon, and the hub epic took from CodeAF that each piece of work wants its own copy of the repository. In that world, where a conversation works is part of what tells it apart, and the item's slug, a branch and a worktree would likely share one name. In mega today a project is one checkout.
+
+### in the side panel
+
+A project today has three to five conversations. A flat list where each row leads with what the conversation is on, and its types follow, may be all it needs:
+
+```
+mega
+  ● planning                       design · planning
+  ◐ archive-a-conversation         implementation
+  ● types-with-a-filter            implementation
+  ○ what would search index?       design
+```
+
+Grouping conversations under their piece of work is the other shape. It is the spec's provisional work group, and it adds a level to the tree for rows that mostly come one to a group.
+
+### open
+
+- Whether implementers run at once or one after another, since that decides whether a piece of work is only a name on a conversation or something mega has to know about, with a checkout of its own.
+- Whether what a conversation is on is its name, better asked for at launch, or a field of its own that can point at a ranger item.
+- What the third handoff becomes: types alone are still right, but the launch dialog and the row change with the answers.
+
+### one after another for now, and what grouping would cost
+
+Michael, the same day: "for now i imagine them working one after the other... but when we get to a place where we've got worktrees in the mix, we're probably going to be running multiple implementers in the same project." And on putting conversations under a level named for their work: "when we want to deal with `hand-off-between-conversations`, that kind of grouping might be helpful. it might also be a limitation if we want to be able to form collaborations between agents as separate organizational scheme on top of the agents list. it might also be that those collaborations are ephemeral."
+
+So a piece of work is a name on a conversation for now, and mega does not have to know more until worktrees arrive. On grouping, the planning agent's thinking, which decides nothing:
+
+- **Being on a piece of work and collaborating are two different things.** The first is a fact about one conversation. The second is between conversations, can cross pieces of work, and ends.
+- **A tree cannot hold the second.** A planning conversation works with each implementer in turn, so under a tree grouped by work it belongs in every group. The conversation that wrote this is the case: one planner, four implementers in three days, each gone when its handoff was committed.
+- **So keep what is stored to facts, and let the arrangements be ways of looking.** The facts would be what a conversation is on, where it was started from, and what was handed to which conversation. Grouping by work is then a way to view the list, and can be turned off. A collaboration is read from the hand-offs between two conversations, and fades when they stop or one is archived. Nothing has to be declared, kept up, or taken apart.
+- **"Started from" may be the first relation worth having.** Today a planner writes a prompt in a code block and Michael carries it to a new conversation. Launching from that block would start the implementer with it and record where it came from, so the implementer's reports have somewhere to go by default. That is `hand-off-between-conversations` with its target known.
+- **The tax, measured.** Across the three handoffs this conversation planned, Michael pasted about twenty implementer returns in and about twenty replies back.
+
+Open: whether a collaboration is always a conversation and the one it briefed, or can be formed between conversations that did not start that way.
+
+### working contexts
+
+Michael, asked whether a collaboration is always a conversation and the one it briefed: "conversations almost always share one or more working contexts... i may keep a design agent like yourself around across multiple pieces of work, bringing implementers in as needed. i don't know that i would bring unrelated conversations together."
+
+That gives the thing its name, and changes the thinking above in one place: what a conversation is on is not one thing.
+
+- **A conversation has working contexts, none, one or several.** An implementer has one. A design conversation kept across pieces of work gathers several, at once and over time. An ad-hoc assistant has one that may never be in ranger.
+- **A collaboration is conversations sharing a working context.** It needs no relation of its own, and nothing unrelated is ever brought together, so there is no second scheme to keep. This replaces "started from" as the first relation: starting an implementer from a design conversation is one way two conversations come to share a context, and not the only one.
+- **A working context is a name:** a ranger item's slug when the work is there, a phrase when it is not. It is the tag the earlier section put off, with a meaning: tags that name pieces of work, several to a conversation.
+- **Hand-off follows from it.** The conversations a message is most likely meant for are the ones that share a context with the sender.
+- **Grouping by working context is a view,** and a conversation with several shows under each, as a label does and a folder cannot.
+
+In the side panel, with the name no longer able to stand for the work on a conversation that has several:
+
+```
+mega
+  ● planning            design · planning      archive, types-with-a-filter
+  ◐ archive             implementation         archive
+  ○ search ideas        design                 what would search index?
+```
+
+Open: how a working context leaves a long-lived conversation when its work is done, and whether this is part of the third handoff or its own.
+
+### how a context leaves a long-lived conversation
+
+Asked whether a finished context should be removed by hand, fade, or stay as history, Michael answered a question underneath it: there is no formal way a long-running design conversation ends, and he would be open to one. A process is proposed on `agents-roles-and-lifecycles-in-a-project`, in a section dated 2026-12-05. Its answer for this card: a long-lived conversation's working contexts are handed to its successor when it is wound down, and one whose work is finished is not carried over. Within one conversation's life, a finished context can stay as history.
+
+## where this stands, 2026-12-05
+
+A reader starts here. Everything above is the record of how it was reached, in the order it happened, and this section replaces it where they differ.
+
+### built
+
+1. **The side panel's layout,** committed as `bbbd6ae`: the needs-you list and the footer stay in place, and the projects scroll between them.
+2. **Archive,** committed as `6c23bb7`: a conversation is kept whole, leaves the side panel, and is read or re-activated from its project's page.
+
+Both cards are in evaluating.
+
+### ruled by Michael, not yet built
+
+- **Types.** The list is the operator's, named in mega's config, and is `design`, `planning` and `implementation` when it names none. A conversation holds any number, chosen in the launch dialog and changeable afterwards. They replace the free-text label, and a registry that holds a label is read as holding that one type.
+- **A filter** in a box below the needs-you list and above the projects, narrowing the projects only. Its place is a trial; his instinct is the very top.
+- **Implementers run one after another for now.** Several at once comes with worktrees, and is not designed here.
+- **Conversations that work together share a working context,** and he would not bring unrelated ones together.
+- **Working contexts are in.** Michael, 2026-12-05: "so by 'working context' we mean a name for the work... the ranger identity or an identity that i provide for ad-hoc work, correct? if so, i think we _have_ to include those in order to have the side panel make sense in this updated approach." Yes: a working context is a name for a piece of work, a ranger item's identity or one he gives for ad-hoc work. A conversation holds none, one or several, chosen in the launch dialog and changeable afterwards, and the registry gains the list. Two implementers are told apart by them.
+- **The row.** Michael, 2026-12-05, shown five candidates rendered at 200px: "i like `E` also." A conversation's row in the side tree is its mark, its name, the last-instructed arrow, a turn's time and `2 bg` as today, then its types at the right edge, small and muted. A second line under the name, in the mono face and muted, holds its working contexts, and is there only for a context the name does not already say: the first, then `+1` for how many more. So an implementer named for its context is one line, and a conversation holding several contexts shows them.
+  - **Why not the others.** At 200px a row has about 100px after its mark: 13 characters of the mono face, or eight to ten of a name. A tag for each type and context leaves no name at any width. A second line with the types spelled out reads "implementatio…" and shows no context.
+  - **A type is not a word on the row.** It is a small glyph, with the word in its title. Michael: "instead of text `d`, `p`, and `i`, we might want to find tiny material icons glyphs." Shown six sets rendered at 200px: "i think i like the 'lightbulb / list / build' variant the most." So `design` is `lightbulb`, `planning` is `format_list_bulleted` and `implementation` is `build`, each at 14px.
+  - **A type of the operator's own shows its first letter.** Michael: "we'll use the first letter for other types, for now." The config stays a list of names. Mega embeds each icon when the page is built (`ui/src/components/Icon.tsx`), so naming a glyph in the config would need a set mega carries, and that waits until he wants it.
+  - **What it costs.** A glyph is 14px where a letter is 7px, so each type takes a character or two from the name at 200px.
+- **A name says what a conversation is on, and defaults to its first working context.** Offered that, the types joined, or no change, Michael, 2026-12-05: "i think #1 probably makes the most sense." A conversation launched with no name takes its first working context, and the first line of its opening prompt, as today, when it has none. The default is taken once, at launch: changing its contexts later renames nothing, and a name he types always wins.
+- **One representation everywhere.** Shown a table of what the header, the project's page, its archived list and the needs-you list would each show, Michael, 2026-12-07: "we should make sure that we have a consistent representation across all of those locations. otherwise, what you've come up with sounds reasonable." So a type is its glyph and a working context is its name in the mono face wherever a conversation shows them: the tree, the header, and the project's page with its archived list. The needs-you list and the rail show neither, which is the planning agent's reading and his to reverse. Types and contexts are changed in the More menu's dialog, where the name is.
+- **Left out:** notes; the opening prompt in the registry; search over what was said, which needs no index at today's size and is to grow from the filter's box; links between conversations as a thing of their own.
+
+### proposed by the planning agent, not yet ruled
+
+- **Nothing else is stored about how conversations relate.** A collaboration is conversations sharing a context. Grouping by context is a view of the list. Hand-off, when it is designed, offers the conversations that share a context with the sender.
+- **How a long-running conversation ends** is on `agents-roles-and-lifecycles-in-a-project`: wound down at a seam, with its contexts handed to a successor.
+
+### an approach for what is left
+
+- **A third handoff: types and working contexts together.** Planned on 2026-12-07 on `types-and-working-contexts`, which is the whole plan. The row it builds to is drawn by `probes/side-row/sketch.py`.
+- **A fourth: the filter,** by name, type and working context. Not yet planned.
+- **Later, each its own card:** suggesting contexts from the project's ranger items, and linking to them; hand-off between conversations that share a context; a gesture that succeeds one conversation with another; grouping the list by context; search.
+
+### open
+
+- **Whether the filter stays on across a reload,** and whether a key reaches it. They wait for the fourth handoff.
+- **Whether the needs-you list should show types or contexts after all.** It is left as it is; names that default to a context mostly tell two waiting implementers apart.

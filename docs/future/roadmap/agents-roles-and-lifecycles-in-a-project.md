@@ -58,3 +58,21 @@ A concrete piece from the CodeAF review of the same day, recorded on the hub epi
 ## not this card
 
 The interim "send to" mechanism (`hand-off-between-conversations`); building anything before the conversation has been had.
+
+## how a long-running design conversation ends, 2026-12-05
+
+Raised while `conversation-metadata` was being shaped, on the question of how a working context leaves a conversation that outlives its work. Michael: "we don't actually have a formal approach to ending longer-running design conversations. usually i keep an eye on the context size and i try to wind them down and start a new one when it feels right. if we had a more precise process for that, i would be open to it."
+
+It is this card's own question, "what ends it, what it hands on when it does", for the one kind of conversation that has no natural end. An implementer ends when its handoff is committed. A design conversation ends when its context is full, which is a fact about the harness and not about the work.
+
+A process proposed by the planning agent, as practice first and with nothing built:
+
+1. **Wind down at a seam, not when the context forces it.** A seam is a commit with nothing in building and no finding waiting on an answer. The context figure on the control bar, and where Claude says it will compact, say when to take the next seam.
+2. **The outgoing conversation writes where things stand** as an entry in the day's journal: each live working context with its card and its state, what waits on Michael, what it would do next, and what it learned that is written nowhere else. The journal convention already carries this; the entry is one of its kinds, with a name.
+3. **The successor starts from a pointer,** its role, `AGENTS.md`, and that entry, as any conversation is bootstrapped.
+4. **The outgoing conversation is archived,** which mega can do since 2026-12-04. It is kept whole and can be read.
+5. **Its working contexts pass to the successor.** That is the answer to how a context leaves a long-lived conversation: it does not leave, it is handed on, and one whose work is finished is simply not carried over.
+
+What mega has for it today: the context figure, and archive. What it lacks: working contexts, and one gesture that does steps 3 to 5 together, starting a successor with the same types and contexts and archiving the one it follows.
+
+The conversation that wrote this is four days old and has crossed a triage, a batch of fixes, a tag, two handoffs and a dependency round. It is offered to Michael as the first trial.

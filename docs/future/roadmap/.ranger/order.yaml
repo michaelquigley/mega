@@ -1,4 +1,6 @@
 building:
+  - types-and-working-contexts.md
+  - conversation-metadata.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -20,7 +22,6 @@ horizon:
   - updating-harnesses-from-mega.md
 researching:
   - mega-installs-without-its-checkout.md
-  - conversation-metadata.md
   - dfw-window-mode.md
   - harness-session-names.md
   - mega-on-macos-and-windows.md
