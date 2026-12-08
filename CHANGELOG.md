@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: the side panel has a filter above the projects. Type into it, or press a type beside it, to narrow the projects to the conversations whose title, types, working contexts or project's name match; the needs-you list is never filtered. Ctrl+\` puts the cursor in it from anywhere, Escape clears it, and it is kept for the tab across a reload.
+
 CHANGE: types replace a conversation's free-text label. A conversation that had a label holds it as its one type, and the More menu's "Name and label" is now "Name, types and contexts". In the HTTP API, `label` is replaced by `types` and `working_contexts`, each sent whole; a conversation's `name` may be empty, with `title` beside it saying what it is called, and a shutdown blocker's `name` is now its `title`.
 
 FEATURE: archive a conversation from its More menu to take it off the side panel and out of needs-you without losing anything: its history and its session are kept. Its project's page lists it under "Archived", where it can be opened to read or re-activated in its place in the project's order.

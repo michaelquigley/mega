@@ -1,4 +1,6 @@
-import { useEffect, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { isFilterFocus } from '../filter'
+import { dialogOpen } from '../modal'
 import { clampWidth, readCollapsed, readWidth, saveCollapsed, saveWidth } from '../prefs'
 import type { Selection } from '../selection'
 import type { Knowledge, StreamState } from '../stream'
@@ -35,6 +37,8 @@ interface SidePanelProps {
   // the harnesses as the workspace last said them, which follows an update
   // without the panel reading the service again.
   harnesses: HarnessStatus[] | undefined
+  // the config's types, the filter's toggles.
+  types: string[]
 }
 
 // panelShortcut shows and hides the side panel, as its controls' titles say.
@@ -51,7 +55,8 @@ function isPanelToggle(event: globalThis.KeyboardEvent): boolean {
 // SidePanel is the side panel at the width this browser remembers, resized by
 // a handle on its right edge, or collapsed to the rail, by its controls or
 // ctrl+'. width and collapse are preferences of this browser, not workspace
-// state.
+// state. ctrl+` puts the cursor in the filter's box, opening the panel
+// first from the rail, and does nothing while a dialog is open.
 export function SidePanel(props: SidePanelProps) {
   const [width, setWidth] = useState(readWidth)
   const [collapsed, setCollapsed] = useState(readCollapsed)
@@ -71,6 +76,41 @@ export function SidePanel(props: SidePanelProps) {
       event.preventDefault()
       setCollapsed(!collapsed)
       saveCollapsed(!collapsed)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [collapsed])
+
+  // the filter's box, and whether its key is waiting for it: from the rail
+  // the box is there a render after the panel opens.
+  const filterInput = useRef<HTMLInputElement>(null)
+  const focusFilter = useRef(false)
+  // the box is not there before the workspace is read or while there are no
+  // projects, and then the key does nothing, now or later.
+  const toFilter = () => {
+    if (focusFilter.current) {
+      focusFilter.current = false
+      filterInput.current?.focus()
+      filterInput.current?.select()
+    }
+  }
+  useEffect(toFilter)
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (!isFilterFocus(event)) {
+        return
+      }
+      event.preventDefault()
+      if (dialogOpen()) {
+        return
+      }
+      focusFilter.current = true
+      if (collapsed) {
+        setCollapsed(false)
+        saveCollapsed(false)
+      } else {
+        toFilter()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -115,7 +155,7 @@ export function SidePanel(props: SidePanelProps) {
   }
   return (
     <div className="side" style={{ width }}>
-      <Sidebar {...props} onCollapse={() => collapse(true)} onAbout={() => setShowingAbout(true)} />
+      <Sidebar {...props} filterInput={filterInput} onCollapse={() => collapse(true)} onAbout={() => setShowingAbout(true)} />
       {aboutPanel}
       <div
         className="side-handle"

@@ -52,6 +52,7 @@ The words mega's documents, cards and interface use, and what each one means her
 ## The interface
 
 - **Side panel.** The left column: the needs-you list and the project tree. Collapsed, it is the **rail**.
+- **Filter.** The box at the head of the side panel's projects, with a toggle for each type beside it. It narrows the projects to the conversations whose title, types, working contexts or project's name hold every word typed, and shows a project whose own name holds them all while no type is pressed. When types are pressed, a conversation must also hold one of them. The needs-you list is never filtered. It is kept for the tab, and Ctrl+\` reaches it.
 - **Conversation view.** The main column: the header, the history, and the input panel. The **header** is identity, rarely consulted, and scrolls away with the history: title, types and working contexts, state, harness and version, the environment's fingerprint and names, checkout and session id.
 - **Input panel.** The reply box and the **control bar** beneath it, where the conversation's controls cluster. The control bar is always in view, so it carries what the operator acts on or needs to notice:
   - the harness mark;

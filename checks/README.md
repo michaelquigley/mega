@@ -240,7 +240,7 @@ Where things go:
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages recovering when the service returns.
 
-- **`side.mjs`** (206 steps): the side panel and the rail. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
+- **`side.mjs`** (242 steps): the side panel and the rail. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
@@ -266,7 +266,7 @@ Where things go:
   - the keyboard shortcuts:
     - an item beside the plan limits on the rail and in the footer;
     - from the rail, opening beside it and inside the window, though it is taller than the room above its item, and Escape giving focus back to its rail item;
-    - from the footer, its entries read in full, grouped as Anywhere, While writing and Approvals, with the approvals' condition, each key in its box;
+    - from the footer, its entries read in full, grouped as Anywhere, While writing and Approvals, with the approvals' condition, Ctrl+\` among them, each key in its box;
     - no modal dialog, taking focus, its item saying it is open, and Escape closing it and giving focus back;
     - saved as `shots/shortcuts.png`;
   - the order of conversations in a project:
@@ -311,6 +311,19 @@ Where things go:
     - that conversation's name emptied: its header, and the second browser's project page and tree, calling it by its first context, the row's second line holding the next with `+1`, and the header and the project page showing every context after the title but the one it says;
     - on the unnamed implementer, a second context put first: the second browser's header and row following it from the stream alone, the context that was first moving to the row's second line, and the header, with two contexts and no name, showing the second after the title and not the first, saved as `shots/unnamed-second-browser.png`;
     - a registry seeded with a label, `combined`, read as that one type and shown by its letter, not offered by the launch dialog, offered chosen in its change dialog, and gone from the registry once taken off;
+  - the filter, in four projects of its own, one with no conversations, the first unfolded and the others folded, with one conversation waiting:
+    - off at first, its box's title naming Ctrl+\`, and a toggle for each of the config's types, its glyph, and `review` by its letter;
+    - a working context typed: its conversations shown, a folded project with a match showing it, its fold control waiting and no fold recorded, the projects with none gone, the hidden waiting conversation's project still marked for it, and the clear control there, saved as `shots/filter.png`;
+    - two words, one in a working context and one in the title; a word in another case, and one matching a type by its name;
+    - a project's name alone, showing every conversation in it; with a second word, only the conversation holding both; a project with no conversations found by its name, with no line saying nothing matches; and a project's name with a type pressed, keeping only its conversations of that type and no project without one;
+    - a type pressed alone, two pressed, and a type pressed with a word typed; `review` pressed by its letter;
+    - nothing matching: the line and the clear control; then cleared, every project back with the fold it had, the box empty and no type pressed;
+    - the needs-you list and its count unchanged throughout;
+    - no drag while it is on, and a drag again once cleared;
+    - a reload keeping what was typed and pressed, a pressed type the config does not name dropped, and a second tab in the same browser starting with none;
+    - in a short window, the hidden waiting conversation opened from the needs-you list, open with no row, staying open as the filter changes, and once cleared, the panel not scrolling back to its row; against a page that keeps looking for that row, it fails;
+    - Ctrl+\` from the reply box, putting the cursor in the box with what it holds selected and typing nothing; Escape there clearing it and leaving the box; from the rail, opening the panel on the box; and nothing with a dialog open;
+    - at 200px, the box, its clear control and every toggle inside the panel and pressable, the toggles wrapped beneath, saved as `shots/filter-200.png`;
   - the palette:
     - a fresh browser in each system palette following it, with the live and the grey dot told apart in it, saved as `shots/live-idle-{light,dark}.png`;
     - in each palette, the footer's connection glyph in the muted tone, saved as `shots/foot-live-{light,dark}.png`, a limit's bar the accent on a track in the line colour, saved as `shots/plan-limits-{light,dark}.png`, and the keyboard shortcuts, saved as `shots/shortcuts-{light,dark}.png`;

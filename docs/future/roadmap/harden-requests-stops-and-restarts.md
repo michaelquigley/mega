@@ -301,3 +301,10 @@ From five terminus passes on `types-and-working-contexts`, all `clean`. Listed o
 
 - **The changelog's entry for the label has no bold lead.** The HTTP API no longer takes or returns `label`, and the convention gives a breaking change a bolded clause at the head of its release. The entry leads Unreleased and names the API's change in a clause. The page is the API's only known client and a label carries over as a type, and a bolded breaking change would make the next release a major bump. Raised in every pass.
 - **The naming dialog can save back a type that is no longer shown in it.** With the dialog open on a conversation that holds a type the config does not name, another browser taking that type off removes its toggle while the draft still holds it. It needs two browsers on one conversation at once, the save overwrites the other's change either way, and the type shows on the row afterwards. The fix, if it is ever wanted, is to take the conversation's types once when the dialog opens (`NamingForm` in `ui/src/components/InputPanel.tsx`).
+
+## listed from the filter's handoff, 2026-12-08
+
+From five terminus passes on `a-filter-in-the-side-panel`, all `clean`. Listed on Michael's word, not worked.
+
+- **A pressed type the config no longer names hides a row for one render.** The filter drops such a type in an effect, after the tree has first drawn with it. With a type pressed, then taken out of the config, mega restarted and the tab reloaded on a conversation's link, that conversation's row is hidden for the first render, the bring-into-view ends, and the row then shows without being scrolled to. Only the scroll is lost. The fix, if it is ever wanted, is one line in `ui/src/components/Sidebar.tsx`: match only on the pressed types the config names.
+- **The changelog's bold lead** was raised again in every pass, and is listed above from the handoff before.

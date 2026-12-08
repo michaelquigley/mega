@@ -273,6 +273,7 @@ A reader starts here. Everything above is the record of how it was reached, in t
 1. **The side panel's layout,** committed as `bbbd6ae`: the needs-you list and the footer stay in place, and the projects scroll between them.
 2. **Archive,** committed as `6c23bb7`: a conversation is kept whole, leaves the side panel, and is read or re-activated from its project's page.
 3. **Types and working contexts,** committed as `bc317bb`, on `types-and-working-contexts`: a conversation holds both, chosen at launch and changed from its More menu, and shows them the same way wherever it appears.
+4. **A name is optional,** committed as `47948dd`, on `a-name-is-optional`: a conversation with no name is called by its first working context, else its types, and every place shows only the contexts its title does not already say.
 
 The first two cards are in evaluating.
 
@@ -292,6 +293,9 @@ The first two cards are in evaluating.
 - **A name is optional.** Michael, 2026-12-07, after trying the third handoff: "for a lot of things the conversation context and the agent type is all i need. i still want the name, but only for special situations." A conversation is called by its name when it has one, then by its first working context, then by its types in words. Of that rule: "a reasonable starting point. we may still revise things as we progress... we're experimenting here." It reverses the bullet above in one part: a launch no longer copies the context into the name, so what an unnamed conversation is called follows its contexts. Planned on `a-name-is-optional`.
 - **One representation everywhere.** Shown a table of what the header, the project's page, its archived list and the needs-you list would each show, Michael, 2026-12-07: "we should make sure that we have a consistent representation across all of those locations. otherwise, what you've come up with sounds reasonable." So a type is its glyph and a working context is its name in the mono face wherever a conversation shows them: the tree, the header, and the project's page with its archived list. The needs-you list and the rail show neither, which is the planning agent's reading and his to reverse. Types and contexts are changed in the More menu's dialog, where the name is.
 - **The row's rule everywhere.** With a name optional, an unnamed conversation on one context said that context twice in its header and on its project's page, as its title and again among its contexts. Asked whether those places should leave it out as the side tree's row does, Michael, 2026-12-08: "yes... the row's rule everywhere." So every place shows only the working contexts the title does not already say. The header and the project's page have room for all of those; the row shows the first and a count.
+- **The filter is kept for the tab.** Offered that, kept in the browser like the folds, or not kept, Michael, 2026-12-08: "i think keeping the filter for the tab is fine starting position." A reload keeps it, and a new tab starts unfiltered.
+- **The filter's key is Ctrl+\`.** Offered Ctrl+;, Michael, 2026-12-08: "`ctrl+;` is used by the gnome desktop for the emoji picker. what about ctrl+backtick... it's on the same side of the keyboard as the side panel." It puts the cursor in the filter's box from anywhere.
+- **The filter matches a project's name.** The plan had left it out, as the planning agent's call. Michael, 2026-12-08, after trying the filter: "i would expect to be able to type a project name and have the project show up in the filtered list." So a project's name is one more thing each of its conversations is matched on, and a project whose own name holds every word typed is shown even when it holds no conversation. He also confirmed that Ctrl+\` reaches the page in LibreWolf.
 - **Left out:** notes; the opening prompt in the registry; search over what was said, which needs no index at today's size and is to grow from the filter's box; links between conversations as a thing of their own.
 
 ### proposed by the planning agent, not yet ruled
@@ -302,10 +306,9 @@ The first two cards are in evaluating.
 ### an approach for what is left
 
 - **A follow-up to the third handoff: a name is optional.** Planned on 2026-12-07 on `a-name-is-optional`, and built before the filter.
-- **A fourth: the filter,** by what a conversation is called, its types and its working contexts. Not yet planned.
+- **A fourth: the filter,** by what a conversation is called, its types and its working contexts. Planned on 2026-12-08 on `a-filter-in-the-side-panel`, which is the whole plan.
 - **Later, each its own card:** suggesting contexts from the project's ranger items, and linking to them; hand-off between conversations that share a context; a gesture that succeeds one conversation with another; grouping the list by context; search.
 
 ### open
 
-- **Whether the filter stays on across a reload,** and whether a key reaches it. They wait for the fourth handoff.
 - **Whether the needs-you list should show types or contexts after all.** It is left as it is; names that default to a context mostly tell two waiting implementers apart.

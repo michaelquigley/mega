@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react'
 import { moveConversation, starProject, type Place } from '../api'
 import { folds, isFolded, palette } from '../prefs'
 import { useReorder } from '../reorder'
@@ -20,6 +20,8 @@ import { panelShortcut } from './SidePanel'
 import { aboutTitle, newerLabel } from '../build'
 import { shutDownFooter } from '../gate'
 import { RowContexts, Types } from './Naming'
+import { filter, filterOn, matches, named } from '../filter'
+import { FilterBox } from './Filter'
 
 interface SidebarProps {
   projects: Project[]
@@ -49,6 +51,10 @@ interface SidebarProps {
   about: About | null
   newer: boolean
   onAbout: () => void
+  // the config's types, the filter's toggles; and the filter's box, which
+  // its key puts the cursor in.
+  types: string[]
+  filterInput: Ref<HTMLInputElement>
 }
 
 // Sidebar is the expanded side panel: the needs-you list, then the projects,
@@ -59,11 +65,14 @@ interface SidebarProps {
 // foot. a starred project is unfolded and any other folded, until the
 // operator folds or unfolds it himself, which this browser keeps; stars are
 // workspace state, written through the service. so is a project's order of
-// conversations, which a row dragged within its project sets.
+// conversations, which a row dragged within its project sets. the filter, at
+// the head of the projects, narrows them to the conversations that match,
+// each project with a match showing them whatever its fold; the needs-you
+// list is never filtered.
 export function Sidebar(props: SidebarProps) {
   const { projects, conversations, needsYou, selection, streamState, stale, loaded, knowledge, onRegister, onCollapse } = props
   const { gate, shutDownAt, shutDownHeard, gateBusy, onArm, onCancelShutdown } = props
-  const { waiting: waitingFor, about, newer, onAbout } = props
+  const { waiting: waitingFor, about, newer, onAbout, types, filterInput } = props
   // before the first read the page knows nothing, and says so, never "none".
   const unknownText =
     knowledge === 'unreachable'
@@ -81,13 +90,32 @@ export function Sidebar(props: SidebarProps) {
   const byId = new Map(conversations.map((conversation) => [conversation.id, conversation]))
   const projectNames = new Map(projects.map((project) => [project.id, project.name]))
   const waiting = needsYou.map((id) => byId.get(id)).filter((c): c is Conversation => c !== undefined)
-  const { starred, rest } = treeGroups(projects)
+  // the filter, while on: the conversations it keeps, matched on their
+  // project's name too, and the projects that hold one or are named by what
+  // is typed, which are all the tree shows.
+  const filterState = useSyncExternalStore(filter.subscribe, filter.get)
+  const filtering = filterOn(filterState)
+  const kept = new Set(
+    conversations.filter((conversation) => !filtering || matches(conversation, projectNames.get(conversation.project_id) ?? '', filterState)).map((conversation) => conversation.id),
+  )
+  const shownProjects = filtering
+    ? projects.filter((project) => named(project.name, filterState) || conversations.some((c) => c.project_id === project.id && kept.has(c.id)))
+    : projects
+  const { starred, rest } = treeGroups(shownProjects)
   // where the connection status is: a page running an older interface than
   // the service serves says so while it is connected; it never reloads
   // itself.
   const down = shutDownAt !== null && streamState !== 'connected'
   const showNewer = newer && !down && connectionOf(knowledge, streamState) === 'connected' && !failing(knowledge)
   const connection = failing(knowledge) || down ? 'disconnected' : showNewer ? 'newer' : connectionOf(knowledge, streamState)
+
+  // a pressed type the config no longer names is dropped, once the workspace
+  // has said which it names.
+  useEffect(() => {
+    if (loaded) {
+      filter.keep(types)
+    }
+  }, [loaded, types])
 
   // a fold choice for a project that no longer exists is forgotten, once the
   // workspace has been read and its absence means something.
@@ -129,8 +157,13 @@ export function Sidebar(props: SidebarProps) {
     }
     // the tree's row is the last to appear; once it has, this one is done.
     // so is one the tree never shows: a conversation that is archived, or
-    // not in the workspace read at all.
-    const unshown = loaded && wanted.kind === 'conversation' && !byId.has(wanted.id)
+    // not in the workspace read at all, or one the filter hides, and a
+    // project the filter hides.
+    const unshown =
+      loaded &&
+      (wanted.kind === 'conversation'
+        ? !byId.has(wanted.id) || !kept.has(wanted.id)
+        : filtering && !shownProjects.some((project) => project.id === wanted.id))
     if (unshown || nav.current.querySelector('.project-scroll [aria-current="true"]')) {
       reveal.current = null
     }
@@ -153,16 +186,27 @@ export function Sidebar(props: SidebarProps) {
   const rowPlace = (id: string) =>
     [reorder.dragging === id && 'dragging', reorder.landing?.target === id && `drop-${reorder.landing.place}`].filter(Boolean).join(' ') || undefined
   const projectItem = (project: Project) => {
+    // the mark says all of the project's conversations; the rows, while the
+    // filter is on, only those it keeps, whatever the fold, which is left as
+    // it was.
     const inProject = conversations.filter((conversation) => conversation.project_id === project.id)
-    const folded = isFolded(foldState, project)
+    const rows = filtering ? inProject.filter((conversation) => kept.has(conversation.id)) : inProject
+    const folded = !filtering && isFolded(foldState, project)
     return (
       <li key={project.id}>
         <div className={isSelected('project', project.id) ? 'project-row selected' : 'project-row'}>
           <IconButton
             className="fold"
             icon={folded ? 'chevron_right' : 'expand_more'}
-            label={folded ? `Show the conversations in ${project.name}` : `Hide the conversations in ${project.name}`}
+            label={
+              filtering
+                ? `The filter shows the conversations in ${project.name} that match; clear it to fold the project`
+                : folded
+                  ? `Show the conversations in ${project.name}`
+                  : `Hide the conversations in ${project.name}`
+            }
             aria-expanded={!folded}
+            disabled={filtering}
             onClick={() => folds.toggle(project)}
           />
           <button
@@ -189,13 +233,15 @@ export function Sidebar(props: SidebarProps) {
         </div>
         {!folded && (
           <ul className="tree-children">
-            {inProject.map((conversation) => (
+            {rows.map((conversation) => (
               <li key={conversation.id} data-conversation={conversation.id} className={rowPlace(conversation.id)}>
                 <button
                   type="button"
                   className={isSelected('conversation', conversation.id) ? 'tree-item selected' : 'tree-item'}
                   aria-current={isSelected('conversation', conversation.id) ? 'true' : undefined}
-                  onPointerDown={(event) => reorder.onPointerDown(event, conversation.id)}
+                  // a place among the rows the filter shows is not a place
+                  // among all of them, so none is dragged while it is on.
+                  onPointerDown={filtering ? undefined : (event) => reorder.onPointerDown(event, conversation.id)}
                   onClick={() => {
                     if (!reorder.endsDrag()) {
                       select({ kind: 'conversation', id: conversation.id })
@@ -268,7 +314,9 @@ export function Sidebar(props: SidebarProps) {
         {treeError && <p className="error">{treeError}</p>}
         {unknown}
         {loaded && projects.length === 0 && <p className="muted">No projects yet.</p>}
+        {loaded && projects.length > 0 && <FilterBox types={types} inputRef={filterInput} />}
         <div className="project-scroll">
+          {loaded && projects.length > 0 && filtering && shownProjects.length === 0 && <p className="muted filter-none">No conversation matches the filter.</p>}
           {starred.length > 0 && (
             <ul className="project-group starred-group" aria-label="Starred projects">
               {starred.map(projectItem)}

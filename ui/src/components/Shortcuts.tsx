@@ -1,10 +1,11 @@
 import { replyShortcut } from './InputPanel'
 import { PopOut } from './PopOut'
 import { panelShortcut } from './SidePanel'
+import { filterShortcut } from '../filter'
 
 // the keys mega handles, as the shortcut reference lists them, grouped by
 // where they work. each entry says what its handler does and when it does
-// nothing: App.tsx (Ctrl+/), SidePanel.tsx (Ctrl+'), InputPanel.tsx
+// nothing: App.tsx (Ctrl+/), SidePanel.tsx (Ctrl+' and Ctrl+`), InputPanel.tsx
 // (Ctrl+Space, the reply box's Ctrl+Enter and Escape, and the allow keys),
 // LaunchDialog.tsx (the opening prompt's Ctrl+Enter). the ordinary keys of a
 // single field or menu stay with it and are not listed. the list is made as
@@ -16,6 +17,7 @@ const groups = (): { where: string; note?: string; keys: { keys: string; does: s
     keys: [
       { keys: 'Ctrl+/', does: 'Open the next conversation waiting for you, except in a dialog' },
       { keys: panelShortcut, does: 'Show or hide the side panel' },
+      { keys: filterShortcut, does: 'Put the cursor in the side panel’s filter, opening the panel first, except in a dialog; Escape there clears the filter' },
       { keys: replyShortcut, does: 'Put the cursor in the open conversation’s reply box, except in a dialog' },
     ],
   },

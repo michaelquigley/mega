@@ -614,6 +614,7 @@ export function App() {
         about={about}
         newer={isNewer(serviceBuild)}
         harnesses={workspace?.harnesses}
+        types={offeredTypes}
       />
       {/* the main column takes focus, never by Tab, so that Escape from the
           reply box hands the keys to the history and they scroll it. */}

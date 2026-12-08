@@ -11,7 +11,7 @@ import { Icon, IconButton } from './Icon'
 // TypeGlyph is one type as a glyph, or its first letter. named is whether it
 // carries the type's name itself, as on a row; a toggle beside the word does
 // not.
-function TypeGlyph({ type, named = true }: { type: string; named?: boolean }) {
+export function TypeGlyph({ type, named = true }: { type: string; named?: boolean }) {
   // the table's own entries only: a name such as constructor is a letter.
   const glyph = Object.hasOwn(typeGlyphs, type) ? typeGlyphs[type] : undefined
   const naming = named ? { role: 'img', title: type, 'aria-label': type } : { 'aria-hidden': true }

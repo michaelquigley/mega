@@ -53,7 +53,13 @@
 // there bringing it back to its place. and types and working contexts: the
 // launch dialog's toggles and contexts field, the rows at 200px, the header
 // and the project's page with its archived list, the change dialog seen in a
-// second browser, and a registry's label read as its one type.
+// second browser, and a registry's label read as its one type. and the
+// filter: what is typed, a project's name among what it matches, and the
+// types pressed narrowing the projects, never
+// the needs-you list, a folded project's match shown without its fold
+// recorded, no drag while it is on, kept for the tab, a hidden selection not
+// scrolled back to, Ctrl+` from the reply box and the rail, Escape, nothing
+// in a dialog, and the box in reach at 200px.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
@@ -634,6 +640,7 @@ const keysWanted = [
     keys: [
       'Ctrl+/: Open the next conversation waiting for you, except in a dialog',
       "Ctrl+': Show or hide the side panel",
+      'Ctrl+`: Put the cursor in the side panel’s filter, opening the panel first, except in a dialog; Escape there clears the filter',
       'Ctrl+Space: Put the cursor in the open conversation’s reply box, except in a dialog',
     ],
   },
@@ -670,7 +677,7 @@ await keysPop.waitFor()
 const keysGot = await keysRead()
 check(JSON.stringify(keysGot) === JSON.stringify(keysWanted), `the footer item opens the reference, grouped by where the keys work: ${JSON.stringify(keysGot)}`)
 check(
-  (await page.locator('dialog[open]').count()) === 0 && (await keysPop.evaluate((p) => p.contains(document.activeElement))) && (await footKeys.getAttribute('aria-expanded')) === 'true' && (await keysPop.locator('kbd').count()) === 7,
+  (await page.locator('dialog[open]').count()) === 0 && (await keysPop.evaluate((p) => p.contains(document.activeElement))) && (await footKeys.getAttribute('aria-expanded')) === 'true' && (await keysPop.locator('kbd').count()) === 8,
   'it is no modal dialog, takes focus, its item says it is open, and each key is in its own box',
 )
 await keysPop.screenshot({ path: `${t.dir}/shots/shortcuts.png` })
@@ -707,8 +714,11 @@ await until('the two projects unfolded', async () => (await rowsOf('order')).len
 // drag drags the row labelled from to land before or after the row labelled
 // to, pressing, travelling in steps and releasing as a hand would; during is
 // run while the row is held over its landing, and abandon presses Escape
-// there.
+// there. both rows are brought into view first, since the projects scroll
+// beneath the filter.
 const drag = async (project, from, to, where, { during, abandon = false } = {}) => {
+  await rowOf(project, to).scrollIntoViewIfNeeded()
+  await rowOf(project, from).scrollIntoViewIfNeeded()
   const a = await rowOf(project, from).boundingBox()
   const b = await rowOf(project, to).boundingBox()
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
@@ -1635,6 +1645,280 @@ await rp.close()
   await until('combined taken off', async () => (await convOf(old)).types.length === 0)
   check(!/\blabel:/.test(readFileSync(registryPath, 'utf8')), 'the registry is written with no label')
   await np.close()
+}
+
+// the filter (a-filter-in-the-side-panel): at the head of the projects, it
+// narrows them to the conversations whose title, types or working contexts
+// match what is typed, and that hold a type pressed; the needs-you list is
+// never filtered. a project's name is matched too, and a project whose name
+// holds every word typed is shown with no conversation kept, while no type is
+// pressed. four projects of its own, one with no conversations, each folded
+// but the first, and one conversation waiting.
+{
+  const fOne = await reg('filter-one')
+  const fTwo = await reg('filter-two')
+  const fThree = await reg('filter-three')
+  await reg('filter-empty')
+  const fLaunch = async (p, name, extra) => {
+    const c = await t.launch(p.id, 'claude', 'echo\nhello', { name, ...extra })
+    await t.idle(c.id)
+    await api('POST', `/api/conversations/${c.id}/read`, { seq: (await convOf(c.id)).last_seq })
+    return c.id
+  }
+  const quiet = await fLaunch(fOne, 'quiet', { types: ['implementation'], working_contexts: ['kestrel-route'] })
+  await fLaunch(fOne, 'loud', { types: ['design'], working_contexts: ['osprey-nest'] })
+  await fLaunch(fTwo, '', { types: ['planning'], working_contexts: ['kestrel-route'] })
+  const harrier = await fLaunch(fTwo, 'harrier', { types: ['review'] })
+  await fLaunch(fThree, 'lonely', { types: ['design'] })
+  await prompt(harrier, 'ask')
+  await until('harrier waiting', async () => (await convOf(harrier)).pending.length === 1)
+
+  const fp = await t.page({ width: 1280, height: 900 })
+  await fp.goto(`${url}/`)
+  await fp.locator('.side-foot .stream-connected').waitFor()
+  const shown = () => fp.locator('.projects .project-item .tree-label').allTextContents()
+  const pRow = (name) => fp.locator('.projects .project-row', { has: fp.locator('.tree-label', { hasText: new RegExp(`^${name}$`) }) })
+  const rowsIn = (name) => rowsOf(name, fp)
+  const treeRow = (name, label) => pRow(name).locator('xpath=..').locator('.tree-children .tree-item', { has: fp.locator('.tree-label', { hasText: new RegExp(`^${label}$`) }) })
+  const expanded = () =>
+    fp.locator('.projects .project-row').evaluateAll((rs) => Object.fromEntries(rs.map((r) => [r.querySelector('.project-item .tree-label').textContent, r.querySelector('.fold').getAttribute('aria-expanded')])))
+  const fbox = fp.getByRole('textbox', { name: 'Filter the conversations' })
+  const sf = fp.locator('.side-filter')
+  const toggle = (type) => sf.getByRole('button', { name: type, exact: true })
+  const clearControl = fp.getByRole('button', { name: 'Clear the filter' })
+  const needsNow = async () => ({ head: await fp.locator('.needs-you h2').textContent(), names: await fp.locator('.needs-you .tree-label').allTextContents() })
+  const twoMark = () => pRow('filter-two').locator('.mark').getAttribute('title')
+  const storedFolds = () => fp.evaluate(() => localStorage.getItem('mega.projectFolds'))
+  const active = () => fp.evaluate(() => {
+    const e = document.activeElement
+    return { label: e?.getAttribute('aria-label') ?? null, start: e?.selectionStart ?? null, end: e?.selectionEnd ?? null, inDialog: !!e?.closest('dialog[open]') }
+  })
+
+  await until('the filter projects', async () => (await shown()).includes('filter-three'))
+  await pRow('filter-one').getByRole('button', { name: 'Show the conversations in filter-one' }).click()
+  await until('filter-one unfolded', async () => (await rowsIn('filter-one')).length === 2)
+  const everything = await shown()
+  const foldsBefore = await expanded()
+  const foldsStored = await storedFolds()
+  const needsBefore = await needsNow()
+  const twoMarkBefore = await twoMark()
+  must(needsBefore.names.includes('harrier') && foldsBefore['filter-two'] === 'false' && foldsBefore['filter-three'] === 'false', `harrier waits, and filter-two and filter-three are folded: ${JSON.stringify([needsBefore, foldsBefore])}`)
+  const needsSame = async () => JSON.stringify(await needsNow()) === JSON.stringify(needsBefore)
+
+  check((await fbox.inputValue()) === '' && (await clearControl.count()) === 0, 'the filter starts off: its box empty, and no clear control')
+  check((await fbox.getAttribute('title')).includes('Ctrl+`'), `the box's title names its key: "${await fbox.getAttribute('title')}"`)
+  const toggleFacts = await sf.locator('.filter-type').evaluateAll((bs) =>
+    bs.map((b) => ({ name: b.getAttribute('title'), glyph: !!b.querySelector('svg'), letter: b.querySelector('.type-letter')?.textContent ?? null, pressed: b.getAttribute('aria-pressed') })),
+  )
+  check(
+    JSON.stringify(toggleFacts) ===
+      JSON.stringify([
+        { name: 'design', glyph: true, letter: null, pressed: 'false' },
+        { name: 'planning', glyph: true, letter: null, pressed: 'false' },
+        { name: 'implementation', glyph: true, letter: null, pressed: 'false' },
+        { name: 'review', glyph: false, letter: 'r', pressed: 'false' },
+      ]),
+    `beside the box, a toggle for each of the config's types, its glyph, or for review, the suite's own, its letter, named in its title: ${JSON.stringify(toggleFacts)}`,
+  )
+
+  // a working context typed: its conversations shown, a folded project with
+  // a match showing it, and the projects with none gone.
+  await fbox.fill('kestrel')
+  await until('kestrel', async () => JSON.stringify(await shown()) === '["filter-one","filter-two"]')
+  check(
+    JSON.stringify(await rowsIn('filter-one')) === '["quiet"]' && JSON.stringify(await rowsIn('filter-two')) === '["kestrel-route"]',
+    'typing a working context shows the conversations holding it, filter-two, folded, among them, and no project without one',
+  )
+  check((await pRow('filter-two').locator('.fold').isDisabled()) && (await storedFolds()) === foldsStored, 'the fold is not changed or recorded, and its control waits while the filter is on')
+  check((await twoMark()) === twoMarkBefore, `filter-two's mark still says all its conversations, harrier waiting among them: "${twoMarkBefore}"`)
+  check((await clearControl.count()) === 1, 'while the filter is on, the box shows a control that clears it')
+  check(await needsSame(), 'the needs-you list and its count are unchanged, harrier, which the filter hides, still in it')
+  await fp.locator('.side').screenshot({ path: `${t.dir}/shots/filter.png` })
+
+  // two words, each found in a different thing, and in another case.
+  await fbox.fill('kestrel quiet')
+  await until('kestrel quiet', async () => JSON.stringify(await shown()) === '["filter-one"]')
+  check(JSON.stringify(await rowsIn('filter-one')) === '["quiet"]', 'two words, one in a working context and one in the title, keep only the conversation holding both')
+  await fbox.fill('KESTREL Impl')
+  await until('KESTREL Impl', async () => JSON.stringify(await shown()) === '["filter-one"]')
+  check(JSON.stringify(await rowsIn('filter-one')) === '["quiet"]', 'a word in another case matches, and a word matches a type by its name')
+
+  // a project's name: alone, with a second word, and a project with no
+  // conversations found by it.
+  await fbox.fill('filter-two')
+  await until('a project by its name', async () => JSON.stringify(await shown()) === '["filter-two"]')
+  check(JSON.stringify(await rowsIn('filter-two')) === '["kestrel-route","harrier"]', `a project's name alone shows the project with every conversation in it: ${JSON.stringify(await rowsIn('filter-two'))}`)
+  await fbox.fill('filter loud')
+  await until('a project name and a second word', async () => JSON.stringify(await shown()) === '["filter-one"]')
+  check(JSON.stringify(await rowsIn('filter-one')) === '["loud"]', 'a project’s name with a second word keeps only its conversation holding both')
+  await fbox.fill('filter-empty')
+  await until('the empty project', async () => JSON.stringify(await shown()) === '["filter-empty"]')
+  check((await rowsIn('filter-empty')).length === 0 && (await fp.locator('.filter-none').count()) === 0, 'a project with no conversations is found by its name, with no rows and no line saying nothing matches')
+
+  // types pressed: alone, two together, and with a word.
+  await fbox.fill('')
+  await toggle('design').click()
+  await until('design pressed', async () => JSON.stringify(await rowsIn('filter-one')) === '["loud"]' && JSON.stringify(await rowsIn('filter-three')) === '["lonely"]')
+  check(!(await shown()).includes('filter-two') && (await toggle('design').getAttribute('aria-pressed')) === 'true', 'a type pressed alone keeps the conversations holding it')
+  await toggle('planning').click()
+  await until('design and planning', async () => JSON.stringify(await rowsIn('filter-two')) === '["kestrel-route"]')
+  check(JSON.stringify(await rowsIn('filter-one')) === '["loud"]' && JSON.stringify(await rowsIn('filter-three')) === '["lonely"]', 'two pressed keep a conversation holding either')
+  await fbox.fill('kestrel')
+  await until('a word and two types', async () => JSON.stringify(await shown()) === '["filter-two"]')
+  check(JSON.stringify(await rowsIn('filter-two')) === '["kestrel-route"]', 'a word typed with types pressed keeps only what holds both')
+  await toggle('planning').click()
+  await fbox.fill('filter-')
+  await until('a project name with a type pressed', async () => JSON.stringify(await shown()) === '["filter-one","filter-three"]')
+  check(
+    JSON.stringify(await rowsIn('filter-one')) === '["loud"]' && JSON.stringify(await rowsIn('filter-three')) === '["lonely"]',
+    'a project’s name with a type pressed keeps only its conversations of that type, and a project with none of that type, filter-empty and filter-two, is not shown',
+  )
+  await toggle('planning').click()
+  await toggle('design').click()
+  await toggle('planning').click()
+  await fbox.fill('')
+  await toggle('review').click()
+  await until('review by its letter', async () => JSON.stringify(await rowsIn('filter-two')) === '["harrier"]')
+  check(!(await shown()).includes('filter-one'), 'review, the suite’s own type, pressed by its letter, keeps harrier')
+
+  // nothing matching: the line, and the control that clears.
+  await fbox.fill('no-such-thing')
+  await until('nothing matching', async () => (await shown()).length === 0)
+  check((await fp.locator('.filter-none').textContent()) === 'No conversation matches the filter.' && (await clearControl.count()) === 1, 'with nothing matching, a line says so, and the clear control is there')
+  check(await needsSame(), 'the needs-you list is unchanged with nothing matching')
+  await clearControl.click()
+  await until('cleared', async () => JSON.stringify(await shown()) === JSON.stringify(everything))
+  check(JSON.stringify(await expanded()) === JSON.stringify(foldsBefore) && (await storedFolds()) === foldsStored, `cleared, every project is back with the fold it had: ${JSON.stringify(await expanded())}`)
+  check(
+    (await fbox.inputValue()) === '' && (await sf.locator('.filter-type[aria-pressed="true"]').count()) === 0 && (await clearControl.count()) === 0 && (await fp.locator('.filter-none').count()) === 0,
+    'the clear control empties the box and lets go every type',
+  )
+
+  // no drag while the filter is on, and a drag again once it is cleared.
+  const dragLoud = async () => {
+    const a = await treeRow('filter-one', 'loud').boundingBox()
+    const b = await treeRow('filter-one', 'quiet').boundingBox()
+    await fp.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+    await fp.mouse.down()
+    await fp.mouse.move(a.x + a.width / 2, b.y + b.height * 0.25, { steps: 8 })
+    const during = await fp.evaluate(() => ({ reordering: !!document.querySelector('.sidebar.reordering'), dragging: document.querySelectorAll('.tree-children li.dragging').length }))
+    await fp.mouse.up()
+    return during
+  }
+  await toggle('design').click()
+  await toggle('implementation').click()
+  await until('both in filter-one', async () => JSON.stringify(await rowsIn('filter-one')) === '["quiet","loud"]')
+  const heldOn = await dragLoud()
+  await fp.waitForTimeout(300)
+  check(!heldOn.reordering && heldOn.dragging === 0 && (await orderOf(fOne.id)) === 'quiet,loud', `no row is dragged while the filter is on: ${JSON.stringify(heldOn)}`)
+  await clearControl.click()
+  await until('cleared for the drag', async () => JSON.stringify(await shown()) === JSON.stringify(everything))
+  const heldOff = await dragLoud()
+  await until('loud moved', async () => (await orderOf(fOne.id)) === 'loud,quiet')
+  check(heldOff.dragging === 1, 'once cleared, a row is dragged again')
+
+  // kept for the tab: a reload keeps it, a new tab starts with none, and a
+  // pressed type the config no longer names is dropped.
+  await fbox.fill('kestrel')
+  await toggle('planning').click()
+  await fp.evaluate(() => {
+    const kept = JSON.parse(sessionStorage.getItem('mega.sidePanelFilter'))
+    sessionStorage.setItem('mega.sidePanelFilter', JSON.stringify({ ...kept, types: [...kept.types, 'gone'] }))
+  })
+  await fp.reload()
+  await fp.locator('.side-foot .stream-connected').waitFor()
+  await until('the filter after a reload', async () => JSON.stringify(await shown()) === '["filter-two"]')
+  check((await fbox.inputValue()) === 'kestrel' && (await toggle('planning').getAttribute('aria-pressed')) === 'true', 'a reload keeps what was typed and pressed')
+  const keptTypes = await fp.evaluate(() => JSON.parse(sessionStorage.getItem('mega.sidePanelFilter')).types)
+  check(JSON.stringify(keptTypes) === '["planning"]', `a pressed type the config no longer names is dropped once read: ${JSON.stringify(keptTypes)}`)
+  const tab = await fp.context().newPage()
+  await tab.goto(`${url}/`)
+  await tab.locator('.side-foot .stream-connected').waitFor()
+  await until('the second tab', async () => (await tab.locator('.projects .project-item').count()) === everything.length)
+  check(
+    (await tab.getByRole('textbox', { name: 'Filter the conversations' }).inputValue()) === '' && (await tab.locator('.side-filter .filter-type[aria-pressed="true"]').count()) === 0,
+    'a second tab in the same browser starts with no filter',
+  )
+  await tab.close()
+
+  // a waiting conversation the filter hides opens from the needs-you list,
+  // stays open, and the panel does not scroll back for it once the filter is
+  // cleared. the window is short, so its row would be out of view.
+  await toggle('planning').click()
+  await fbox.fill('kestrel')
+  await fp.setViewportSize({ width: 1280, height: 420 })
+  await fp.locator('.needs-you .tree-item', { hasText: 'harrier' }).click()
+  await until('harrier open', async () => (await fp.locator('.conversation-head h1').textContent()) === 'harrier')
+  check((await treeRow('filter-two', 'harrier').count()) === 0 && JSON.stringify(await rowsIn('filter-two')) === '["kestrel-route"]', 'opened from the needs-you list, harrier is open and has no row while the filter hides it')
+  await fbox.fill('kestrel-r')
+  await until('filter changed', async () => (await fbox.inputValue()) === 'kestrel-r')
+  check((await fp.locator('.conversation-head h1').textContent()) === 'harrier', 'it stays open as the filter changes')
+  const scroller = fp.locator('.project-scroll')
+  await scroller.evaluate((e) => (e.scrollTop = 0))
+  await clearControl.click()
+  await until('harrier back in the tree', async () => (await treeRow('filter-two', 'harrier').count()) === 1)
+  await fp.waitForTimeout(300)
+  const reveal = await fp.evaluate(() => {
+    const s = document.querySelector('.project-scroll')
+    const r = document.querySelector('.project-scroll [aria-current="true"]')
+    return { scrollTop: s.scrollTop, below: r.getBoundingClientRect().top >= s.getBoundingClientRect().bottom }
+  })
+  check(reveal.scrollTop === 0 && reveal.below, `cleared, the panel does not scroll back to the row the filter hid: ${JSON.stringify(reveal)}`)
+  await fp.setViewportSize({ width: 1280, height: 900 })
+
+  // the key: from the reply box, Escape, from the rail, and not in a dialog.
+  await treeRow('filter-one', 'quiet').click()
+  await until('quiet open', async () => fp.url().endsWith(`#/c/${quiet}`))
+  await fbox.fill('kest')
+  const reply = fp.getByRole('textbox', { name: 'Reply' })
+  await reply.click()
+  await reply.fill('a draft')
+  await reply.press('Control+Backquote')
+  await until('the box focused', async () => (await active()).label === 'Filter the conversations')
+  const focused = await active()
+  check(focused.start === 0 && focused.end === 4 && (await reply.inputValue()) === 'a draft', `Ctrl+\` from the reply box puts the cursor in the filter, what it holds selected, and types nothing: ${JSON.stringify(focused)}`)
+  await fp.keyboard.press('Escape')
+  await until('Escape', async () => (await fbox.inputValue()) === '')
+  check((await active()).label !== 'Filter the conversations' && (await clearControl.count()) === 0 && JSON.stringify(await shown()) === JSON.stringify(everything), 'Escape in the box clears the filter and leaves the box')
+  await reply.fill('')
+  await fp.locator('.conversation-head h1').click()
+  await fp.keyboard.press('Control+Quote')
+  await fp.locator('nav.rail').waitFor()
+  await fp.keyboard.press('Control+Backquote')
+  await until('the panel open on the box', async () => (await fp.locator('nav.sidebar').count()) === 1 && (await active()).label === 'Filter the conversations')
+  check(true, 'from the rail, Ctrl+` opens the side panel and puts the cursor in the filter')
+  await fp.getByRole('button', { name: 'More', exact: true }).click()
+  await fp.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
+  const fd = fp.locator('dialog[open]')
+  await fd.waitFor()
+  await fp.keyboard.press('Control+Backquote')
+  await fp.waitForTimeout(200)
+  const inDialog = await active()
+  check(inDialog.inDialog && inDialog.label !== 'Filter the conversations' && (await fd.count()) === 1, `with a dialog open, Ctrl+\` does nothing: ${JSON.stringify(inDialog)}`)
+  await fd.getByRole('button', { name: 'Close' }).click()
+
+  // at the panel's narrowest, the box, the toggles and the clear control are
+  // all in reach.
+  const fHandle = fp.getByRole('separator', { name: 'Resize the side panel' })
+  await fHandle.focus()
+  for (let i = 0; i < 30; i++) await fHandle.press('ArrowLeft')
+  await until('200px', async () => Math.round((await fp.locator('.side').boundingBox()).width) === 200)
+  await fbox.fill('k')
+  await clearControl.waitFor()
+  const narrow = await fp.evaluate(() => {
+    const side = document.querySelector('.side').getBoundingClientRect()
+    const parts = [document.querySelector('.filter-field input'), document.querySelector('.filter-clear'), ...document.querySelectorAll('.filter-type')]
+    return parts.map((e) => {
+      const r = e.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return { part: e.getAttribute('aria-label'), width: Math.round(r.width), inside: r.left >= side.left && r.right <= side.right, reached: e === hit || e.contains(hit) }
+    })
+  })
+  check(narrow.every((p) => p.inside && p.reached && p.width > 0) && narrow.find((p) => p.part === 'Filter the conversations').width >= 80, `at 200px the box, its clear control and every toggle are in the panel and can be pressed: ${JSON.stringify(narrow)}`)
+  await fp.locator('.side').screenshot({ path: `${t.dir}/shots/filter-200.png` })
+  await clearControl.click()
+  await until('cleared at 200px', async () => (await fbox.inputValue()) === '')
+  await fp.close()
 }
 
 // with no name in the config, the machine's hostname, up to its first dot.

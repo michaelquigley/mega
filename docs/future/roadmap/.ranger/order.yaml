@@ -1,5 +1,4 @@
 building:
-  - a-name-is-optional.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -22,6 +21,7 @@ horizon:
 researching:
   - lowercase-nothing-waiting.md
   - releasestart-location-consistency.md
+  - featured-conversational-context.md
   - conversation-summarizer.md
   - mega-installs-without-its-checkout.md
   - dfw-window-mode.md
@@ -38,6 +38,7 @@ researching:
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
   - imported-turns-carry-their-own-times.md
 evaluating:
+  - a-name-is-optional.md
   - types-and-working-contexts.md
   - conversation-metadata.md
   - archive-a-conversation.md

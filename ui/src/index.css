@@ -625,6 +625,69 @@ pre {
   overflow-y: auto;
 }
 
+/* the filter, under the projects' heading and above the rows, staying in
+   place while they scroll: the box, its clear control inside it at its
+   right, and the type toggles beside it, wrapping beneath, and onto
+   further lines, where the panel has no room. */
+.side-filter {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.filter-field {
+  display: flex;
+  flex: 1 1 96px;
+  min-width: 0;
+  position: relative;
+}
+
+.filter-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 26px 2px 8px;
+}
+
+.filter-field .filter-clear {
+  background: none;
+  border: none;
+  padding: 2px;
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.filter-clear .icon svg {
+  height: 16px;
+  width: 16px;
+}
+
+.filter-types {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-width: 0;
+}
+
+.filter-type {
+  align-items: center;
+  color: var(--muted);
+  display: inline-flex;
+  font: calc(12px * var(--fs)) var(--mono);
+  justify-content: center;
+  padding: 2px 3px;
+}
+
+.filter-type[aria-pressed='true'] {
+  background: var(--selected);
+  border-color: var(--accent);
+  color: inherit;
+}
+
 .section-head {
   align-items: center;
   display: flex;
