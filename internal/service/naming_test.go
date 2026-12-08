@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"slices"
 	"testing"
 
@@ -30,30 +31,33 @@ func TestTypesAndWorkingContextsSetAtLaunchAreHeldAcrossARestart(t *testing.T) {
 	}
 }
 
-func TestALaunchWithNoNameIsNamedForItsFirstWorkingContext(t *testing.T) {
+func TestALaunchWithNoNameStoresNoneWhenItHasAContextOrAType(t *testing.T) {
 	r := newRig(t)
-	if conv := r.launch("", "first line\nsecond", nil, []string{"  ", "search", "archive"}); conv.Name != "search" {
-		t.Errorf("named for its first context: %q", conv.Name)
+	if conv := r.launch("", "first line\nsecond", nil, []string{"  ", "search", "archive"}); conv.Name != "" || conv.Title() != "search" {
+		t.Errorf("with a context: name %q, called %q", conv.Name, conv.Title())
 	}
-	if conv := r.launch("", "first line\nsecond", []string{"design"}, nil); conv.Name != "first line" {
-		t.Errorf("named for its prompt, with no context: %q", conv.Name)
+	if conv := r.launch("", "first line\nsecond", []string{"design", "planning"}, nil); conv.Name != "" || conv.Title() != "design · planning" {
+		t.Errorf("with types only: name %q, called %q", conv.Name, conv.Title())
 	}
-	if conv := r.launch(" mine ", "first line", nil, []string{"search"}); conv.Name != "mine" {
+	if conv := r.launch("", "first line\nsecond", nil, nil); conv.Name != "first line" {
+		t.Errorf("with neither, named for its prompt: %q", conv.Name)
+	}
+	if conv := r.launch(" mine ", "first line", nil, []string{"search"}); conv.Name != "mine" || conv.Title() != "mine" {
 		t.Errorf("a name typed wins: %q", conv.Name)
 	}
 }
 
-func TestTheChangeReplacesEachListWholeAndRenamesNothing(t *testing.T) {
+func TestTheChangeReplacesEachListWholeAndTheNameWithThem(t *testing.T) {
 	r := newRig(t)
-	conv := r.launch("", "go", []string{"design", "planning"}, []string{"search", "archive"})
-	got, err := r.svc.UpdateConversation(conv.ID, Naming{Name: "search", Types: []string{"implementation"}, WorkingContexts: []string{"filter"}})
+	conv := r.launch("kept", "go", []string{"design", "planning"}, []string{"search", "archive"})
+	got, err := r.svc.UpdateConversation(conv.ID, Naming{Name: "kept", Types: []string{"implementation"}, WorkingContexts: []string{"filter"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name != "search" || !slices.Equal(got.Types, []string{"implementation"}) || !slices.Equal(got.WorkingContexts, []string{"filter"}) {
+	if got.Name != "kept" || !slices.Equal(got.Types, []string{"implementation"}) || !slices.Equal(got.WorkingContexts, []string{"filter"}) {
 		t.Errorf("replaced: %q, %q, %q", got.Name, got.Types, got.WorkingContexts)
 	}
-	got, err = r.svc.UpdateConversation(conv.ID, Naming{Name: "search"})
+	got, err = r.svc.UpdateConversation(conv.ID, Naming{Name: "kept"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,6 +67,66 @@ func TestTheChangeReplacesEachListWholeAndRenamesNothing(t *testing.T) {
 	r.restart()
 	if got := r.view(conv.ID); got.Types != nil || got.WorkingContexts != nil {
 		t.Errorf("emptied, after a restart: %q, %q", got.Types, got.WorkingContexts)
+	}
+	// a name left out is emptied, and the conversation is called by the rest.
+	got, err = r.svc.UpdateConversation(conv.ID, Naming{WorkingContexts: []string{"filter"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "" || got.Title() != "filter" {
+		t.Errorf("the name left out: name %q, called %q", got.Name, got.Title())
+	}
+}
+
+func TestAnEmptyNameIsTakenWhileSomethingIsLeftToBeCalledBy(t *testing.T) {
+	r := newRig(t)
+	conv := r.launch("named", "go", nil, []string{"search"})
+	got, err := r.svc.UpdateConversation(conv.ID, Naming{Name: "  ", WorkingContexts: []string{"search"}})
+	if err != nil || got.Name != "" || got.Title() != "search" {
+		t.Fatalf("a context left: %q, %q, %v", got.Name, got.Title(), err)
+	}
+	got, err = r.svc.UpdateConversation(conv.ID, Naming{Types: []string{"review"}})
+	if err != nil || got.Name != "" || got.Title() != "review" {
+		t.Fatalf("a type left: %q, %q, %v", got.Name, got.Title(), err)
+	}
+	before := r.registryBytes()
+	_, err = r.svc.UpdateConversation(conv.ID, Naming{Name: " ", Types: []string{""}, WorkingContexts: []string{"  "}})
+	wantCode(t, err, CodeInvalid)
+	if !bytes.Equal(r.registryBytes(), before) {
+		t.Error("the refused change wrote the registry")
+	}
+	if got := r.view(conv.ID); got.Title() != "review" {
+		t.Errorf("after the refusal: called %q", got.Title())
+	}
+}
+
+func TestWhatAnUnnamedConversationIsCalledFollowsItsFirstContext(t *testing.T) {
+	r := newRig(t)
+	conv := r.launch("", "go", nil, []string{"search"})
+	got, err := r.svc.UpdateConversation(conv.ID, Naming{WorkingContexts: []string{"filter", "search"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title() != "filter" {
+		t.Errorf("a context put first: %q", got.Title())
+	}
+	r.restart()
+	if got := r.view(conv.ID); got.Name != "" || got.Title() != "filter" {
+		t.Errorf("after a restart: name %q, called %q", got.Name, got.Title())
+	}
+}
+
+// a registry from before, whose conversations all have names, reads as it
+// did: each is called by its name, a context it was named for included.
+func TestARegistryOfNamedConversationsReadsAsBefore(t *testing.T) {
+	r := newRig(t)
+	named := r.launch("implementer", "go", []string{"implementation"}, []string{"search"})
+	copied := r.launch("search", "go", nil, []string{"search", "archive"})
+	r.restart()
+	for _, conv := range workspaceOf(t, r.svc).Conversations {
+		if want := map[string]string{named.ID: "implementer", copied.ID: "search"}[conv.ID]; conv.Name != want || conv.Title() != want {
+			t.Errorf("%s: name %q, called %q, want %q", conv.ID, conv.Name, conv.Title(), want)
+		}
 	}
 }
 

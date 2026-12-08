@@ -1215,4 +1215,31 @@ check((await convOf(shelf)) === undefined, 'an archived conversation is removed 
 await until('the Archived section gone', async () => (await page.locator('.detail section.archived').count()) === 0)
 check(true, 'and the Archived section goes with its last row')
 
+// a name is optional (a-name-is-optional): the change dialog's Save waits,
+// and says why, only when nothing would be left to call the conversation by;
+// a conversation left with types alone is called by them in words.
+await go(runner)
+await until('runner open again', async () => (await page.locator('.conversation-head h1').textContent()) === 'runner')
+await moreButton.click()
+await page.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
+const nd = page.locator('dialog[open]')
+await nd.waitFor()
+const ndSave = nd.getByRole('button', { name: 'Save' })
+const nothingNote = nd.locator('.naming-nothing')
+check((await nd.getByRole('textbox', { name: 'Name' }).getAttribute('placeholder')) === 'Optional' && (await nothingNote.count()) === 0, 'the change dialog’s name says it is optional, and nothing waits while the name is there')
+await nd.getByRole('textbox', { name: 'Name' }).fill('')
+await until('the note', async () => (await nothingNote.count()) === 1)
+check(
+  (await ndSave.isDisabled()) && (await nothingNote.textContent()) === 'Give a name, a type or a working context: a conversation needs one to be called by.',
+  `with the name emptied and no type or context left, Save waits and says why: "${await nothingNote.textContent()}"`,
+)
+await nd.screenshot({ path: `${t.dir}/shots/naming-nothing.png` })
+await nd.getByRole('button', { name: 'design' }).click()
+await nd.getByRole('button', { name: 'planning' }).click()
+check(!(await ndSave.isDisabled()) && (await nothingNote.count()) === 0, 'a type chosen lets Save go, and the note leaves')
+await ndSave.click()
+await until('the header called by its types', async () => (await page.locator('.conversation-head h1').textContent()) === 'design · planning')
+const unnamedRunner = await convOf(runner)
+check(unnamedRunner.name === '' && unnamedRunner.title === 'design · planning', 'saved, it has no name and its header calls it by its types in words')
+
 await t.done()

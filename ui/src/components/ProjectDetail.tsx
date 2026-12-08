@@ -112,9 +112,9 @@ export function ProjectDetail({ project, conversations, stale, onLaunch, onAdopt
                   onClick={() => select({ kind: 'conversation', id: conversation.id })}
                 >
                   <AttentionMark conversation={conversation} stale={stale} />
-                  <span className="tree-label">{conversation.name}</span>
+                  <span className="tree-label">{conversation.title}</span>
                   <Types types={conversation.types} />
-                  <WorkingContexts contexts={conversation.working_contexts} />
+                  <WorkingContexts conversation={conversation} />
                   {leftOff.has(conversation.id) && <LastInstructed conversation={conversation} />}
                   <span className="muted">{conversation.harness}</span>
                 </button>
@@ -139,16 +139,16 @@ export function ProjectDetail({ project, conversations, stale, onLaunch, onAdopt
                     onClick={() => select({ kind: 'conversation', id: conversation.id })}
                   >
                     <HarnessIcon harness={conversation.harness} />
-                    <span className="tree-label">{conversation.name}</span>
+                    <span className="tree-label">{conversation.title}</span>
                     <Types types={conversation.types} />
-                    <WorkingContexts contexts={conversation.working_contexts} />
+                    <WorkingContexts conversation={conversation} />
                     <span className="muted archived-at" title={`Archived ${fullTime(at)}`}>
                       archived {shortTime(at)}
                     </span>
                   </button>
                   <IconButton
                     icon="unarchive"
-                    label={`Re-activate ${conversation.name}`}
+                    label={`Re-activate ${conversation.title}`}
                     word="Re-activate"
                     onClick={() => void attempt(() => reactivateConversation(conversation.id))}
                   />
@@ -173,7 +173,7 @@ export function ProjectDetail({ project, conversations, stale, onLaunch, onAdopt
             </p>
             {unsettled.length > 0 && (
               <p className="muted">
-                Release or resume first: {unsettled.map((conversation) => conversation.name).join(', ')}.
+                Release or resume first: {unsettled.map((conversation) => conversation.title).join(', ')}.
               </p>
             )}
             <span className="actions-row">

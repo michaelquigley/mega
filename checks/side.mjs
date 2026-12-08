@@ -426,8 +426,8 @@ await until('Live again', async () => (await footStatus(page)) === 'Live')
 check(true, 'a read with the same interface as the page says Live again')
 
 // where the operator left off: in each project, the conversation he last
-// instructed carries a small muted glyph after its name. a prompt moves it;
-// an agent's own reply and a denied approval do not. its title says when,
+// instructed carries a small muted glyph after its title. a prompt moves it;
+// an agent's own reply and a denied approval do not. its tooltip says when,
 // in the service's zone. it is not on the rail, which is attention only.
 // when the marked conversation is removed, the next most recently
 // instructed one in its project takes it.
@@ -457,7 +457,7 @@ await until('the marker moved', async () => (await marked('left-off-one')).join(
 check((await marked('left-off-two')).join() === 'reviewer', 'the marker moves to it, and the other project keeps its own')
 const glyph = helperRow.locator('.last-instructed')
 const order = await helperRow.locator('.row-top').evaluate((r) => [...r.children].map((e) => e.className.split(' ')[0]))
-check(order.indexOf('last-instructed') === order.indexOf('tree-label') + 1, `the glyph follows the name: ${JSON.stringify(order)}`)
+check(order.indexOf('last-instructed') === order.indexOf('tree-label') + 1, `the glyph follows the title: ${JSON.stringify(order)}`)
 // an agent's own turn, nobody's prompt: the implementer's background job
 // finishes and wakes it; and the planner's request answered. neither moves
 // the marker. the request is denied: allowing it is not what this is about.
@@ -1345,13 +1345,13 @@ await rp.close()
 // the suite's config names a type of its own, review.
 {
   const naming = await reg('naming')
-  const named = async (name, extra) => {
+  const launched = async (name, extra) => {
     const c = await t.launch(naming.id, 'claude', 'echo\nhello', { name, ...extra })
     await t.idle(c.id)
     await api('POST', `/api/conversations/${c.id}/read`, { seq: (await convOf(c.id)).last_seq })
     return c.id
   }
-  const ideas = await named('what would search index?', { types: ['design'], working_contexts: ['search'] })
+  const ideas = await launched('what would search index?', { types: ['design'], working_contexts: ['search'] })
   const np = await t.page({ width: 1280, height: 900 })
   await np.goto(`${url}/#/p/${naming.id}`)
   await np.locator('.side-foot .stream-connected').waitFor()
@@ -1388,14 +1388,36 @@ await rp.close()
   check((await nd.count()) === 1 && JSON.stringify(await chips()) === '["types-and-working-contexts"]' && (await ctxInput.inputValue()) === '', 'Enter adds what is typed as a chip and empties the input, and the dialog stays open')
   await nd.getByRole('button', { name: 'implementation' }).click()
   check((await nd.getByRole('button', { name: 'implementation' }).getAttribute('aria-pressed')) === 'true', 'a type toggle is pressed once chosen')
-  check(((await nd.getByRole('textbox', { name: 'Name' }).getAttribute('placeholder')) ?? '').startsWith('Defaults to the first working context'), 'the name says what it now defaults to')
+  check((await nd.getByRole('textbox', { name: 'Name' }).getAttribute('placeholder')) === 'Optional', 'the name says it is optional')
   await nd.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nhello')
   await nd.screenshot({ path: `${t.dir}/shots/types-launch.png` })
   await nd.getByRole('button', { name: 'Launch' }).click()
-  await until('the first implementer', async () => (await workspace()).conversations.some((c) => c.name === 'types-and-working-contexts'))
-  const implOne = (await workspace()).conversations.find((c) => c.name === 'types-and-working-contexts')
-  check(JSON.stringify(implOne.types) === '["implementation"]' && JSON.stringify(implOne.working_contexts) === '["types-and-working-contexts"]', `launched with no name, it is named for its context, with its type: ${JSON.stringify([implOne.types, implOne.working_contexts])}`)
+  await until('the first implementer', async () => (await workspace()).conversations.some((c) => c.title === 'types-and-working-contexts'))
+  const implOne = (await workspace()).conversations.find((c) => c.title === 'types-and-working-contexts')
+  check(implOne.name === '' && JSON.stringify(implOne.types) === '["implementation"]' && JSON.stringify(implOne.working_contexts) === '["types-and-working-contexts"]', `launched with no name, it stores none and is called by its context, with its type: ${JSON.stringify([implOne.name, implOne.types, implOne.working_contexts])}`)
   await t.idle(implOne.id)
+
+  // a launch with a context and no name (a-name-is-optional): called by the
+  // context in the needs-you list, the header, and the tree, and its name
+  // empty in the change dialog.
+  // the launch opened it, so it was read; a turn ended while the page is
+  // elsewhere puts it in the needs-you list.
+  await np.goto(`${url}/#/p/${naming.id}`)
+  must((await api('POST', `/api/conversations/${implOne.id}/prompt`, { text: 'echo\nagain' })).status < 300, 'a second prompt to the implementer')
+  await t.idle(implOne.id)
+  const needsOne = np.locator('.needs-you .tree-label', { hasText: /^types-and-working-contexts$/ })
+  await until('the unnamed implementer in the needs-you list', async () => (await needsOne.count()) === 1)
+  check(true, 'the needs-you list calls it by its context')
+  await np.goto(`${url}/#/c/${implOne.id}`)
+  await until('its header', async () => (await np.locator('.conversation-head h1').textContent()) === 'types-and-working-contexts')
+  check((await np.locator('.conversation-head .working-context').count()) === 0, 'its header calls it by its context, and shows no context after the title, which says its one')
+  await np.getByRole('button', { name: 'More', exact: true }).click()
+  await np.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
+  const od = np.locator('dialog[open]')
+  await od.waitFor()
+  const odName = od.getByRole('textbox', { name: 'Name' })
+  check((await odName.inputValue()) === '' && (await odName.getAttribute('placeholder')) === 'Optional', 'its change dialog shows its name empty, and optional')
+  await od.getByRole('button', { name: 'Close' }).click()
   await api('POST', `/api/conversations/${implOne.id}/read`, { seq: (await convOf(implOne.id)).last_seq })
 
   // a second implementer, its context typed and never entered: it is taken.
@@ -1406,13 +1428,16 @@ await rp.close()
   await ctxInput.fill('archive-a-conversation')
   await nd.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nhello')
   await nd.getByRole('button', { name: 'Launch' }).click()
-  await until('the second implementer', async () => (await workspace()).conversations.some((c) => c.name === 'archive-a-conversation'))
-  const implTwo = (await workspace()).conversations.find((c) => c.name === 'archive-a-conversation')
-  check(JSON.stringify(implTwo.working_contexts) === '["archive-a-conversation"]', 'a context typed and not entered is taken at launch, and names the conversation')
+  await until('the second implementer', async () => (await workspace()).conversations.some((c) => c.title === 'archive-a-conversation'))
+  const implTwo = (await workspace()).conversations.find((c) => c.title === 'archive-a-conversation')
+  check(implTwo.name === '' && JSON.stringify(implTwo.working_contexts) === '["archive-a-conversation"]', 'a context typed and not entered is taken at launch, and the conversation is called by it')
   await t.idle(implTwo.id)
   await api('POST', `/api/conversations/${implTwo.id}/read`, { seq: (await convOf(implTwo.id)).last_seq })
-  const designer = await named('mega design', { types: ['design', 'planning'], working_contexts: ['conversation-metadata', 'archive-a-conversation'] })
-  await named('reviewer', { types: ['review'] })
+  const designer = await launched('mega design', { types: ['design', 'planning'], working_contexts: ['conversation-metadata', 'archive-a-conversation'] })
+  await launched('reviewer', { types: ['review'] })
+  // types and no context: called by its types in words.
+  const wordy = await launched('', { types: ['design', 'planning'] })
+  check((await convOf(wordy)).name === '' && (await convOf(wordy)).title === 'design · planning', `with types and no context, it is called by its types in words: "${(await convOf(wordy)).title}"`)
 
   // the rows at 200px, the panel's narrowest.
   await np.goto(`${url}/#/p/${naming.id}`)
@@ -1423,42 +1448,43 @@ await rp.close()
   const nRow = np.locator('.projects .project-row', { has: np.locator('.tree-label', { hasText: /^naming$/ }) })
   if ((await nRow.locator('.fold').getAttribute('aria-expanded')) === 'false') await nRow.locator('.fold').click()
   const nRows = nRow.locator('xpath=..').locator('.tree-children .tree-item')
-  await until('the naming rows', async () => (await nRows.count()) === 5)
+  await until('the naming rows', async () => (await nRows.count()) === 6)
   const rowFacts = await nRows.evaluateAll((rows) => {
     const side = document.querySelector('.side').getBoundingClientRect()
     return rows.map((r) => {
       const box = (sel) => r.querySelector(sel)?.getBoundingClientRect()
-      const name = box('.tree-label')
+      const label = box('.tree-label')
       const types = box('.row-top .types')
       const mark = box('.mark')
       return {
-        name: r.querySelector('.tree-label').textContent,
-        shown: Math.round(name.width),
+        title: r.querySelector('.tree-label').textContent,
+        shown: Math.round(label.width),
         types: [...r.querySelectorAll('.row-top .types [role="img"]')].map((e) => e.getAttribute('aria-label')),
         letter: r.querySelector('.type-letter')?.textContent ?? null,
         inside: (!types || (types.left >= side.left && types.right <= side.right)) && mark.left >= side.left && mark.width > 0,
         lines: r.querySelector('.row-contexts') ? 2 : 1,
         second: r.querySelector('.row-contexts .working-context')?.textContent ?? null,
         more: r.querySelector('.row-more')?.textContent ?? null,
-        title: r.querySelector('.row-contexts')?.getAttribute('title') ?? null,
+        tooltip: r.querySelector('.row-contexts')?.getAttribute('title') ?? null,
       }
     })
   })
   t.say(`  rows at 200px: ${JSON.stringify(rowFacts)}`)
-  const rowOf = (name) => rowFacts.find((r) => r.name === name)
+  const rowOf = (title) => rowFacts.find((r) => r.title === title)
   check(
     JSON.stringify(rowOf('types-and-working-contexts').types) === '["implementation"]' && rowOf('types-and-working-contexts').lines === 1,
-    'the implementer named for its one context is one line, its glyph at the right edge',
+    'the implementer called by its one context is one line, its glyph at the right edge',
   )
   check(
-    rowOf('mega design').lines === 2 && rowOf('mega design').second === 'conversation-metadata' && rowOf('mega design').more === '+1' && rowOf('mega design').title === 'conversation-metadata, archive-a-conversation' && JSON.stringify(rowOf('mega design').types) === '["design","planning"]',
-    'a conversation holding two contexts and its own name shows the first on a second line, then +1, every context in its title',
+    rowOf('mega design').lines === 2 && rowOf('mega design').second === 'conversation-metadata' && rowOf('mega design').more === '+1' && rowOf('mega design').tooltip === 'conversation-metadata, archive-a-conversation' && JSON.stringify(rowOf('mega design').types) === '["design","planning"]',
+    'a conversation holding two contexts and its own name shows the first on a second line, then +1, every context in its tooltip',
   )
-  check(rowOf('what would search index?').lines === 2 && rowOf('what would search index?').second === 'search' && rowOf('what would search index?').more === null, 'one context its name does not say is the second line, with no count')
+  check(rowOf('what would search index?').lines === 2 && rowOf('what would search index?').second === 'search' && rowOf('what would search index?').more === null, 'one context its title does not say is the second line, with no count')
   check(rowOf('reviewer').letter === 'r' && JSON.stringify(rowOf('reviewer').types) === '["review"]', 'a type of the operator’s own shows its first letter, named for the type')
+  check(rowOf('design · planning')?.lines === 1 && JSON.stringify(rowOf('design · planning').types) === '["design","planning"]', 'the row with types and no context is called by its types in words, and shows its glyphs too')
   check(
     rowFacts.every((r) => r.inside && r.shown >= 30) && rowOf('types-and-working-contexts').shown > 0 && rowOf('archive-a-conversation').shown > 0,
-    'at 200px every row keeps its mark, its types inside the panel, and some of its name',
+    'at 200px every row keeps its mark, its types inside the panel, and some of its title',
   )
   const [oneShown, twoShown] = await Promise.all(
     ['types-and-working-contexts', 'archive-a-conversation'].map((n) => nRows.filter({ has: np.locator('.tree-label', { hasText: new RegExp(`^${n}$`) }) }).locator('.tree-label').evaluate((e) => {
@@ -1467,7 +1493,7 @@ await rp.close()
       return { visible: Math.round(e.getBoundingClientRect().width), text: e.textContent }
     })),
   )
-  check(oneShown.visible >= 30 && twoShown.visible >= 30 && JSON.stringify(rowOf('archive-a-conversation').types) === '["implementation"]', `two implementers on different contexts are told apart at 200px by their names, each with its glyph and its mark: ${JSON.stringify([oneShown, twoShown])}`)
+  check(oneShown.visible >= 30 && twoShown.visible >= 30 && JSON.stringify(rowOf('archive-a-conversation').types) === '["implementation"]', `two implementers on different contexts are told apart at 200px by their titles, each with its glyph and its mark: ${JSON.stringify([oneShown, twoShown])}`)
   await nRow.locator('xpath=..').screenshot({ path: `${t.dir}/shots/types-rows-200.png` })
 
   // the header and the project's page: the same glyphs and names.
@@ -1476,7 +1502,7 @@ await rp.close()
   const head = np.locator('.conversation-head')
   check(
     JSON.stringify(await glyphs(head)) === '["design","planning"]' && JSON.stringify(await head.locator('.working-context').allTextContents()) === '["conversation-metadata","archive-a-conversation"]',
-    'the header shows the types and every working context after the name',
+    'the header shows the types and every working context after the title',
   )
   await np.goto(`${url}/#/p/${naming.id}`)
   const pageRow = np.locator('.detail .conversation-list li', { hasText: 'mega design' })
@@ -1519,11 +1545,65 @@ await rp.close()
     JSON.stringify(await spRow.locator('.working-context').allTextContents()) === '["conversation-metadata","archive-a-conversation","filter"]' && (await convOf(designer)).name === 'mega design',
     'the second browser, from the stream alone, shows planning taken off and filter added, and the name is unchanged',
   )
+
+  // a named conversation's name emptied: it falls to its first context, and
+  // the row's second line holds the next.
+  const spTree = (title) => sp.locator('.projects .tree-children .tree-item', { has: sp.locator('.tree-label', { hasText: new RegExp(`^${title}$`) }) })
+  const spProject = sp.locator('.projects .project-row', { has: sp.locator('.tree-label', { hasText: /^naming$/ }) })
+  if ((await spProject.locator('.fold').getAttribute('aria-expanded')) === 'false') await spProject.locator('.fold').click()
+  // the project page's row for it, found by the context only it holds.
+  const spPageRow = sp.locator('.detail .conversation-list li', { has: sp.locator('.working-context', { hasText: /^filter$/ }) })
+  await np.getByRole('button', { name: 'More', exact: true }).click()
+  await np.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
+  await cd.waitFor()
+  await cd.getByRole('textbox', { name: 'Name' }).fill('')
+  await cd.getByRole('button', { name: 'Save' }).click()
+  await until('the header falling to its context', async () => (await np.locator('.conversation-head h1').textContent()) === 'conversation-metadata')
+  await until('the second browser following', async () => (await spPageRow.locator('.tree-label').textContent()) === 'conversation-metadata')
+  const emptied = await convOf(designer)
+  const spDesigner = spTree('conversation-metadata')
+  await until('its row in the second browser', async () => (await spDesigner.count()) === 1)
+  check(
+    emptied.name === '' && emptied.title === 'conversation-metadata' && (await spDesigner.locator('.row-contexts .working-context').textContent()) === 'archive-a-conversation' && (await spDesigner.locator('.row-more').textContent()) === '+1',
+    'a name emptied falls to its first context, in its header and in a second browser, whose row shows the next context on its second line',
+  )
+  const headContexts = await np.locator('.conversation-head .working-context').allTextContents()
+  const pageContexts = await spPageRow.locator('.working-context').allTextContents()
+  check(
+    JSON.stringify(headContexts) === '["archive-a-conversation","filter"]' && JSON.stringify(pageContexts) === '["archive-a-conversation","filter"]',
+    `its header, and the project's page in the second browser, show every context after the title and not the one the title says: ${JSON.stringify([headContexts, pageContexts])}`,
+  )
+
+  // a second context put first on the unnamed implementer: every place
+  // follows it, in the second browser from the stream alone.
+  await sp.goto(`${url}/#/c/${implOne.id}`)
+  await until('the implementer open in the second browser', async () => (await sp.locator('.conversation-head h1').textContent()) === 'types-and-working-contexts')
+  await np.goto(`${url}/#/c/${implOne.id}`)
+  await until('the implementer open', async () => (await np.locator('.conversation-head h1').textContent()) === 'types-and-working-contexts')
+  await np.getByRole('button', { name: 'More', exact: true }).click()
+  await np.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
+  await cd.waitFor()
+  await cd.getByRole('button', { name: 'Take off types-and-working-contexts' }).click()
+  for (const ctx of ['a-name-is-optional', 'types-and-working-contexts']) {
+    await cdInput.fill(ctx)
+    await cdInput.press('Enter')
+  }
+  await cd.getByRole('button', { name: 'Save' }).click()
+  await until('the second browser’s header', async () => (await sp.locator('.conversation-head h1').textContent()) === 'a-name-is-optional')
+  const spHeadContexts = await sp.locator('.conversation-head .working-context').allTextContents()
+  check(JSON.stringify(spHeadContexts) === '["types-and-working-contexts"]', `with two contexts and no name, its header shows the second after the title, and not the first: ${JSON.stringify(spHeadContexts)}`)
+  const spImpl = spTree('a-name-is-optional')
+  await until('its row in the second browser', async () => (await spImpl.count()) === 1)
+  check(
+    (await spImpl.locator('.row-contexts .working-context').textContent()) === 'types-and-working-contexts' && (await spImpl.locator('.row-more').count()) === 0 && (await convOf(implOne.id)).title === 'a-name-is-optional',
+    'a second context put first: the second browser’s header and row follow it from the stream alone, the row’s second line holding the context that was first',
+  )
+  await sp.screenshot({ path: `${t.dir}/shots/unnamed-second-browser.png` })
   await sp.close()
 
   // a registry with a label: read as that one type. combined is no type the
   // config names, so the change dialog offers it on that conversation alone.
-  const old = await named('old-labelled', {})
+  const old = await launched('old-labelled', {})
   await api('POST', `/api/conversations/${old}/release`)
   await until('old released', async () => (await convOf(old)).state === 'none')
   await t.stop()

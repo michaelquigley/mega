@@ -104,12 +104,10 @@ func (s *Service) StartConversation(projectID, harnessName, name, prompt string,
 		return ConversationView{}, err
 	}
 	types, contexts := model.Names(choice.Types), model.Names(choice.WorkingContexts)
+	// a launch with nothing else to be called by is named for its prompt,
+	// since the registry keeps no copy of the prompt to be called by later.
 	name = strings.TrimSpace(name)
-	switch {
-	case name != "":
-	case len(contexts) > 0:
-		name = contexts[0]
-	default:
+	if name == "" && len(types) == 0 && len(contexts) == 0 {
 		name = defaultName(prompt)
 	}
 	conv := model.Conversation{
@@ -862,14 +860,15 @@ type Naming struct {
 }
 
 // UpdateConversation replaces a conversation's name, types and working
-// contexts, in one registry write. it renames nothing for a change of
-// contexts: the name's default was taken once, at launch.
+// contexts, in one registry write. the name is whole like the lists: one
+// left out is emptied, and the conversation is then called by the rest
+// (model.Conversation.Title). it refuses to leave nothing to be called by.
 func (s *Service) UpdateConversation(conversationID string, naming Naming) (ConversationView, error) {
 	name := strings.TrimSpace(naming.Name)
-	if name == "" {
-		return ConversationView{}, newError(CodeInvalid, "name is required")
-	}
 	types, contexts := model.Names(naming.Types), model.Names(naming.WorkingContexts)
+	if name == "" && len(types) == 0 && len(contexts) == 0 {
+		return ConversationView{}, newError(CodeInvalid, "give a name, a type or a working context: a conversation needs one to be called by")
+	}
 	s.mu.Lock()
 	err := s.updateConversation(conversationID, func(c *model.Conversation) {
 		c.Name, c.Types, c.WorkingContexts = name, types, contexts
@@ -922,7 +921,7 @@ func (s *Service) MoveConversation(id string, place Place) error {
 			return newError(CodeNotFound, fmt.Sprintf("no conversation '%s'", sibling))
 		}
 		if rest[j].ProjectID != moved.ProjectID {
-			return newError(CodeInvalid, fmt.Sprintf("conversation '%s' is in another project; a conversation moves only within its own", rest[j].Name))
+			return newError(CodeInvalid, fmt.Sprintf("conversation '%s' is in another project; a conversation moves only within its own", rest[j].Title()))
 		}
 		if after {
 			j++

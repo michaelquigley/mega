@@ -33,9 +33,9 @@ export function names(given: string[]): string[] {
 export const heldContexts = (conversations: Conversation[], projectId: string): string[] =>
   names(conversations.filter((c) => c.project_id === projectId).flatMap((c) => c.working_contexts))
 
-// unsaid is the working contexts a conversation's name does not already
+// unsaid is the working contexts a conversation's title does not already
 // say, which the side tree's second line holds.
-export const unsaid = (conversation: Conversation): string[] => conversation.working_contexts.filter((c) => c !== conversation.name)
+export const unsaid = (conversation: Conversation): string[] => conversation.working_contexts.filter((c) => c !== conversation.title)
 
 // withDraft is the working contexts with the text left in the field's input
 // taken as one more, as a dialog sends them.

@@ -186,7 +186,7 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
         <label>
           Name
           <input
-            placeholder="Defaults to the first working context, else the prompt's first line"
+            placeholder="Optional"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />

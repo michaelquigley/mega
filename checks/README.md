@@ -142,7 +142,7 @@ Where things go:
   - the override;
   - values only on request;
   - a project with no file.
-- **`panel.mjs`** (152 steps): the input panel. Its config names `~/Sandbox` and `~/Screenshots`, in its scratch `HOME`, beyond the checkout. It checks the following:
+- **`panel.mjs`** (156 steps): the input panel. Its config names `~/Sandbox` and `~/Screenshots`, in its scratch `HOME`, beyond the checkout. It checks the following:
   - the reply box resting at one line with the cursor in it when the page loads on a conversation, and its title naming Ctrl+Space;
   - focus alone leaving it at one line, the first character opening it to its height, and a draft opening it on focus;
   - the line above the panel staying put as the box opens and closes, and a view at the bottom staying there;
@@ -189,7 +189,8 @@ Where things go:
     - the archived conversation, opened from there: its history, no reply box, its header saying "Archived" and when, a line in the reply box's place saying it takes no prompt until it is re-activated, and no row for it in the side panel, saved as `shots/archived-conversation.png`;
     - its More menu holding Re-activate, Name, types and contexts, Remove from workspace and the native events, and a prompt sent anyway refused as a conflict;
     - Re-activate bringing back the reply box, and a prompt sent from it going through;
-    - an archived conversation removed as any is, the Archived section going with its last row.
+    - an archived conversation removed as any is, the Archived section going with its last row;
+  - a name is optional, in the change dialog: its name "Optional"; with the name emptied and no type or context left, Save waiting and a note saying why, saved as `shots/naming-nothing.png`; a type chosen letting Save go; and saved, no name, the header calling it by its types in words.
 
   The dock's steps turn off chromium's scroll anchoring, which re-pins a view at the bottom by itself and so hides the defect; firefox does not. The suite moves the view up with the mouse wheel (`wheel`), as a reader does. Any move up that mega did not make ends following, so a scripted one would do too, and step 7 relies on it. It saves the control bar for each harness, collapsed and open, light and dark, as `shots/bar-{claude,codex}-{collapsed,open}[-dark].png`, and pi's as `shots/bar-pi-{collapsed,small}.png` and `shots/bar-pi-{collapsed,open}-dark.png`, and the `@~/` lists as `shots/path-search-{outside,second}.png`.
 - **`readme.mjs`** (5 steps): the README's picture of a workspace. A scratch workspace of three projects, with conversations on all three harnesses in the states the side panel shows: a Claude Code approval waiting, a Codex reply unread, a pi turn running, one read and idle, and one Claude Code conversation holding hand-written turns from `lib/scene.mjs`, so its history reads as real work. It checks that needs-you holds the approval and the unread reply and that the pi turn is running. It then opens the hand-written conversation, unfolds every project, opens the last action, and saves the page at 1440×900 as `shots/workspace.png`. `make readme-image` runs it and copies the picture to `docs/images/workspace.png`.
@@ -239,7 +240,7 @@ Where things go:
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages recovering when the service returns.
 
-- **`side.mjs`** (196 steps): the side panel and the rail. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
+- **`side.mjs`** (206 steps): the side panel and the rail. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
@@ -301,10 +302,14 @@ Where things go:
     - the launch dialog's toggles, the config's types in order, each with its glyph, and `review` with its first letter;
     - the contexts the project's conversations hold offered under the input, one pressed becoming a chip and leaving the row, and back when the chip is taken off;
     - Enter in the empty input doing nothing, and Enter after a name adding it as a chip, with the dialog still open;
-    - a launch with no name named for its context, with its type, and a context typed and never entered taken at launch, saved as `shots/types-launch.png`;
-    - at 200px: the implementer named for its context one line, with its glyph; a conversation holding two contexts and its own name showing the first on a second line and `+1`, every context in its title; one context its name does not say alone on the second line; `review` as its letter; and every row's mark, types and some of its name in the panel, two implementers told apart by their names, saved as `shots/types-rows-200.png`;
+    - the name's placeholder "Optional"; a launch with no name storing none and called by its context, with its type, and a context typed and never entered taken at launch, saved as `shots/types-launch.png`;
+    - that unnamed launch called by its context in the needs-you list, after a turn ends with the page elsewhere, and in its header, with no context after the title, which says its one, and its change dialog showing its name empty;
+    - a conversation with types and no context called by its types in words, "design · planning";
+    - at 200px: the implementer on one context one line, with its glyph; a conversation holding two contexts and its own name showing the first on a second line and `+1`, every context in its tooltip; one context its name does not say alone on the second line; `review` as its letter; the row with types and no context called by them; and every row's mark, types and some of its title in the panel, two implementers told apart by their contexts, saved as `shots/types-rows-200.png`;
     - the header, the project's page and its archived list showing the same glyphs and names, saved as `shots/types-project.png`;
     - the change dialog opening on the contexts held, Enter in it saving nothing, and a type taken off and a context added, seen in a second browser from the stream alone, the name unchanged;
+    - that conversation's name emptied: its header, and the second browser's project page and tree, calling it by its first context, the row's second line holding the next with `+1`, and the header and the project page showing every context after the title but the one it says;
+    - on the unnamed implementer, a second context put first: the second browser's header and row following it from the stream alone, the context that was first moving to the row's second line, and the header, with two contexts and no name, showing the second after the title and not the first, saved as `shots/unnamed-second-browser.png`;
     - a registry seeded with a label, `combined`, read as that one type and shown by its letter, not offered by the launch dialog, offered chosen in its change dialog, and gone from the registry once taken off;
   - the palette:
     - a fresh browser in each system palette following it, with the live and the grey dot told apart in it, saved as `shots/live-idle-{light,dark}.png`;

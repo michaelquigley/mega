@@ -38,13 +38,14 @@ const (
 type Conversation struct {
 	ID        string
 	ProjectID string
-	Name      string
+	// Name is the stored name, and may be empty: what the conversation is
+	// called is then worked out from the rest (Title). the service fills it
+	// only at a launch with no type or working context, and on adoption.
+	Name string
 	// Types are what the conversation is, such as design or implementation,
 	// and WorkingContexts the pieces of work it is on, each a name. both are
-	// the operator's, in the order given: a conversation launched with no
-	// name takes its first working context as one, and a row shows the first.
-	// the service holds no type to the config's list, and each name is as
-	// Names leaves it.
+	// the operator's, in the order given. the service holds no type to the
+	// config's list, and each name is as Names leaves it.
 	Types           []string `dd:",+omitempty"`
 	WorkingContexts []string `dd:",+omitempty"`
 	// Label is the free-text label of a registry written before types. it is
@@ -79,6 +80,30 @@ type Conversation struct {
 	// LastSeq is the newest event's seq, for replay. it is read from the event
 	// log rather than stored, so appending an event never rewrites the registry.
 	LastSeq int64 `dd:"-"`
+}
+
+// Title is what a conversation is called: its name, else its first working
+// context, else its types in words, else its harness. this is the one place
+// the rule lives; the page and the service's own messages read it. the
+// service never makes a conversation with none of the first three, but an
+// older build keeps an empty name and drops the lists at its next write.
+func (c Conversation) Title() string {
+	switch {
+	case c.Name != "":
+		return c.Name
+	case len(c.WorkingContexts) > 0:
+		return c.WorkingContexts[0]
+	case len(c.Types) > 0:
+		return strings.Join(c.Types, " · ")
+	default:
+		return SessionName(c.Harness)
+	}
+}
+
+// SessionName is what a harness's session is called when nothing else says:
+// "claude session".
+func SessionName(harness string) string {
+	return harness + " session"
 }
 
 // Names is a conversation's types or working contexts as the operator gave

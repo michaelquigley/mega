@@ -16,7 +16,11 @@ import (
 type conversationView struct {
 	ID        string
 	ProjectID string
-	Name      string
+	// Name is the stored name, which may be empty: mega fills it only at a
+	// launch with no type or working context, and on adoption. Title is what
+	// the conversation is called (model.Conversation.Title).
+	Name  string
+	Title string
 	// Types and WorkingContexts are the operator's names for what the
 	// conversation is and what it is on, in order; each is [] for none.
 	Types           []string
@@ -114,6 +118,7 @@ func newConversationView(conv service.ConversationView) *conversationView {
 		ID:              conv.ID,
 		ProjectID:       conv.ProjectID,
 		Name:            conv.Name,
+		Title:           conv.Title(),
 		Types:           names(conv.Types),
 		WorkingContexts: names(conv.WorkingContexts),
 		Harness:         conv.Harness,

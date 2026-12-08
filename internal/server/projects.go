@@ -107,7 +107,7 @@ type shutdownView struct {
 type blockerView struct {
 	ConversationID string
 	ProjectID      string
-	Name           string
+	Title          string
 	Turn           bool
 	Requests       int
 	Background     int
@@ -185,7 +185,7 @@ func (s *Server) getWorkspace(w http.ResponseWriter, r *http.Request) {
 		view.Harnesses = append(view.Harnesses, newHarnessStatusView(h))
 	}
 	for _, b := range workspace.Gate.Blockers {
-		view.Shutdown.Blockers = append(view.Shutdown.Blockers, &blockerView{ConversationID: b.ConversationID, ProjectID: b.ProjectID, Name: b.Name, Turn: b.Turn, Requests: b.Requests, Background: b.Background, Settling: b.Settling})
+		view.Shutdown.Blockers = append(view.Shutdown.Blockers, &blockerView{ConversationID: b.ConversationID, ProjectID: b.ProjectID, Title: b.Title, Turn: b.Turn, Requests: b.Requests, Background: b.Background, Settling: b.Settling})
 	}
 	for _, project := range workspace.Projects {
 		pv := newProjectView(project)

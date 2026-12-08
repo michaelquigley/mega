@@ -528,7 +528,7 @@ func TestShutdownGateOnTheWire(t *testing.T) {
 	if gate["armed"] != true || gate["idle"] != false || gate["armed_at"] == nil || len(blockers) != 1 {
 		t.Fatalf("gate = %v", gate)
 	}
-	if b := blockers[0].(map[string]any); b["conversation_id"] != id || b["turn"] != true || b["requests"] != float64(0) {
+	if b := blockers[0].(map[string]any); b["conversation_id"] != id || b["title"] != f.conversation(t, id)["title"] || b["title"] == "" || b["turn"] != true || b["requests"] != float64(0) {
 		t.Errorf("blocker = %v", b)
 	}
 	if status, body := f.do(t, http.MethodPost, "/api/conversations/"+id+"/prompt", jsonBody(map[string]string{"text": "more"})); status != http.StatusConflict || body["code"] != "shutdown_pending" {
@@ -772,11 +772,11 @@ func TestTypesAndWorkingContextsOnTheWire(t *testing.T) {
 	}
 	path := fmt.Sprintf("/api/projects/%s/conversations", project["id"])
 	status, conv := f.do(t, http.MethodPost, path, `{"harness":"claude","prompt":"Reply with ALPHA","types":["implementation"],"working_contexts":["search","archive"]}`)
-	if status != http.StatusCreated || conv["name"] != "search" || fmt.Sprint(conv["types"]) != "[implementation]" || fmt.Sprint(conv["working_contexts"]) != "[search archive]" {
+	if status != http.StatusCreated || conv["name"] != "" || conv["title"] != "search" || fmt.Sprint(conv["types"]) != "[implementation]" || fmt.Sprint(conv["working_contexts"]) != "[search archive]" {
 		t.Fatalf("launch: %d %v", status, conv)
 	}
 	id := conv["id"].(string)
-	if c := f.conversation(t, id); fmt.Sprint(c["types"]) != "[implementation]" || fmt.Sprint(c["working_contexts"]) != "[search archive]" {
+	if c := f.conversation(t, id); c["name"] != "" || c["title"] != "search" || fmt.Sprint(c["types"]) != "[implementation]" || fmt.Sprint(c["working_contexts"]) != "[search archive]" {
 		t.Errorf("the workspace read: %v", c)
 	}
 	_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
@@ -785,8 +785,22 @@ func TestTypesAndWorkingContextsOnTheWire(t *testing.T) {
 	}
 
 	status, body := f.do(t, http.MethodPatch, "/api/conversations/"+id, `{"name":"search","types":["design","planning"],"working_contexts":["filter"]}`)
-	if status != http.StatusOK || body["name"] != "search" || fmt.Sprint(body["types"]) != "[design planning]" || fmt.Sprint(body["working_contexts"]) != "[filter]" {
+	if status != http.StatusOK || body["name"] != "search" || body["title"] != "search" || fmt.Sprint(body["types"]) != "[design planning]" || fmt.Sprint(body["working_contexts"]) != "[filter]" {
 		t.Errorf("change: %d %v", status, body)
+	}
+	// the name is given whole too: left out, it is emptied, and the
+	// conversation is called by its first working context.
+	status, body = f.do(t, http.MethodPatch, "/api/conversations/"+id, `{"types":["design"],"working_contexts":["filter"]}`)
+	if status != http.StatusOK || body["name"] != "" || body["title"] != "filter" {
+		t.Errorf("the name emptied: %d %v", status, body)
+	}
+	// with nothing left to be called by, the change is refused.
+	status, body = f.do(t, http.MethodPatch, "/api/conversations/"+id, `{"name":" "}`)
+	if status != http.StatusBadRequest || body["code"] != "invalid" {
+		t.Errorf("nothing left: %d %v", status, body)
+	}
+	if c := f.conversation(t, id); c["title"] != "filter" {
+		t.Errorf("after the refusal: %v", c)
 	}
 	// each list is given whole: one left out is emptied, and reads as [].
 	status, body = f.do(t, http.MethodPatch, "/api/conversations/"+id, `{"name":"search"}`)

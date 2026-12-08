@@ -162,7 +162,7 @@ func (s *Service) Adopt(projectID, harnessName, nativeID, name string) (Conversa
 		name = defaultName(sessions[i].Preview)
 	}
 	if name == "" {
-		name = harnessName + " session"
+		name = model.SessionName(harnessName)
 	}
 	// an adopted conversation's request is copied once from the harness's
 	// settings, as a new conversation's is. claude settings that name no

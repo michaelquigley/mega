@@ -129,7 +129,12 @@ export interface BackgroundJob {
 export interface Conversation {
   id: string
   project_id: string
+  // name is the stored name, which may be empty: the service fills it only at
+  // a launch with no type or working context, and on adoption. title is what
+  // it is called, worked out by the service: the name, else its first working
+  // context, else its types, else its harness. the page shows title.
   name: string
+  title: string
   // what it is and what it is on, the operator's names, in order; [] for
   // none (naming.ts).
   types: string[]
@@ -354,7 +359,8 @@ export interface LimitWindow {
 export interface Blocker {
   conversation_id: string
   project_id: string
-  name: string
+  // what the conversation is called (Conversation.title).
+  title: string
   turn: boolean
   requests: number
   background: number

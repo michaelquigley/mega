@@ -1,6 +1,6 @@
 ---
 title: types and working contexts
-state: building
+state: evaluating
 created: 2026-12-07
 tags: [feature]
 ---

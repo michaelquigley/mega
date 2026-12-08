@@ -202,12 +202,12 @@ export function Sidebar(props: SidebarProps) {
                     }
                   }}
                 >
-                  {/* the row's first line, and under the name, only for a
-                      working context the name does not already say, its
+                  {/* the row's first line, and under the title, only for a
+                      working context the title does not already say, its
                       second (RowContexts). */}
                   <span className="row-top">
                     <AttentionMark conversation={conversation} stale={stale} />
-                    <span className="tree-label">{conversation.name}</span>
+                    <span className="tree-label">{conversation.title}</span>
                     {leftOff.has(conversation.id) && <LastInstructed conversation={conversation} />}
                     <Elapsed conversation={conversation} />
                     <BackgroundLabel conversation={conversation} />
@@ -242,7 +242,7 @@ export function Sidebar(props: SidebarProps) {
                   onClick={() => select({ kind: 'conversation', id: conversation.id })}
                 >
                   <AttentionMark conversation={conversation} stale={stale} />
-                  <span className="tree-label">{conversation.name}</span>
+                  <span className="tree-label">{conversation.title}</span>
                   <Elapsed conversation={conversation} />
                   <BackgroundLabel conversation={conversation} />
                   <span className="muted waiting-project">{projectNames.get(conversation.project_id)}</span>

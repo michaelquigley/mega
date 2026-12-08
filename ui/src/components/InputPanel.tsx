@@ -833,7 +833,9 @@ function MenuItem({ icon, word, why, disabled, onClick }: { icon: 'logout' | 'pl
 const namingTitle = 'Name, types and contexts'
 
 // NamingForm changes a conversation's name, types and working contexts,
-// each saved whole. changing the contexts renames nothing.
+// each saved whole. the name may be empty, and the conversation is then
+// called by the rest, as the service works it out; Save waits only when
+// nothing would be left to call it by.
 function NamingForm({
   conversation,
   types,
@@ -852,22 +854,30 @@ function NamingForm({
   const nextContexts = withDraft(contexts, draft)
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
   const unchanged = name.trim() === conversation.name && same(names(chosenTypes), conversation.types) && same(nextContexts, conversation.working_contexts)
+  const nothing = name.trim() === '' && names(chosenTypes).length === 0 && nextContexts.length === 0
   return (
     <form
       className="dialog-form"
       onSubmit={(event) => {
         event.preventDefault()
-        void onSave(name, names(chosenTypes), nextContexts)
+        if (!nothing && !unchanged) {
+          void onSave(name, names(chosenTypes), nextContexts)
+        }
       }}
     >
       <label>
         Name
-        <input value={name} onChange={(event) => setName(event.target.value)} />
+        <input placeholder="Optional" value={name} onChange={(event) => setName(event.target.value)} />
       </label>
       <TypeToggles offered={types} kept={conversation.types} chosen={chosenTypes} onChange={setChosenTypes} />
       <ContextsField contexts={contexts} draft={draft} held={held} onChange={setContexts} onDraft={setDraft} />
+      {nothing && (
+        <p className="muted naming-nothing" role="note">
+          Give a name, a type or a working context: a conversation needs one to be called by.
+        </p>
+      )}
       <div className="actions">
-        <IconButton type="submit" icon="check" label="Save the name, types and working contexts" word="Save" disabled={name.trim() === '' || unchanged} />
+        <IconButton type="submit" icon="check" label="Save the name, types and working contexts" word="Save" disabled={nothing || unchanged} />
       </div>
     </form>
   )

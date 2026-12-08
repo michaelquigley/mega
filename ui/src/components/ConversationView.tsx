@@ -110,9 +110,9 @@ export function ConversationView(props: ConversationViewProps) {
     <article className="conversation" ref={articleRef}>
       <header className="conversation-head">
         <div className="title-row">
-          <h1>{conversation.name}</h1>
+          <h1>{conversation.title}</h1>
           <Types types={conversation.types} />
-          <WorkingContexts contexts={conversation.working_contexts} />
+          <WorkingContexts conversation={conversation} />
           {conversation.archived_at ? (
             // archived: at rest, so its runtime state says nothing; when it
             // was archived does.

@@ -65,7 +65,7 @@ export function gateSummary(gate: ShutdownGate): string {
   if (gate.idle) {
     return 'Every agent is idle: ready to shut down'
   }
-  return `Waiting to shut down: ${gate.blockers.map((b) => `${b.name} (${blockerKinds(b).join(', ')})`).join('; ')}`
+  return `Waiting to shut down: ${gate.blockers.map((b) => `${b.title} (${blockerKinds(b).join(', ')})`).join('; ')}`
 }
 
 // clockTime is a time of day as the page shows it, in the service's zone.

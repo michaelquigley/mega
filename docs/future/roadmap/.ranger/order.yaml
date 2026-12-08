@@ -1,6 +1,5 @@
 building:
-  - types-and-working-contexts.md
-  - conversation-metadata.md
+  - a-name-is-optional.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -21,6 +20,9 @@ horizon:
   - re-entry-briefing.md
   - updating-harnesses-from-mega.md
 researching:
+  - lowercase-nothing-waiting.md
+  - releasestart-location-consistency.md
+  - conversation-summarizer.md
   - mega-installs-without-its-checkout.md
   - dfw-window-mode.md
   - harness-session-names.md
@@ -36,6 +38,8 @@ researching:
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
   - imported-turns-carry-their-own-times.md
 evaluating:
+  - types-and-working-contexts.md
+  - conversation-metadata.md
   - archive-a-conversation.md
   - the-side-panels-header-and-footer-stay-in-place.md
   - tag-v011.md

@@ -36,9 +36,12 @@ export function Types({ types }: { types: string[] }) {
   )
 }
 
-// WorkingContexts is every working context a conversation holds, in order;
-// nothing when it holds none.
-export function WorkingContexts({ contexts }: { contexts: string[] }) {
+// WorkingContexts is the working contexts a conversation's title does not
+// already say, every one, in order, as the header and the project's page show
+// them: the side tree's rule (unsaid), with room for all and no count.
+// nothing when the title says them all.
+export function WorkingContexts({ conversation }: { conversation: Conversation }) {
+  const contexts = unsaid(conversation)
   if (contexts.length === 0) {
     return null
   }
@@ -54,8 +57,8 @@ export function WorkingContexts({ contexts }: { contexts: string[] }) {
 }
 
 // RowContexts is the side tree's second line: the first working context the
-// name does not already say, then how many more, with every context in its
-// title. nothing when the name says them all.
+// conversation's title does not already say, then how many more, with every
+// context in its tooltip. nothing when the title says them all.
 export function RowContexts({ conversation }: { conversation: Conversation }) {
   const rest = unsaid(conversation)
   if (rest.length === 0) {

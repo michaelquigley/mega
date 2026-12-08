@@ -1,6 +1,6 @@
 ---
 title: conversation metadata
-state: building
+state: evaluating
 created: 2026-12-01
 tags: [feature]
 ---
@@ -272,8 +272,9 @@ A reader starts here. Everything above is the record of how it was reached, in t
 
 1. **The side panel's layout,** committed as `bbbd6ae`: the needs-you list and the footer stay in place, and the projects scroll between them.
 2. **Archive,** committed as `6c23bb7`: a conversation is kept whole, leaves the side panel, and is read or re-activated from its project's page.
+3. **Types and working contexts,** committed as `bc317bb`, on `types-and-working-contexts`: a conversation holds both, chosen at launch and changed from its More menu, and shows them the same way wherever it appears.
 
-Both cards are in evaluating.
+The first two cards are in evaluating.
 
 ### ruled by Michael, not yet built
 
@@ -288,7 +289,9 @@ Both cards are in evaluating.
   - **A type of the operator's own shows its first letter.** Michael: "we'll use the first letter for other types, for now." The config stays a list of names. Mega embeds each icon when the page is built (`ui/src/components/Icon.tsx`), so naming a glyph in the config would need a set mega carries, and that waits until he wants it.
   - **What it costs.** A glyph is 14px where a letter is 7px, so each type takes a character or two from the name at 200px.
 - **A name says what a conversation is on, and defaults to its first working context.** Offered that, the types joined, or no change, Michael, 2026-12-05: "i think #1 probably makes the most sense." A conversation launched with no name takes its first working context, and the first line of its opening prompt, as today, when it has none. The default is taken once, at launch: changing its contexts later renames nothing, and a name he types always wins.
+- **A name is optional.** Michael, 2026-12-07, after trying the third handoff: "for a lot of things the conversation context and the agent type is all i need. i still want the name, but only for special situations." A conversation is called by its name when it has one, then by its first working context, then by its types in words. Of that rule: "a reasonable starting point. we may still revise things as we progress... we're experimenting here." It reverses the bullet above in one part: a launch no longer copies the context into the name, so what an unnamed conversation is called follows its contexts. Planned on `a-name-is-optional`.
 - **One representation everywhere.** Shown a table of what the header, the project's page, its archived list and the needs-you list would each show, Michael, 2026-12-07: "we should make sure that we have a consistent representation across all of those locations. otherwise, what you've come up with sounds reasonable." So a type is its glyph and a working context is its name in the mono face wherever a conversation shows them: the tree, the header, and the project's page with its archived list. The needs-you list and the rail show neither, which is the planning agent's reading and his to reverse. Types and contexts are changed in the More menu's dialog, where the name is.
+- **The row's rule everywhere.** With a name optional, an unnamed conversation on one context said that context twice in its header and on its project's page, as its title and again among its contexts. Asked whether those places should leave it out as the side tree's row does, Michael, 2026-12-08: "yes... the row's rule everywhere." So every place shows only the working contexts the title does not already say. The header and the project's page have room for all of those; the row shows the first and a count.
 - **Left out:** notes; the opening prompt in the registry; search over what was said, which needs no index at today's size and is to grow from the filter's box; links between conversations as a thing of their own.
 
 ### proposed by the planning agent, not yet ruled
@@ -298,8 +301,8 @@ Both cards are in evaluating.
 
 ### an approach for what is left
 
-- **A third handoff: types and working contexts together.** Planned on 2026-12-07 on `types-and-working-contexts`, which is the whole plan.
-- **A fourth: the filter,** by name, type and working context. Not yet planned.
+- **A follow-up to the third handoff: a name is optional.** Planned on 2026-12-07 on `a-name-is-optional`, and built before the filter.
+- **A fourth: the filter,** by what a conversation is called, its types and its working contexts. Not yet planned.
 - **Later, each its own card:** suggesting contexts from the project's ranger items, and linking to them; hand-off between conversations that share a context; a gesture that succeeds one conversation with another; grouping the list by context; search.
 
 ### open

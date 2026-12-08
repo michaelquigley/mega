@@ -318,7 +318,7 @@ func (s *Service) RemoveProject(id string) error {
 			continue
 		}
 		if reason := s.busyReasonLocked(conv); reason != "" {
-			return newError(CodeConflict, fmt.Sprintf("conversation '%s' %s and its project", conv.Name, reason))
+			return newError(CodeConflict, fmt.Sprintf("conversation '%s' %s and its project", conv.Title(), reason))
 		}
 		removed = append(removed, conv.ID)
 	}

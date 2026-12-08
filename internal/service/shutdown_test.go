@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -124,8 +125,8 @@ func TestIdleIsComputedFromWhatIsInFlight(t *testing.T) {
 	got := map[string][]string{}
 	for _, blocker := range g.Blockers {
 		got[blocker.ConversationID] = kindsOf(blocker)
-		if blocker.Name == "" || blocker.ProjectID != r.project.ID {
-			t.Errorf("blocker without its name or project: %+v", blocker)
+		if blocker.Title == "" || blocker.ProjectID != r.project.ID {
+			t.Errorf("blocker without its title or project: %+v", blocker)
 		}
 	}
 	if g.Idle() || !slices.Equal(got[a.ID], []string{BlockerTurn}) || !slices.Contains(got[b.ID], BlockerRequest) || !slices.Equal(got[c.ID], []string{BlockerBackground}) {
@@ -276,5 +277,22 @@ func TestALaunchUnderWayHoldsTheGate(t *testing.T) {
 	}
 	if err := r.svc.ShutDown(); err != nil {
 		t.Errorf("at idle: %v", err)
+	}
+}
+
+// a blocker says what its conversation is called, which for one with no name
+// is its first working context.
+func TestABlockerCarriesWhatItsConversationIsCalled(t *testing.T) {
+	r := newRig(t)
+	conv := r.launch("", "go", nil, []string{"search"})
+	started(r.fake.Last())
+	g := r.gate()
+	if len(g.Blockers) != 1 || g.Blockers[0].ConversationID != conv.ID || g.Blockers[0].Title != "search" {
+		t.Fatalf("blockers = %+v", g.Blockers)
+	}
+	err := r.svc.RemoveProject(r.project.ID)
+	wantCode(t, err, CodeConflict)
+	if err == nil || !strings.Contains(err.Error(), "'search'") {
+		t.Errorf("the refusal to remove its project: %v", err)
 	}
 }

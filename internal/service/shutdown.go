@@ -21,10 +21,11 @@ const (
 type Blocker struct {
 	ConversationID string
 	ProjectID      string
-	Name           string
-	Turn           bool
-	Requests       int
-	Background     int
+	// Title is what the conversation is called (model.Conversation.Title).
+	Title      string
+	Turn       bool
+	Requests   int
+	Background int
 	// Settling is "starting" while a launch is in progress.
 	Settling string
 }
@@ -61,7 +62,7 @@ func blockerOf(view ConversationView, busy bool) (Blocker, bool) {
 	b := Blocker{
 		ConversationID: view.ID,
 		ProjectID:      view.ProjectID,
-		Name:           view.Name,
+		Title:          view.Title(),
 		Turn:           view.TurnActive,
 		Requests:       len(view.Pending),
 		Background:     len(view.Background),

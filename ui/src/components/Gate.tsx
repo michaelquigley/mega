@@ -3,13 +3,13 @@ import type { ShutdownGate } from '../types'
 import { Icon, IconButton } from './Icon'
 
 // BlockerList names what the gate waits for, one conversation per line, each
-// name a link that opens it. a request is marked as the operator's to answer.
+// called by its title, a link that opens it. a request is marked as the operator's to answer.
 export function BlockerList({ gate }: { gate: ShutdownGate }) {
   return (
     <ul className="gate-blockers">
       {gate.blockers.map((b) => (
         <li key={b.conversation_id}>
-          <a href={`#/c/${encodeURIComponent(b.conversation_id)}`}>{b.name}</a>
+          <a href={`#/c/${encodeURIComponent(b.conversation_id)}`}>{b.title}</a>
           <span className={`gate-kinds${b.requests > 0 ? ' yours' : ''}`}>{blockerKinds(b).join(', ')}</span>
         </li>
       ))}
