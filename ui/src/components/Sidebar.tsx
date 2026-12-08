@@ -276,7 +276,7 @@ export function Sidebar(props: SidebarProps) {
           <h2>{!unknown && waiting.length > 0 ? `Needs you (${waiting.length})` : 'Needs you'}</h2>
         </div>
         {unknown ?? (waiting.length === 0 ? (
-          <p className="muted">Nothing waiting.</p>
+          <p className="muted">nothing waiting.</p>
         ) : (
           <ul>
             {waiting.map((conversation) => (
@@ -313,10 +313,10 @@ export function Sidebar(props: SidebarProps) {
         </div>
         {treeError && <p className="error">{treeError}</p>}
         {unknown}
-        {loaded && projects.length === 0 && <p className="muted">No projects yet.</p>}
+        {loaded && projects.length === 0 && <p className="muted">no projects yet.</p>}
         {loaded && projects.length > 0 && <FilterBox types={types} inputRef={filterInput} />}
         <div className="project-scroll">
-          {loaded && projects.length > 0 && filtering && shownProjects.length === 0 && <p className="muted filter-none">No conversation matches the filter.</p>}
+          {loaded && projects.length > 0 && filtering && shownProjects.length === 0 && <p className="muted filter-none">no conversation matches the filter.</p>}
           {starred.length > 0 && (
             <ul className="project-group starred-group" aria-label="Starred projects">
               {starred.map(projectItem)}

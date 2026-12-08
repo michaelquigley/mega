@@ -16,6 +16,8 @@ interface ModelPickerProps {
   // loneEffort: leave the effort control out when the model takes one level
   // or none, as for pi, rather than show it with nothing to choose.
   loneEffort?: boolean
+  // why: what the short controls wait for while disabled, in their titles.
+  why?: string
   onChange: (model: string, effort: string) => void
 }
 
@@ -25,7 +27,7 @@ interface ModelPickerProps {
 // longer offering it, or a full id the harness reported) is kept and shown
 // as it is. an effort the model takes but nobody has chosen shows as a
 // choice still to make.
-export function ModelPicker({ models, model, effort, disabled, unavailable = false, short = false, loneEffort = false, onChange }: ModelPickerProps) {
+export function ModelPicker({ models, model, effort, disabled, unavailable = false, short = false, loneEffort = false, why, onChange }: ModelPickerProps) {
   const efforts = effortsFor(models, model)
   const effortOffered = !(loneEffort && models !== null && efforts.length <= 1 && (effort === '' || efforts.includes(effort)))
   const noEfforts = models !== null && efforts.length === 0
@@ -66,11 +68,11 @@ export function ModelPicker({ models, model, effort, disabled, unavailable = fal
   if (short) {
     return (
       <>
-        <ShortSelect label="Model" value={model} short={shortModel(models, model) || '…'} disabled={disabled} onChange={changeModel}>
+        <ShortSelect label="Model" value={model} short={shortModel(models, model) || '…'} disabled={disabled} why={why} onChange={changeModel}>
           {modelOptions}
         </ShortSelect>
         {effortOffered && (
-          <ShortSelect label="Effort" value={effort} short={effort || (noEfforts ? 'none' : 'choose')} disabled={effortDisabled} onChange={changeEffort}>
+          <ShortSelect label="Effort" value={effort} short={effort || (noEfforts ? 'none' : 'choose')} disabled={effortDisabled} why={why} onChange={changeEffort}>
             {effortOptions}
           </ShortSelect>
         )}

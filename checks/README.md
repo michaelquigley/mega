@@ -23,7 +23,7 @@ Where things go:
 
 ## What each suite covers
 
-- **`conversation.mjs`** (150 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
+- **`conversation.mjs`** (155 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
   - opening reads only the tail: ten turns, at the newest reply, saying how much is earlier;
   - Show earlier and Show all, each holding the view;
   - the native events toggle refetching what is shown;
@@ -42,6 +42,8 @@ Where things go:
     - a registry entry with no model left unfilled at start-up, its launch refused with what to choose and recorded as a refused launch;
     - a model chosen for it on the control bar while idle, and the launch then made on it; against the page and service before this step, it fails;
   - acknowledging a loss with an unknown session, its Unsupervised row carrying no gap sentence, and paging and timing across an Unsupervised row;
+  - a model picked and not applied, then the service restarted with that conversation unsupervised: on the page, never reloaded, the draft dropped and the stored model and effort shown, disabled, with no Apply or Undo;
+  - an unsupervised conversation's control bar showing its mode, model and effort, each disabled and titled to resume first, and the service refusing a mode change there;
   - a turn cut short by its runtime's exit, on the fake shim's `die`, and by a release the harness never reports an end for, on its `deaf`: the cut turn with no outcome, the next a turn block of its own, timed from its own prompt and holding the stop lines, and paging back one turn crossing between them. A release after a turn ended pages and shows as before, its stop lines with the next turn. Against the page before this step, the cut turns' next turns say they took an hour;
   - no label on the operator's own prompts, "outside mega" on a prompt from outside, and "From outside mega" on its reply;
   - each turn's line saying what it ran with, when its prompt was sent and how long it took:
@@ -142,7 +144,7 @@ Where things go:
   - the override;
   - values only on request;
   - a project with no file.
-- **`panel.mjs`** (156 steps): the input panel. Its config names `~/Sandbox` and `~/Screenshots`, in its scratch `HOME`, beyond the checkout. It checks the following:
+- **`panel.mjs`** (160 steps): the input panel. Its config names `~/Sandbox` and `~/Screenshots`, in its scratch `HOME`, beyond the checkout. It checks the following:
   - the reply box resting at one line with the cursor in it when the page loads on a conversation, and its title naming Ctrl+Space;
   - focus alone leaving it at one line, the first character opening it to its height, and a draft opening it on focus;
   - the line above the panel staying put as the box opens and closes, and a view at the bottom staying there;
@@ -157,8 +159,9 @@ Where things go:
   - a read waiting for the view: output arriving while scrolled up, "Newer activity below" showing, staying unread and read on return to the newest output; the same when a dialog closes over a view still scrolled up; and a read refused once, tried again once, after a wait;
   - Ctrl+Enter sending, closing the box and going to the end, following the reply;
   - a refused send keeping the box open, focused and with its draft;
-  - Send and Start disabled with the reason while a shutdown is armed or the checkout is missing, the shutdown's first;
-  - Start on a released conversation;
+  - Send and Start disabled with the reason while a shutdown is armed or the checkout is missing, the shutdown's first, and the More menu's Start disabled with the same reason;
+  - the More menu's Start enabled when the control is, with Release disabled while there is no runtime;
+  - Start on a released conversation, the menu's Start then disabled and Release enabled; and, released again, Start pressed in the More menu, the runtime running with nothing sent and the menu closed;
   - the header keeping identity only: the harness and version in words, and no model, effort or permission mode;
   - a new conversation's request concrete from creation, for Claude and for Codex, and none of the removed inherit and next-send fields on the wire;
   - the bar's closed controls showing the request in short values, Claude's `default` mode as "ask", with the full names and descriptions in their lists, and no control or note on the bar saying inherit, requested or next;
@@ -240,7 +243,7 @@ Where things go:
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages recovering when the service returns.
 
-- **`side.mjs`** (242 steps): the side panel and the rail. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
+- **`side.mjs`** (248 steps): the side panel and the rail. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
@@ -309,8 +312,9 @@ Where things go:
     - the header, the project's page and its archived list showing the same glyphs and names, saved as `shots/types-project.png`;
     - the change dialog opening on the contexts held, Enter in it saving nothing, and a type taken off and a context added, seen in a second browser from the stream alone, the name unchanged;
     - that conversation's name emptied: its header, and the second browser's project page and tree, calling it by its first context, the row's second line holding the next with `+1`, and the header and the project page showing every context after the title but the one it says;
-    - on the unnamed implementer, a second context put first: the second browser's header and row following it from the stream alone, the context that was first moving to the row's second line, and the header, with two contexts and no name, showing the second after the title and not the first, saved as `shots/unnamed-second-browser.png`;
+    - on the unnamed implementer, a second context added and then made first: the first chip with no control to make it first and its title saying what being first means, Save waiting until the order alone changes, and the second browser's header and row following it from the stream alone, the context that was first moving to the row's second line, and the header, with two contexts and no name, showing the second after the title and not the first, saved as `shots/unnamed-second-browser.png`;
     - a registry seeded with a label, `combined`, read as that one type and shown by its letter, not offered by the launch dialog, offered chosen in its change dialog, and gone from the registry once taken off;
+    - in a 360px window, the launch dialog at its narrowest, with a long context's chip keeping both its controls inside the dialog and in reach, saved as `shots/contexts-narrow.png`; the second context made first, the first gaining the control; and a launch with no name called by the context made first;
   - the filter, in four projects of its own, one with no conversations, the first unfolded and the others folded, with one conversation waiting:
     - off at first, its box's title naming Ctrl+\`, and a toggle for each of the config's types, its glyph, and `review` by its letter;
     - a working context typed: its conversations shown, a folded project with a match showing it, its fold control waiting and no fold recorded, the projects with none gone, the hidden waiting conversation's project still marked for it, and the clear control there, saved as `shots/filter.png`;

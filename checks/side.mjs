@@ -1204,7 +1204,7 @@ check(!(await markOf(liveMark)).cls.includes('mark-live') && (await liveMark.get
     return !running && (await workspace()).needs_you.length === 0
   }, 60000)
   await until('the heading uncounted', async () => (await needsHeading.textContent()) === 'Needs you')
-  check((await page.locator('.needs-you').getByText('Nothing waiting.').count()) === 1, 'with nothing waiting, the heading reads "Needs you" with no count')
+  check((await page.locator('.needs-you').getByText('nothing waiting.').count()) === 1, 'with nothing waiting, the heading reads "Needs you" with no count')
   await page.setViewportSize({ width: 1280, height: 900 })
 }
 
@@ -1314,7 +1314,7 @@ check((await rpRail.locator('.rail-count').textContent()) === '1' && (await rpMa
 const archived = await api('POST', `/api/conversations/${parked}/archive`)
 check(archived.status === 204 && typeof (await convOf(parked)).archived_at === 'string', `the archive answers 204 and the workspace read carries archived_at: ${archived.status}`)
 await until('the tree without parked', async () => JSON.stringify(await apChildren()) === '["keep-one","keep-two"]')
-await until('needs-you empty', async () => (await apNeeds.getByText('Nothing waiting.').count()) === 1)
+await until('needs-you empty', async () => (await apNeeds.getByText('nothing waiting.').count()) === 1)
 check((await apNeeds.locator('.section-head').textContent()) === 'Needs you', 'the second browser, from the stream alone, drops parked from the tree and the needs-you list, whose heading loses its count')
 await until('the rail without it', async () => (await rpRail.locator('.rail-count').textContent()) === '0')
 check((await rpMark.getAttribute('title')) === '2 idle', `and the rail's count and its project's mark lose it: "${await rpMark.getAttribute('title')}"`)
@@ -1584,21 +1584,41 @@ await rp.close()
     `its header, and the project's page in the second browser, show every context after the title and not the one the title says: ${JSON.stringify([headContexts, pageContexts])}`,
   )
 
-  // a second context put first on the unnamed implementer: every place
-  // follows it, in the second browser from the stream alone.
+  // a second context made first on the unnamed implementer
+  // (featured-conversational-context): the first chip has no control for it
+  // and says what being first means, the order alone wakes Save, and every
+  // place follows, in the second browser from the stream alone.
   await sp.goto(`${url}/#/c/${implOne.id}`)
   await until('the implementer open in the second browser', async () => (await sp.locator('.conversation-head h1').textContent()) === 'types-and-working-contexts')
   await np.goto(`${url}/#/c/${implOne.id}`)
   await until('the implementer open', async () => (await np.locator('.conversation-head h1').textContent()) === 'types-and-working-contexts')
-  await np.getByRole('button', { name: 'More', exact: true }).click()
-  await np.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
-  await cd.waitFor()
-  await cd.getByRole('button', { name: 'Take off types-and-working-contexts' }).click()
-  for (const ctx of ['a-name-is-optional', 'types-and-working-contexts']) {
-    await cdInput.fill(ctx)
-    await cdInput.press('Enter')
+  const openNaming = async () => {
+    await np.getByRole('button', { name: 'More', exact: true }).click()
+    await np.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
+    await cd.waitFor()
   }
+  await openNaming()
+  await cdInput.fill('a-name-is-optional')
+  await cdInput.press('Enter')
   await cd.getByRole('button', { name: 'Save' }).click()
+  await until('the second context saved', async () => JSON.stringify((await convOf(implOne.id)).working_contexts) === '["types-and-working-contexts","a-name-is-optional"]')
+  await cd.waitFor({ state: 'detached' })
+  await openNaming()
+  const firstChip = cd.locator('.context-chip').first()
+  check(
+    (await cd.getByRole('button', { name: 'Make types-and-working-contexts first' }).count()) === 0 &&
+      (await cd.getByRole('button', { name: 'Make a-name-is-optional first' }).count()) === 1 &&
+      (await firstChip.getAttribute('title')) === 'First: what the conversation is called when it has no name, and the context shown first',
+    `the first chip has no control to make it first, and its title says what being first means; the second has the control: ${await firstChip.getAttribute('title')}`,
+  )
+  const saveButton = cd.getByRole('button', { name: 'Save' })
+  check(await saveButton.isDisabled(), 'Save waits while nothing has changed')
+  await cd.getByRole('button', { name: 'Make a-name-is-optional first' }).click()
+  check(
+    JSON.stringify(await cd.locator('.context-chip .working-context').allTextContents()) === '["a-name-is-optional","types-and-working-contexts"]' && (await saveButton.isEnabled()),
+    'pressing it puts that context first and the rest after it, and the order alone wakes Save',
+  )
+  await saveButton.click()
   await until('the second browser’s header', async () => (await sp.locator('.conversation-head h1').textContent()) === 'a-name-is-optional')
   const spHeadContexts = await sp.locator('.conversation-head .working-context').allTextContents()
   check(JSON.stringify(spHeadContexts) === '["types-and-working-contexts"]', `with two contexts and no name, its header shows the second after the title, and not the first: ${JSON.stringify(spHeadContexts)}`)
@@ -1606,7 +1626,7 @@ await rp.close()
   await until('its row in the second browser', async () => (await spImpl.count()) === 1)
   check(
     (await spImpl.locator('.row-contexts .working-context').textContent()) === 'types-and-working-contexts' && (await spImpl.locator('.row-more').count()) === 0 && (await convOf(implOne.id)).title === 'a-name-is-optional',
-    'a second context put first: the second browser’s header and row follow it from the stream alone, the row’s second line holding the context that was first',
+    'a second context made first: the second browser’s header and row follow it from the stream alone, the row’s second line holding the context that was first',
   )
   await sp.screenshot({ path: `${t.dir}/shots/unnamed-second-browser.png` })
   await sp.close()
@@ -1645,6 +1665,55 @@ await rp.close()
   await until('combined taken off', async () => (await convOf(old)).types.length === 0)
   check(!/\blabel:/.test(readFileSync(registryPath, 'utf8')), 'the registry is written with no label')
   await np.close()
+
+  // the launch dialog makes a context first too, and a launch with no name is
+  // called by it. the window is narrow, so the dialog is at its narrowest,
+  // and both controls on a long context's chip are still in reach.
+  const lp = await t.page({ width: 360, height: 800 })
+  await lp.goto(`${url}/#/p/${naming.id}`)
+  await lp.locator('.side-foot .stream-connected').waitFor()
+  await lp.locator('.section-actions button[aria-label="New conversation"]').click()
+  const ld = lp.locator('dialog[open]')
+  await ld.waitFor()
+  const later = 'featured-context-launched-second-with-a-name-long-enough-to-be-cut'
+  const lInput = ld.getByRole('textbox', { name: 'Working contexts' })
+  for (const ctx of ['featured-first-at-launch', later]) {
+    await lInput.fill(ctx)
+    await lInput.press('Enter')
+  }
+  const reach = await ld.evaluate((dialog, name) => {
+    const box = dialog.getBoundingClientRect()
+    return [`Make ${name} first`, `Take off ${name}`].map((label) => {
+      const e = dialog.querySelector(`button[aria-label="${label}"]`)
+      e.scrollIntoView({ block: 'nearest' })
+      const r = e.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return { label, width: Math.round(r.width), inside: r.left >= box.left && r.right <= box.right, reached: e === hit || e.contains(hit) }
+    })
+  }, later)
+  const ldWidth = Math.round((await ld.boundingBox()).width)
+  check(
+    ldWidth <= 328 && reach.every((c) => c.inside && c.reached && c.width > 0),
+    `at the dialog's narrowest, ${ldWidth}px, a long context's chip keeps both its controls inside the dialog and in reach: ${JSON.stringify(reach)}`,
+  )
+  await ld.screenshot({ path: `${t.dir}/shots/contexts-narrow.png` })
+  await ld.getByRole('button', { name: `Make ${later} first` }).click()
+  check(
+    JSON.stringify(await ld.locator('.context-chip .working-context').allTextContents()) === JSON.stringify([later, 'featured-first-at-launch']) &&
+      (await ld.getByRole('button', { name: `Make ${later} first` }).count()) === 0 &&
+      (await ld.getByRole('button', { name: 'Make featured-first-at-launch first' }).count()) === 1,
+    'in the launch dialog, the control puts that context first, and the one that was first gains it',
+  )
+  await ld.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nhello')
+  await ld.getByRole('button', { name: 'Launch', exact: true }).click()
+  await until('the launch named for the context made first', async () => (await workspace()).conversations.some((c) => c.title === later))
+  const madeFirst = (await workspace()).conversations.find((c) => c.title === later)
+  check(
+    madeFirst.name === '' && JSON.stringify(madeFirst.working_contexts) === JSON.stringify([later, 'featured-first-at-launch']),
+    `a launch with no name is called by the context made first, with the other after it: ${JSON.stringify([madeFirst.name, madeFirst.working_contexts])}`,
+  )
+  await t.idle(madeFirst.id)
+  await lp.close()
 }
 
 // the filter (a-filter-in-the-side-panel): at the head of the projects, it
@@ -1784,7 +1853,7 @@ await rp.close()
   // nothing matching: the line, and the control that clears.
   await fbox.fill('no-such-thing')
   await until('nothing matching', async () => (await shown()).length === 0)
-  check((await fp.locator('.filter-none').textContent()) === 'No conversation matches the filter.' && (await clearControl.count()) === 1, 'with nothing matching, a line says so, and the clear control is there')
+  check((await fp.locator('.filter-none').textContent()) === 'no conversation matches the filter.' && (await clearControl.count()) === 1, 'with nothing matching, a line says so, and the clear control is there')
   check(await needsSame(), 'the needs-you list is unchanged with nothing matching')
   await clearControl.click()
   await until('cleared', async () => JSON.stringify(await shown()) === JSON.stringify(everything))

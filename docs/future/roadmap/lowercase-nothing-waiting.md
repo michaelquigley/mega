@@ -1,6 +1,6 @@
 ---
 title: lowercase nothing waiting
-state: researching
+state: building
 created: 2026-12-07
 tags: [enhancement]
 ---

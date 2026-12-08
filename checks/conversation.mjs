@@ -85,7 +85,7 @@ import { footStatus, reconnectable, suite, tested } from './lib/mega.mjs'
 // hardened browser reports; every time the page says is the service's.
 const serviceZone = 'Asia/Kolkata'
 const t = await suite('conversation', { tz: serviceZone })
-const { url, port, check, until, api, convOf, workspace } = t
+const { url, port, check, must, until, api, convOf, workspace } = t
 
 // two conversations, launched and released, then made long while the service
 // is stopped.
@@ -1057,6 +1057,32 @@ check(olderLaunch?.facts?.model === 'fake-sonnet-1' && olderAfter.attention !== 
 await api('POST', `/api/conversations/${olderLog.id}/release`)
 await until('the older conversation released', async () => (await convOf(olderLog.id)).state === 'none')
 
+// a model picked and not applied, then the service gone and the conversation
+// unsupervised when it is back: with the page never reloaded, the bar drops
+// the draft and shows the stored pair, disabled, with no Apply or Undo.
+const storedPair = await convOf(olderLog.id)
+const draftModel = await olderPickers.nth(0).evaluate((s, current) => [...s.options].find((o) => !o.disabled && o.value !== '' && o.value !== current)?.value ?? '', storedPair.model_choice)
+must(draftModel !== '', 'another model to pick')
+await olderPickers.nth(0).selectOption(draftModel)
+await page.getByRole('button', { name: 'Apply the model and effort', exact: true }).waitFor()
+await t.stop()
+rewriteConversation(olderLog.id, (row) => row.replace(/runtime: none/, 'runtime: unsupervised'))
+await t.start()
+await until('the older conversation unsupervised on the open page', async () => (await olderPickers.nth(0).isDisabled()) && (await page.locator('.conversation-head .state').textContent()) === 'Supervision lost')
+const lostBar = {
+  model: await olderPickers.nth(0).inputValue(),
+  effort: await olderPickers.nth(1).inputValue(),
+  title: await olderPickers.nth(0).getAttribute('title'),
+  apply: await page.getByRole('button', { name: 'Apply the model and effort', exact: true }).count(),
+  undo: await page.getByRole('button', { name: 'Undo the change', exact: true }).count(),
+}
+check(
+  lostBar.model === storedPair.model_choice && lostBar.effort === storedPair.effort_choice && lostBar.title === 'Model: Resume it before changing it' && lostBar.apply === 0 && lostBar.undo === 0,
+  `a draft not applied when the conversation turns unsupervised is dropped, and the bar shows the stored ${storedPair.model_choice} · ${storedPair.effort_choice}, disabled, with no Apply or Undo: ${JSON.stringify(lostBar)}`,
+)
+must((await api('POST', `/api/conversations/${olderLog.id}/resume`)).status < 300, 'the older conversation resumed')
+await until('the older conversation at rest again', async () => (await convOf(olderLog.id)).state === 'none')
+
 // Losing a first launch before its identity was recorded still lets the
 // operator acknowledge the loss and remove the Mega conversation.
 await page.goto(`${url}/#/c/${unknown.id}`)
@@ -1072,6 +1098,17 @@ check((await api('DELETE', `/api/conversations/${unknown.id}`)).status === 204, 
 
 await page.goto(`${url}/#/c/${legacy.id}`)
 await page.getByText('legacy loss record', { exact: false }).waitFor()
+// unsupervised, the control bar shows the mode, the model and the effort its
+// next launch uses, each disabled and saying to resume first.
+const lostControls = await page.locator('form.reply .control-bar .bar-end select').evaluateAll((ss) => ss.map((s) => ({ label: s.getAttribute('aria-label'), disabled: s.disabled, title: s.title })))
+check(
+  JSON.stringify(lostControls) ===
+    JSON.stringify(['Permission mode', 'Model', 'Effort'].map((label) => ({ label, disabled: true, title: `${label}: Resume it before changing it` }))),
+  `an unsupervised conversation's control bar shows its mode, model and effort, each disabled, saying to resume first: ${JSON.stringify(lostControls)}`,
+)
+const lostChoice = await convOf(legacy.id)
+const lostRefused = await api('POST', `/api/conversations/${legacy.id}/permission-mode`, { mode: 'plan' })
+check(lostRefused.status === 409 && (await convOf(legacy.id)).permission_mode_choice === lostChoice.permission_mode_choice, `and the service still refuses a mode change there: ${lostRefused.status}`)
 await moreMenu.click()
 await page.getByRole('menuitem', { name: 'Resume', exact: true }).click()
 await until('legacy supervision loss acknowledged', async () => (await convOf(legacy.id)).state === 'none')

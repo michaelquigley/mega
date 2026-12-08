@@ -1,4 +1,7 @@
 building:
+  - lowercase-nothing-waiting.md
+  - releasestart-location-consistency.md
+  - featured-conversational-context.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -22,9 +25,7 @@ horizon:
   - working-contexts-from-rangers-items.md
   - group-the-side-panel-by-working-context.md
 researching:
-  - lowercase-nothing-waiting.md
-  - releasestart-location-consistency.md
-  - featured-conversational-context.md
+  - project-tags.md
   - conversation-summarizer.md
   - mega-installs-without-its-checkout.md
   - the-collapsed-side-panel-is-useless.md

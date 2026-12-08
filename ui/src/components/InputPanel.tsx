@@ -453,6 +453,8 @@ export function InputPanel(props: InputPanelProps) {
 
   const settling = state === 'starting' || state === 'stopping'
   const canResume = state === 'unsupervised'
+  // why the request controls wait on an unsupervised conversation.
+  const resumeFirst = 'Resume it before changing it'
   // start: a stopped conversation with a session to resume, sending nothing.
   // never while unsupervised, which Resume settles first, and never on its
   // own: only this gesture starts a runtime without a prompt.
@@ -521,6 +523,18 @@ export function InputPanel(props: InputPanelProps) {
           ) : (
             <>
               {harness?.listsMcp && <MenuItem icon="extension" word={mcpSummaryText(conversation)} onClick={() => choose('mcp')} />}
+              {/* Start is the input panel's control, offered here beside
+                  Release and enabled exactly when that control is. */}
+              <MenuItem
+                icon="power_settings_new"
+                word="Start"
+                why={canStart ? (heldBy ?? undefined) : undefined}
+                disabled={busy || !canStart || heldBy !== null}
+                onClick={() => {
+                  setMenu(false)
+                  void attempt(() => startRuntime(conversation.id))
+                }}
+              />
               <MenuItem icon="logout" word="Release" disabled={busy || state !== 'running'} onClick={() => choose('release')} />
               {canResume && (
                 <MenuItem
@@ -703,22 +717,27 @@ export function InputPanel(props: InputPanelProps) {
                   {contextLabel(conversation.context)}
                 </span>
               )}
-              {harness?.permissionModes && state !== 'unsupervised' && (
+              {/* unsupervised, the request shows, disabled, saying to resume
+                  first: it is what the next launch uses, and the service
+                  refuses a change until then. */}
+              {harness?.permissionModes && (
                 <ModeControl
                   mode={conversation.permission_mode_choice ?? ''}
-                  disabled={busy || stale || settling || (state === 'running' && !conversation.permission_mode)}
+                  disabled={busy || stale || settling || canResume || (state === 'running' && !conversation.permission_mode)}
+                  why={canResume ? resumeFirst : undefined}
                   onChange={switchMode}
                 />
               )}
-              {state !== 'unsupervised' && (
-                <ModelControl
-                  key={`${conversation.model_choice ?? ''}\n${conversation.effort_choice ?? ''}`}
-                  conversation={conversation}
-                  projectId={project.id}
-                  disabled={busy || stale || settling || (state === 'running' && !conversation.model)}
-                  onApply={applyModel}
-                />
-              )}
+              {/* keyed on the stored pair and on being unsupervised, so a
+                  draft is dropped there and the stored pair shows. */}
+              <ModelControl
+                key={`${conversation.model_choice ?? ''}\n${conversation.effort_choice ?? ''}\n${canResume}`}
+                conversation={conversation}
+                projectId={project.id}
+                disabled={busy || stale || settling || canResume || (state === 'running' && !conversation.model)}
+                why={canResume ? resumeFirst : undefined}
+                onApply={applyModel}
+              />
               {more}
             </div>
           </div>
@@ -819,7 +838,7 @@ export function InputPanel(props: InputPanelProps) {
 
 // MenuItem is one item of the More menu; why, when given, says why it waits,
 // in its title and its accessible description.
-function MenuItem({ icon, word, why, disabled, onClick }: { icon: 'logout' | 'play_arrow' | 'edit' | 'delete' | 'extension' | 'notes' | 'archive' | 'unarchive'; word: string; why?: string; disabled?: boolean; onClick: () => void }) {
+function MenuItem({ icon, word, why, disabled, onClick }: { icon: 'power_settings_new' | 'logout' | 'play_arrow' | 'edit' | 'delete' | 'extension' | 'notes' | 'archive' | 'unarchive'; word: string; why?: string; disabled?: boolean; onClick: () => void }) {
   return (
     <button type="button" role="menuitem" className="menu-item" title={why ? `${word}: ${why}` : word} aria-label={word} aria-description={why} disabled={disabled} onClick={onClick}>
       <Icon name={icon} />

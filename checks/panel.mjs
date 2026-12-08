@@ -237,9 +237,24 @@ check(true, 'Send is disabled with the shutdown as its reason')
 await go(D)
 await until('Start held', async () => (await start.getAttribute('aria-label')) === pendingReason && (await start.isDisabled()))
 check(true, 'and so is Start')
+// the More menu's Start (releasestart-location-consistency) waits with it,
+// giving the same reason.
+const menuStart = page.getByRole('menuitem', { name: 'Start', exact: true })
+const menuRelease = page.getByRole('menuitem', { name: 'Release', exact: true })
+const startItem = async () => {
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await menuStart.waitFor()
+  const item = { start: await menuStart.isEnabled(), title: await menuStart.getAttribute('title'), release: await menuRelease.isEnabled() }
+  await page.keyboard.press('Escape')
+  return item
+}
+const heldItem = await startItem()
+check(!heldItem.start && heldItem.title === `Start: ${pendingReason}`, `the More menu's Start is disabled with the same reason: ${JSON.stringify(heldItem)}`)
 check((await api('POST', '/api/shutdown/cancel')).status === 202, 'the shutdown is cancelled')
 await until('Start free', async () => (await start.getAttribute('aria-label')) === 'Start the runtime on this session, sending nothing' && (await start.isEnabled()))
 check(true, 'Start is offered again')
+const freeItem = await startItem()
+check(freeItem.start && freeItem.title === 'Start' && !freeItem.release, `and so is the menu's, with Release disabled while there is no runtime: ${JSON.stringify(freeItem)}`)
 
 // the reasons: a checkout gone, and a shutdown's reason first when both apply.
 renameSync(gonePath, `${gonePath}-away`)
@@ -248,6 +263,8 @@ await page.reload()
 const missing = `The checkout is missing: '${gonePath}' (does not exist)`
 await until('Start held by the checkout', async () => (await start.getAttribute('aria-label')) === missing && (await start.isDisabled()))
 check(true, `Start is disabled with the missing checkout as its reason: "${missing}"`)
+const missingItem = await startItem()
+check(!missingItem.start && missingItem.title === `Start: ${missing}`, `and the menu's Start with the same: ${JSON.stringify(missingItem)}`)
 const refused = await api('POST', `/api/conversations/${G}/start`)
 check(refused.status === 409 && refused.body.code === 'checkout_missing', `the service refuses the Start too: ${refused.status} ${refused.body.code}`)
 await api('POST', '/api/shutdown/arm')
@@ -335,9 +352,20 @@ await until('D running', async () => (await convOf(D)).state === 'running')
 await until('the mode it asked for', async () => (await convOf(D)).permission_mode === 'default' && (await mode.inputValue()) === 'default')
 const dNow = await convOf(D)
 check(!dNow.turn_active && (await page.locator('.activity').count()) === 0, `Start runs the runtime, sending nothing, in the mode asked for: ${dNow.permission_mode}`)
-await page.getByRole('button', { name: 'More' }).click()
-check(await page.getByRole('menuitem', { name: 'Release' }).isEnabled(), 'and Release is offered')
-await page.keyboard.press('Escape')
+const runningItem = await startItem()
+check(runningItem.release && !runningItem.start && runningItem.title === 'Start', `and Release is offered, the menu's Start disabled while it runs: ${JSON.stringify(runningItem)}`)
+
+// Start from the More menu: released again, D starts from the menu, with
+// nothing sent, as the control on the panel does.
+await api('POST', `/api/conversations/${D}/release`)
+await until('D released', async () => (await convOf(D)).state === 'none' && (await start.isEnabled()))
+const dReleased = await convOf(D)
+await page.getByRole('button', { name: 'More', exact: true }).click()
+await menuStart.click()
+await until('D running from the menu', async () => (await convOf(D)).state === 'running')
+const dMenu = await convOf(D)
+const dSent = (await api('GET', `/api/conversations/${D}/events?since=${dReleased.last_seq}`)).body.events.filter((e) => e.kind === 'user')
+check(!dMenu.turn_active && dSent.length === 0 && (await page.locator('.activity').count()) === 0 && (await page.locator('.menu').count()) === 0, `the menu's Start runs the runtime and sends nothing, and the menu closes: ${JSON.stringify(dSent)}`)
 await outside()
 
 // the header keeps identity only: the harness and its version in words, and

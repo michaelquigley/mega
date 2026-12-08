@@ -11,12 +11,13 @@ import { ShortSelect } from './ShortSelect'
 // mode. while the runtime runs it asks claude to switch; otherwise it stores
 // the request for the next launch. it shows the request as the service last
 // recorded it, and nothing of what runs: each turn's line says that. a mode
-// mega does not offer cannot be requested, and shows as it is.
-export function ModeControl({ mode, disabled, onChange }: { mode: string; disabled: boolean; onChange: (mode: string) => void }) {
+// mega does not offer cannot be requested, and shows as it is. why says
+// what it waits for, in its title, while disabled.
+export function ModeControl({ mode, disabled, why, onChange }: { mode: string; disabled: boolean; why?: string; onChange: (mode: string) => void }) {
   const offered = permissionModes.some((option) => option.value === mode)
   return (
     <span className="bar-control mode-control">
-      <ShortSelect label="Permission mode" value={mode} short={shortMode(mode)} disabled={disabled} onChange={onChange}>
+      <ShortSelect label="Permission mode" value={mode} short={shortMode(mode)} disabled={disabled} why={why} onChange={onChange}>
         {!offered && (
           <option value={mode} disabled>
             {mode}
@@ -37,16 +38,18 @@ export function ModeControl({ mode, disabled, onChange }: { mode: string; disabl
 // the next response, codex with the next prompt. otherwise it stores the
 // request for the next launch. it shows the request and nothing of what
 // runs: each turn's line says what that turn ran with. a change goes with
-// Apply.
+// Apply. why says what it waits for, in its titles, while disabled.
 export function ModelControl({
   conversation,
   projectId,
   disabled,
+  why,
   onApply,
 }: {
   conversation: Conversation
   projectId: string
   disabled: boolean
+  why?: string
   onApply: (model: string, effort: string) => Promise<boolean>
 }) {
   const { models } = useModels(projectId, conversation.harness)
@@ -62,6 +65,7 @@ export function ModelControl({
         effort={draft.effort}
         disabled={disabled}
         loneEffort={harnessOf(conversation.harness)?.loneEffort}
+        why={why}
         onChange={(model, effort) => setDraft({ model, effort })}
       />
       {changed && (

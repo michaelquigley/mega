@@ -1,6 +1,6 @@
 ---
 title: release/start location consistency
-state: researching
+state: building
 created: 2026-12-08
 tags: [enhancement]
 ---

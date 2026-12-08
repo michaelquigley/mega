@@ -134,7 +134,7 @@ check(firstClaude && (await text(claudeItem)).includes('Claude Code') && (await 
 const firstCodex = await soon(async () => (await codexItem.count()) > 0 && (await text(codexItem)).includes("'codex' was not found"), 10000)
 check(firstCodex, 'the empty workspace says Codex is missing, and why')
 const empty = page.locator('section.projects p.muted')
-check((await text(empty)) === 'No projects yet.', 'the side panel says there are no projects yet')
+check((await text(empty)) === 'no projects yet.', 'the side panel says there are no projects yet')
 const register = page.locator('section.projects button[aria-label="Register a project"]')
 check((await register.count()) === 1 && (await register.isEnabled()), 'the register control is in the side panel, enabled once the service answered')
 const registerWord = (await register.locator('.word').count()) > 0 ? await text(register.locator('.word')) : ''

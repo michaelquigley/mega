@@ -95,11 +95,15 @@ export function TypeToggles({ offered, kept = [], chosen, onChange }: { offered:
   )
 }
 
+// firstContextTitle is the first chip's title: what being first means.
+const firstContextTitle = 'First: what the conversation is called when it has no name, and the context shown first'
+
 // ContextsField is the dialogs' working contexts: each chosen one a chip, in
-// order, with a control to take it off; one input that adds what is typed on
-// Enter, which never submits the dialog; and the contexts the project's
-// conversations hold, each a button that adds itself and leaves the row once
-// chosen. text left in the input is the caller's to take at submit
+// order, with a control to take it off and, on each but the first, one that
+// makes it first, the rest keeping their order; one input that adds what is
+// typed on Enter, which never submits the dialog; and the contexts the
+// project's conversations hold, each a button that adds itself and leaves the
+// row once chosen. text left in the input is the caller's to take at submit
 // (withDraft), so a context typed and not entered is not lost.
 export function ContextsField({
   contexts,
@@ -127,9 +131,12 @@ export function ContextsField({
       <label htmlFor={id}>Working contexts</label>
       {contexts.length > 0 && (
         <ul className="context-chips" aria-label="Chosen working contexts">
-          {contexts.map((context) => (
-            <li key={context} className="context-chip">
+          {contexts.map((context, index) => (
+            <li key={context} className="context-chip" title={index === 0 ? firstContextTitle : undefined}>
               <span className="working-context">{context}</span>
+              {index > 0 && (
+                <IconButton icon="vertical_align_top" label={`Make ${context} first`} onClick={() => onChange([context, ...contexts.filter((c) => c !== context)])} />
+              )}
               <IconButton icon="close" label={`Take off ${context}`} onClick={() => onChange(contexts.filter((c) => c !== context))} />
             </li>
           ))}
