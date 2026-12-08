@@ -1,6 +1,6 @@
 ---
 title: a denser side panel
-state: inbox
+state: researching
 created: 2026-12-08
 tags: [enhancement]
 ---
