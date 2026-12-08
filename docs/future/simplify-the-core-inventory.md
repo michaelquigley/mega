@@ -4,7 +4,7 @@
 
 Cards named in quotes in this document were retired on 2026-11-30, once built and in use. Their files are in git at `7ef5c6a` and before.
 
-A working document for the epic `simplify-the-core`, started 2026-11-23. It lists the parts of mega's model as built, says what each is for and whether it gets used, and records Michael's ruling on each: keep, keep but coarse, or drop. The review of what pieces 1 and 2 landed, and the review of the remaining plan, are both made against these rulings. When the epic and the spec have been revised from it, this document is removed.
+A working document for the epic "simplify the core" (a card closed on 2026-12-08), started 2026-11-23. It lists the parts of mega's model as built, says what each is for and whether it gets used, and records Michael's ruling on each: keep, keep but coarse, or drop. The review of what pieces 1 and 2 landed, and the review of the remaining plan, are both made against these rulings. When the epic and the spec have been revised from it, this document is removed.
 
 The goal, in Michael's words on 2026-11-23: "simplify the model down to just the parts that matter (and that we plan to use), hopefully moving towards a core that needs less machinery to cover complicated corner cases."
 
@@ -91,7 +91,7 @@ Until the first tagged release, mega keeps no rule whose only subject is somethi
 - **Safety is not relaxed:** where an old log leaves it unclear whether a runtime is alive, the conversation is unsupervised.
 - **A change that would break reading gets a conversion** at start-up, carried for a few builds and then deleted. After that, a workspace that skipped those builds is told to run the older build once first.
 - **The fallback is adoption.** Michael: "my naive understanding is that we can always just do a clean full-import (adopt) of a session?" It is right. A conversation can be removed and its session adopted again, and the harness's own history comes back whole. What only mega recorded does not: start and stop rows, approval rows, what each turn ran with, the name and the label.
-- **A limit found later the same day.** `Adopt` refuses a session discovery does not list, and Codex and pi list only the 50 newest in a checkout. "Always" was more than had been checked. The fallback holds for a session that is new or was active when mega went down, and can fail for one left alone for weeks in a busy checkout. The card is `adoption-reaches-any-session-in-the-checkout`, to be built before the rules for older logs are removed. "No real checkout on this machine is past 50", written here that day, was a count of Codex alone: on 2026-11-26 one pi checkout held 183 sessions. The card removes the cut, so that Codex and pi list a whole checkout as Claude does.
+- **A limit found later the same day.** `Adopt` refuses a session discovery does not list, and Codex and pi list only the 50 newest in a checkout. "Always" was more than had been checked. The fallback holds for a session that is new or was active when mega went down, and can fail for one left alone for weeks in a busy checkout. The card is "adoption reaches any session in the checkout" (a card closed on 2026-12-08), to be built before the rules for older logs are removed. "No real checkout on this machine is past 50", written here that day, was a count of Codex alone: on 2026-11-26 one pi checkout held 183 sessions. The card removes the cut, so that Codex and pi list a whole checkout as Claude does.
 
 What it puts in question: the one-time fill in `internal/service/choice.go`, the replay of old import markers in `internal/service/live.go`, and the `mode_confirmed` rows on the page. Open: whether Michael's other two machines still hold conversations from before 2026-11-13, which the fill has not yet run on.
 
@@ -166,7 +166,7 @@ The canon was brought in step first: the transcript sentence left `exact-id-resu
 
 **Built 2026-11-24.** `internal/service` is at 6,419 non-test lines, against 6,638 when the review began. One finding was this card's: a release in the middle of a turn no longer has the gap flag to separate that turn from the next. Michael ruled to leave it and add nothing. It is noted on "a turn is inferred from a message", to be decided with the turn model.
 
-Still to review from the landed work: the rules for older logs under ruling 2. They waited on `adoption-reaches-any-session-in-the-checkout`, and both cards were built on 2026-11-26. `internal/service` is 5,955 non-test lines, against 6,638 when this review began.
+Still to review from the landed work: the rules for older logs under ruling 2. They waited on "adoption reaches any session in the checkout", and both cards were built on 2026-11-26. `internal/service` is 5,955 non-test lines, against 6,638 when this review began.
 
 ## The plan, reviewed
 
@@ -185,7 +185,7 @@ Michael: "give the entire roadmap a pass... order anything that is unordered. fe
 - **Proposed next:** "reads after the service closes", as "refuse the read". It removes the copy `Close` sets aside for late reads, and makes the finding terminus raised three times on piece 5 unreachable.
 - **Then three small defects,** which could go as one batch: the flaky `dialogs` suite, the shared turn record, and the test that writes the registry behind the service.
 - **Parked findings now have cards:** "a copied event shares its turn record" for the turn record, and `codex-interrupt-while-a-turn-is-starting` placed after piece 4, where its window lives. "an answer racing a release retires a live pi dialog" sits after piece 9.
-- **Ruling 2 has its card,** `an-older-log-is-read-as-todays-build-reads-it`, placed after `adoption-reaches-any-session-in-the-checkout`, which it waited on. The adoption card was built on 2026-11-26 by removing the cut, and Michael confirmed the same day that his other two machines have been taking new builds, so the start-up fill has run everywhere it had work.
+- **Ruling 2 has its card,** "an older log is read as today's build reads it" (a card closed on 2026-12-08), placed after "adoption reaches any session in the checkout", which it waited on. The adoption card was built on 2026-11-26 by removing the cut, and Michael confirmed the same day that his other two machines have been taking new builds, so the start-up fill has run everywhere it had work.
 - **To horizon:** "a directory mega creates may not be synced", a card removed on 2026-12-02, and three of Michael's own captures, tagged: `dfw-window-mode`, `harness-session-names` and "retired conversations", which was folded into `conversation-metadata` on 2026-12-02.
 - **Pieces 9, 10 and 11 keep their old places** until the plan questions about them are answered.
 
@@ -279,7 +279,7 @@ A "do not flag until piece 3 lands" line was proposed for the unread rebuild and
 
 ### G3. Older logs, stated in two qualities (ruled 2026-11-23)
 
-Ruling 2 is a rule, so it went into the canon when its first application drew a blocking finding: a paragraph at the end of the `boundary` section of `honest-runtime-state` and `bookkeeping-never-creates-attention`. Michael: "sure, that's fine. we'll clean it up once we're past that part of the journey." It lapses at the first tagged release, and `first-tagged-release` carries the reminder.
+Ruling 2 is a rule, so it went into the canon when its first application drew a blocking finding: a paragraph at the end of the `boundary` section of `honest-runtime-state` and `bookkeeping-never-creates-attention`. Michael: "sure, that's fine. we'll clean it up once we're past that part of the journey." It lapses at the first tagged release, and "first tagged release" (a card closed on 2026-12-08) carries the reminder.
 
 ### What worked on the removal cards
 

@@ -37,7 +37,7 @@ What the tree holds, for the design conversation:
 
 ## a first shape, 2026-12-02
 
-From the planning agent, for Michael to push on, with his rulings of the same day worked in. It is shaped here on the card, as `usage` was. There is no spec unless it proves to need one. It lands after `v0.1.1`, and its shape, the side panel's part in it and search are still being refined: nothing here is ready to build.
+From the planning agent, for Michael to push on, with his rulings of the same day worked in. It is shaped here on the card, as "usage" (a card closed on 2026-12-08) was. There is no spec unless it proves to need one. It lands after `v0.1.1`, and its shape, the side panel's part in it and search are still being refined: nothing here is ready to build.
 
 ### what is already there
 
@@ -58,7 +58,7 @@ The smallest piece, and the one that removes a loss: today the only way off the 
 ### step 2: tags, and a filter
 
 - **Tags sit beside the label.** Michael, 2026-12-02: "i think having an optional label is still useful alongside the tags... but it should be optional." So the label is unchanged, one optional name for what a conversation is, and tags are a list of the operator's own words added beside it. The registry gains the list; one without it reads as no tags.
-- **A filter box in the side panel** narrows the conversations to those whose name, label or tags hold what is typed. Pressing a tag filters by it. Where the box sits depends on the side panel's layout, which `the-side-panels-header-and-footer-stay-in-place` changes.
+- **A filter box in the side panel** narrows the conversations to those whose name, label or tags hold what is typed. Pressing a tag filters by it. Where the box sits depends on the side panel's layout, which "the side panel's header and footer stay in place" (a card closed on 2026-12-08) changes.
 
 ### step 3: notes, and the opening prompt
 
@@ -151,8 +151,8 @@ From 2026-12-05 a reader starts at "where this stands", the last section of the 
 
 Michael, on how it is built: "three handoffs is fine." Each is handed off, tried and committed before the next is planned.
 
-1. **The side panel's layout.** `the-side-panels-header-and-footer-stay-in-place`, which has its plan.
-2. **Archive.** `archive-a-conversation`, which has its plan.
+1. **The side panel's layout.** "the side panel's header and footer stay in place", which has its plan.
+2. **Archive.** "archive a conversation" (a card closed on 2026-12-08), which has its plan.
    - An archived conversation is kept whole, its log and its native session, and leaves the side tree, the needs-you list and the rail.
    - Only a conversation at rest can be archived: no runtime and no pending request. It takes no prompt and starts no runtime until it is re-activated.
    - Its project's page lists it under "Archived", with when it was archived. From there it is opened to read, or re-activated.

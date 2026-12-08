@@ -30,3 +30,9 @@ The product does not set `overflow-anchor: none`. Anchoring keeps a reader's pla
 Corrected by Michael on 2026-11-14: his browser is LibreWolf, not Zen as this card and several journal entries said. That matters beyond the name. LibreWolf ships hardened defaults, and as far as the planning agent knows that includes Firefox's resist-fingerprinting mode, which a page can feel: the time zone is reported as UTC, the colour scheme as light whatever the desktop says, timers are coarser, and some keyboard details are masked. None of this has been checked against his own settings, which he may have changed.
 
 So when this card is worked: find out which of those his LibreWolf has on, and run Playwright's Firefox with the same preferences set, `privacy.resistFingerprinting` first among them. A plain Firefox run would be closer than Chromium and still not his browser.
+
+## four more handoffs, 2026-12-08
+
+`types-and-working-contexts`, `a-name-is-optional` and `a-filter-in-the-side-panel`, with "archive a conversation" (a card closed on 2026-12-08) before them, each ended with the same line: not seen by any gate, Michael's browser. Each changed how the side panel is laid out at 200px.
+
+One thing in them could only be settled by hand. The filter's key was first proposed as Ctrl+;, which GNOME takes for its emoji picker, and Michael chose Ctrl+\`, and confirmed it in LibreWolf himself. A suite in Chromium says nothing about which keys his browser and his desktop pass to the page.

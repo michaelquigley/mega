@@ -18,12 +18,16 @@ horizon:
   - hand-off-between-conversations.md
   - re-entry-briefing.md
   - updating-harnesses-from-mega.md
+  - search-over-what-was-said.md
+  - working-contexts-from-rangers-items.md
+  - group-the-side-panel-by-working-context.md
 researching:
   - lowercase-nothing-waiting.md
   - releasestart-location-consistency.md
   - featured-conversational-context.md
   - conversation-summarizer.md
   - mega-installs-without-its-checkout.md
+  - the-collapsed-side-panel-is-useless.md
   - dfw-window-mode.md
   - harness-session-names.md
   - mega-on-macos-and-windows.md
@@ -38,32 +42,7 @@ researching:
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
   - imported-turns-carry-their-own-times.md
 evaluating:
+  - a-filter-in-the-side-panel.md
   - a-name-is-optional.md
   - types-and-working-contexts.md
   - conversation-metadata.md
-  - archive-a-conversation.md
-  - the-side-panels-header-and-footer-stay-in-place.md
-  - tag-v011.md
-  - a-build-with-uncommitted-changes-says-the-tags-version.md
-  - shown-environment-values-can-outlive-their-resolution.md
-  - the-failed-model-list-sentence-overstates-the-refusal.md
-  - a-checks-suite-empties-its-scratch-before-it-knows-its-port-is-free.md
-  - the-codex-round-trips-leave-an-empty-tmpgit-behind.md
-  - progress-bars-for-plan-usage.md
-  - live-indicator.md
-  - usage.md
-  - keyboard-shortcut-pop-open.md
-  - harness-running-indicator.md
-  - reorder-conversations-in-side-panel.md
-  - darklight-mode-toggle.md
-  - copy-question-blocks.md
-  - answering-a-question-moves-the-last-instructed-pointer.md
-  - harden-requests-stops-and-restarts.md
-  - a-runtimes-exit-starts-the-next-turn-afresh.md
-  - first-tagged-release.md
-  - simplify-the-core.md
-  - claudes-interruption-record-is-adopted-as-a-prompt.md
-  - the-tested-ranges-reach-the-builds-in-use.md
-  - an-older-log-is-read-as-todays-build-reads-it.md
-  - adoption-reaches-any-session-in-the-checkout.md
-  - version-metadata-in-web-ui.md

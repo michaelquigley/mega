@@ -1,6 +1,6 @@
 ---
 title: a filter in the side panel
-state: building
+state: evaluating
 created: 2026-12-08
 tags: [feature]
 ---
@@ -108,6 +108,6 @@ There is no service test to add. If a helper that decides a match is written apa
 - **The smallest change that does it.** One component for the box and its toggles, one function that says whether a conversation matches, and the tree reading it. If a part wants a new mechanism, stop and say so.
 - **Starting positions.** The box's place, how the toggles sit, the wording of the empty line and the key are all Michael's to move after trying it, without a new plan.
 - **The gates:** `make test`, all of `make checks` from a disposable copy, and terminus on the working tree. `make checks` is run again on the final tree, after the last review fix, or the handoff names the suites the fixes could not have touched. Nothing an adapter does changes, so no `make e2e`.
-- **Bring each new terminus finding to Michael, one at a time,** with the fix proposed. A finding already on `harden-requests-stops-and-restarts` is listed at handoff with no question to him: the changelog's bold lead and the naming dialog's hidden type are there from the last two handoffs.
+- **Bring each new terminus finding to Michael, one at a time,** with the fix proposed. A finding already listed from an earlier handoff is listed at handoff with no question to him: the changelog's bold lead and the naming dialog's hidden type stand from the last two handoffs.
 - **Documents:** the guide's side panel and its shortcuts, with the keyboard shortcuts item's list; the glossary, for "filter"; the checks guide; a `FEATURE` in the changelog; and the README's picture, which shows the side panel and so now shows the box.
 - **One handoff,** for Michael to try and commit, with the scratch removed.

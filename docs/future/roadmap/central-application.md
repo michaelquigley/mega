@@ -24,7 +24,7 @@ What the first card got right and still holds: environments dial out, nothing is
 
 ## how a recorded event reaches a page on another machine, 2026-11-25
 
-`simplify-the-core` tried giving recorded events one route to the page: the stream carried an event's number, and the page read the event. On one machine a read costs about a millisecond. Through a relay it is a second trip for every event, and while a read is slow a tool row keeps its spinner and the start of a streaming reply can be cleared. It was set aside for that, and for adding lines where it was meant to remove them. The work is on the branch `tried/one-route-for-recorded-history`.
+"simplify the core" (a card closed on 2026-12-08) tried giving recorded events one route to the page: the stream carried an event's number, and the page read the event. On one machine a read costs about a millisecond. Through a relay it is a second trip for every event, and while a read is slow a tool row keeps its spinner and the start of a streaming reply can be cleared. It was set aside for that, and for adding lines where it was meant to remove them. The work is on the branch `tried/one-route-for-recorded-history`.
 
 The spec leaves "the event retention and replay contract once a central application caches state" open, and this is part of it. Two shapes are on the table for when it is designed:
 
@@ -35,7 +35,7 @@ Today the page has both routes and merges them, in `ui/src/log.ts`.
 
 ## what the page knows of where it stands, 2026-11-26
 
-`simplify-the-core` had a piece, `the-page-has-one-value-for-where-it-stands`, to gather into one function what the page knows of the workspace and what the service last said about itself. It was taken out on 2026-11-26 and its card removed. It changed almost no behaviour, and a page that reaches an environment through this application has more to know: whether the application answers, whether the environment is connected to it, and whether what is shown is live or last seen. So the one value is drawn here, once, for both hops. Michael: "if it's likely to be an obvious cleanup during that work", no card is needed for it.
+"simplify the core" had a piece, `the-page-has-one-value-for-where-it-stands`, to gather into one function what the page knows of the workspace and what the service last said about itself. It was taken out on 2026-11-26 and its card removed. It changed almost no behaviour, and a page that reaches an environment through this application has more to know: whether the application answers, whether the environment is connected to it, and whether what is shown is live or last seen. So the one value is drawn here, once, for both hops. Michael: "if it's likely to be an obvious cleanup during that work", no card is needed for it.
 
 What that card had worked out, for whoever draws it:
 

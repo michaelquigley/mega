@@ -25,7 +25,7 @@ Anything that walks up from a directory under `/tmp` looking for a repository st
 
 Mega never overrides a harness's sandbox today. A setting passed for the runtimes mega starts would narrow the sandbox and not widen it, but it is still mega changing native behaviour, and the same directory comes from Codex in a terminal and from the review brokers. So the first answer may be the operator's own Codex configuration and a note in mega's documents, with nothing built.
 
-`the-codex-round-trips-leave-an-empty-tmpgit-behind` is the round trips' own part of this.
+"the codex round trips leave an empty /tmp/.git behind" (a card closed on 2026-12-08) is the round trips' own part of this.
 
 ## seen again, 2026-12-02
 
@@ -34,3 +34,9 @@ One of the things to find out is answered: a newer Codex still leaves it. On thi
 ## seen again, 2026-12-05
 
 Codex 0.174.0 still leaves it. A `make e2e` on that build had a `/tmp/.git` appear during the run, which the round trips' own cleanup removed, the first time that cleanup ran for real.
+
+## seen again, with a consequence, 2026-12-08
+
+An empty `/tmp/.git` appeared at 10:52 on 2026-12-08, while an implementer was building `a-filter-in-the-side-panel` from a copy under `/tmp`. It was gone when looked for later the same day.
+
+A consequence not recorded before: while it is there, `go build` in any copy under `/tmp` fails with "error obtaining VCS status", since Go takes `/tmp` for a repository. The implementer ran with `GOFLAGS=-buildvcs=false` and left the directory alone. Every gate this project runs from a disposable copy runs under `/tmp`.

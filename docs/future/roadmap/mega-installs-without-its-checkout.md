@@ -7,7 +7,7 @@ tags: [story, spike]
 
 A mega binary that someone can install and run without the checkout it was built in, and that `push` can deliver to Michael's own hosts.
 
-Split from `first-tagged-release` on 2026-11-30, when Michael chose to tag the source as `v0.1.0` and defer this: "i think we just tag the source for now and defer the binary and claude shim work." What follows was on that card.
+Split from "first tagged release" (a card closed on 2026-12-08) on 2026-11-30, when Michael chose to tag the source as `v0.1.0` and defer this: "i think we just tag the source for now and defer the binary and claude shim work." What follows was on that card.
 
 ## why
 

@@ -7,7 +7,7 @@ tags: [story]
 
 Mega works out which permission mode, model and effort Claude would start with by reading Claude's settings files in Claude's order of precedence, so that it can copy them once into a new conversation and pass them at every launch. The question for this card is whether mega should stop working that out, and take Claude's word or the operator's choice in its place.
 
-One of three places where mega reconstructs something a harness knows and does not tell it. They were named on 2026-11-30, when the batch for pass 7 of `harden-requests-stops-and-restarts` drew a dozen findings beyond its six items and Michael asked what was being over-built. Each is a product decision, to be weighed against new features, and not polish.
+One of three places where mega reconstructs something a harness knows and does not tell it. They were named on 2026-11-30, when the batch for pass 7 of "harden requests, stops and restarts" (a card closed on 2026-12-08) drew a dozen findings beyond its six items and Michael asked what was being over-built. Each is a product decision, to be weighed against new features, and not polish.
 
 ## what mega reconstructs
 
@@ -19,7 +19,7 @@ Claude's precedence is Claude's own. It is partly documented and partly observed
 
 ## what it has cost
 
-Pass 7 and its batch raised three findings in it: a worktree's main checkout, a home directory that the project's environment moves, and a `.git` file that names no directory. Earlier cards came from the same copy: "a failed model list launches claude in default mode", `the-failed-model-list-sentence-overstates-the-refusal`, "a new conversation with no model list gets the Claude effort sentence", a card removed on 2026-12-02, and the refusal `an-older-log-is-read-as-todays-build-reads-it` had to write for a request with no effort.
+Pass 7 and its batch raised three findings in it: a worktree's main checkout, a home directory that the project's environment moves, and a `.git` file that names no directory. Earlier cards came from the same copy: "a failed model list launches claude in default mode", "the failed model list sentence overstates the refusal" (a card closed on 2026-12-08), "a new conversation with no model list gets the Claude effort sentence", a card removed on 2026-12-02, and the refusal "an older log is read as today's build reads it" (a card closed on 2026-12-08) had to write for a request with no effort.
 
 ## directions, not designs
 

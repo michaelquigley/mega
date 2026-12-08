@@ -5,7 +5,7 @@ created: 2026-11-13
 tags: [enhancement]
 ---
 
-What the review of `the-panel-shows-the-request-the-turn-shows-what-ran` left open, 2026-11-13. None blocked the batch.
+What the review of "the panel shows the request, the turn shows what ran" (a card since closed) left open, 2026-11-13. None blocked the batch.
 
 ## leaving plan mode leaves the request behind
 

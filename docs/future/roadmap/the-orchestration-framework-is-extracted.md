@@ -24,7 +24,7 @@ Three tools now start, prompt, watch and stop coding harnesses, each in its own 
 
 - **Where the line falls.** Adapters alone, or adapters with the lifecycle, the request model and the event log. The second is what makes a second consumer cheap, and is much more to pull out.
 - **What "overlay-native" asks of it.** An environment that runs harnesses and is reached over the overlay, not over a local port. That is the next direction, `central-application`, and this card is what it stands on.
-- **The Claude bridge.** One adapter runs through a Node program beside the binary. A framework others build on has to carry that, which `first-tagged-release` meets first.
+- **The Claude bridge.** One adapter runs through a Node program beside the binary. A framework others build on has to carry that, which "first tagged release" (a card closed on 2026-12-08) meets first.
 - **Mercurius and terminus as its first other users.** Their reviewers become harness runs like any other, restartable and observable, which is also what the hub epic asks of them.
 
 ## raised again, 2026-11-19
@@ -33,7 +33,7 @@ Michael wrote a second card for this the day after the presentation, in the inbo
 
 What that adds to the above: new projects are named as users of it, not only the three that exist.
 
-A first step was carded as `one-kit-under-the-adapters`, the ninth piece of `simplify-the-core`, and was folded into this card on 2026-11-24. It changes no rule and removes no case, so it is the start of this work and not a simplification of mega's model.
+A first step was carded as `one-kit-under-the-adapters`, the ninth piece of "simplify the core" (a card closed on 2026-12-08), and was folded into this card on 2026-11-24. It changes no rule and removes no case, so it is the start of this work and not a simplification of mega's model.
 
 It moves four things each adapter does for itself into one place under `internal/harness`: checking that a stream or a file belongs to the session asked for, refusing what would start work once a stop has begun, finding what a runtime left running, and ordering an answer against the harness's own settlement of the same request. The kit holds the order and the decision, and each adapter hands it the evidence its harness has. What is left in an adapter after it is the translation of one harness's protocol, which is the shape a framework would want.
 

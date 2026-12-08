@@ -20,7 +20,7 @@ Approved by Michael on 2026-11-30, and made: "yes... make the clause." He asked 
 
 > a turn that a runtime's exit cut short, which has no recorded end, being joined to the next turn in the timeline and in paging
 
-Not made. Michael, 2026-11-30: "ok. let's card it." An operator can hit it with an ordinary action, the wrong time stays in what the page shows, and the rule lives in two predicates. The card is `a-runtimes-exit-starts-the-next-turn-afresh`, for after the tag. The finding stays raised until it is built, and the canon is not changed for it.
+Not made. Michael, 2026-11-30: "ok. let's card it." An operator can hit it with an ordinary action, the wrong time stays in what the page shows, and the rule lives in two predicates. The card is "a runtime's exit starts the next turn afresh" (a card closed on 2026-12-08), for after the tag. The finding stays raised until it is built, and the canon is not changed for it.
 
 **3. `bookkeeping-never-creates-attention`: opening acknowledges output above the view.** A view that follows a conversation's tail posts a read through the newest output, though a long prompt can fill the viewport and leave the reply before it offscreen. Raised as `opening-acknowledges-output-outside-viewport`. Michael ruled on 2026-11-24 to keep it. The boundary's first paragraph gains a sentence:
 
@@ -64,7 +64,7 @@ Approved by Michael on 2026-11-30, and made, both halves: "approve."
 
 ## at the tag, not now
 
-**9. The paragraph on older logs** in `honest-runtime-state` and `bookkeeping-never-creates-attention` lapses at the first tagged release, with ruling 2. `first-tagged-release` carries the reminder.
+**9. The paragraph on older logs** in `honest-runtime-state` and `bookkeeping-never-creates-attention` lapses at the first tagged release, with ruling 2. "first tagged release" (a card closed on 2026-12-08) carries the reminder.
 
 Made on 2026-11-30, at Michael's word, as he prepared to tag `v0.1.0`: "yes to both." The paragraph is out of both qualities.
 

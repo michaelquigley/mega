@@ -7,7 +7,7 @@ tags: [enhancement]
 
 Bind Escape to Interrupt in the web interface, as it is in the harnesses' own terminals.
 
-Michael, 2026-11-25, while trying piece 4 of `simplify-the-core`: "i really think we should also bind `esc` to interrupt in the web ui."
+Michael, 2026-11-25, while trying piece 4 of "simplify the core" (a card closed on 2026-12-08): "i really think we should also bind `esc` to interrupt in the web ui."
 
 ## to settle
 
