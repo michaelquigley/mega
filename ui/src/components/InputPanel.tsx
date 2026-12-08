@@ -11,6 +11,8 @@ import { describeActivity } from '../activity'
 import { usePathSearch } from '../mention'
 import { ActivityLine } from './ActivityLine'
 import { ModeControl, ModelControl } from './Controls'
+import { ContextsField, TypeToggles } from './Naming'
+import { names, withDraft } from '../naming'
 import { PathList } from './PathList'
 import { Dialog } from './Dialog'
 import { Icon, IconButton } from './Icon'
@@ -110,9 +112,13 @@ interface InputPanelProps {
   // why new work waits (a shutdown armed, or done from this page), or null:
   // Send and Start wait, and say so.
   heldBy: string | null
+  // the types the config names and the working contexts the project's
+  // active conversations hold, which the naming dialog offers.
+  types: string[]
+  held: string[]
 }
 
-type Open = 'release' | 'rename' | 'remove' | 'mcp' | null
+type Open = 'release' | 'naming' | 'remove' | 'mcp' | null
 
 // InputPanel is the conversation's control cluster, pinned to the bottom of
 // the column: the pending requests docked above everything else, the
@@ -122,7 +128,7 @@ type Open = 'release' | 'rename' | 'remove' | 'mcp' | null
 // is one line at rest, takes the focus when the conversation is opened, and
 // opens once it holds a draft and focus is anywhere in the cluster.
 export function InputPanel(props: InputPanelProps) {
-  const { conversation, project, log, stale, busy, error, attempt, showNative, onShowNative, onRemoved, newer, onLatest, heldBy, dock, isFollowing } = props
+  const { conversation, project, log, stale, busy, error, attempt, showNative, onShowNative, onRemoved, newer, onLatest, heldBy, dock, isFollowing, types, held } = props
   const [draft, setDraft] = useState(() => drafts.get(conversation.id) ?? '')
   const [expanded, setExpanded] = useState(false)
   const [height, setHeight] = useState(readHeight)
@@ -529,7 +535,7 @@ export function InputPanel(props: InputPanelProps) {
               )}
             </>
           )}
-          <MenuItem icon="edit" word="Name and label" onClick={() => choose('rename')} />
+          <MenuItem icon="edit" word={namingTitle} onClick={() => choose('naming')} />
           {!archivedAt && <MenuItem icon="archive" word="Archive" why={archiveWait ?? undefined} disabled={busy || archiveWait !== null} onClick={archive} />}
           <MenuItem icon="delete" word="Remove from workspace" onClick={() => choose('remove')} />
           <button
@@ -766,12 +772,14 @@ export function InputPanel(props: InputPanelProps) {
           </div>
         </Dialog>
       )}
-      {open === 'rename' && (
-        <Dialog title="Name and label" onClose={() => setOpen(null)}>
-          <RenameForm
+      {open === 'naming' && (
+        <Dialog title={namingTitle} onClose={() => setOpen(null)}>
+          <NamingForm
             conversation={conversation}
-            onSave={async (name, label) => {
-              if (await attempt(() => updateConversation(conversation.id, name, label))) {
+            types={types}
+            held={held}
+            onSave={async (name, chosenTypes, contexts) => {
+              if (await attempt(() => updateConversation(conversation.id, name, chosenTypes, contexts))) {
                 setOpen(null)
               }
             }}
@@ -820,28 +828,46 @@ function MenuItem({ icon, word, why, disabled, onClick }: { icon: 'logout' | 'pl
   )
 }
 
-function RenameForm({ conversation, onSave }: { conversation: Conversation; onSave: (name: string, label: string) => Promise<void> }) {
+// namingTitle is the More menu's item for the name, the types and the
+// working contexts, and its dialog's title.
+const namingTitle = 'Name, types and contexts'
+
+// NamingForm changes a conversation's name, types and working contexts,
+// each saved whole. changing the contexts renames nothing.
+function NamingForm({
+  conversation,
+  types,
+  held,
+  onSave,
+}: {
+  conversation: Conversation
+  types: string[]
+  held: string[]
+  onSave: (name: string, types: string[], contexts: string[]) => Promise<void>
+}) {
   const [name, setName] = useState(conversation.name)
-  const [label, setLabel] = useState(conversation.label)
-  const unchanged = name.trim() === conversation.name && label.trim() === conversation.label
+  const [chosenTypes, setChosenTypes] = useState(conversation.types)
+  const [contexts, setContexts] = useState(conversation.working_contexts)
+  const [draft, setDraft] = useState('')
+  const nextContexts = withDraft(contexts, draft)
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
+  const unchanged = name.trim() === conversation.name && same(names(chosenTypes), conversation.types) && same(nextContexts, conversation.working_contexts)
   return (
     <form
       className="dialog-form"
       onSubmit={(event) => {
         event.preventDefault()
-        void onSave(name, label)
+        void onSave(name, names(chosenTypes), nextContexts)
       }}
     >
       <label>
         Name
         <input value={name} onChange={(event) => setName(event.target.value)} />
       </label>
-      <label>
-        Label
-        <input placeholder="Label, such as planning" value={label} onChange={(event) => setLabel(event.target.value)} />
-      </label>
+      <TypeToggles offered={types} kept={conversation.types} chosen={chosenTypes} onChange={setChosenTypes} />
+      <ContextsField contexts={contexts} draft={draft} held={held} onChange={setContexts} onDraft={setDraft} />
       <div className="actions">
-        <IconButton type="submit" icon="check" label="Save the name and label" word="Save" disabled={name.trim() === '' || unchanged} />
+        <IconButton type="submit" icon="check" label="Save the name, types and working contexts" word="Save" disabled={name.trim() === '' || unchanged} />
       </div>
     </form>
   )

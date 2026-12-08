@@ -40,6 +40,10 @@ type Options struct {
 	// search reaches (config path_search.directories), absolute. none keeps
 	// the search to the checkout.
 	SearchDirs []string
+	// Types are the types the launch dialog offers (config types), which the
+	// workspace read carries to the page. the service holds no conversation
+	// to them.
+	Types []string
 	// Exit ends the process at the first write to the record, the registry
 	// or an event log, that fails, given why. it does not return. required.
 	Exit func(reason error)
@@ -65,6 +69,10 @@ type Workspace struct {
 	// Environments is each project's environment as it stands now, by project
 	// id: its file, approval and override, and its latest resolution.
 	Environments map[string]EnvState
+
+	// Types are the types the launch dialog offers, as the config names
+	// them (Options.Types).
+	Types []string
 }
 
 // Service owns the registry, the event logs, the runtimes and their pending
@@ -108,6 +116,7 @@ type Service struct {
 	// projectsRoot is where the folder picker starts (Folders); empty is the
 	// home directory.
 	projectsRoot string
+	types        []string
 	gate         shutdownGate
 	// background counts the work the service starts for itself: the start-up
 	// check of the harnesses, a read of their versions and a configuration
@@ -153,6 +162,7 @@ func New(reg *registry.Registry, opts Options) (*Service, error) {
 		snapshots:    opts.Snapshots,
 		outside:      outsideSearch{dirs: opts.SearchDirs},
 		projectsRoot: opts.ProjectsRoot,
+		types:        opts.Types,
 	}
 	if s.isUntrusted == nil {
 		s.isUntrusted = func(string) bool { return false }
@@ -204,7 +214,7 @@ func (s *Service) Workspace() (Workspace, error) {
 	}
 	harnesses := s.harnessStatusLocked()
 	s.mu.Unlock()
-	return Workspace{Projects: doc.Projects, Conversations: conversations, NeedsYou: needsYou(conversations), Gate: gate, Environments: states, Harnesses: harnesses}, nil
+	return Workspace{Projects: doc.Projects, Conversations: conversations, NeedsYou: needsYou(conversations), Gate: gate, Environments: states, Harnesses: harnesses, Types: s.types}, nil
 }
 
 // RegisterProject adds an existing checkout to the workspace. an empty name

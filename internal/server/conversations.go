@@ -14,15 +14,18 @@ import (
 // its runtime as the service sees it now, and its current pending set, which is
 // the only source of answerable requests.
 type conversationView struct {
-	ID         string
-	ProjectID  string
-	Name       string
-	Label      string
-	Harness    string
-	NativeID   string
-	Mode       string
-	State      string
-	TurnActive bool
+	ID        string
+	ProjectID string
+	Name      string
+	// Types and WorkingContexts are the operator's names for what the
+	// conversation is and what it is on, in order; each is [] for none.
+	Types           []string
+	WorkingContexts []string
+	Harness         string
+	NativeID        string
+	Mode            string
+	State           string
+	TurnActive      bool
 	// Interrupting says an interrupt has begun and the turn has not ended:
 	// answers that would let work go on are refused meanwhile.
 	Interrupting bool `dd:",+omitempty"`
@@ -108,22 +111,23 @@ type requestView struct {
 
 func newConversationView(conv service.ConversationView) *conversationView {
 	view := &conversationView{
-		ID:            conv.ID,
-		ProjectID:     conv.ProjectID,
-		Name:          conv.Name,
-		Label:         conv.Label,
-		Harness:       conv.Harness,
-		NativeID:      conv.NativeID,
-		Mode:          conv.Mode,
-		State:         conv.State,
-		TurnActive:    conv.TurnActive,
-		Interrupting:  conv.Interrupting,
-		TurnStartedAt: conv.TurnStartedAt,
-		InstructedAt:  conv.InstructedAt,
-		Attention:     conv.Attention,
-		ReadSeq:       conv.ReadSeq,
-		LastSeq:       conv.LastSeq,
-		ArchivedAt:    conv.ArchivedAt,
+		ID:              conv.ID,
+		ProjectID:       conv.ProjectID,
+		Name:            conv.Name,
+		Types:           names(conv.Types),
+		WorkingContexts: names(conv.WorkingContexts),
+		Harness:         conv.Harness,
+		NativeID:        conv.NativeID,
+		Mode:            conv.Mode,
+		State:           conv.State,
+		TurnActive:      conv.TurnActive,
+		Interrupting:    conv.Interrupting,
+		TurnStartedAt:   conv.TurnStartedAt,
+		InstructedAt:    conv.InstructedAt,
+		Attention:       conv.Attention,
+		ReadSeq:         conv.ReadSeq,
+		LastSeq:         conv.LastSeq,
+		ArchivedAt:      conv.ArchivedAt,
 
 		PermissionModeChoice: conv.PermissionMode,
 		ModelChoice:          conv.Model,
@@ -155,12 +159,14 @@ func newConversationView(conv service.ConversationView) *conversationView {
 }
 
 type startConversationRequest struct {
-	Harness        string
-	Name           string
-	Prompt         string
-	PermissionMode string
-	Model          string
-	Effort         string
+	Harness         string
+	Name            string
+	Prompt          string
+	PermissionMode  string
+	Model           string
+	Effort          string
+	Types           []string
+	WorkingContexts []string
 }
 
 type permissionModeRequest struct {
@@ -207,9 +213,12 @@ type modeOutcomeView struct {
 	Message string `dd:",+omitempty"`
 }
 
+// updateConversationRequest is a conversation's name, types and working
+// contexts, each whole: a list left out is a list emptied.
 type updateConversationRequest struct {
-	Name  string
-	Label string
+	Name            string
+	Types           []string
+	WorkingContexts []string
 }
 
 // moveRequest names the sibling a conversation moves just before or just
@@ -322,7 +331,7 @@ func (s *Server) startConversation(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	conv, err := s.svc.StartConversation(r.PathValue("id"), req.Harness, req.Name, req.Prompt, service.LaunchChoice{PermissionMode: req.PermissionMode, Model: req.Model, Effort: req.Effort})
+	conv, err := s.svc.StartConversation(r.PathValue("id"), req.Harness, req.Name, req.Prompt, service.LaunchChoice{PermissionMode: req.PermissionMode, Model: req.Model, Effort: req.Effort, Types: req.Types, WorkingContexts: req.WorkingContexts})
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -335,7 +344,7 @@ func (s *Server) updateConversation(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	conv, err := s.svc.UpdateConversation(r.PathValue("id"), req.Name, req.Label)
+	conv, err := s.svc.UpdateConversation(r.PathValue("id"), service.Naming{Name: req.Name, Types: req.Types, WorkingContexts: req.WorkingContexts})
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -578,4 +587,12 @@ type runtimeEnvironmentView struct {
 	Activation  string `dd:",+omitempty"`
 	Changed     []string
 	Fingerprint string
+}
+
+// names is a list of names for the wire, [] where there are none.
+func names(list []string) []string {
+	if list == nil {
+		return []string{}
+	}
+	return list
 }

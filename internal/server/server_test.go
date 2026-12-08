@@ -50,6 +50,7 @@ func startWith(t *testing.T, heartbeat time.Duration) *fixture {
 		IsUntrusted:  func(checkout string) bool { return strings.HasSuffix(checkout, "untrusted") },
 		EventLogPath: func(id string) string { return filepath.Join(logs, id, "events.jsonl") },
 		Harnesses:    []harness.Harness{fake},
+		Types:        []string{"design", "review"},
 		// bash from a base with a temporary HOME: no start-up file of the
 		// operator's is read.
 		Resolver: noProfile(service.DefaultResolver([]string{"HOME=" + t.TempDir(), "SHELL=/bin/bash"})),

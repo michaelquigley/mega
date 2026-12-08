@@ -909,10 +909,39 @@ dialog .actions {
    project's mark (11px) and the gap after it (6px). the row itself, and so its
    selection and hover, still spans the panel. */
 .tree-children .tree-item {
+  align-items: stretch;
+  display: flex;
+  flex-direction: column;
+  padding-left: 45px;
+}
+
+/* a conversation row's first line: its mark, its name, the last-instructed
+   arrow, a turn's time, its background work and its types at the right edge.
+   the name gives way first; the rest are never squeezed out. */
+.row-top {
   align-items: center;
   display: flex;
   gap: 6px;
-  padding-left: 45px;
+  min-width: 0;
+}
+
+.row-top .types {
+  margin-left: auto;
+}
+
+/* its second line, under the name: the first working context the name does
+   not already say, and how many more. */
+.row-contexts {
+  color: var(--muted);
+  display: flex;
+  font: calc(12px * var(--fs))/1.35 var(--mono);
+  gap: 6px;
+  min-width: 0;
+  padding-left: 17px;
+}
+
+.row-more {
+  flex: none;
 }
 
 /* a conversation dragged within its project: the row moving is faded, and a
@@ -2832,4 +2861,121 @@ kbd {
   font-size: calc(11px * var(--fs));
   padding: 0 4px;
   white-space: nowrap;
+}
+
+/* a conversation's types and working contexts, one representation wherever
+   a conversation shows them: a type is a 14px glyph, or the first letter of
+   a type of the operator's own, and a working context its name, both muted
+   and in the mono face. */
+.types {
+  align-items: center;
+  color: var(--muted);
+  display: inline-flex;
+  flex: none;
+  font: calc(12px * var(--fs)) var(--mono);
+  gap: 2px;
+}
+
+.type-glyph .icon svg {
+  height: 14px;
+  width: 14px;
+}
+
+.type-letter {
+  display: inline-block;
+  min-width: 14px;
+  text-align: center;
+}
+
+.working-contexts {
+  color: var(--muted);
+  display: inline-flex;
+  font: calc(12px * var(--fs)) var(--mono);
+  gap: 10px;
+  min-width: 0;
+}
+
+.working-context {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the dialogs' types: a toggle for each, its glyph and its name. */
+.type-toggles {
+  border: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+.type-toggles legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.type-toggle {
+  align-items: center;
+  display: inline-flex;
+  gap: 4px;
+}
+
+.type-toggle[aria-pressed='true'] {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+
+/* the dialogs' working contexts: the chosen ones as chips, in order, one
+   input, and the project's held ones as buttons that add themselves. */
+.contexts-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.context-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.context-chip {
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: inline-flex;
+  font: calc(12px * var(--fs)) var(--mono);
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  padding-left: 8px;
+}
+
+.context-chip .icon-button {
+  background: none;
+  border: none;
+  padding: 0 4px;
+}
+
+.context-chip .icon svg {
+  height: 14px;
+  width: 14px;
+}
+
+.held-contexts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.held-context {
+  border-style: dashed;
+  color: var(--muted);
+  font: calc(12px * var(--fs)) var(--mono);
+  padding: 1px 8px;
 }

@@ -27,16 +27,21 @@ type Document struct {
 
 // clone copies the document deeply enough that nothing in the copy is shared
 // with it: a project's approval and override are pointers, so each project is
-// cloned.
+// cloned, and a conversation's types and working contexts are lists.
 func (d *Document) clone() *Document {
 	projects := make([]model.Project, len(d.Projects))
 	for i, p := range d.Projects {
 		projects[i] = p.Clone()
 	}
+	conversations := slices.Clone(d.Conversations)
+	for i := range conversations {
+		c := &conversations[i]
+		c.Types, c.WorkingContexts = slices.Clone(c.Types), slices.Clone(c.WorkingContexts)
+	}
 	return &Document{
 		Version:       d.Version,
 		Projects:      projects,
-		Conversations: slices.Clone(d.Conversations),
+		Conversations: conversations,
 	}
 }
 
@@ -60,6 +65,15 @@ func Load(path string) (*Registry, error) {
 	}
 	if doc.Version != currentVersion {
 		return nil, fmt.Errorf("registry '%s' has version %d, this build reads %d", path, doc.Version, currentVersion)
+	}
+	// the rule for a registry written before types: a conversation's label
+	// is its one type, and the label is not kept, so the next write drops it.
+	for i := range doc.Conversations {
+		c := &doc.Conversations[i]
+		if c.Label != "" {
+			c.Types = model.Names(append([]string{c.Label}, c.Types...))
+			c.Label = ""
+		}
 	}
 	return &Registry{path: path, doc: doc}, nil
 }

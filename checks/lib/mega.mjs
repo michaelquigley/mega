@@ -108,6 +108,8 @@ const systemPath = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 // the default, which must print and save nothing that shows it.
 // { projectsRoot } is where the register dialog's folder picker starts,
 // projects_root, written as given, ~ for the suite's scratch HOME.
+// { types } are the types the config names, for a suite that needs one of
+// the operator's own; none leaves the config's default.
 // reserved is whether a port is the operator's mega's: 6342, the default,
 // or 8470, the default before 2026-11-18, which a mega not yet restarted may
 // still serve. no suite serves on either.
@@ -202,7 +204,7 @@ export async function requireScratchPort(port) {
   return port
 }
 
-export async function suite(name, { bare = false, tz, searchDirs = [], megaName = 'mega-check', projectsRoot } = {}) {
+export async function suite(name, { bare = false, tz, searchDirs = [], megaName = 'mega-check', projectsRoot, types = [] } = {}) {
   const port = checkPort()
   if (reserved(port)) {
     cannotRun(`port ${port} is the operator’s mega, the default or the one before it; checks use another (MEGA_CHECK_PORT)`)
@@ -284,6 +286,7 @@ export async function suite(name, { bare = false, tz, searchDirs = [], megaName 
         '  shell: /bin/bash',
         ...(searchDirs.length > 0 ? ['path_search:', '  directories:', ...searchDirs.map((d) => `    - ${d}`)] : []),
         ...(projectsRoot ? [`projects_root: ${projectsRoot}`] : []),
+        ...(types.length > 0 ? ['types:', ...types.map((type) => `  - ${type}`)] : []),
         '',
       ].join('\n'),
     )

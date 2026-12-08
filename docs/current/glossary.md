@@ -10,6 +10,8 @@ The words mega's documents, cards and interface use, and what each one means her
 - **Checkout.** The directory a project's work happens in, usually a git repository. Mega never modifies or deletes it on its own account.
 - **Conversation.** A durable identity wrapped around one native session of one harness. It keeps its history, name and place when its runtime stops.
 - **Archived.** A conversation the operator has taken off the active list, kept whole: its history and its native session stay. It is not in the side panel and raises no attention; its project's page lists it under "Archived". It is read, renamed, removed or **re-activated**, which makes it active again in its place in its project's order, and nothing else. Not removal, which deletes mega's history of it.
+- **Type.** What a conversation is, such as `design`, `planning` or `implementation`. Mega's config names the types the dialogs offer, those three by default, and a conversation may also hold one the list does not name. A conversation holds any number, shown as a small glyph each, or the first letter of a type of the operator's own. It replaced the free-text label, and a label in an older registry is read as one type.
+- **Working context.** A name for a piece of work a conversation is on: a roadmap item's slug, or a phrase for ad-hoc work. A conversation holds none, one or several, in order, and a conversation launched with no name is named for its first. Conversations that work together share one.
 - **Harness.** The coding agent program mega drives: Claude Code, Codex or pi. An **adapter** is mega's code for one harness; the **shim** is the small Node program the Claude adapter runs to reach Claude's SDK.
 - **Native session.** The harness's own record of a conversation, in the harness's own store. **Discovery** lists the sessions a checkout has that no conversation holds; **adopting** one makes it a conversation.
 
@@ -48,7 +50,7 @@ The words mega's documents, cards and interface use, and what each one means her
 ## The interface
 
 - **Side panel.** The left column: the needs-you list and the project tree. Collapsed, it is the **rail**.
-- **Conversation view.** The main column: the header, the history, and the input panel. The **header** is identity, rarely consulted, and scrolls away with the history: name, label, state, harness and version, the environment's fingerprint and names, checkout and session id.
+- **Conversation view.** The main column: the header, the history, and the input panel. The **header** is identity, rarely consulted, and scrolls away with the history: name, types and working contexts, state, harness and version, the environment's fingerprint and names, checkout and session id.
 - **Input panel.** The reply box and the **control bar** beneath it, where the conversation's controls cluster. The control bar is always in view, so it carries what the operator acts on or needs to notice:
   - the harness mark;
   - the **request**: the mode, model and effort, each shown closed as a short value;

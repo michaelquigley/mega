@@ -202,7 +202,7 @@ func TestAFailedActivationRefusesTheLaunch(t *testing.T) {
 	if _, err := r.svc.UpdateProject(r.project.ID, ProjectChange{Starred: &starred}); err != nil {
 		t.Errorf("starring: %v", err)
 	}
-	if _, err := r.svc.UpdateConversation(conv.ID, "renamed", ""); err != nil {
+	if _, err := r.svc.UpdateConversation(conv.ID, Naming{Name: "renamed"}); err != nil {
 		t.Errorf("renaming: %v", err)
 	}
 	if err := r.svc.RemoveConversation(conv.ID); err != nil {

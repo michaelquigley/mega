@@ -130,7 +130,10 @@ export interface Conversation {
   id: string
   project_id: string
   name: string
-  label: string
+  // what it is and what it is on, the operator's names, in order; [] for
+  // none (naming.ts).
+  types: string[]
+  working_contexts: string[]
   harness: string
   native_id: string
   mode: string
@@ -307,6 +310,8 @@ export interface Workspace {
   // the zone the service runs in, such as America/New_York, which the page
   // says every time in (clock.ts); absent when the service cannot name it.
   time_zone?: string
+  // the types the launch dialog offers, as mega's config names them.
+  types: string[]
 }
 
 // HarnessStatus is one harness: where its programs were found (where names

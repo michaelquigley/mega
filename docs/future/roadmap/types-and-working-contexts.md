@@ -33,7 +33,17 @@ One representation, wherever a conversation shows them. Michael, 2026-12-07: "we
 - **A type is a glyph,** 14px, muted, with the type's name as its title and its accessible name: `lightbulb` for `design`, `format_list_bulleted` for `planning`, and `build` for `implementation`, all from the Material set mega already embeds. A type with no glyph, which is any type of the operator's own, shows its first letter in the mono face.
 - **A working context is its name,** in the mono face, muted.
 - **The side tree's row** keeps what it has: the mark, the name, the last-instructed arrow, a turn's time and `2 bg`. The types follow, at the row's right edge. A second line under the name holds the working contexts, and is there only for a context the name does not already say: the first of them, then `+1` for how many more, with every context in its title. So an implementer named for its context is one line, and a conversation holding several contexts shows them.
-- **The row is drawn.** `python3 probes/side-row/sketch.py DIR`, after `make`, writes a picture of it at 200px, 280px and 400px in both palettes, and `probes/side-row/README.md` says what was measured. It is what Michael chose from.
+- **The row at 200px,** as Michael chose it from a rendering. A lightbulb, a list and a wrench stand here as `d`, `p` and `i`, and the marks are today's:
+
+  ```
+  ● mega …   ← dp        two contexts, neither its name
+    conversati… +1
+  ◐ archive… 4m i        named for its one context
+  ● types-and-…  i
+  ○ what woul…   d       one context, "search", not its name
+    search
+  ○ fix the flaky …      no types, no contexts
+  ```
 - **The row holds at 200px,** the panel's narrowest. There a row has about 100px after its mark. The name gives way first and is cut short; the types, the time and the arrow are never squeezed out.
 - **The conversation's header** shows the types and every working context after the name, where the label's tag is now.
 - **The project's page** shows them on each active conversation and on each archived one.

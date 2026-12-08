@@ -7,6 +7,7 @@ import archive from '@material-design-icons/svg/filled/archive.svg?raw'
 import arrowDownward from '@material-design-icons/svg/filled/arrow_downward.svg?raw'
 import arrowUpward from '@material-design-icons/svg/filled/arrow_upward.svg?raw'
 import block from '@material-design-icons/svg/filled/block.svg?raw'
+import build from '@material-design-icons/svg/filled/build.svg?raw'
 import check from '@material-design-icons/svg/filled/check.svg?raw'
 import chevronRight from '@material-design-icons/svg/filled/chevron_right.svg?raw'
 import close from '@material-design-icons/svg/filled/close.svg?raw'
@@ -19,8 +20,10 @@ import download from '@material-design-icons/svg/filled/download.svg?raw'
 import edit from '@material-design-icons/svg/filled/edit.svg?raw'
 import errorOutline from '@material-design-icons/svg/filled/error_outline.svg?raw'
 import expandMore from '@material-design-icons/svg/filled/expand_more.svg?raw'
+import formatListBulleted from '@material-design-icons/svg/filled/format_list_bulleted.svg?raw'
 import doubleLeft from '@material-design-icons/svg/filled/keyboard_double_arrow_left.svg?raw'
 import doubleRight from '@material-design-icons/svg/filled/keyboard_double_arrow_right.svg?raw'
+import lightbulb from '@material-design-icons/svg/filled/lightbulb.svg?raw'
 import logout from '@material-design-icons/svg/filled/logout.svg?raw'
 import moreVert from '@material-design-icons/svg/filled/more_vert.svg?raw'
 import notes from '@material-design-icons/svg/filled/notes.svg?raw'
@@ -72,6 +75,7 @@ const icons = {
   arrow_downward: arrowDownward,
   arrow_upward: arrowUpward,
   block,
+  build,
   check,
   chevron_right: chevronRight,
   close,
@@ -84,8 +88,10 @@ const icons = {
   edit,
   error_outline: errorOutline,
   expand_more: expandMore,
+  format_list_bulleted: formatListBulleted,
   keyboard_double_arrow_left: doubleLeft,
   keyboard_double_arrow_right: doubleRight,
+  lightbulb,
   logout,
   more_vert: moreVert,
   notes,

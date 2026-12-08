@@ -113,6 +113,7 @@ func start(cfg *config.Config) (*instance, error) {
 		Snapshots:    snapshotStore(cfg),
 		SearchDirs:   cfg.PathSearch.Directories,
 		ProjectsRoot: cfg.ProjectsRoot,
+		Types:        cfg.Types,
 		Exit:         exitAtFailedWrite,
 	})
 	if err != nil {

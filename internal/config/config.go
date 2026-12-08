@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -60,6 +61,10 @@ type Config struct {
 	// all it lists and completes: the home directory when empty. a path
 	// typed in full is registered wherever it is.
 	ProjectsRoot string `dd:"projects_root"`
+	// Types are the types the launch dialog offers a conversation, by name,
+	// in order: DefaultTypes when the config names none. a conversation may
+	// keep a type the list no longer names.
+	Types []string
 
 	// File is the config file mega read, or the default it looked for, and
 	// FileRead whether there was one to read. neither is configuration: they
@@ -179,6 +184,7 @@ func Load(configPath, dataOverride, listenOverride string) (*Config, error) {
 		*path = expanded
 	}
 	cfg.Name = strings.TrimSpace(cfg.Name)
+	cfg.Types = typeNames(cfg.Types)
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("invalid config: %w", err)
 	}
@@ -227,6 +233,25 @@ func (c *Config) Validate() error {
 
 // maxName bounds a configured name, which a tab title carries.
 const maxName = 64
+
+// DefaultTypes are the types offered when the config names none.
+var DefaultTypes = []string{"design", "planning", "implementation"}
+
+// typeNames is the config's types, each trimmed, an empty one dropped and
+// one named twice kept once; DefaultTypes when none is left.
+func typeNames(given []string) []string {
+	var names []string
+	for _, name := range given {
+		name = strings.TrimSpace(name)
+		if name != "" && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		return slices.Clone(DefaultTypes)
+	}
+	return names
+}
 
 // Hostname is the machine's hostname, os.Hostname unless a test replaces it.
 var Hostname = os.Hostname

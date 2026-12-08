@@ -194,7 +194,7 @@ func TestAnArchivedConversationIsReadRenamedOrRemovedAndNothingElse(t *testing.T
 	if _, err := r.svc.History(conv.ID, HistoryQuery{Turns: 1}); err != nil {
 		t.Errorf("reading history: %v", err)
 	}
-	if view, err := r.svc.UpdateConversation(conv.ID, "parked", "kept"); err != nil || view.Name != "parked" || view.ArchivedAt.IsZero() {
+	if view, err := r.svc.UpdateConversation(conv.ID, Naming{Name: "parked", Types: []string{"design"}}); err != nil || view.Name != "parked" || view.ArchivedAt.IsZero() {
 		t.Errorf("renaming: %+v, %v", view, err)
 	}
 	if err := r.svc.RemoveConversation(conv.ID); err != nil {

@@ -107,6 +107,8 @@ export interface LaunchChoice {
   permissionMode: string
   model: string
   effort: string
+  types: string[]
+  workingContexts: string[]
 }
 
 export const startConversation = (projectId: string, harness: string, name: string, prompt: string, choice: LaunchChoice) =>
@@ -117,6 +119,8 @@ export const startConversation = (projectId: string, harness: string, name: stri
     permission_mode: choice.permissionMode,
     model: choice.model,
     effort: choice.effort,
+    types: choice.types,
+    working_contexts: choice.workingContexts,
   })
 
 export const getModels = (projectId: string, harness: string) =>
@@ -152,8 +156,10 @@ export const setModel = (id: string, model: string, effort: string) =>
 export const setPermissionMode = (id: string, mode: string) =>
   request<ModeOutcome>('POST', `${conversationPath(id)}/permission-mode`, { mode })
 
-export const updateConversation = (id: string, name: string, label: string) =>
-  request<Conversation>('PATCH', conversationPath(id), { name, label })
+// updateConversation replaces a conversation's name, types and working
+// contexts, each whole.
+export const updateConversation = (id: string, name: string, types: string[], workingContexts: string[]) =>
+  request<Conversation>('PATCH', conversationPath(id), { name, types, working_contexts: workingContexts })
 
 export const removeConversation = (id: string) => request<void>('DELETE', conversationPath(id))
 

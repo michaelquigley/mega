@@ -294,3 +294,10 @@ From five terminus passes on `archive-a-conversation`, the last `clean`. Listed 
 
 - **The README's quickstart** says opening a conversation puts the cursor in its reply box, and does not mention archive. It is a first session's guide, where nothing is archived.
 - **The guide's three Ctrl+Space sentences and the glossary's "Input panel"** assume every conversation has a reply box. An archived one has a line in its place, and the guide's bullet on an opened archived conversation says so.
+
+## listed from the types and working contexts handoff, 2026-12-07
+
+From five terminus passes on `types-and-working-contexts`, all `clean`. Listed on Michael's word, not worked, and matched here if raised again. The fourth handoff, the filter, works the same side panel.
+
+- **The changelog's entry for the label has no bold lead.** The HTTP API no longer takes or returns `label`, and the convention gives a breaking change a bolded clause at the head of its release. The entry leads Unreleased and names the API's change in a clause. The page is the API's only known client and a label carries over as a type, and a bolded breaking change would make the next release a major bump. Raised in every pass.
+- **The naming dialog can save back a type that is no longer shown in it.** With the dialog open on a conversation that holds a type the config does not name, another browser taking that type off removes its toggle while the draft still holds it. It needs two browsers on one conversation at once, the save overwrites the other's change either way, and the type shows on the row afterwards. The fix, if it is ever wanted, is to take the conversation's types once when the dialog opens (`NamingForm` in `ui/src/components/InputPanel.tsx`).

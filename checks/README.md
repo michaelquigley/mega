@@ -187,7 +187,7 @@ Where things go:
     - Archive just before "Remove from workspace", disabled with its title saying why while the runtime runs, and enabled once it is released;
     - archiving going to the project's page, which lists it under "Archived";
     - the archived conversation, opened from there: its history, no reply box, its header saying "Archived" and when, a line in the reply box's place saying it takes no prompt until it is re-activated, and no row for it in the side panel, saved as `shots/archived-conversation.png`;
-    - its More menu holding Re-activate, Name and label, Remove from workspace and the native events, and a prompt sent anyway refused as a conflict;
+    - its More menu holding Re-activate, Name, types and contexts, Remove from workspace and the native events, and a prompt sent anyway refused as a conflict;
     - Re-activate bringing back the reply box, and a prompt sent from it going through;
     - an archived conversation removed as any is, the Archived section going with its last row.
 
@@ -239,7 +239,7 @@ Where things go:
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages recovering when the service returns.
 
-- **`side.mjs`** (167 steps): the side panel and the rail. Its mega is named `side-check` in its config. It checks the following:
+- **`side.mjs`** (196 steps): the side panel and the rail. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
@@ -297,6 +297,15 @@ Where things go:
     - archived through the service, gone from the second browser's tree and needs-you list, whose heading loses its count, and from the rail's count and its project's mark, from the stream alone, with `archived_at` on the workspace read and no attention;
     - the project's page listing it under "Archived" below the active ones, with the harness's mark and when, titled with the full time, saved as `shots/archived-project.png`;
     - Re-activate on its row bringing it back to its place in the tree, unread, and the rail counting it again;
+  - types and working contexts, in a project of their own:
+    - the launch dialog's toggles, the config's types in order, each with its glyph, and `review` with its first letter;
+    - the contexts the project's conversations hold offered under the input, one pressed becoming a chip and leaving the row, and back when the chip is taken off;
+    - Enter in the empty input doing nothing, and Enter after a name adding it as a chip, with the dialog still open;
+    - a launch with no name named for its context, with its type, and a context typed and never entered taken at launch, saved as `shots/types-launch.png`;
+    - at 200px: the implementer named for its context one line, with its glyph; a conversation holding two contexts and its own name showing the first on a second line and `+1`, every context in its title; one context its name does not say alone on the second line; `review` as its letter; and every row's mark, types and some of its name in the panel, two implementers told apart by their names, saved as `shots/types-rows-200.png`;
+    - the header, the project's page and its archived list showing the same glyphs and names, saved as `shots/types-project.png`;
+    - the change dialog opening on the contexts held, Enter in it saving nothing, and a type taken off and a context added, seen in a second browser from the stream alone, the name unchanged;
+    - a registry seeded with a label, `combined`, read as that one type and shown by its letter, not offered by the launch dialog, offered chosen in its change dialog, and gone from the registry once taken off;
   - the palette:
     - a fresh browser in each system palette following it, with the live and the grey dot told apart in it, saved as `shots/live-idle-{light,dark}.png`;
     - in each palette, the footer's connection glyph in the muted tone, saved as `shots/foot-live-{light,dark}.png`, a limit's bar the accent on a track in the line colour, saved as `shots/plan-limits-{light,dark}.png`, and the keyboard shortcuts, saved as `shots/shortcuts-{light,dark}.png`;

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -316,5 +317,29 @@ func TestAConfiguredPortIsKept(t *testing.T) {
 	}
 	if cfg, err := Load(file, "", "127.0.0.1:18471"); err != nil || cfg.Listen != "127.0.0.1:18471" {
 		t.Errorf("--listen over the config: %q, %v", cfg.Listen, err)
+	}
+}
+
+// the types are design, planning and implementation when the config names
+// none; a list it names is the list, trimmed, its empties dropped and a name
+// given twice kept once.
+func TestTypes(t *testing.T) {
+	root := isolate(t)
+	cfg, err := Load("", "", "")
+	if err != nil || !slices.Equal(cfg.Types, []string{"design", "planning", "implementation"}) {
+		t.Fatalf("default: %q, %v", cfg.Types, err)
+	}
+	file := filepath.Join(root, "mega.yaml")
+	if err := os.WriteFile(file, []byte("types: [' review ', '', design, review]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err := Load(file, "", ""); err != nil || !slices.Equal(cfg.Types, []string{"review", "design"}) {
+		t.Errorf("named: %q, %v", cfg.Types, err)
+	}
+	if err := os.WriteFile(file, []byte("types: ['  ']\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err := Load(file, "", ""); err != nil || !slices.Equal(cfg.Types, DefaultTypes) {
+		t.Errorf("none left: %q, %v", cfg.Types, err)
 	}
 }

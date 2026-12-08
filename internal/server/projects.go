@@ -46,6 +46,9 @@ type workspaceView struct {
 	// TimeZone is the zone the service runs in (timeZone), which the page
 	// formats every time in; absent when it cannot be named.
 	TimeZone string `dd:",+omitempty"`
+	// Types are the types the launch dialog offers, as the config names
+	// them.
+	Types []string
 }
 
 // harnessStatusView is one harness, found where or missing and why, with its
@@ -170,6 +173,7 @@ func (s *Server) getWorkspace(w http.ResponseWriter, r *http.Request) {
 		Conversations: make([]*conversationView, 0, len(workspace.Conversations)),
 		NeedsYou:      workspace.NeedsYou,
 		TimeZone:      s.zone,
+		Types:         names(workspace.Types),
 		Shutdown: &shutdownView{
 			Armed:    workspace.Gate.Armed,
 			ArmedAt:  workspace.Gate.ArmedAt,

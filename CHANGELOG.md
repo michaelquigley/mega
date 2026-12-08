@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+CHANGE: types replace a conversation's free-text label. A conversation that had a label holds it as its one type, and the More menu's "Name and label" is now "Name, types and contexts". In the HTTP API, `label` is replaced by `types` and `working_contexts`, each sent whole.
+
 FEATURE: archive a conversation from its More menu to take it off the side panel and out of needs-you without losing anything: its history and its session are kept. Its project's page lists it under "Archived", where it can be opened to read or re-activated in its place in the project's order.
+
+FEATURE: a conversation can hold types, such as design, planning or implementation, and working contexts, names for the pieces of work it is on, chosen in the launch dialog and changed from its More menu. Its types show as small glyphs and its contexts by name in the side panel, the header and the project's page, so two implementers in one project can be told apart, and a conversation launched with no name is named for its first context. The types offered are `design`, `planning` and `implementation` unless `types` in the config names others.
 
 CHANGE: in the side panel, the needs-you list stays at the top and the footer at the bottom, and the projects scroll between them. The needs-you list takes up to a third of the panel and scrolls within itself past that, its heading counts what waits, and a conversation opened by a click or Ctrl+/ is brought into view in each list.
 

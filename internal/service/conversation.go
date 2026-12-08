@@ -103,17 +103,24 @@ func (s *Service) StartConversation(projectID, harnessName, name, prompt string,
 		s.mu.Unlock()
 		return ConversationView{}, err
 	}
+	types, contexts := model.Names(choice.Types), model.Names(choice.WorkingContexts)
 	name = strings.TrimSpace(name)
-	if name == "" {
+	switch {
+	case name != "":
+	case len(contexts) > 0:
+		name = contexts[0]
+	default:
 		name = defaultName(prompt)
 	}
 	conv := model.Conversation{
-		ID:        registry.NewID(),
-		ProjectID: projectID,
-		Name:      name,
-		Harness:   harnessName,
-		Mode:      model.ModeLongLived,
-		Runtime:   model.RuntimeNone,
+		ID:              registry.NewID(),
+		ProjectID:       projectID,
+		Name:            name,
+		Types:           types,
+		WorkingContexts: contexts,
+		Harness:         harnessName,
+		Mode:            model.ModeLongLived,
+		Runtime:         model.RuntimeNone,
 
 		PermissionMode: asked.Mode,
 		Model:          asked.Model,
@@ -846,15 +853,26 @@ func (s *Service) History(conversationID string, q HistoryQuery) (History, error
 	return h, err
 }
 
-// UpdateConversation changes a conversation's name and label.
-func (s *Service) UpdateConversation(conversationID, name, label string) (ConversationView, error) {
-	name = strings.TrimSpace(name)
+// Naming is what the operator calls a conversation: its name, its types and
+// its working contexts, each given whole.
+type Naming struct {
+	Name            string
+	Types           []string
+	WorkingContexts []string
+}
+
+// UpdateConversation replaces a conversation's name, types and working
+// contexts, in one registry write. it renames nothing for a change of
+// contexts: the name's default was taken once, at launch.
+func (s *Service) UpdateConversation(conversationID string, naming Naming) (ConversationView, error) {
+	name := strings.TrimSpace(naming.Name)
 	if name == "" {
 		return ConversationView{}, newError(CodeInvalid, "name is required")
 	}
+	types, contexts := model.Names(naming.Types), model.Names(naming.WorkingContexts)
 	s.mu.Lock()
 	err := s.updateConversation(conversationID, func(c *model.Conversation) {
-		c.Name, c.Label = name, strings.TrimSpace(label)
+		c.Name, c.Types, c.WorkingContexts = name, types, contexts
 	})
 	s.mu.Unlock()
 	if err != nil {

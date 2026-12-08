@@ -21,6 +21,7 @@ import { showTab, tabState } from './favicon'
 import { productName } from './brand'
 import { waitingLabel, type Waiting } from './waiting'
 import { dialogOpen, useDialogOpen } from './modal'
+import { defaultTypes, heldContexts } from './naming'
 
 // how many turns a conversation opens with, and how many more Show earlier adds.
 const TURNS = 10
@@ -430,6 +431,8 @@ export function App() {
   // the side panel shows active conversations only: an archived one is on its
   // project's page.
   const active = conversations.filter((c) => !c.archived_at)
+  // the types the dialogs offer: the config's, once the workspace is read.
+  const offeredTypes = workspace?.types ?? defaultTypes
   const needsYou = workspace?.needs_you ?? []
 
   // next-waiting walks the needs-you list from the selected conversation; it
@@ -556,6 +559,8 @@ export function App() {
         key={selectedConversation.id}
         conversation={selectedConversation}
         project={conversationProject}
+        types={offeredTypes}
+        held={heldContexts(active, selectedConversation.project_id)}
         log={log && log.id === selectedConversation.id ? log : null}
         loading={historyWaiting && historyWaiting.id === selectedConversation.id ? historyWaiting : null}
         loadingEarlier={earlierWaiting && earlierWaiting.id === selectedConversation.id ? earlierWaiting : null}
@@ -658,6 +663,8 @@ export function App() {
         <LaunchDialog
           projectId={launching}
           unavailable={Object.fromEntries((projects.find((p) => p.id === launching)?.environment?.missing ?? []).map((m) => [m.harness, m.reason]))}
+          types={offeredTypes}
+          held={heldContexts(active, launching)}
           onClose={() => setLaunching(null)}
           onLaunched={(conversation) => {
             setLaunching(null)

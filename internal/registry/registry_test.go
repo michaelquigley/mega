@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -33,7 +34,7 @@ func TestRoundTrip(t *testing.T) {
 	}
 	project := model.Project{ID: "p1", Name: "fixture", Checkout: "/tmp/fixture"}
 	conversation := model.Conversation{
-		ID: "c1", ProjectID: "p1", Name: "planning", Label: "plan", Harness: model.HarnessClaude,
+		ID: "c1", ProjectID: "p1", Name: "planning", Types: []string{"planning"}, WorkingContexts: []string{"search", "archive"}, Harness: model.HarnessClaude,
 		NativeID: "native-1", Mode: model.ModeLongLived, Runtime: model.RuntimeRunning, ReadSeq: 3,
 	}
 	err = reg.Update(func(d *Document) error {
@@ -53,7 +54,7 @@ func TestRoundTrip(t *testing.T) {
 	if len(doc.Projects) != 1 || doc.Projects[0] != project {
 		t.Errorf("projects = %+v", doc.Projects)
 	}
-	if len(doc.Conversations) != 1 || doc.Conversations[0] != conversation {
+	if len(doc.Conversations) != 1 || !reflect.DeepEqual(doc.Conversations[0], conversation) {
 		t.Errorf("conversations = %+v", doc.Conversations)
 	}
 }
@@ -334,5 +335,46 @@ func TestARegistryWithoutArchivedAtReadsAsNothingArchived(t *testing.T) {
 	}
 	if strings.Contains(string(body), "archived_at") {
 		t.Errorf("an active conversation was written with archived_at: %s", body)
+	}
+}
+
+// the rule for a registry written before types: a conversation's label is
+// read as its one type, and the next write leaves the label out.
+func TestAnOlderRegistrysLabelIsItsOneType(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.yaml")
+	old := []byte("version: 1\nconversations:\n  - id: c1\n    label: planning\n  - id: c2\n    label: \"\"\n")
+	if err := os.WriteFile(path, old, 0600); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := reg.Snapshot()
+	if len(doc.Conversations) != 2 || !reflect.DeepEqual(doc.Conversations[0].Types, []string{"planning"}) || doc.Conversations[0].Label != "" {
+		t.Fatalf("the labelled conversation = %+v", doc.Conversations)
+	}
+	if c := doc.Conversations[1]; c.Types != nil || c.WorkingContexts != nil {
+		t.Errorf("a conversation with neither list holds %q and %q", c.Types, c.WorkingContexts)
+	}
+	if err := reg.Update(func(doc *Document) error {
+		doc.Conversations[0].Name = "renamed"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "label") || strings.Count(string(body), "types:") != 1 || strings.Contains(string(body), "working_contexts") {
+		t.Errorf("the write: %s", body)
+	}
+	again, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := again.Snapshot().Conversations[0].Types; !reflect.DeepEqual(got, []string{"planning"}) {
+		t.Errorf("after the write: %q", got)
 	}
 }

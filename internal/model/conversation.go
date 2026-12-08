@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"slices"
+	"strings"
+	"time"
+)
 
 const (
 	HarnessClaude = "claude"
@@ -35,11 +39,22 @@ type Conversation struct {
 	ID        string
 	ProjectID string
 	Name      string
-	Label     string
-	Harness   string
-	NativeID  string // claude session id or codex thread id
-	Mode      string
-	Runtime   string // RuntimeNone, RuntimeRunning or RuntimeUnsupervised
+	// Types are what the conversation is, such as design or implementation,
+	// and WorkingContexts the pieces of work it is on, each a name. both are
+	// the operator's, in the order given: a conversation launched with no
+	// name takes its first working context as one, and a row shows the first.
+	// the service holds no type to the config's list, and each name is as
+	// Names leaves it.
+	Types           []string `dd:",+omitempty"`
+	WorkingContexts []string `dd:",+omitempty"`
+	// Label is the free-text label of a registry written before types. it is
+	// only ever read: the registry turns it into the conversation's one type
+	// as it loads (registry.Load), so it is never written again.
+	Label    string `dd:",+omitempty"`
+	Harness  string
+	NativeID string // claude session id or codex thread id
+	Mode     string
+	Runtime  string // RuntimeNone, RuntimeRunning or RuntimeUnsupervised
 
 	// PermissionMode, Model and Effort are what the operator requests for the
 	// conversation, passed on every launch, and to codex on every prompt. a
@@ -64,4 +79,18 @@ type Conversation struct {
 	// LastSeq is the newest event's seq, for replay. it is read from the event
 	// log rather than stored, so appending an event never rewrites the registry.
 	LastSeq int64 `dd:"-"`
+}
+
+// Names is a conversation's types or working contexts as the operator gave
+// them: each name trimmed, an empty one dropped and one given twice kept
+// once, in the order given. none is nil, so the registry leaves it out.
+func Names(given []string) []string {
+	var names []string
+	for _, name := range given {
+		name = strings.TrimSpace(name)
+		if name != "" && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
 }

@@ -16,12 +16,15 @@ import (
 )
 
 // LaunchChoice is what the operator chose at launch: the permission mode
-// (claude only), the model and the effort. a field left empty is copied once
-// from the harness's settings (copyFor).
+// (claude only), the model and the effort, of which one left empty is copied
+// once from the harness's settings (copyFor); and the conversation's types
+// and working contexts, which are only recorded.
 type LaunchChoice struct {
-	PermissionMode string
-	Model          string
-	Effort         string
+	PermissionMode  string
+	Model           string
+	Effort          string
+	Types           []string
+	WorkingContexts []string
 }
 
 // outcomes of a model or effort change, as the harness answered it, beside

@@ -50,13 +50,16 @@
 // every other state. and archive: a conversation at rest leaving the tree,
 // the needs-you list and the rail in a second browser from the stream alone,
 // listed on its project's page under Archived with when, and Re-activate
-// there bringing it back to its place.
+// there bringing it back to its place. and types and working contexts: the
+// launch dialog's toggles and contexts field, the rows at 200px, the header
+// and the project's page with its archived list, the change dialog seen in a
+// second browser, and a registry's label read as its one type.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { footStatus, reconnectable, suite, tested } from './lib/mega.mjs'
 
-const t = await suite('side', { megaName: 'side-check' })
+const t = await suite('side', { megaName: 'side-check', types: ['design', 'planning', 'implementation', 'review'] })
 const { url, check, must, until, api, convOf, workspace } = t
 
 // projects whose names test the order: two that differ only in case, and one
@@ -453,7 +456,7 @@ check((await api('POST', `/api/conversations/${helper}/prompt`, { text: 'echo\na
 await until('the marker moved', async () => (await marked('left-off-one')).join() === 'helper')
 check((await marked('left-off-two')).join() === 'reviewer', 'the marker moves to it, and the other project keeps its own')
 const glyph = helperRow.locator('.last-instructed')
-const order = await helperRow.evaluate((r) => [...r.children].map((e) => e.className.split(' ')[0]))
+const order = await helperRow.locator('.row-top').evaluate((r) => [...r.children].map((e) => e.className.split(' ')[0]))
 check(order.indexOf('last-instructed') === order.indexOf('tree-label') + 1, `the glyph follows the name: ${JSON.stringify(order)}`)
 // an agent's own turn, nobody's prompt: the implementer's background job
 // finishes and wakes it; and the planner's request answered. neither moves
@@ -1334,6 +1337,225 @@ await until('the rail counting it again', async () => (await rpRail.locator('.ra
 check(!('archived_at' in (await convOf(parked))) && (await rpMark.getAttribute('title')) === '1 unread', 'Re-activate on its row brings it back to its place in the tree, unread again, and the rail counts it again')
 await ap.close()
 await rp.close()
+
+// types and working contexts (types-and-working-contexts): the launch
+// dialog's two fields, the rows at the panel's narrowest, the header and the
+// project's page with its archived list, the change dialog seen in a second
+// browser from the stream alone, and a registry's label read as its one type.
+// the suite's config names a type of its own, review.
+{
+  const naming = await reg('naming')
+  const named = async (name, extra) => {
+    const c = await t.launch(naming.id, 'claude', 'echo\nhello', { name, ...extra })
+    await t.idle(c.id)
+    await api('POST', `/api/conversations/${c.id}/read`, { seq: (await convOf(c.id)).last_seq })
+    return c.id
+  }
+  const ideas = await named('what would search index?', { types: ['design'], working_contexts: ['search'] })
+  const np = await t.page({ width: 1280, height: 900 })
+  await np.goto(`${url}/#/p/${naming.id}`)
+  await np.locator('.side-foot .stream-connected').waitFor()
+  const newConv = np.locator('.section-actions button[aria-label="New conversation"]')
+  const glyphs = (loc) => loc.locator('.types [role="img"]').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')))
+
+  // the launch dialog: a toggle for each type the config names, with its glyph
+  // or, for review, its letter; Enter adding a context and never launching.
+  await newConv.click()
+  const nd = np.locator('dialog[open]')
+  await nd.waitFor()
+  const toggles = await nd.locator('.type-toggle').evaluateAll((bs) => bs.map((b) => ({ name: b.lastElementChild.textContent, glyph: !!b.querySelector('svg'), letter: b.querySelector('.type-letter')?.textContent ?? null })))
+  check(
+    JSON.stringify(toggles) === JSON.stringify([
+      { name: 'design', glyph: true, letter: null },
+      { name: 'planning', glyph: true, letter: null },
+      { name: 'implementation', glyph: true, letter: null },
+      { name: 'review', glyph: false, letter: 'r' },
+    ]),
+    `the launch dialog offers the config's types, each a toggle with its glyph, and review, the suite's own, with its first letter: ${JSON.stringify(toggles)}`,
+  )
+  const ctxInput = nd.getByRole('textbox', { name: 'Working contexts' })
+  const chips = () => nd.locator('.context-chip .working-context').allTextContents()
+  const heldButtons = () => nd.locator('.held-context').allTextContents()
+  check(JSON.stringify(await heldButtons()) === '["search"]', `the contexts the project's conversations hold are offered under the input: ${JSON.stringify(await heldButtons())}`)
+  await ctxInput.press('Enter')
+  check((await nd.count()) === 1 && (await chips()).length === 0, 'Enter in the empty contexts input does nothing, and launches nothing')
+  await nd.locator('.held-context', { hasText: 'search' }).click()
+  check(JSON.stringify(await chips()) === '["search"]' && (await heldButtons()).length === 0, 'pressing a held context adds it as a chip, and it leaves the row')
+  await nd.getByRole('button', { name: 'Take off search' }).click()
+  check((await chips()).length === 0 && JSON.stringify(await heldButtons()) === '["search"]', 'taking the chip off offers it again')
+  await ctxInput.fill('types-and-working-contexts')
+  await ctxInput.press('Enter')
+  check((await nd.count()) === 1 && JSON.stringify(await chips()) === '["types-and-working-contexts"]' && (await ctxInput.inputValue()) === '', 'Enter adds what is typed as a chip and empties the input, and the dialog stays open')
+  await nd.getByRole('button', { name: 'implementation' }).click()
+  check((await nd.getByRole('button', { name: 'implementation' }).getAttribute('aria-pressed')) === 'true', 'a type toggle is pressed once chosen')
+  check(((await nd.getByRole('textbox', { name: 'Name' }).getAttribute('placeholder')) ?? '').startsWith('Defaults to the first working context'), 'the name says what it now defaults to')
+  await nd.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nhello')
+  await nd.screenshot({ path: `${t.dir}/shots/types-launch.png` })
+  await nd.getByRole('button', { name: 'Launch' }).click()
+  await until('the first implementer', async () => (await workspace()).conversations.some((c) => c.name === 'types-and-working-contexts'))
+  const implOne = (await workspace()).conversations.find((c) => c.name === 'types-and-working-contexts')
+  check(JSON.stringify(implOne.types) === '["implementation"]' && JSON.stringify(implOne.working_contexts) === '["types-and-working-contexts"]', `launched with no name, it is named for its context, with its type: ${JSON.stringify([implOne.types, implOne.working_contexts])}`)
+  await t.idle(implOne.id)
+  await api('POST', `/api/conversations/${implOne.id}/read`, { seq: (await convOf(implOne.id)).last_seq })
+
+  // a second implementer, its context typed and never entered: it is taken.
+  await np.goto(`${url}/#/p/${naming.id}`)
+  await newConv.click()
+  await nd.waitFor()
+  await nd.getByRole('button', { name: 'implementation' }).click()
+  await ctxInput.fill('archive-a-conversation')
+  await nd.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nhello')
+  await nd.getByRole('button', { name: 'Launch' }).click()
+  await until('the second implementer', async () => (await workspace()).conversations.some((c) => c.name === 'archive-a-conversation'))
+  const implTwo = (await workspace()).conversations.find((c) => c.name === 'archive-a-conversation')
+  check(JSON.stringify(implTwo.working_contexts) === '["archive-a-conversation"]', 'a context typed and not entered is taken at launch, and names the conversation')
+  await t.idle(implTwo.id)
+  await api('POST', `/api/conversations/${implTwo.id}/read`, { seq: (await convOf(implTwo.id)).last_seq })
+  const designer = await named('mega design', { types: ['design', 'planning'], working_contexts: ['conversation-metadata', 'archive-a-conversation'] })
+  await named('reviewer', { types: ['review'] })
+
+  // the rows at 200px, the panel's narrowest.
+  await np.goto(`${url}/#/p/${naming.id}`)
+  const nHandle = np.getByRole('separator', { name: 'Resize the side panel' })
+  await nHandle.focus()
+  for (let i = 0; i < 30; i++) await nHandle.press('ArrowLeft')
+  await until('200px', async () => Math.round((await np.locator('.side').boundingBox()).width) === 200)
+  const nRow = np.locator('.projects .project-row', { has: np.locator('.tree-label', { hasText: /^naming$/ }) })
+  if ((await nRow.locator('.fold').getAttribute('aria-expanded')) === 'false') await nRow.locator('.fold').click()
+  const nRows = nRow.locator('xpath=..').locator('.tree-children .tree-item')
+  await until('the naming rows', async () => (await nRows.count()) === 5)
+  const rowFacts = await nRows.evaluateAll((rows) => {
+    const side = document.querySelector('.side').getBoundingClientRect()
+    return rows.map((r) => {
+      const box = (sel) => r.querySelector(sel)?.getBoundingClientRect()
+      const name = box('.tree-label')
+      const types = box('.row-top .types')
+      const mark = box('.mark')
+      return {
+        name: r.querySelector('.tree-label').textContent,
+        shown: Math.round(name.width),
+        types: [...r.querySelectorAll('.row-top .types [role="img"]')].map((e) => e.getAttribute('aria-label')),
+        letter: r.querySelector('.type-letter')?.textContent ?? null,
+        inside: (!types || (types.left >= side.left && types.right <= side.right)) && mark.left >= side.left && mark.width > 0,
+        lines: r.querySelector('.row-contexts') ? 2 : 1,
+        second: r.querySelector('.row-contexts .working-context')?.textContent ?? null,
+        more: r.querySelector('.row-more')?.textContent ?? null,
+        title: r.querySelector('.row-contexts')?.getAttribute('title') ?? null,
+      }
+    })
+  })
+  t.say(`  rows at 200px: ${JSON.stringify(rowFacts)}`)
+  const rowOf = (name) => rowFacts.find((r) => r.name === name)
+  check(
+    JSON.stringify(rowOf('types-and-working-contexts').types) === '["implementation"]' && rowOf('types-and-working-contexts').lines === 1,
+    'the implementer named for its one context is one line, its glyph at the right edge',
+  )
+  check(
+    rowOf('mega design').lines === 2 && rowOf('mega design').second === 'conversation-metadata' && rowOf('mega design').more === '+1' && rowOf('mega design').title === 'conversation-metadata, archive-a-conversation' && JSON.stringify(rowOf('mega design').types) === '["design","planning"]',
+    'a conversation holding two contexts and its own name shows the first on a second line, then +1, every context in its title',
+  )
+  check(rowOf('what would search index?').lines === 2 && rowOf('what would search index?').second === 'search' && rowOf('what would search index?').more === null, 'one context its name does not say is the second line, with no count')
+  check(rowOf('reviewer').letter === 'r' && JSON.stringify(rowOf('reviewer').types) === '["review"]', 'a type of the operator’s own shows its first letter, named for the type')
+  check(
+    rowFacts.every((r) => r.inside && r.shown >= 30) && rowOf('types-and-working-contexts').shown > 0 && rowOf('archive-a-conversation').shown > 0,
+    'at 200px every row keeps its mark, its types inside the panel, and some of its name',
+  )
+  const [oneShown, twoShown] = await Promise.all(
+    ['types-and-working-contexts', 'archive-a-conversation'].map((n) => nRows.filter({ has: np.locator('.tree-label', { hasText: new RegExp(`^${n}$`) }) }).locator('.tree-label').evaluate((e) => {
+      const r = document.createRange()
+      r.selectNodeContents(e)
+      return { visible: Math.round(e.getBoundingClientRect().width), text: e.textContent }
+    })),
+  )
+  check(oneShown.visible >= 30 && twoShown.visible >= 30 && JSON.stringify(rowOf('archive-a-conversation').types) === '["implementation"]', `two implementers on different contexts are told apart at 200px by their names, each with its glyph and its mark: ${JSON.stringify([oneShown, twoShown])}`)
+  await nRow.locator('xpath=..').screenshot({ path: `${t.dir}/shots/types-rows-200.png` })
+
+  // the header and the project's page: the same glyphs and names.
+  await np.goto(`${url}/#/c/${designer}`)
+  await np.locator('.conversation-head h1', { hasText: 'mega design' }).waitFor()
+  const head = np.locator('.conversation-head')
+  check(
+    JSON.stringify(await glyphs(head)) === '["design","planning"]' && JSON.stringify(await head.locator('.working-context').allTextContents()) === '["conversation-metadata","archive-a-conversation"]',
+    'the header shows the types and every working context after the name',
+  )
+  await np.goto(`${url}/#/p/${naming.id}`)
+  const pageRow = np.locator('.detail .conversation-list li', { hasText: 'mega design' })
+  await pageRow.waitFor()
+  check(
+    JSON.stringify(await glyphs(pageRow)) === '["design","planning"]' && JSON.stringify(await pageRow.locator('.working-context').allTextContents()) === '["conversation-metadata","archive-a-conversation"]',
+    "the project's page shows the same on the active row",
+  )
+  await api('POST', `/api/conversations/${ideas}/release`)
+  await until('ideas released', async () => (await convOf(ideas)).state === 'none')
+  const parkedIdeas = await api('POST', `/api/conversations/${ideas}/archive`)
+  must(parkedIdeas.status === 204, `archiving ideas: ${parkedIdeas.status}`)
+  const archivedIdeas = np.locator('.detail section.archived li', { hasText: 'what would search index?' })
+  await archivedIdeas.waitFor()
+  check(JSON.stringify(await glyphs(archivedIdeas)) === '["design"]' && JSON.stringify(await archivedIdeas.locator('.working-context').allTextContents()) === '["search"]', 'and its archived list the same, its contexts with them')
+  await np.screenshot({ path: `${t.dir}/shots/types-project.png` })
+
+  // the change dialog: a type taken off and a context added, seen in a second
+  // browser from the stream alone.
+  const sp = await t.page({ width: 1280, height: 900 })
+  await sp.goto(`${url}/#/p/${naming.id}`)
+  await sp.locator('.side-foot .stream-connected').waitFor()
+  const spRow = sp.locator('.detail .conversation-list li', { hasText: 'mega design' })
+  await spRow.waitFor()
+  await np.goto(`${url}/#/c/${designer}`)
+  await np.locator('.conversation-head h1', { hasText: 'mega design' }).waitFor()
+  await np.getByRole('button', { name: 'More', exact: true }).click()
+  await np.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
+  const cd = np.locator('dialog[open]')
+  await cd.waitFor()
+  check(JSON.stringify(await cd.locator('.context-chip .working-context').allTextContents()) === '["conversation-metadata","archive-a-conversation"]', 'the change dialog opens on the contexts held, in order')
+  await cd.getByRole('button', { name: 'planning' }).click()
+  const cdInput = cd.getByRole('textbox', { name: 'Working contexts' })
+  await cdInput.fill('filter')
+  await cdInput.press('Enter')
+  check((await cd.count()) === 1, 'Enter in the change dialog adds and saves nothing')
+  await cd.getByRole('button', { name: 'Save' }).click()
+  await until('the second browser', async () => JSON.stringify(await glyphs(spRow)) === '["design"]')
+  check(
+    JSON.stringify(await spRow.locator('.working-context').allTextContents()) === '["conversation-metadata","archive-a-conversation","filter"]' && (await convOf(designer)).name === 'mega design',
+    'the second browser, from the stream alone, shows planning taken off and filter added, and the name is unchanged',
+  )
+  await sp.close()
+
+  // a registry with a label: read as that one type. combined is no type the
+  // config names, so the change dialog offers it on that conversation alone.
+  const old = await named('old-labelled', {})
+  await api('POST', `/api/conversations/${old}/release`)
+  await until('old released', async () => (await convOf(old)).state === 'none')
+  await t.stop()
+  const registryPath = join(t.dir, 'data/registry.yaml')
+  const before = readFileSync(registryPath, 'utf8')
+  const seeded = before.replace(new RegExp(`(id: ${old}\\n)(\\s+)`), `$1$2label: combined\n$2`)
+  must(seeded !== before, 'the label seeded into the registry')
+  writeFileSync(registryPath, seeded)
+  await t.start()
+  check(JSON.stringify((await convOf(old)).types) === '["combined"]', `a registry holding a label is read as that one type: ${JSON.stringify((await convOf(old)).types)}`)
+  await np.goto(`${url}/#/p/${naming.id}`)
+  await np.locator('.side-foot .stream-connected').waitFor()
+  const oldRow = np.locator('.detail .conversation-list li', { hasText: 'old-labelled' })
+  await oldRow.waitFor()
+  check(JSON.stringify(await glyphs(oldRow)) === '["combined"]' && (await oldRow.locator('.type-letter').textContent()) === 'c', 'and shown as that type, by its first letter')
+  await newConv.click()
+  await nd.waitFor()
+  check((await nd.getByRole('button', { name: 'combined' }).count()) === 0, 'the launch dialog does not offer it')
+  await nd.getByRole('button', { name: 'Cancel' }).click()
+  await np.goto(`${url}/#/c/${old}`)
+  await np.locator('.conversation-head h1', { hasText: 'old-labelled' }).waitFor()
+  await np.getByRole('button', { name: 'More', exact: true }).click()
+  await np.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
+  await cd.waitFor()
+  const combined = cd.getByRole('button', { name: 'combined' })
+  check((await combined.getAttribute('aria-pressed')) === 'true', 'its change dialog offers it, chosen, so it can be taken off')
+  await combined.click()
+  await cd.getByRole('button', { name: 'Save' }).click()
+  await until('combined taken off', async () => (await convOf(old)).types.length === 0)
+  check(!/\blabel:/.test(readFileSync(registryPath, 'utf8')), 'the registry is written with no label')
+  await np.close()
+}
 
 // with no name in the config, the machine's hostname, up to its first dot.
 // it is compared, never printed, and nothing from here on is saved.

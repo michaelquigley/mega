@@ -19,6 +19,7 @@ import { missingReason } from '../checkout'
 import { panelShortcut } from './SidePanel'
 import { aboutTitle, newerLabel } from '../build'
 import { shutDownFooter } from '../gate'
+import { RowContexts, Types } from './Naming'
 
 interface SidebarProps {
   projects: Project[]
@@ -201,12 +202,18 @@ export function Sidebar(props: SidebarProps) {
                     }
                   }}
                 >
-                  <AttentionMark conversation={conversation} stale={stale} />
-                  <span className="tree-label">{conversation.name}</span>
-                  {leftOff.has(conversation.id) && <LastInstructed conversation={conversation} />}
-                  <Elapsed conversation={conversation} />
-                  <BackgroundLabel conversation={conversation} />
-                  {conversation.label && <span className="tag">{conversation.label}</span>}
+                  {/* the row's first line, and under the name, only for a
+                      working context the name does not already say, its
+                      second (RowContexts). */}
+                  <span className="row-top">
+                    <AttentionMark conversation={conversation} stale={stale} />
+                    <span className="tree-label">{conversation.name}</span>
+                    {leftOff.has(conversation.id) && <LastInstructed conversation={conversation} />}
+                    <Elapsed conversation={conversation} />
+                    <BackgroundLabel conversation={conversation} />
+                    <Types types={conversation.types} />
+                  </span>
+                  <RowContexts conversation={conversation} />
                 </button>
               </li>
             ))}

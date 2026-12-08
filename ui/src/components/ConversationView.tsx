@@ -6,6 +6,7 @@ import type { Conversation, Project } from '../types'
 import { waitingLabel, type Waiting } from '../waiting'
 import { EventList } from './EventList'
 import { IconButton } from './Icon'
+import { Types, WorkingContexts } from './Naming'
 import { InputPanel } from './InputPanel'
 import { harnessLabel, harnessOf } from '../harnesses'
 import { fullTime, shortTime } from '../zone'
@@ -29,6 +30,10 @@ interface ConversationViewProps {
   // onFollowing hears whether the view follows the newest output (latest.ts),
   // which the page reads by.
   onFollowing: (following: boolean) => void
+  // the types the config names and the working contexts the project's
+  // active conversations hold, which the naming dialog offers.
+  types: string[]
+  held: string[]
 }
 
 const stateLabels: Record<Conversation['state'], string> = {
@@ -43,7 +48,7 @@ const stateLabels: Record<Conversation['state'], string> = {
 // what the harness reports, the history, and the input panel pinned below
 // it, where every control and every pending request lives.
 export function ConversationView(props: ConversationViewProps) {
-  const { conversation, project, log, loading, loadingEarlier, onEarlier, onShowNative, stale, onRemoved, heldBy, onFollowing } = props
+  const { conversation, project, log, loading, loadingEarlier, onEarlier, onShowNative, stale, onRemoved, heldBy, onFollowing, types, held } = props
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const showNative = log?.native ?? false
@@ -106,7 +111,8 @@ export function ConversationView(props: ConversationViewProps) {
       <header className="conversation-head">
         <div className="title-row">
           <h1>{conversation.name}</h1>
-          {conversation.label && <span className="tag">{conversation.label}</span>}
+          <Types types={conversation.types} />
+          <WorkingContexts contexts={conversation.working_contexts} />
           {conversation.archived_at ? (
             // archived: at rest, so its runtime state says nothing; when it
             // was archived does.
@@ -199,6 +205,8 @@ export function ConversationView(props: ConversationViewProps) {
         dock={dockRef}
         isFollowing={isFollowing}
         heldBy={heldBy}
+        types={types}
+        held={held}
       />
     </article>
   )

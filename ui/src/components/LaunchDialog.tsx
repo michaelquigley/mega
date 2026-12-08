@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { startConversation } from '../api'
 import { harnessOf, harnesses } from '../harnesses'
 import { effortsFor, useModels } from '../models'
+import { names, withDraft } from '../naming'
 import { permissionModes } from '../permissions'
 import type { Conversation } from '../types'
 import { ModelPicker } from './ModelPicker'
+import { ContextsField, TypeToggles } from './Naming'
 import { IconButton } from './Icon'
 
 interface LaunchDialogProps {
@@ -12,6 +14,10 @@ interface LaunchDialogProps {
   // why each harness that cannot run from mega's environment cannot, by
   // harness; such a harness is offered disabled, with its reason.
   unavailable: Record<string, string>
+  // the types the config names, which the dialog offers, and the working
+  // contexts the project's active conversations hold, which it offers too.
+  types: string[]
+  held: string[]
   onClose: () => void
   onLaunched: (conversation: Conversation) => void
 }
@@ -22,7 +28,7 @@ interface LaunchDialogProps {
 // offers only concrete values, except claude's mode with no copy (below),
 // which the service copies at creation. claude settings that name no effort level
 // preselect none, and Launch waits until one is chosen.
-export function LaunchDialog({ projectId, unavailable, onClose, onLaunched }: LaunchDialogProps) {
+export function LaunchDialog({ projectId, unavailable, types, held, onClose, onLaunched }: LaunchDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const promptRef = useRef<HTMLTextAreaElement>(null)
   const [harness, setHarness] = useState(() => harnesses.find((h) => !unavailable[h.value])?.value ?? 'claude')
@@ -45,6 +51,9 @@ export function LaunchDialog({ projectId, unavailable, onClose, onLaunched }: La
   const effort = own.effort ?? copy?.effort ?? ''
   const needsEffort = model !== '' && effort === '' && effortsFor(models, model).length > 0
   const [name, setName] = useState('')
+  const [chosenTypes, setChosenTypes] = useState<string[]>([])
+  const [contexts, setContexts] = useState<string[]>([])
+  const [draft, setDraft] = useState('')
   const [prompt, setPrompt] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -66,6 +75,8 @@ export function LaunchDialog({ projectId, unavailable, onClose, onLaunched }: La
           permissionMode: harnessOf(harness)?.permissionModes ? (chosenMode ?? '') : '',
           model,
           effort,
+          types: names(chosenTypes),
+          workingContexts: withDraft(contexts, draft),
         }),
       )
     } catch (failure) {
@@ -170,10 +181,12 @@ export function LaunchDialog({ projectId, unavailable, onClose, onLaunched }: La
             }}
           />
         </label>
+        <TypeToggles offered={types} chosen={chosenTypes} onChange={setChosenTypes} />
+        <ContextsField contexts={contexts} draft={draft} held={held} onChange={setContexts} onDraft={setDraft} />
         <label>
           Name
           <input
-            placeholder="Defaults to the prompt's first line"
+            placeholder="Defaults to the first working context, else the prompt's first line"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />

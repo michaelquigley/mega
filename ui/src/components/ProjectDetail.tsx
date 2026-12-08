@@ -9,6 +9,7 @@ import { lastInstructed } from '../instructed'
 import { IconButton } from './Icon'
 import { HarnessIcon } from './HarnessIcon'
 import { fullTime, shortTime } from '../zone'
+import { Types, WorkingContexts } from './Naming'
 
 interface ProjectDetailProps {
   project: Project
@@ -112,6 +113,8 @@ export function ProjectDetail({ project, conversations, stale, onLaunch, onAdopt
                 >
                   <AttentionMark conversation={conversation} stale={stale} />
                   <span className="tree-label">{conversation.name}</span>
+                  <Types types={conversation.types} />
+                  <WorkingContexts contexts={conversation.working_contexts} />
                   {leftOff.has(conversation.id) && <LastInstructed conversation={conversation} />}
                   <span className="muted">{conversation.harness}</span>
                 </button>
@@ -137,7 +140,8 @@ export function ProjectDetail({ project, conversations, stale, onLaunch, onAdopt
                   >
                     <HarnessIcon harness={conversation.harness} />
                     <span className="tree-label">{conversation.name}</span>
-                    {conversation.label && <span className="tag">{conversation.label}</span>}
+                    <Types types={conversation.types} />
+                    <WorkingContexts contexts={conversation.working_contexts} />
                     <span className="muted archived-at" title={`Archived ${fullTime(at)}`}>
                       archived {shortTime(at)}
                     </span>

@@ -50,7 +50,7 @@ func TestAFailedWriteEndsTheProcessWithoutTheOrderlyStop(t *testing.T) {
 		{"an injected registry write", func(r *rig, _ ConversationView) {
 			r.svc.failUpdate = func() error { return errors.New("injected registry failure") }
 		}, func(r *rig, conv ConversationView, _ *harnesstest.Runtime) {
-			r.svc.UpdateConversation(conv.ID, "renamed", "")
+			r.svc.UpdateConversation(conv.ID, Naming{Name: "renamed"})
 		}},
 		{"a real registry write", func(r *rig, _ ConversationView) {
 			dir := filepath.Dir(r.path)
@@ -59,7 +59,7 @@ func TestAFailedWriteEndsTheProcessWithoutTheOrderlyStop(t *testing.T) {
 			}
 			r.t.Cleanup(func() { os.Chmod(dir, 0o700) })
 		}, func(r *rig, conv ConversationView, _ *harnesstest.Runtime) {
-			r.svc.UpdateConversation(conv.ID, "renamed", "")
+			r.svc.UpdateConversation(conv.ID, Naming{Name: "renamed"})
 		}},
 		{"an injected log write", func(r *rig, _ ConversationView) {
 			r.svc.failRecord = func(*model.Event) error { return errors.New("injected log failure") }

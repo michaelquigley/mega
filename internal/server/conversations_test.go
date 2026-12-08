@@ -162,7 +162,7 @@ func TestConversationCommandStatuses(t *testing.T) {
 		}
 	}
 
-	if status, body := f.do(t, http.MethodPatch, base, `{"name":"planning","label":"plan"}`); status != http.StatusOK || body["name"] != "planning" || body["label"] != "plan" {
+	if status, body := f.do(t, http.MethodPatch, base, `{"name":"planning"}`); status != http.StatusOK || body["name"] != "planning" {
 		t.Errorf("rename: %d %v", status, body)
 	}
 	if status, _ := f.do(t, http.MethodPost, base+"/interrupt", ""); status != http.StatusAccepted || rt.Interrupts() != 1 {
@@ -759,5 +759,40 @@ func TestArchiveOnTheWire(t *testing.T) {
 	}
 	if status, body := f.do(t, http.MethodPost, "/api/conversations/nope/reactivate", ""); status != http.StatusNotFound || body["code"] != "not_found" {
 		t.Errorf("reactivate an unknown conversation: %d %v", status, body)
+	}
+}
+
+// a launch, the change route and the workspace read carry a conversation's
+// types and working contexts, and the workspace read the config's types.
+func TestTypesAndWorkingContextsOnTheWire(t *testing.T) {
+	f := start(t)
+	status, project := f.do(t, http.MethodPost, "/api/projects", createBody("p", f.checkout))
+	if status != http.StatusCreated {
+		t.Fatalf("create project: %d %v", status, project)
+	}
+	path := fmt.Sprintf("/api/projects/%s/conversations", project["id"])
+	status, conv := f.do(t, http.MethodPost, path, `{"harness":"claude","prompt":"Reply with ALPHA","types":["implementation"],"working_contexts":["search","archive"]}`)
+	if status != http.StatusCreated || conv["name"] != "search" || fmt.Sprint(conv["types"]) != "[implementation]" || fmt.Sprint(conv["working_contexts"]) != "[search archive]" {
+		t.Fatalf("launch: %d %v", status, conv)
+	}
+	id := conv["id"].(string)
+	if c := f.conversation(t, id); fmt.Sprint(c["types"]) != "[implementation]" || fmt.Sprint(c["working_contexts"]) != "[search archive]" {
+		t.Errorf("the workspace read: %v", c)
+	}
+	_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
+	if fmt.Sprint(workspace["types"]) != "[design review]" {
+		t.Errorf("the config's types: %v", workspace["types"])
+	}
+
+	status, body := f.do(t, http.MethodPatch, "/api/conversations/"+id, `{"name":"search","types":["design","planning"],"working_contexts":["filter"]}`)
+	if status != http.StatusOK || body["name"] != "search" || fmt.Sprint(body["types"]) != "[design planning]" || fmt.Sprint(body["working_contexts"]) != "[filter]" {
+		t.Errorf("change: %d %v", status, body)
+	}
+	// each list is given whole: one left out is emptied, and reads as [].
+	status, body = f.do(t, http.MethodPatch, "/api/conversations/"+id, `{"name":"search"}`)
+	types, typesOK := body["types"].([]any)
+	contexts, contextsOK := body["working_contexts"].([]any)
+	if status != http.StatusOK || !typesOK || len(types) != 0 || !contextsOK || len(contexts) != 0 {
+		t.Errorf("emptied: %d %v", status, body)
 	}
 }
