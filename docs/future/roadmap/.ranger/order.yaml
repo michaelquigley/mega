@@ -1,4 +1,6 @@
 building:
+  - the-question-card-reads-claudes-sdk-selection-mode.md
+  - the-release-dialog-shows-stale-background-jobs-as-running.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md

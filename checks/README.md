@@ -243,7 +243,7 @@ Where things go:
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages recovering when the service returns.
 
-- **`side.mjs`** (303 steps): the side panel and the rail. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
+- **`side.mjs`** (305 steps): the side panel and the rail. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
@@ -288,6 +288,7 @@ Where things go:
     - the project's dot folded and on the rail;
     - on a disconnected page, dimmed and titled as last known;
     - the background badge beside an unread conversation in both the tree and the needs-you list, dimmed with its title and accessible name saying "Last known" on disconnect, and current again on reconnect;
+    - the Release dialog, opened on the jobs conversation once its read has landed and the page has disconnected, marking itself as last known with a notice at its head and Release still pressable, saved as `shots/release-stale.png`, and the notice gone once the page catches up with the dialog open, the jobs still listed;
     - released, the row and the project back to grey;
   - the layout, at 420px tall with ten more conversations waiting in a new project:
     - the heading counting what waits, "Needs you (11)";

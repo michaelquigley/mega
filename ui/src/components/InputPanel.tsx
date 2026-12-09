@@ -84,6 +84,10 @@ const historyOf = (cluster: HTMLElement | null) => cluster?.closest<HTMLElement>
 // last read, and cannot stand behind that pending set.
 const heldWhileStale = 'Held until the page has caught up with mega: what it shows is only last known, and an answer waits for the workspace to be read again.'
 
+// what the release dialog says at its head while the page is stale: its turn,
+// its pi dialog and its background jobs are what the page last read.
+const releaseWhileStale = 'The page has not caught up with mega: what this dialog says is only last known.'
+
 // why the answers that would let work go on wait while a stop is under way:
 // the service refuses them then, and Deny and Dismiss stay live.
 const heldWhileStopping = 'The turn is stopping, so answers that would let work go on are held. Deny or Dismiss can still be pressed.'
@@ -748,6 +752,7 @@ export function InputPanel(props: InputPanelProps) {
       {open === 'mcp' && <McpPanel conversation={conversation} onClose={() => setOpen(null)} />}
       {open === 'release' && (
         <Dialog title="Release this conversation" onClose={() => setOpen(null)}>
+          {stale && <p className="notice release-stale">{releaseWhileStale}</p>}
           <p>
             Release stops the runtime. The next prompt or Start brings the conversation back on the same session.
             {(active || pending.length > 0) && ' The turn in flight is interrupted first.'}

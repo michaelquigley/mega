@@ -734,7 +734,7 @@ func (r *runtime) request(frame *shimFrame) {
 	payload := map[string]any{"tool": frame.Tool}
 	if frame.Kind == model.RequestQuestion {
 		if input, ok := frame.Input.(map[string]any); ok {
-			payload["questions"] = input["questions"]
+			payload["questions"] = questions(input["questions"])
 		}
 	} else {
 		payload["input"] = frame.Input
@@ -761,6 +761,49 @@ func (r *runtime) request(frame *shimFrame) {
 	id := r.sink.Request(kind, payload)
 	r.requests[id] = frame.ID
 	r.byNative[frame.ID] = id
+}
+
+// questions builds mega's question shape, the same plain shape the codex and
+// pi adapters build, from the sdk's AskUserQuestion questions: each question's
+// text, header, multiSelect and options, each option's label and description,
+// under the names the page reads. a field the sdk leaves out is left out, and
+// nothing else it sends is passed on. a questions that is not a list gives
+// none, recorded as null as before.
+func questions(raw any) any {
+	list, ok := raw.([]any)
+	if !ok {
+		return nil
+	}
+	shaped := []any{}
+	for _, item := range list {
+		q, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		question := pick(q, "question", "header", "multiSelect")
+		if options, ok := q["options"].([]any); ok {
+			picked := []any{}
+			for _, item := range options {
+				if option, ok := item.(map[string]any); ok {
+					picked = append(picked, pick(option, "label", "description"))
+				}
+			}
+			question["options"] = picked
+		}
+		shaped = append(shaped, question)
+	}
+	return shaped
+}
+
+// pick copies the named fields that are present in from.
+func pick(from map[string]any, names ...string) map[string]any {
+	to := make(map[string]any)
+	for _, name := range names {
+		if value, ok := from[name]; ok {
+			to[name] = value
+		}
+	}
+	return to
 }
 
 func logStderr(nativeID string, stderr io.Reader) {

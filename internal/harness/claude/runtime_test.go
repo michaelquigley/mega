@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/michaelquigley/df/dd"
 	"github.com/michaelquigley/mega/internal/harness"
 	"github.com/michaelquigley/mega/internal/model"
 )
@@ -222,6 +223,55 @@ func TestRequestsMapThroughServiceIDs(t *testing.T) {
 	}
 	if err := r.Answer("svc-2", harness.Answer{Decision: harness.DecisionDismiss}); !errors.Is(err, harness.ErrNotPending) {
 		t.Errorf("answer after abort: %v", err)
+	}
+}
+
+// a question's payload is mega's own shape: the six fields the page reads,
+// under their names, each only where the sdk sent it, and nothing else.
+func TestQuestionPayloadIsMegasShape(t *testing.T) {
+	for _, c := range []struct {
+		name, input, want string
+	}{
+		{
+			"every field",
+			`{"questions":[{"question":"Which color?","header":"Color","multiSelect":false,"options":[{"label":"Red","description":"warm"},{"label":"Blue","description":"cool"}]}]}`,
+			`[{"header":"Color","multiSelect":false,"options":[{"description":"warm","label":"Red"},{"description":"cool","label":"Blue"}],"question":"Which color?"}]`,
+		},
+		{
+			"several choices",
+			`{"questions":[{"question":"Which?","multiSelect":true,"options":[{"label":"A"},{"label":"B"}]}]}`,
+			`[{"multiSelect":true,"options":[{"label":"A"},{"label":"B"}],"question":"Which?"}]`,
+		},
+		{
+			"selection mode left out, and no options",
+			`{"questions":[{"question":"Which?"},{"question":"And?","options":[]}]}`,
+			`[{"question":"Which?"},{"options":[],"question":"And?"}]`,
+		},
+		{
+			"fields mega does not know",
+			`{"questions":[{"question":"Which?","preview":"x","options":[{"label":"A","preview":"y"}]}],"metadata":{"source":"z"}}`,
+			`[{"options":[{"label":"A"}],"question":"Which?"}]`,
+		},
+		{"questions left out", `{}`, `null`},
+		{"questions not a list", `{"questions":"Which?"}`, `null`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r, sink, _ := testRuntime()
+			r.handle([]byte(`{"type":"request","id":"sdk-1","kind":"question","tool":"AskUserQuestion","input":` + c.input + `}`))
+			if len(sink.payloads) != 1 {
+				t.Fatalf("payloads = %v", sink.payloads)
+			}
+			// the payload as a request records it: tool and questions, and
+			// none of the sdk's input.
+			got, err := dd.UnbindJSONL(model.Request{Payload: sink.payloads[0]})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := `{"id":"","kind":"","payload":{"questions":` + c.want + `,"tool":"AskUserQuestion"}}` + "\n"
+			if string(got) != want {
+				t.Errorf("request = %s\nwant %s", got, want)
+			}
+		})
 	}
 }
 

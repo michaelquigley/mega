@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FIX: the Release dialog says at its head that what it shows is only last known while the page has lost its connection to mega, since the turn, a pi dialog and the background jobs it names may have moved on. The notice goes once the page catches up.
+
 FIX: when the page loses its connection to mega, the background job count in the side tree and the needs-you list dims. Its tooltip and screen reader name say "Last known" until the page catches up.
 
 FEATURE: a project can hold tags, such as `music` or `hq`, given on its page. Press tags in the control at the top of the side panel, or with Ctrl+|, to narrow the panel to the projects holding them, the needs-you list included, with a line saying how many wait elsewhere; the tab's count stays whole and its title leads with the tags. What is pressed is kept for the tab. In the HTTP API, a project carries `tags`, and `PATCH /api/projects/{id}` takes `add_tags` and `remove_tags`.

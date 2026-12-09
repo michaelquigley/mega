@@ -973,6 +973,32 @@ await until('both last-known background badges', () => badgesShow(true))
 await lpStream.catchUp()
 await until('both background badges current again', () => badgesShow(false))
 check(true, 'the tree and needs-you background badges dim and say last known in their titles and accessible names on disconnect, then return to current on reconnect')
+// the Release dialog marks itself as last known: opened on the disconnected
+// page it says so at its head, and once the page catches up with the dialog
+// open the notice goes. the read of opening the conversation lands first, so
+// the conversation has left needs-you before the stream drops.
+await jobsRows[0].click()
+await until('the jobs conversation open and read', async () => lp.url().endsWith(`#/c/${jobsID}`) && (await jobsRows[1].count()) === 0)
+await lpStream.drop()
+await until('the page disconnected', async () => (await lp.locator('.side-foot .stream-connected').count()) === 0)
+await lp.getByRole('button', { name: 'More', exact: true }).click()
+await lp.getByRole('menuitem', { name: 'Release' }).click()
+const releaseOpen = lp.locator('dialog[open]')
+await releaseOpen.waitFor()
+const staleNotice = releaseOpen.locator('p.notice.release-stale')
+const words = async (loc) => (await loc.textContent()).replace(/\s+/g, ' ').trim()
+await until('the dialog says last known', async () => (await staleNotice.count()) === 1)
+check(
+  (await words(staleNotice)) === 'The page has not caught up with mega: what this dialog says is only last known.' &&
+    (await words(releaseOpen.locator('.release-background > p').first())) === '2 background jobs are running:' &&
+    (await releaseOpen.getByRole('button', { name: 'Release', exact: true }).isEnabled()),
+  `the Release dialog opened on a disconnected page says at its head that it is only last known, and Release can still be pressed: "${await words(staleNotice)}"`,
+)
+await releaseOpen.screenshot({ path: `${t.dir}/shots/release-stale.png` })
+await lpStream.catchUp()
+await until('the notice gone', async () => (await staleNotice.count()) === 0 && (await lp.locator('.side-foot .stream-connected').count()) === 1)
+check((await words(releaseOpen.locator('.release-background > p').first())) === '2 background jobs are running:', 'once the page catches up with the dialog open, the notice is gone and the jobs are still listed')
+await lp.keyboard.press('Escape')
 await lp.close()
 await api('POST', `/api/conversations/${jobsID}/release`)
 await until('the jobs runtime released', async () => (await convOf(jobsID)).state === 'none')
