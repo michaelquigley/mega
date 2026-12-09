@@ -952,11 +952,31 @@ await lp.goto(`${url}/#/p/${live.id}`)
 await lp.locator('.side-foot .stream-connected').waitFor()
 const lpHeld = lp.locator('.conversation-list .tree-item', { hasText: 'held' }).locator('.mark')
 await until('the live dot on the project page', async () => ((await lpHeld.getAttribute('class')) ?? '').includes('mark-live'))
+// The jobs' unread announcement gives their conversation a row in both lists.
+const jobsID = await launch(live, 'two jobs', 'background 2 60000')
+await lp.getByRole('button', { name: 'Show the conversations in live', exact: true }).click()
+const jobsRows = [lp.locator(`.tree-children [data-conversation="${jobsID}"]`), lp.locator('.needs-you .tree-item', { hasText: 'two jobs' })]
+const badgesShow = async (stale) => {
+  const title = stale ? 'Last known: 2 background jobs running' : '2 background jobs running'
+  for (const row of jobsRows) {
+    const badge = row.getByRole('img', { name: title, exact: true }).and(row.locator('.bg-label'))
+    if (await badge.count() !== 1 || await badge.getAttribute('title') !== title) return false
+    if ((await badge.evaluate((el) => Number(getComputedStyle(el).opacity)) < 1) !== stale) return false
+  }
+  return true
+}
+await until('both current background badges', () => badgesShow(false))
 await lpStream.drop()
 await until('last known', async () => (await lpHeld.getAttribute('title')) === 'Last known: harness running, idle')
 check((await lpHeld.getAttribute('class')).includes('mark-stale') && (await lpHeld.getAttribute('class')).includes('mark-live'), 'on disconnect, the live dot is dimmed and titled as last known')
+await until('both last-known background badges', () => badgesShow(true))
 await lpStream.catchUp()
+await until('both background badges current again', () => badgesShow(false))
+check(true, 'the tree and needs-you background badges dim and say last known in their titles and accessible names on disconnect, then return to current on reconnect')
 await lp.close()
+await api('POST', `/api/conversations/${jobsID}/release`)
+await until('the jobs runtime released', async () => (await convOf(jobsID)).state === 'none')
+await api('DELETE', `/api/conversations/${jobsID}`)
 
 // the palette: a fresh browser follows its system's palette until the
 // operator switches with the footer's toggle; the choice is kept in that

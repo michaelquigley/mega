@@ -127,14 +127,12 @@ func TestCodexRoundTrip(t *testing.T) {
 	s.prompt(codexQuestionPrompt)
 	view := s.waitFor("the question", func(v service.ConversationView) bool { return len(v.Pending) > 0 })
 	question := view.Pending[0]
-	payload, _ := question.Payload.(map[string]any)
-	questions, _ := payload["questions"].([]any)
-	if question.Kind != model.RequestQuestion || len(questions) == 0 {
-		t.Fatalf("expected a question, got %+v", question)
+	title := colorQuestion(t, question)
+	if !strings.Contains(strings.ToLower(title), "color") {
+		t.Fatalf("expected the color question, got %q; it was not answered", title)
 	}
-	title, _ := questions[0].(map[string]any)["question"].(string)
-	if err := svc.Answer(s.id, question.ID, harness.Answer{Answers: map[string]string{title: "Blue"}}); err != nil {
-		t.Fatal(err)
+	if code := s.post(&answerBody{RequestID: question.ID, Answers: map[string]string{title: "Blue"}}); code != "" {
+		t.Fatalf("the answer was refused: %s", code)
 	}
 	s.idle()
 	s.expectReply("Blue", "STEER-GAMMA-5e6f")

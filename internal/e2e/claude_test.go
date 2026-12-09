@@ -5,7 +5,6 @@ package e2e
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"github.com/michaelquigley/df/dd"
 	"github.com/michaelquigley/mega/internal/server"
 	"io"
@@ -299,15 +298,12 @@ func TestClaudeRoundTrip(t *testing.T) {
 	s.prompt(questionPrompt)
 	view := s.waitFor("the question", func(v service.ConversationView) bool { return len(v.Pending) > 0 })
 	question := view.Pending[0]
-	if question.Kind != model.RequestQuestion {
-		t.Fatalf("expected a question, got %+v", question)
+	title := colorQuestion(t, question)
+	if title != "Which color do you prefer?" {
+		t.Fatalf("expected the color question, got %q; it was not answered", title)
 	}
-	// the question answered is the one the prompt asks for, looked at first.
-	if asked, _ := json.Marshal(question.Payload); !strings.Contains(string(asked), `"question":"Which color do you prefer?"`) {
-		t.Fatalf("expected the color question, got %s; it was not answered", asked)
-	}
-	if err := svc.Answer(s.id, question.ID, harness.Answer{Answers: map[string]string{"Which color do you prefer?": "Blue"}}); err != nil {
-		t.Fatal(err)
+	if code := s.post(&answerBody{RequestID: question.ID, Answers: map[string]string{title: "Blue"}}); code != "" {
+		t.Fatalf("the answer was refused: %s", code)
 	}
 	s.idle()
 	s.expectReply("Blue", "GAMMA-5e6f")

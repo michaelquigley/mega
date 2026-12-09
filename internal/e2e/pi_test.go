@@ -112,6 +112,29 @@ func dialogTitle(req model.Request) string {
 	return title
 }
 
+// colorQuestion checks the offered labels and returns the title used to answer.
+func colorQuestion(t *testing.T, req model.Request) string {
+	t.Helper()
+	payload, _ := req.Payload.(map[string]any)
+	questions, _ := payload["questions"].([]any)
+	if req.Kind != model.RequestQuestion || len(questions) != 1 {
+		t.Fatalf("expected one color question, got %+v; it was not answered", req)
+	}
+	q, _ := questions[0].(map[string]any)
+	title, _ := q["question"].(string)
+	options, _ := q["options"].([]any)
+	var labels []string
+	for _, option := range options {
+		o, _ := option.(map[string]any)
+		label, _ := o["label"].(string)
+		labels = append(labels, label)
+	}
+	if title == "" || len(labels) != 2 || !slices.Contains(labels, "Red") || !slices.Contains(labels, "Blue") {
+		t.Fatalf("expected a named question offering exactly Red and Blue, got %q with %q; it was not answered", title, labels)
+	}
+	return title
+}
+
 // TestPiRoundTrip: a conversation copies pi's own model and thinking level,
 // a marker turn, the extension's plain question answered, the extension's
 // gate on a command answered after a delay with the turn waiting, a release,
@@ -158,7 +181,12 @@ func TestPiRoundTrip(t *testing.T) {
 	// the extension's plain question, a select the model words.
 	s.prompt(piQuestionPrompt)
 	question := s.expectDialog("")
-	if code := s.post(&answerBody{RequestID: question.ID, Answers: map[string]string{dialogTitle(question): "Blue"}}); code != "" {
+	title := colorQuestion(t, question)
+	subject := strings.ToLower(title)
+	if !strings.Contains(subject, "color") && !strings.Contains(subject, "colour") {
+		t.Fatalf("expected the color question, got %q; the dialog was not answered", title)
+	}
+	if code := s.post(&answerBody{RequestID: question.ID, Answers: map[string]string{title: "Blue"}}); code != "" {
 		t.Fatalf("the answer was refused: %s", code)
 	}
 	s.idleAfter(question)

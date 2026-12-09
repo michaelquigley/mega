@@ -278,7 +278,7 @@ export function Sidebar(props: SidebarProps) {
                     <span className="tree-label">{conversation.title}</span>
                     {leftOff.has(conversation.id) && <LastInstructed conversation={conversation} />}
                     <Elapsed conversation={conversation} />
-                    <BackgroundLabel conversation={conversation} />
+                    <BackgroundLabel conversation={conversation} stale={stale} />
                     <Types types={conversation.types} />
                   </span>
                   <RowContexts conversation={conversation} />
@@ -313,7 +313,7 @@ export function Sidebar(props: SidebarProps) {
                   <AttentionMark conversation={conversation} stale={stale} />
                   <span className="tree-label">{conversation.title}</span>
                   <Elapsed conversation={conversation} />
-                  <BackgroundLabel conversation={conversation} />
+                  <BackgroundLabel conversation={conversation} stale={stale} />
                   <span className="muted waiting-project">{projectNames.get(conversation.project_id)}</span>
                 </button>
               </li>

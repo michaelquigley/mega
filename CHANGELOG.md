@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FIX: when the page loses its connection to mega, the background job count in the side tree and the needs-you list dims. Its tooltip and screen reader name say "Last known" until the page catches up.
+
 FEATURE: a project can hold tags, such as `music` or `hq`, given on its page. Press tags in the control at the top of the side panel, or with Ctrl+|, to narrow the panel to the projects holding them, the needs-you list included, with a line saying how many wait elsewhere; the tab's count stays whole and its title leads with the tags. What is pressed is kept for the tab. In the HTTP API, a project carries `tags`, and `PATCH /api/projects/{id}` takes `add_tags` and `remove_tags`.
 
 CHANGE: an Unsupervised conversation's control bar shows the permission mode, model and effort its next launch will use, each disabled until Resume acknowledges the lost supervision, where it showed none.
@@ -18,7 +20,7 @@ FEATURE: a conversation can hold types, such as design, planning or implementati
 
 CHANGE: in the side panel, the needs-you list stays at the top and the footer at the bottom, and the projects scroll between them. The needs-you list takes up to a third of the panel and scrolls within itself past that, its heading counts what waits, and a conversation opened by a click or Ctrl+/ is brought into view in each list.
 
-CHANGE: the tested ranges now reach Claude Code 2.1.337, Codex 0.174.0 and pi 1.8.0, so mega no longer calls those builds newer than it was tested with.
+CHANGE: the tested ranges now reach Claude Code 2.1.339, Codex 0.175.0 and pi 1.8.0, so mega no longer calls those builds newer than it was tested with.
 
 ## v0.1.1
 

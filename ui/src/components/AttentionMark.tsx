@@ -113,13 +113,14 @@ export function Spinner({ label }: { label: string }) {
 // BackgroundLabel is "2 bg" after a conversation's name, so background work
 // shows whatever its mark says; nothing when the mark is already the muted
 // arc for it, or when there is none.
-export function BackgroundLabel({ conversation }: { conversation: Conversation }) {
+export function BackgroundLabel({ conversation, stale }: { conversation: Conversation; stale: boolean }) {
   const n = conversation.background?.length ?? 0
   if (n === 0 || backgroundOnly(conversation)) {
     return null
   }
+  const title = stale ? `Last known: ${jobs(n)}` : jobs(n)
   return (
-    <span className="bg-label" title={jobs(n)} aria-label={jobs(n)}>
+    <span className={stale ? 'bg-label mark-stale' : 'bg-label'} role="img" title={title} aria-label={title}>
       {n} bg
     </span>
   )

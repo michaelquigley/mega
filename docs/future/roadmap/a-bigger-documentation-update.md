@@ -1,6 +1,6 @@
 ---
 title: a bigger documentation update
-state: inbox
+state: horizon
 created: 2026-12-09
 tags: [documentation]
 ---
