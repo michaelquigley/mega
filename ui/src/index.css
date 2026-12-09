@@ -2816,6 +2816,117 @@ dialog.adopt-dialog .actions {
   margin: 0;
 }
 
+/* project tags (Tags.tsx): the control on the needs-you heading's line,
+   which never wraps the heading; the control's name gives way with an
+   ellipsis where the line is short, and its glyph and "+1" always show. */
+.needs-you > .section-head {
+  gap: 4px;
+}
+
+.needs-you > .section-head > h2 {
+  flex: none;
+  white-space: nowrap;
+}
+
+.tags-control {
+  min-width: 0;
+}
+
+.tags-control > .icon-button {
+  font-size: calc(12px * var(--fs));
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1px 6px;
+}
+
+.tags-control > .icon-button.pressed {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+
+.tags-control > .icon-button > .word {
+  display: flex;
+  min-width: 0;
+}
+
+.pressed-word {
+  display: flex;
+  font-family: var(--mono);
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.pressed-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pressed-more {
+  flex: none;
+}
+
+.tags-control .pop-out-panel {
+  width: 240px;
+}
+
+.tags-note {
+  font-size: calc(12px * var(--fs));
+  margin: 2px 0 8px;
+}
+
+.tag-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag-toggle {
+  font: calc(12px * var(--fs)) var(--mono);
+  padding: 1px 8px;
+}
+
+.tag-toggle[aria-pressed='true'] {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+
+/* the needs-you list's line for what waits in projects the tags hide: at
+   the section's foot, below the list's own scrolling. */
+.waiting-elsewhere {
+  align-items: center;
+  background: none;
+  border: none;
+  color: var(--muted);
+  display: flex;
+  flex: none;
+  font-size: calc(12px * var(--fs));
+  gap: 4px;
+  margin-top: 4px;
+  min-width: 0;
+  padding: 2px 4px;
+  text-align: left;
+}
+
+.elsewhere-count {
+  flex: none;
+}
+
+.rail-more {
+  font: calc(11px * var(--fs)) var(--mono);
+  margin-top: -8px;
+}
+
+/* the project page's tags: the working contexts' field, in form. */
+.tags-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 16px 0;
+}
+
 /* the plan limits: a section per harness, a line per window. */
 .limits-note {
   font-size: calc(12px * var(--fs));

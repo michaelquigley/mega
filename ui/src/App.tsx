@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { setZone } from './zone'
 import { ApiError, armShutdown, cancelShutdown, getAbout, getHistory, getWorkspace, historyPath, readConversation, shutDown, shuttingDown, type HistoryRead } from './api'
 import { isNewer } from './build'
@@ -22,6 +22,7 @@ import { productName } from './brand'
 import { waitingLabel, type Waiting } from './waiting'
 import { dialogOpen, useDialogOpen } from './modal'
 import { defaultTypes, heldContexts } from './naming'
+import { heldTags, narrowing, tags, waitingShown } from './tags'
 
 // how many turns a conversation opens with, and how many more Show earlier adds.
 const TURNS = 10
@@ -404,11 +405,14 @@ export function App() {
   const ready = !!gate?.armed && gate.idle && shutDownAt === null && !stale
   const wasReady = useRef<boolean | null>(null)
   // the tab: the needs-you mark and count while anything waits on the
-  // operator, live only; the shutdown gate's title wins while it applies.
+  // operator, live only, whatever tags are pressed; the shutdown gate's title
+  // wins while it applies. the title leads with the pressed tags.
   const waitingCount = workspace?.needs_you.length ?? 0
+  const tagState = useSyncExternalStore(tags.subscribe, tags.get)
+  const pressedLead = narrowing(tagState.pressed, workspace?.projects ?? []).join(', ')
   useEffect(() => {
-    showTab(tabState(waitingCount, ready, stale || workspace === null, about?.name))
-  }, [waitingCount, ready, stale, workspace, about?.name])
+    showTab(tabState(waitingCount, ready, stale || workspace === null, about?.name, pressedLead))
+  }, [waitingCount, ready, stale, workspace, about?.name, pressedLead])
   useEffect(() => {
     if (workspace === null) {
       return
@@ -435,13 +439,21 @@ export function App() {
   const offeredTypes = workspace?.types ?? defaultTypes
   const needsYou = workspace?.needs_you ?? []
 
-  // next-waiting walks the needs-you list from the selected conversation; it
-  // only moves the selection, so a reply in progress keeps its place. ctrl+/
-  // works anywhere but in a dialog, opening nothing behind one; the key is
-  // taken either way.
-  const needsYouRef = useRef(needsYou)
+  // a pressed tag no project holds any more is dropped, once the workspace
+  // has said which they hold.
   useEffect(() => {
-    needsYouRef.current = needsYou
+    if (workspace) {
+      tags.keep(heldTags(workspace.projects))
+    }
+  }, [workspace])
+
+  // next-waiting walks the needs-you list as the side panel shows it, from
+  // the selected conversation; it only moves the selection, so a reply in
+  // progress keeps its place. ctrl+/ works anywhere but in a dialog, opening
+  // nothing behind one; the key is taken either way.
+  const shownWaitingRef = useRef(() => waitingShown(needsYou, active, projects, tags.get()).shown)
+  useEffect(() => {
+    shownWaitingRef.current = () => waitingShown(needsYou, active, projects, tags.get()).shown
   })
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -449,7 +461,7 @@ export function App() {
         return
       }
       event.preventDefault()
-      const list = needsYouRef.current
+      const list = shownWaitingRef.current()
       if (list.length === 0 || dialogOpen()) {
         return
       }
@@ -577,6 +589,7 @@ export function App() {
       <ProjectDetail
         key={`${selectedProject.id}:${selectedProject.name}`}
         project={selectedProject}
+        projects={projects}
         conversations={conversations.filter((c) => c.project_id === selectedProject.id)}
         stale={stale}
         onLaunch={() => setLaunching(selectedProject.id)}

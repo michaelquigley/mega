@@ -13,6 +13,12 @@ type Project struct {
 	// browser's tree. a registry written before stars reads as unstarred, and
 	// an unstarred project writes no field.
 	Starred bool `dd:",+omitempty"`
+	// Tags are the operator's names for the parts of the work the project
+	// belongs to, such as music or hq, in the order given and cleaned as a
+	// conversation's types are (Names); a page narrows its side panel to the
+	// projects holding the tags pressed there. a registry written before tags
+	// reads as none, and a project with none writes no field.
+	Tags []string `dd:",+omitempty"`
 	// EnvApproved is the operator's approval of the checkout's
 	// .mega/environment.yaml: mega runs the file's activation only while its
 	// content still has this fingerprint. only the fingerprint is kept, never
@@ -35,11 +41,12 @@ type Project struct {
 	CheckoutMissing string `dd:"-"`
 }
 
-// Clone returns a copy of p that shares nothing mutable with it: the approval
-// and the override are copied, so a reader of a copy can never change the
+// Clone returns a copy of p that shares nothing mutable with it: the tags,
+// the approval and the override are copied, so a reader of a copy can never change the
 // authority's state.
 func (p Project) Clone() Project {
 	c := p
+	c.Tags = append([]string(nil), p.Tags...)
 	if p.EnvApproved != nil {
 		approved := *p.EnvApproved
 		approved.Changed = append([]string(nil), p.EnvApproved.Changed...)

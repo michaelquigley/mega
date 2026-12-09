@@ -11,10 +11,12 @@ import (
 // projectView is the wire form of a project. the trust notice is computed and
 // not persisted, so it travels here rather than through the model's bindings.
 type projectView struct {
-	ID        string
-	Name      string
-	Checkout  string
-	Starred   bool
+	ID       string
+	Name     string
+	Checkout string
+	Starred  bool
+	// Tags are the project's tags, in order; [] for none.
+	Tags      []string
 	Untrusted bool
 	// CheckoutMissing says why the checkout cannot be worked in ("does not
 	// exist", "not a directory", "not readable"); absent when it can.
@@ -30,6 +32,7 @@ func newProjectView(project model.Project) *projectView {
 		Name:            project.Name,
 		Checkout:        project.Checkout,
 		Starred:         project.Starred,
+		Tags:            names(project.Tags),
 		Untrusted:       project.Untrusted,
 		CheckoutMissing: project.CheckoutMissing,
 	}
@@ -154,11 +157,14 @@ type createProjectRequest struct {
 	Checkout string
 }
 
-// updateProjectRequest changes a project's name, its star, or both; a field
-// left out is left as it is.
+// updateProjectRequest changes a project's name, its star, its tags, or any
+// of them; a field left out is left as it is. tags are added and removed one
+// by one, applied to what the project holds when the change is written.
 type updateProjectRequest struct {
-	Name    *string `dd:",+omitempty"`
-	Starred *bool   `dd:",+omitempty"`
+	Name       *string  `dd:",+omitempty"`
+	Starred    *bool    `dd:",+omitempty"`
+	AddTags    []string `dd:",+omitempty"`
+	RemoveTags []string `dd:",+omitempty"`
 }
 
 func (s *Server) getWorkspace(w http.ResponseWriter, r *http.Request) {
@@ -218,7 +224,7 @@ func (s *Server) updateProject(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	project, err := s.svc.UpdateProject(r.PathValue("id"), service.ProjectChange{Name: req.Name, Starred: req.Starred})
+	project, err := s.svc.UpdateProject(r.PathValue("id"), service.ProjectChange{Name: req.Name, Starred: req.Starred, AddTags: req.AddTags, RemoveTags: req.RemoveTags})
 	if err != nil {
 		writeError(w, r, err)
 		return

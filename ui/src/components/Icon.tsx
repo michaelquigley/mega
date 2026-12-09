@@ -7,6 +7,7 @@ import archive from '@material-design-icons/svg/filled/archive.svg?raw'
 import arrowDownward from '@material-design-icons/svg/filled/arrow_downward.svg?raw'
 import arrowUpward from '@material-design-icons/svg/filled/arrow_upward.svg?raw'
 import block from '@material-design-icons/svg/filled/block.svg?raw'
+import sell from '@material-design-icons/svg/filled/sell.svg?raw'
 import build from '@material-design-icons/svg/filled/build.svg?raw'
 import check from '@material-design-icons/svg/filled/check.svg?raw'
 import chevronRight from '@material-design-icons/svg/filled/chevron_right.svg?raw'
@@ -54,7 +55,7 @@ import darkMode from '@material-design-icons/svg/outlined/dark_mode.svg?raw'
 import lightMode from '@material-design-icons/svg/outlined/light_mode.svg?raw'
 import extension from '@material-design-icons/svg/outlined/extension.svg?raw'
 import warning from '@material-design-icons/svg/outlined/warning_amber.svg?raw'
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
 const icons = {
   data_usage: dataUsage,
@@ -76,6 +77,7 @@ const icons = {
   arrow_upward: arrowUpward,
   block,
   build,
+  sell,
   check,
   chevron_right: chevronRight,
   close,
@@ -128,7 +130,7 @@ export function IconButton({
   word,
   className,
   ...rest
-}: { icon: IconName; label: string; word?: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
+}: { icon: IconName; label: string; word?: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button type="button" title={label} aria-label={label} className={`icon-button${word ? ' with-word' : ''}${className ? ` ${className}` : ''}`} {...rest}>
       <Icon name={icon} />

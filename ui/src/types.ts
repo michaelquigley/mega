@@ -6,6 +6,9 @@ export interface Project {
   checkout: string
   // starred projects form their own group at the top of the tree.
   starred: boolean
+  // the project's tags, in order, which a tab's pressed tags narrow its side
+  // panel by; [] for none.
+  tags: string[]
   untrusted: boolean
   // checkout_missing: why the checkout cannot be worked in now ("does not
   // exist", "not a directory", "not readable"), computed on every read;

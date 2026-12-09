@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { select } from '../selection'
 import { connectionLabel, connectionOf, failing, type Knowledge, type StreamState } from '../stream'
 import { treeGroups } from '../tree'
@@ -11,6 +12,7 @@ import { IconButton } from './Icon'
 import { panelShortcut } from './SidePanel'
 import { aboutTitle, newerLabel } from '../build'
 import { shutDownFooter } from '../gate'
+import { holds, narrowing, tags, waitingShown } from '../tags'
 
 interface RailProps {
   projects: Project[]
@@ -33,14 +35,26 @@ interface RailProps {
 
 // Rail is the collapsed side panel: the control to expand, how many
 // conversations need the operator, one mark per project in tree order, and the
-// connection. nothing that signals attention or activity is lost by
-// collapsing: each project's mark is the same rollup the tree shows, working
-// arc included.
+// connection. collapsing hides no mark of attention or activity that the
+// expanded panel shows: each project's mark is the same rollup the tree shows,
+// working arc included. while tags are pressed, the marks are the projects
+// holding one, as the panel's are, so work running in a project the tags hide
+// has no mark here or in the tree; the count is what the needs-you list
+// shows, with how many more wait elsewhere beneath it while its line is
+// closed, which counts only what waits there.
 export function Rail({ projects, conversations, needsYou, streamState, stale, loaded, knowledge, onExpand, gate, shutDownAt, shutDownHeard, about, newer, onAbout, harnesses }: RailProps) {
-  const { starred, rest } = treeGroups(projects)
-  const waiting = needsYou.length
+  const tagState = useSyncExternalStore(tags.subscribe, tags.get)
+  const narrow = narrowing(tagState.pressed, projects)
+  const { starred, rest } = treeGroups(projects.filter((project) => holds(project, narrow)))
+  const list = waitingShown(needsYou, conversations, projects, tagState)
+  const waiting = list.shown.length
+  // what waits elsewhere and is not counted: the line is closed.
+  const more = tagState.open ? 0 : list.elsewhere.length
   // before the first read the count is unknown, never zero.
   let count = waiting === 0 ? 'Nothing needs you' : `${waiting} ${waiting === 1 ? 'conversation needs' : 'conversations need'} you`
+  if (more > 0) {
+    count = `${waiting === 0 ? 'Nothing needs you' : count} in ${narrow.join(', ')}; ${more} more ${more === 1 ? 'waits' : 'wait'} outside`
+  }
   if (!loaded) {
     count =
       knowledge === 'unreachable'
@@ -62,6 +76,11 @@ export function Rail({ projects, conversations, needsYou, streamState, stale, lo
       >
         {loaded ? waiting : '?'}
       </span>
+      {loaded && more > 0 && (
+        <span className="rail-more muted" aria-hidden="true">
+          +{more}
+        </span>
+      )}
       {!shutDownAt && <RailGate gate={gate} stale={stale} onExpand={onExpand} />}
       <ul className="rail-projects">
         {[...starred, ...rest].map((project) => (

@@ -22,6 +22,8 @@ import { shutDownFooter } from '../gate'
 import { RowContexts, Types } from './Naming'
 import { filter, filterOn, matches, named } from '../filter'
 import { FilterBox } from './Filter'
+import { heldTags, holds, narrowing, tags, waitingShown } from '../tags'
+import { ElsewhereLine, TagsControl } from './Tags'
 
 interface SidebarProps {
   projects: Project[]
@@ -55,6 +57,10 @@ interface SidebarProps {
   // its key puts the cursor in.
   types: string[]
   filterInput: Ref<HTMLInputElement>
+  // whether the tags' pop-out is open, which the side panel keeps so that
+  // its key can open it.
+  tagsOpen: boolean
+  onTagsOpen: (open: boolean) => void
 }
 
 // Sidebar is the expanded side panel: the needs-you list, then the projects,
@@ -65,14 +71,16 @@ interface SidebarProps {
 // foot. a starred project is unfolded and any other folded, until the
 // operator folds or unfolds it himself, which this browser keeps; stars are
 // workspace state, written through the service. so is a project's order of
-// conversations, which a row dragged within its project sets. the filter, at
-// the head of the projects, narrows them to the conversations that match,
-// each project with a match showing them whatever its fold; the needs-you
-// list is never filtered.
+// conversations, which a row dragged within its project sets. the pressed
+// tags, from the control on the needs-you heading's line, narrow the
+// projects to those holding one, and the needs-you list to theirs, with a
+// line for what waits elsewhere. the filter, at the head of the projects,
+// narrows those to the conversations that match, each project with a match
+// showing them whatever its fold; the needs-you list is never filtered.
 export function Sidebar(props: SidebarProps) {
   const { projects, conversations, needsYou, selection, streamState, stale, loaded, knowledge, onRegister, onCollapse } = props
   const { gate, shutDownAt, shutDownHeard, gateBusy, onArm, onCancelShutdown } = props
-  const { waiting: waitingFor, about, newer, onAbout, types, filterInput } = props
+  const { waiting: waitingFor, about, newer, onAbout, types, filterInput, tagsOpen, onTagsOpen } = props
   // before the first read the page knows nothing, and says so, never "none".
   const unknownText =
     knowledge === 'unreachable'
@@ -89,18 +97,32 @@ export function Sidebar(props: SidebarProps) {
   const isSelected = (kind: Selection['kind'], id: string) => selection?.kind === kind && selection.id === id
   const byId = new Map(conversations.map((conversation) => [conversation.id, conversation]))
   const projectNames = new Map(projects.map((project) => [project.id, project.name]))
-  const waiting = needsYou.map((id) => byId.get(id)).filter((c): c is Conversation => c !== undefined)
-  // the filter, while on: the conversations it keeps, matched on their
-  // project's name too, and the projects that hold one or are named by what
-  // is typed, which are all the tree shows.
+  // the pressed tags that some project holds, and the projects holding one,
+  // which are all the tree shows while any is pressed; the needs-you list as
+  // shown, inside them and, while the line is open, elsewhere.
+  const tagState = useSyncExternalStore(tags.subscribe, tags.get)
+  const narrow = narrowing(tagState.pressed, projects)
+  const tagged = projects.filter((project) => holds(project, narrow))
+  const taggedIds = new Set(tagged.map((project) => project.id))
+  const list = waitingShown(needsYou, conversations, projects, tagState)
+  const conversationsOf = (ids: string[]) => ids.map((id) => byId.get(id)).filter((c): c is Conversation => c !== undefined)
+  const waiting = conversationsOf(list.shown)
+  const inside = conversationsOf(list.inside)
+  const elsewhere = conversationsOf(list.elsewhere)
+  // the filter, while on: the conversations it keeps within those projects,
+  // matched on their project's name too, and the projects that hold one or
+  // are named by what is typed, which are all the tree shows.
   const filterState = useSyncExternalStore(filter.subscribe, filter.get)
   const filtering = filterOn(filterState)
   const kept = new Set(
-    conversations.filter((conversation) => !filtering || matches(conversation, projectNames.get(conversation.project_id) ?? '', filterState)).map((conversation) => conversation.id),
+    conversations
+      .filter((conversation) => taggedIds.has(conversation.project_id))
+      .filter((conversation) => !filtering || matches(conversation, projectNames.get(conversation.project_id) ?? '', filterState))
+      .map((conversation) => conversation.id),
   )
   const shownProjects = filtering
-    ? projects.filter((project) => named(project.name, filterState) || conversations.some((c) => c.project_id === project.id && kept.has(c.id)))
-    : projects
+    ? tagged.filter((project) => named(project.name, filterState) || conversations.some((c) => c.project_id === project.id && kept.has(c.id)))
+    : tagged
   const { starred, rest } = treeGroups(shownProjects)
   // where the connection status is: a page running an older interface than
   // the service serves says so while it is connected; it never reloads
@@ -157,13 +179,13 @@ export function Sidebar(props: SidebarProps) {
     }
     // the tree's row is the last to appear; once it has, this one is done.
     // so is one the tree never shows: a conversation that is archived, or
-    // not in the workspace read at all, or one the filter hides, and a
-    // project the filter hides.
+    // not in the workspace read at all, or one the tags or the filter hide,
+    // and a project they hide.
     const unshown =
       loaded &&
       (wanted.kind === 'conversation'
         ? !byId.has(wanted.id) || !kept.has(wanted.id)
-        : filtering && !shownProjects.some((project) => project.id === wanted.id))
+        : (filtering || narrow.length > 0) && !shownProjects.some((project) => project.id === wanted.id))
     if (unshown || nav.current.querySelector('.project-scroll [aria-current="true"]')) {
       reveal.current = null
     }
@@ -273,11 +295,12 @@ export function Sidebar(props: SidebarProps) {
     <nav ref={nav} className={reorder.dragging ? 'sidebar reordering' : 'sidebar'}>
       <section className="needs-you">
         <div className="section-head">
-          <h2>{!unknown && waiting.length > 0 ? `Needs you (${waiting.length})` : 'Needs you'}</h2>
+          <h2>{!unknown && inside.length > 0 ? `Needs you (${inside.length})` : 'Needs you'}</h2>
+          {loaded && heldTags(projects).length > 0 && <TagsControl projects={projects} open={tagsOpen} onOpenChange={onTagsOpen} />}
         </div>
-        {unknown ?? (waiting.length === 0 ? (
+        {unknown ?? (inside.length === 0 && elsewhere.length === 0 ? (
           <p className="muted">nothing waiting.</p>
-        ) : (
+        ) : waiting.length > 0 && (
           <ul>
             {waiting.map((conversation) => (
               <li key={conversation.id}>
@@ -297,6 +320,7 @@ export function Sidebar(props: SidebarProps) {
             ))}
           </ul>
         ))}
+        {!unknown && elsewhere.length > 0 && <ElsewhereLine count={elsewhere.length} narrow={narrow} />}
       </section>
       <section className="projects">
         <div className="section-head">

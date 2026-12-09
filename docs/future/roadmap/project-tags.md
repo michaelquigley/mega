@@ -39,7 +39,7 @@ The documents and the page say "a pressed tag", as they say "a pressed type". Th
 ### the service
 
 - **A project holds tags.** `model.Project` gains `Tags`, a list (`tags`, left out when empty), cleaned as types and working contexts are, by `model.Names`: each trimmed, an empty one dropped, one given twice kept once, in the order given. A tag is kept as typed.
-- **The change route takes them.** `PATCH /api/projects/{id}` takes `tags`, whole, when it is given, and leaves them as they are when it is left out, as it does `name` and `starred`. An empty list empties them. `ProjectChange` gains the field, and the refusal for a change that names nothing says tags too.
+- **The change route takes them one by one.** `PATCH /api/projects/{id}` takes `add_tags` and `remove_tags`, each a list, either or both, beside `name` and `starred`, and does not take `tags`. The service applies them to the list it holds, inside the one registry write: a removed tag is dropped, and an added one is cleaned as before and appended if not already held. Adding a held tag or removing an absent one is accepted and changes nothing. `ProjectChange` gains the two, and the refusal for a change that names nothing names them too. Michael's ruling on terminus pass 1, 2026-12-08, in place of a list sent whole, which a page sending from an older read could use to undo a change made since.
 - **The project on the wire carries `tags`,** always a list, empty when it holds none.
 - **Nothing is converted.** A registry written before tags reads as no tags, with its version unchanged, and a project with none writes no key. An older build ignores the key and drops it at its next write, as it does a conversation's types; the guide's registry section says so in a sentence.
 - **Nothing an adapter does changes, and no log.**
@@ -55,6 +55,8 @@ The documents and the page say "a pressed tag", as they say "a pressed type". Th
 - **`PopOut` gains two things:** a side that opens downward from its button, and a word beside its glyph.
 - **Where.** On the panel's first line, at the right of the "Needs you" heading. It takes no row of its own.
 - **Closed, it says what is pressed.** The `sell` glyph alone while nothing is. Otherwise the first pressed tag's name and how many more, as "music +1", with every pressed tag in its title. The title names the key.
+- **It shows as pressed whenever any tag is pressed,** so the state does not depend on reading the name (Michael, 2026-12-08).
+- **Where the line is short, the name gives way.** The heading never wraps, and the glyph and the "+1" always show; the first tag's name shortens with an ellipsis. At 200px, with a two-digit count, the name has about 12px (Michael, 2026-12-08).
 - **Open, it lists every tag any project holds,** by name without regard to case, each a toggle that says whether it is pressed. It stays open while several are pressed, and closes as any pop-out does.
 - **It is there once the workspace is read and some project holds a tag.** The rail has none.
 
@@ -76,7 +78,7 @@ The documents and the page say "a pressed tag", as they say "a pressed type". Th
 ### the rail
 
 - **It shows a mark for each project holding a pressed tag,** and its count is of what waits inside them.
-- **A muted "+3" sits under the count while conversations wait elsewhere,** and the count's title says both numbers.
+- **A muted "+3" sits under the count while conversations wait elsewhere and the line is closed,** and the count's title says both numbers. The count reads the same function as the list: with the line open it counts everything, and shows no "+3" (Michael, 2026-12-08).
 - **Ctrl+| from the rail opens the panel first.**
 
 ### the tab and the tray
@@ -88,7 +90,7 @@ The documents and the page say "a pressed tag", as they say "a pressed type". Th
 ### the project's page
 
 - **A "Tags" field,** near the name (`ui/src/components/ProjectDetail.tsx`): each tag a chip with a control that takes it off, one input that adds what is typed on Enter, and the tags other projects hold offered as buttons beneath, each adding itself.
-- **A change is saved at once,** through the change route with the whole list, as the star is. There is no Save. A refusal shows in the page's error line, and the chips follow the project as the stream gives it.
+- **A change is saved at once,** through the change route with the one tag added or taken off, as the star is. There is no Save, and nothing is disabled while the page is stale or waits on a save. A refusal shows in the page's error line, and the chips follow the project as the stream gives it.
 - **It is the working contexts' field in form** (`ContextsField` in `ui/src/components/Naming.tsx`), without the control that makes a chip first, the first chip's title, or a draft taken at a submit. Whether the two share one component is the implementer's, by whichever is smaller.
 - **Tags show nowhere else.** Not on the tree's row, which has no room at 200px.
 
@@ -139,9 +141,19 @@ Told to Michael on 2026-12-08, who took them as a starting position, and his to 
 - **Whether the first line holds both at 200px,** with a count of two digits and "music +1". If it does not, say what gives way.
 - **Anything larger than its line here:** the pop-out's third side, the key's reach into the pop-out, and the list as shown reaching the Ctrl+/ handler in `ui/src/App.tsx`.
 
+## brought back, and ruled
+
+All on 2026-12-08, before the page was built. The evidence is `probes/project-tags/probe.mjs`.
+
+- **Ctrl+| is kept.** The checks' Chromium hands the page Ctrl and Shift with code `Backslash` and key `|` from the page, the reply box and the rail, and types nothing into a draft. Nothing in Mozilla's list, in GNOME 50.1's bindings, or in Michael's LibreWolf profile on this machine takes it. Ctrl+\ is 1Password's "Fill in Browser" on Windows and Linux, by its own shortcut page. Michael confirms Ctrl+| in LibreWolf by hand.
+- **`dd` tells `tags` left out from `tags` given empty:** a `*[]string` is nil when the key is left out, empty for `[]`, and `null` is refused. The change route's field is a pointer, as `name` and `starred` are.
+- **The first line does not hold both at 200px as the page stood.** It has 171px; "Needs you (12)" takes 101 and the control with "music +1" 86, so the heading and the word each wrapped to two lines, at 220px too; at the default 280px it fits. Michael: the name gives way, as "the control" above says; the control shows as pressed whenever a tag is; and the one-tag case is measured in the probe and the side suite's 200px step.
+- **`PopOut` gains an optional `open` and `onOpenChange`,** so Ctrl+| opens and closes it, from the rail once the panel is open. The other pop-outs keep their own state. Ctrl+| pressed while there is no control does nothing, now or later: nothing is left waiting to open it, as the filter's key leaves nothing waiting.
+- **The line's open flag is kept in memory beside the pressed tags,** not stored, so a reload closes it and collapsing to the rail does not. One function there says what the list shows, and the list, the rail's count and Ctrl+/ read it.
+
 ## how it is shown
 
-**In Go tests:** tags cleaned on the way in; a change of tags alone leaving the name and the star, and a star alone leaving the tags; an empty list emptying them; the refusal for a change that names nothing; a registry with no tags reading as before and writing no key; tags kept across a restart; and `tags` on the wire.
+**In Go tests:** tags cleaned on the way in; a change of tags alone leaving the name and the star, and a star alone leaving the tags; two adds one after the other both landing; a remove; adding a held tag and removing an absent one changing nothing; the refusal for a change that names nothing; a registry with no tags reading as before and writing no key; tags kept across a restart; and `tags` on the wire.
 
 **In the side suite,** with projects some of which hold tags, and conversations waiting inside and outside them:
 
@@ -159,7 +171,7 @@ Told to Michael on 2026-12-08, who took them as a starting position, and his to 
 - a second page starting with none, and each page keeping its own across a reload;
 - a pressed tag taken off its last project from a second browser: dropped, and the panel whole;
 - Ctrl+| from the page, the reply box and the rail; pressed again; nothing in a dialog; nothing while no project holds a tag; and the shortcuts list with its count;
-- at 200px: the heading and the control on one line, the pop-out inside the window, and the line.
+- at 200px: the heading and the control on one line, with one tag pressed and with two, the "+1" and the glyph whole and the name shortened; the pop-out inside the window; and the line.
 
 **The Tags field,** in the suite that already covers the project's page, or the side suite if none covers its name field; say which:
 

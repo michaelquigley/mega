@@ -254,15 +254,22 @@ func (s *Service) RenameProject(id, name string) (model.Project, error) {
 }
 
 // ProjectChange is what an update of a project changes; a nil field is left
-// as it is.
+// as it is. AddTags and RemoveTags change the tags the project holds when the
+// change is written. a change names only the tags it adds or removes and
+// leaves every other tag as it is, so one sent from an older read never
+// undoes a change to another tag; changes naming the same tag take effect in
+// the order the service applies them.
 type ProjectChange struct {
-	Name    *string
-	Starred *bool
+	Name       *string
+	Starred    *bool
+	AddTags    []string
+	RemoveTags []string
 }
 
-// UpdateProject changes a project's display name, its star, or both, in one
-// registry write. a star is workspace state like the name: written only here,
-// the same in every browser, and in memory only once the write is confirmed.
+// UpdateProject changes a project's display name, its star, its tags, or any
+// of them, in one registry write, the tags applied to the list it holds then. a star and tags are workspace state like
+// the name: written only here, the same in every browser, and in memory only
+// once the write is confirmed.
 func (s *Service) UpdateProject(id string, change ProjectChange) (model.Project, error) {
 	var name string
 	if change.Name != nil {
@@ -271,8 +278,8 @@ func (s *Service) UpdateProject(id string, change ProjectChange) (model.Project,
 			return model.Project{}, newError(CodeInvalid, "name is required")
 		}
 	}
-	if change.Name == nil && change.Starred == nil {
-		return model.Project{}, newError(CodeInvalid, "nothing to change: give a name or starred")
+	if change.Name == nil && change.Starred == nil && len(change.AddTags) == 0 && len(change.RemoveTags) == 0 {
+		return model.Project{}, newError(CodeInvalid, "nothing to change: give a name, starred, add_tags or remove_tags")
 	}
 	var project model.Project
 	s.mu.Lock()
@@ -288,6 +295,7 @@ func (s *Service) UpdateProject(id string, change ProjectChange) (model.Project,
 		if change.Starred != nil {
 			doc.Projects[i].Starred = *change.Starred
 		}
+		doc.Projects[i].Tags = changeTags(doc.Projects[i].Tags, change.AddTags, change.RemoveTags)
 		project = doc.Projects[i].Clone()
 		return nil
 	})
@@ -296,6 +304,24 @@ func (s *Service) UpdateProject(id string, change ProjectChange) (model.Project,
 	}
 	s.applyTrustLocked(&project)
 	return project, nil
+}
+
+// changeTags is held with the tags removed dropped, then the tags added,
+// cleaned as a conversation's types are (model.Names), appended where not
+// already held. removing a tag not held, or adding one held, changes nothing.
+func changeTags(held, add, remove []string) []string {
+	var tags []string
+	for _, tag := range held {
+		if !slices.Contains(model.Names(remove), tag) {
+			tags = append(tags, tag)
+		}
+	}
+	for _, tag := range model.Names(add) {
+		if !slices.Contains(tags, tag) {
+			tags = append(tags, tag)
+		}
+	}
+	return tags
 }
 
 // RemoveProject takes a project and its conversations out of the workspace,

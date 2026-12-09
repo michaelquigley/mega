@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { select } from '../selection'
-import { reactivateConversation, removeProject, renameProject } from '../api'
+import { addProjectTag, reactivateConversation, removeProject, removeProjectTag, renameProject } from '../api'
 import type { Conversation, Project } from '../types'
 import { AttentionMark } from './AttentionMark'
 import { EnvironmentSection } from './EnvironmentSection'
@@ -10,9 +10,12 @@ import { IconButton } from './Icon'
 import { HarnessIcon } from './HarnessIcon'
 import { fullTime, shortTime } from '../zone'
 import { Types, WorkingContexts } from './Naming'
+import { TagsField } from './Tags'
 
 interface ProjectDetailProps {
   project: Project
+  // every project, for the tags the others hold.
+  projects: Project[]
   conversations: Conversation[]
   stale: boolean
   onLaunch: () => void
@@ -26,7 +29,7 @@ interface ProjectDetailProps {
   claudeCannotRun: string | null
 }
 
-export function ProjectDetail({ project, conversations, stale, onLaunch, onAdopt, heldBy, firstConversation, claudeCannotRun }: ProjectDetailProps) {
+export function ProjectDetail({ project, projects, conversations, stale, onLaunch, onAdopt, heldBy, firstConversation, claudeCannotRun }: ProjectDetailProps) {
   const [name, setName] = useState(project.name)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -163,6 +166,12 @@ export function ProjectDetail({ project, conversations, stale, onLaunch, onAdopt
         <input id="project-name" value={name} onChange={(event) => setName(event.target.value)} />
         <IconButton type="submit" icon="edit" label="Rename the project" word="Rename" disabled={name.trim() === '' || name.trim() === project.name} />
       </form>
+      <TagsField
+        project={project}
+        projects={projects}
+        onAdd={(tag) => void attempt(() => addProjectTag(project.id, tag))}
+        onTakeOff={(tag) => void attempt(() => removeProjectTag(project.id, tag))}
+      />
       <section className="danger">
         {confirming ? (
           <>

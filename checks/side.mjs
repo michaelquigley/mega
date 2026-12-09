@@ -59,7 +59,18 @@
 // the needs-you list, a folded project's match shown without its fold
 // recorded, no drag while it is on, kept for the tab, a hidden selection not
 // scrolled back to, Ctrl+` from the reply box and the rail, Escape, nothing
-// in a dialog, and the box in reach at 200px.
+// in a dialog, and the box in reach at 200px. and project tags: the project
+// page's Tags field, saved at once and followed by a second browser, a
+// refusal shown; the control on the needs-you heading's line, absent until a
+// project holds a tag; the tags pressed narrowing the projects, each fold as
+// it was, a row dragged, the filter within them and blind to tags; the
+// needs-you list narrowed with its line for what waits elsewhere, opened and
+// closed, alone with nothing inside, and gone with nothing anywhere; Ctrl+/
+// over the list as shown; the tab's title, count and mark; the rail's marks,
+// count and "+N"; kept for the tab, a reload, a second page, and a tag no
+// project holds dropped; Ctrl+| from the page, the reply box and the rail,
+// again to close, and nothing in a dialog or with no control; and at 200px,
+// with one tag and two; saved as shots/tags-200.png.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
@@ -638,9 +649,10 @@ const keysWanted = [
     where: 'Anywhere',
     note: null,
     keys: [
-      'Ctrl+/: Open the next conversation waiting for you, except in a dialog',
+      'Ctrl+/: Open the next conversation the needs-you list shows, except in a dialog',
       "Ctrl+': Show or hide the side panel",
       'Ctrl+`: Put the cursor in the side panel’s filter, opening the panel first, except in a dialog; Escape there clears the filter',
+      'Ctrl+|: Open or close the side panel’s tags, opening the panel first, except in a dialog or while no project holds a tag',
       'Ctrl+Space: Put the cursor in the open conversation’s reply box, except in a dialog',
     ],
   },
@@ -677,7 +689,7 @@ await keysPop.waitFor()
 const keysGot = await keysRead()
 check(JSON.stringify(keysGot) === JSON.stringify(keysWanted), `the footer item opens the reference, grouped by where the keys work: ${JSON.stringify(keysGot)}`)
 check(
-  (await page.locator('dialog[open]').count()) === 0 && (await keysPop.evaluate((p) => p.contains(document.activeElement))) && (await footKeys.getAttribute('aria-expanded')) === 'true' && (await keysPop.locator('kbd').count()) === 8,
+  (await page.locator('dialog[open]').count()) === 0 && (await keysPop.evaluate((p) => p.contains(document.activeElement))) && (await footKeys.getAttribute('aria-expanded')) === 'true' && (await keysPop.locator('kbd').count()) === 9,
   'it is no modal dialog, takes focus, its item says it is open, and each key is in its own box',
 )
 await keysPop.screenshot({ path: `${t.dir}/shots/shortcuts.png` })
@@ -1988,6 +2000,429 @@ await rp.close()
   await clearControl.click()
   await until('cleared at 200px', async () => (await fbox.inputValue()) === '')
   await fp.close()
+}
+
+// project tags (project-tags): given on a project's page, and pressed in a
+// control on the needs-you heading's line, they narrow the panel to the
+// projects holding one, and the needs-you list to theirs, with a line for
+// what waits elsewhere; the tab's count and mark stay whole, and its title
+// leads with them. kept for the tab. four projects of their own, tag-both
+// starred, with tune and memo waiting in them and the steps above's
+// conversations waiting elsewhere.
+{
+  const tp = await t.page({ width: 1280, height: 900 })
+  await tp.goto(`${url}/`)
+  await tp.locator('.side-foot .stream-connected').waitFor()
+  const control = (p = tp) => p.locator('.needs-you > .section-head .tags-control > button')
+  const pop = (p = tp) => p.getByRole('dialog', { name: 'Tags' })
+  const tagKey = (p = tp) => p.keyboard.press('Control+Shift+Backslash')
+  const toggleTag = (name, p = tp) => pop(p).getByRole('button', { name, exact: true })
+  const shownProjects = (p = tp) => p.locator('.projects .project-item .tree-label').allTextContents()
+  const starredShown = (p = tp) => p.locator('.projects .starred-group .project-item .tree-label').allTextContents()
+  const pRow = (name, p = tp) => p.locator('.projects .project-row', { has: p.locator('.tree-label', { hasText: new RegExp(`^${name}$`) }) })
+  const needsNow = async (p = tp) => ({ head: await p.locator('.needs-you > .section-head > h2').textContent(), names: await p.locator('.needs-you > ul .tree-label').allTextContents() })
+  const line = (p = tp) => p.locator('.needs-you .waiting-elsewhere')
+  const nothingLine = (p = tp) => p.locator('.needs-you').getByText('nothing waiting.')
+  const stored = (p = tp) => p.evaluate(() => JSON.parse(sessionStorage.getItem('mega.sidePanelTags') ?? 'null'))
+  const focusInPop = (p = tp) => p.evaluate(() => !!document.activeElement?.closest('[role="dialog"][aria-label="Tags"]'))
+  const settle = (p = tp) => p.waitForTimeout(250)
+  const openPop = async (p = tp) => {
+    if ((await pop(p).count()) === 0) await control(p).click()
+    await pop(p).waitFor()
+  }
+  const closePop = async (p = tp) => {
+    if ((await pop(p).count()) === 1) await p.keyboard.press('Escape')
+    await until('the tags closed', async () => (await pop(p).count()) === 0)
+  }
+
+  // before any project holds a tag: no control, and the key does nothing,
+  // now or once one does.
+  await until('the tree', async () => (await tp.locator('.projects .project-item').count()) > 0)
+  check((await control().count()) === 0, 'while no project holds a tag, the needs-you heading has no tags control')
+  await tagKey()
+  await settle()
+  check((await pop().count()) === 0, 'and Ctrl+| does nothing')
+
+  const tMusic = await reg('tag-music')
+  const tBoth = await reg('tag-both')
+  const tHq = await reg('tag-hq')
+  const tQuiet = await reg('tag-quiet')
+  const tLaunch = async (p, name) => {
+    const c = await t.launch(p.id, 'claude', 'echo\nhello', { name })
+    await t.idle(c.id)
+    await api('POST', `/api/conversations/${c.id}/read`, { seq: (await convOf(c.id)).last_seq })
+    return c.id
+  }
+  const tune = await tLaunch(tMusic, 'tune')
+  const drum = await tLaunch(tMusic, 'drum')
+  await tLaunch(tMusic, 'bass')
+  await tLaunch(tBoth, 'mix')
+  const memo = await tLaunch(tHq, 'memo')
+  await tLaunch(tQuiet, 'hush')
+  await prompt(tune, 'ask')
+  await prompt(memo, 'ask')
+  await until('tune and memo waiting', async () => (await convOf(tune)).pending.length === 1 && (await convOf(memo)).pending.length === 1)
+  await api('PATCH', `/api/projects/${tBoth.id}`, { starred: true })
+  const tagIds = new Set([tMusic.id, tBoth.id, tHq.id, tQuiet.id])
+
+  // the Tags field on the project's page, followed by a second browser from
+  // the stream alone.
+  const watcher = await t.page({ width: 1280, height: 900 })
+  await watcher.goto(`${url}/#/p/${tMusic.id}`)
+  await watcher.locator('.side-foot .stream-connected').waitFor()
+  const chips = (p) => p.locator('.tags-field .context-chip .working-context').allTextContents()
+  const tagsOf = async (id) => (await workspace()).projects.find((p) => p.id === id).tags
+  await tp.goto(`${url}/#/p/${tMusic.id}`)
+  const field = tp.getByRole('textbox', { name: 'Tags' })
+  await field.waitFor()
+  check((await chips(tp)).length === 0 && (await tp.locator('.tags-field .held-context').count()) === 0, 'a project with no tags, among projects with none, has an empty Tags field and nothing offered')
+  await field.fill('  music  ')
+  await field.press('Enter')
+  await until('music saved', async () => JSON.stringify(await tagsOf(tMusic.id)) === '["music"]')
+  check((await field.inputValue()) === '', 'a tag typed with spaces around it is added by Enter, trimmed, saved at once with no Save, and the input emptied')
+  await until('the watcher follows', async () => JSON.stringify(await chips(watcher)) === '["music"]')
+  check(true, 'a second browser on the page shows the chip from the stream alone')
+  await control().waitFor()
+  await settle()
+  check((await pop().count()) === 0, 'the control is there once a project holds a tag, and Ctrl+| pressed before it was left nothing waiting to open it')
+  await field.fill('music')
+  await field.press('Enter')
+  await field.fill('extra')
+  await field.press('Enter')
+  await until('extra saved', async () => JSON.stringify(await tagsOf(tMusic.id)) === '["music","extra"]')
+  await until('extra shown', async () => JSON.stringify(await chips(tp)) === '["music","extra"]')
+  check(true, 'a tag typed twice is kept once, and another follows it in order')
+  await tp.getByRole('button', { name: 'Take off extra' }).click()
+  await until('extra taken off', async () => JSON.stringify(await tagsOf(tMusic.id)) === '["music"]')
+  await until('the watcher drops it', async () => JSON.stringify(await chips(watcher)) === '["music"]')
+  check(true, 'a tag taken off by its chip is saved at once, and the second browser follows')
+  await tp.goto(`${url}/#/p/${tBoth.id}`)
+  await tp.locator('.tags-field').waitFor()
+  check(JSON.stringify(await tp.locator('.tags-field .held-context').allTextContents()) === '["music"]', 'another project is offered the tags other projects hold')
+  await tp.locator('.tags-field .held-context', { hasText: /^music$/ }).click()
+  await until('music on tag-both', async () => JSON.stringify(await tagsOf(tBoth.id)) === '["music"]')
+  await until('music leaves the offered row', async () => (await tp.locator('.tags-field .held-context').count()) === 0)
+  check(true, 'a tag added from an offered button is saved, and leaves the offered row')
+  await field.fill('hq')
+  await field.press('Enter')
+  await until('hq on tag-both', async () => JSON.stringify(await tagsOf(tBoth.id)) === '["music","hq"]')
+  await api('PATCH', `/api/projects/${tHq.id}`, { add_tags: ['hq'] })
+  // two offered tags pressed one straight after the other, in one tick,
+  // before the stream brings the first: each sends its own tag, so both land.
+  await tp.goto(`${url}/#/p/${tQuiet.id}`)
+  await until('two offered', async () => JSON.stringify(await tp.locator('.tags-field .held-context').allTextContents()) === '["hq","music"]')
+  await tp.evaluate(() => document.querySelectorAll('.tags-field .held-context').forEach((b) => b.click()))
+  await until('both on tag-quiet', async () => JSON.stringify(await tagsOf(tQuiet.id)) === '["hq","music"]')
+  await until('both shown', async () => JSON.stringify(await chips(tp)) === '["hq","music"]')
+  check(true, 'two offered tags pressed one straight after the other are both kept')
+  await api('PATCH', `/api/projects/${tQuiet.id}`, { remove_tags: ['hq', 'music'], add_tags: ['quiet'] })
+  await until('tag-quiet holds quiet', async () => JSON.stringify(await tagsOf(tQuiet.id)) === '["quiet"]')
+  await tp.goto(`${url}/#/p/${tBoth.id}`)
+  await field.waitFor()
+  // a refused change, shown in the page's error line; the chips stay as
+  // the project is.
+  await tp.route('**/api/projects/*', (route) =>
+    route.request().method() === 'PATCH' ? route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 'invalid', message: 'refused for the check' }) }) : route.fallback(),
+  )
+  await field.fill('nope')
+  await field.press('Enter')
+  await until('the refusal shown', async () => (await tp.locator('.detail .error').count()) === 1)
+  check((await tp.locator('.detail .error').textContent()).includes('refused for the check') && JSON.stringify(await chips(tp)) === '["music","hq"]', 'a refused change is said in the page’s error line, and the chips stay as the project is')
+  await tp.unroute('**/api/projects/*')
+  await watcher.close()
+
+  // the control, closed: its glyph alone, titled with its key.
+  await tp.goto(`${url}/#/c/${drum}`)
+  const reply = tp.getByRole('textbox', { name: 'Reply' })
+  await reply.waitFor()
+  const before = { projects: await shownProjects(), needs: await needsNow() }
+  const folds = () =>
+    tp.locator('.projects .project-row').evaluateAll((rs) => Object.fromEntries(rs.map((r) => [r.querySelector('.project-item .tree-label').textContent, { open: r.querySelector('.fold').getAttribute('aria-expanded'), live: !r.querySelector('.fold').disabled }])))
+  const foldsBefore = await folds()
+  check(
+    (await control().locator('.word').count()) === 0 && !(await control().getAttribute('class')).includes('pressed') && (await control().getAttribute('title')).includes('Ctrl+|'),
+    `closed, with nothing pressed, the control is its glyph alone, not pressed, titled with its key: "${await control().getAttribute('title')}"`,
+  )
+
+  // Ctrl+|: from the page, again to close it, and from the reply box.
+  await tp.locator('.conversation-head h1').click()
+  await tagKey()
+  await pop().waitFor()
+  await until('focus in the tags', focusInPop)
+  const offered = await pop().locator('.tag-toggle').allTextContents()
+  check(JSON.stringify(offered) === '["hq","music","quiet"]' && (await tp.locator('dialog[open]').count()) === 0, `Ctrl+| from the page opens the tags and puts the cursor in them, listing every tag held, by name, as no modal dialog: ${JSON.stringify(offered)}`)
+  await tagKey()
+  await until('closed by the key', async () => (await pop().count()) === 0)
+  check((await tp.evaluate(() => document.activeElement?.closest('.tags-control') !== null)), 'pressed again, it closes them and gives the cursor back to the control')
+  await reply.click()
+  await reply.fill('a draft')
+  await tagKey()
+  await pop().waitFor()
+  await until('focus in the tags from the reply box', focusInPop)
+  check((await reply.inputValue()) === 'a draft', 'from the reply box, Ctrl+| opens them too and types nothing into the draft')
+  await closePop()
+  await reply.fill('')
+
+  // one tag pressed: only its projects, the starred group, each fold as it
+  // was with its control live, and the needs-you list narrowed.
+  await openPop()
+  await toggleTag('music').click()
+  await until('music pressed', async () => JSON.stringify(await shownProjects()) === '["tag-both","tag-music"]')
+  check((await pop().count()) === 1 && (await toggleTag('music').getAttribute('aria-pressed')) === 'true', 'pressing a tag leaves the pop-out open, the tag pressed')
+  check(JSON.stringify(await starredShown()) === '["tag-both"]', 'only the projects holding music show, the starred one in the starred group')
+  const foldsNow = await folds()
+  check(
+    ['tag-both', 'tag-music'].every((n) => foldsNow[n].open === foldsBefore[n].open && foldsNow[n].live),
+    `each fold is as it was, and its control live: ${JSON.stringify(foldsNow)}`,
+  )
+  // what waits, read live: inside the projects holding any of pressed, and
+  // elsewhere.
+  const waitingFor = async (pressed) => {
+    const w = await workspace()
+    const holders = new Set(w.projects.filter((p) => p.tags.some((tag) => pressed.includes(tag))).map((p) => p.id))
+    const projectOf = new Map(w.conversations.map((c) => [c.id, c.project_id]))
+    return { all: w.needs_you, inside: w.needs_you.filter((id) => holders.has(projectOf.get(id))), elsewhere: w.needs_you.filter((id) => !holders.has(projectOf.get(id))) }
+  }
+  const ws = await workspace()
+  const names = new Map(ws.conversations.map((c) => [c.id, c.title]))
+  const projectOf = new Map(ws.conversations.map((c) => [c.id, c.project_id]))
+  must(ws.needs_you.includes(tune) && ws.needs_you.includes(memo) && ws.needs_you.some((id) => !tagIds.has(projectOf.get(id))), `tune and memo wait, and something waits outside the tag projects: ${ws.needs_you.length}`)
+  const elsewhereMusic = (await waitingFor(['music'])).elsewhere
+  await until('the list narrowed', async () => JSON.stringify(await needsNow()) === JSON.stringify({ head: 'Needs you (1)', names: ['tune'] }))
+  check(true, 'the needs-you list shows only tune, waiting in a project holding music, and its heading counts it')
+  check((await line().textContent()) === `${elsewhereMusic.length} more outside music` && (await line().getAttribute('aria-expanded')) === 'false', `one line says how many wait elsewhere: "${await line().textContent()}"`)
+  const head = await control().evaluate((b) => ({ word: b.querySelector('.word')?.textContent ?? null, pressed: b.classList.contains('pressed'), title: b.getAttribute('title') }))
+  check(head.word === 'music' && head.pressed && head.title === 'Pressed tags: music (Ctrl+|)', `closed, the control says the pressed tag, shows as pressed, and its title names it: ${JSON.stringify(head)}`)
+  await pRow('tag-music').locator('.fold').click()
+  await until('tag-music folded by its control', async () => (await pRow('tag-music').locator('.fold').getAttribute('aria-expanded')) === 'false')
+  await pRow('tag-music').locator('.fold').click()
+  await until('tag-music unfolded again', async () => (await pRow('tag-music').locator('.fold').getAttribute('aria-expanded')) === 'true')
+  check(true, 'a fold control works while a tag is pressed')
+
+  // two pressed: the projects holding either. the fold's press, outside the
+  // pop-out, closed it.
+  check((await pop().count()) === 0, 'a press outside the pop-out closes it, the tag still pressed')
+  await openPop()
+  await toggleTag('hq').click()
+  await until('either', async () => JSON.stringify(await shownProjects()) === '["tag-both","tag-hq","tag-music"]')
+  const either = await waitingFor(['music', 'hq'])
+  check(JSON.stringify(await needsNow()) === JSON.stringify({ head: 'Needs you (2)', names: either.inside.map((id) => names.get(id)) }), 'two pressed: the projects holding either, and the waiting conversations in them, in the service’s order')
+  const two = await control().evaluate((b) => ({ word: b.querySelector('.word')?.textContent, title: b.getAttribute('title') }))
+  check(two.word === 'hq +1' && two.title === 'Pressed tags: hq, music (Ctrl+|)', `closed, it says the first and how many more, every pressed tag in its title: ${JSON.stringify(two)}`)
+  check((await line().textContent()) === `${either.elsewhere.length} more outside hq +1`, `the line names them as the control does: "${await line().textContent()}"`)
+  await toggleTag('hq').click()
+  await closePop()
+
+  // a row dragged within a project while a tag is pressed.
+  const rowIn = (project, label) => pRow(project).locator('xpath=..').locator('.tree-children .tree-item', { has: tp.locator('.tree-label', { hasText: new RegExp(`^${label}$`) }) })
+  await rowIn('tag-music', 'bass').scrollIntoViewIfNeeded()
+  const a = await rowIn('tag-music', 'bass').boundingBox()
+  const b = await rowIn('tag-music', 'tune').boundingBox()
+  await tp.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+  await tp.mouse.down()
+  await tp.mouse.move(a.x + a.width / 2, b.y + b.height * 0.25, { steps: 8 })
+  await tp.mouse.up()
+  await until('the drag landed', async () => (await orderOf(tMusic.id)) === 'bass,tune,drum' && JSON.stringify(await rowsOf('tag-music', tp)) === '["bass","tune","drum"]')
+  check(true, 'a row dragged within a project while a tag is pressed moves as it always does')
+
+  // the filter within the pressed tags: Escape leaves the tag, and the box
+  // does not read tags.
+  const fbox = tp.getByRole('textbox', { name: 'Filter the conversations' })
+  await fbox.fill('mix')
+  await until('mix', async () => JSON.stringify(await shownProjects()) === '["tag-both"]')
+  check(true, 'the filter works within the projects the tag shows')
+  await fbox.fill('memo')
+  await until('memo hidden', async () => (await shownProjects()).length === 0)
+  check((await tp.locator('.filter-none').count()) === 1, 'a conversation outside them is not found by the filter while the tag is pressed')
+  // tag-both holds hq, and neither its name nor its conversation says it.
+  await fbox.fill('hq')
+  await until('hq typed', async () => (await shownProjects()).length === 0)
+  check(true, 'a tag’s name typed in the box finds nothing by it: tag-both, which holds hq, is not shown')
+  await fbox.press('Escape')
+  await until('the filter cleared', async () => (await fbox.inputValue()) === '' && JSON.stringify(await shownProjects()) === '["tag-both","tag-music"]')
+  check(JSON.stringify(await stored()) === '["music"]', 'Escape in the box clears the filter and leaves the tag pressed')
+
+  // the tab: its title leads with the tag, its count and mark whole.
+  const needsYouMark = 'data:image/svg+xml,' + encodeURIComponent(await (await fetch(`${url}/favicon-needs-you.svg`)).text())
+  const tabNow = () => tp.evaluate(() => ({ title: document.title, icon: document.querySelector('link[rel="icon"]').getAttribute('href') }))
+  await until('the tab title', async () => (await tabNow()).title.startsWith('music · '))
+  const tab = await tabNow()
+  check(tab.title === `music · (${(await waitingFor([])).all.length}) mega · side-check` && tab.icon === needsYouMark, `the tab's title leads with the pressed tag, its count is of everything waiting, and its mark is gold: "${tab.title}"`)
+
+  // Ctrl+/ walks the list as shown: tune alone, and with the line open the
+  // others after it.
+  await tp.locator('.conversation-head h1').click()
+  await tp.keyboard.press('Control+Slash')
+  await until('tune by Ctrl+/', async () => tp.url().endsWith(`#/c/${tune}`))
+  await tp.keyboard.press('Control+Slash')
+  await settle()
+  check(tp.url().endsWith(`#/c/${tune}`), 'Ctrl+/ walks only what the list shows: from tune, back to tune')
+  await line().click()
+  await until('the line open', async () => (await needsNow()).names.length === 1 + elsewhereMusic.length)
+  check(
+    JSON.stringify((await needsNow()).names) === JSON.stringify([tune, ...elsewhereMusic].map((id) => names.get(id))) && (await needsNow()).head === 'Needs you (1)' && (await line().getAttribute('aria-expanded')) === 'true',
+    'pressing the line lists the conversations waiting elsewhere after the others, the heading still counting those inside',
+  )
+  await tp.keyboard.press('Control+Slash')
+  await until('the next by Ctrl+/', async () => tp.url().endsWith(`#/c/${elsewhereMusic[0]}`))
+  check(true, 'with the line open, Ctrl+/ walks on to the conversations waiting elsewhere')
+  await until('its header', async () => (await tp.locator('.conversation-head h1').textContent()) === names.get(elsewhereMusic[0]))
+  const hidden = await tp.evaluate(() => ({ head: document.querySelector('.conversation-head h1')?.textContent ?? null, row: document.querySelectorAll('.project-scroll [aria-current="true"]').length, scrollTop: document.querySelector('.project-scroll').scrollTop }))
+  check(hidden.head === names.get(elsewhereMusic[0]) && hidden.row === 0 && hidden.scrollTop === 0, `a conversation in a project the tag hides opens, with no row in the tree and the panel not scrolled to look for it: ${JSON.stringify(hidden)}`)
+  await line().click()
+  await until('the line closed', async () => JSON.stringify((await needsNow()).names) === '["tune"]')
+  check(tp.url().endsWith(`#/c/${elsewhereMusic[0]}`), 'pressing the line again hides them, and what is open stays open')
+
+  // the rail: a mark for each project shown, its count, "+N" and its title;
+  // with the line open, everything, and no "+N". Ctrl+| from it opens the
+  // panel first.
+  await tp.keyboard.press('Control+Quote')
+  const tRail = tp.locator('nav.rail')
+  await tRail.waitFor()
+  const railNow = () =>
+    tRail.evaluate((r) => ({ marks: [...r.querySelectorAll('.rail-mark')].map((m) => m.getAttribute('aria-label')), count: r.querySelector('.rail-count').textContent, more: r.querySelector('.rail-more')?.textContent ?? null, title: r.querySelector('.rail-count').getAttribute('title') }))
+  const r1 = await railNow()
+  const railOut = (await waitingFor(['music'])).elsewhere.length
+  check(
+    JSON.stringify(r1.marks) === '["tag-both","tag-music"]' && r1.count === '1' && r1.more === `+${railOut}` && r1.title === `1 conversation needs you in music; ${railOut} more ${railOut === 1 ? 'waits' : 'wait'} outside`,
+    `on the rail, a mark for each project holding music, the count of what waits in them, "+N" beneath it, and both numbers in its title: ${JSON.stringify(r1)}`,
+  )
+  await tagKey()
+  await tp.locator('nav.sidebar').waitFor()
+  await pop().waitFor()
+  check(true, 'from the rail, Ctrl+| opens the side panel and the tags')
+  await closePop()
+  await line().click()
+  await until('the line open again', async () => (await line().getAttribute('aria-expanded')) === 'true')
+  await tp.keyboard.press('Control+Quote')
+  await tRail.waitFor()
+  const r2 = await railNow()
+  check(r2.count === String((await waitingFor([])).all.length) && r2.more === null, `with the line open, the rail counts everything and shows no "+N": ${JSON.stringify(r2)}`)
+  await tp.keyboard.press('Control+Quote')
+  await tp.locator('nav.sidebar').waitFor()
+
+  // a reload keeps the tag and closes the line.
+  await tp.reload()
+  await tp.locator('.side-foot .stream-connected').waitFor()
+  await until('after the reload', async () => JSON.stringify(await shownProjects()) === '["tag-both","tag-music"]')
+  check((await line().getAttribute('aria-expanded')) === 'false' && JSON.stringify((await needsNow()).names) === '["tune"]', 'a reload keeps the pressed tag and closes the line')
+
+  // a second page starts with none, and each keeps its own.
+  const tp2 = await t.page({ width: 1280, height: 900 })
+  await tp2.goto(`${url}/`)
+  await tp2.locator('.side-foot .stream-connected').waitFor()
+  await control(tp2).waitFor()
+  check((await control(tp2).locator('.word').count()) === 0 && (await shownProjects(tp2)).length > 4, 'a second page starts with no tag pressed, and the panel whole')
+  await openPop(tp2)
+  await toggleTag('quiet', tp2).click()
+  await until('quiet pressed', async () => JSON.stringify(await shownProjects(tp2)) === '["tag-quiet"]')
+  await closePop(tp2)
+  // nothing waiting inside: the line alone, with no "nothing waiting.", the
+  // tab's mark still gold.
+  const quietNeeds = await needsNow(tp2)
+  check(
+    quietNeeds.head === 'Needs you' && quietNeeds.names.length === 0 && (await nothingLine(tp2).count()) === 0 && (await line(tp2).textContent()) === `${(await waitingFor([])).all.length} more outside quiet`,
+    `with nothing waiting inside, the line stands alone and "nothing waiting." is not shown: ${JSON.stringify(quietNeeds)}`,
+  )
+  await until('the second tab title', async () => (await tp2.title()).startsWith('quiet · '))
+  const tab2 = await tp2.evaluate(() => ({ title: document.title, icon: document.querySelector('link[rel="icon"]').getAttribute('href') }))
+  check(tab2.title === `quiet · (${(await waitingFor([])).all.length}) mega · side-check` && tab2.icon === needsYouMark, `the tab's mark is gold with something waiting only elsewhere, and its count whole: "${tab2.title}"`)
+  await tp.reload()
+  await tp2.reload()
+  await tp2.locator('.side-foot .stream-connected').waitFor()
+  await until('each kept its own', async () => JSON.stringify(await shownProjects()) === '["tag-both","tag-music"]' && JSON.stringify(await shownProjects(tp2)) === '["tag-quiet"]')
+  check(true, 'two pages keep their own pressed tags across a reload')
+
+  // a pressed tag taken off its last project from another browser: dropped,
+  // and the panel whole.
+  await api('PATCH', `/api/projects/${tQuiet.id}`, { remove_tags: ['quiet'] })
+  await until('quiet dropped', async () => JSON.stringify(await stored(tp2)) === '[]')
+  check((await shownProjects(tp2)).length > 4 && (await control(tp2).locator('.word').count()) === 0 && (await line(tp2).count()) === 0, 'a pressed tag no project holds any more is dropped, and the panel is whole')
+  await tp2.close()
+
+  // nothing in a dialog.
+  await tp.goto(`${url}/#/c/${drum}`)
+  await reply.waitFor()
+  await tp.getByRole('button', { name: 'More', exact: true }).click()
+  await tp.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
+  const dlg = tp.locator('dialog[open]')
+  await dlg.waitFor()
+  await tagKey()
+  await settle()
+  check((await pop().count()) === 0 && (await dlg.count()) === 1, 'with a dialog open, Ctrl+| does nothing')
+  await dlg.getByRole('button', { name: 'Close' }).click()
+
+  // at 200px, with one tag pressed and with two: the heading and the control
+  // on one line, the glyph and the "+1" whole, the name given way; the
+  // pop-out inside the window; and the line.
+  const tHandle = tp.getByRole('separator', { name: 'Resize the side panel' })
+  await tHandle.focus()
+  for (let i = 0; i < 30; i++) await tHandle.press('ArrowLeft')
+  await until('200px', async () => Math.round((await tp.locator('.side').boundingBox()).width) === 200)
+  const firstLine = () =>
+    tp.evaluate(() => {
+      const side = document.querySelector('.side').getBoundingClientRect()
+      const h2 = document.querySelector('.needs-you > .section-head > h2').getBoundingClientRect()
+      const button = document.querySelector('.tags-control > button')
+      const bb = button.getBoundingClientRect()
+      const glyph = button.querySelector('svg').getBoundingClientRect()
+      const name = button.querySelector('.pressed-name')
+      const more = button.querySelector('.pressed-more')
+      const lh = parseFloat(getComputedStyle(document.querySelector('.needs-you > .section-head > h2')).lineHeight)
+      const ln = document.querySelector('.needs-you .waiting-elsewhere')?.getBoundingClientRect()
+      return {
+        heading: document.querySelector('.needs-you > .section-head > h2').textContent,
+        word: button.querySelector('.word').textContent,
+        headingOneLine: Math.round(h2.height) <= Math.ceil(lh),
+        oneLine: Math.abs(h2.top + h2.height / 2 - (bb.top + bb.height / 2)) < 4,
+        inside: bb.right <= side.right + 0.5,
+        glyph: glyph.width > 0 && glyph.right <= bb.right,
+        more: more ? more.scrollWidth <= more.clientWidth + 0.5 && more.getBoundingClientRect().right <= bb.right : null,
+        name: { shown: Math.round(name.clientWidth), needs: name.scrollWidth },
+        line: ln ? ln.right <= side.right + 0.5 && ln.width > 0 : null,
+      }
+    })
+  const one = await firstLine()
+  await tp.screenshot({ path: `${t.dir}/shots/tags-200-one.png`, clip: { x: 0, y: 0, width: 220, height: 120 } })
+  check(
+    one.headingOneLine && one.oneLine && one.inside && one.glyph && one.line && one.name.shown >= one.name.needs,
+    `at 200px with one short tag pressed, the heading and the control share one line inside the panel, the glyph and the name whole, and the line inside it: ${JSON.stringify(one)}`,
+  )
+  await openPop()
+  await toggleTag('hq').click()
+  await closePop()
+  const twoAt = await firstLine()
+  check(twoAt.headingOneLine && twoAt.oneLine && twoAt.inside && twoAt.glyph && twoAt.more && twoAt.line, `with two, the heading and the control share one line, the glyph and the "+1" whole: ${JSON.stringify(twoAt)}`)
+  // a first tag too long for the room: its name gives way, and nothing else.
+  await api('PATCH', `/api/projects/${tHq.id}`, { add_tags: ['a-very-long-tag-name'] })
+  await openPop()
+  await toggleTag('a-very-long-tag-name').click()
+  await toggleTag('hq').click()
+  await closePop()
+  const longAt = await firstLine()
+  check(
+    longAt.word === 'a-very-long-tag-name +1' && longAt.headingOneLine && longAt.oneLine && longAt.inside && longAt.glyph && longAt.more && longAt.line && longAt.name.shown < longAt.name.needs,
+    `with a long first tag, its name shortens with an ellipsis, and the heading, the glyph and the "+1" are whole: ${JSON.stringify(longAt)}`,
+  )
+  await openPop()
+  const popBox = await pop().boundingBox()
+  check(popBox.x >= 0 && popBox.y >= 0 && popBox.x + popBox.width <= 1280 && popBox.y + popBox.height <= 900, `the pop-out opens inside the window: ${JSON.stringify(popBox)}`)
+  await tp.screenshot({ path: `${t.dir}/shots/tags-200.png`, clip: { x: 0, y: 0, width: 320, height: 420 } })
+  await closePop()
+
+  // nothing waiting anywhere: "nothing waiting." and no line.
+  await until('nothing waiting at all', async () => {
+    const w = await workspace()
+    for (const id of w.needs_you) {
+      const c = await convOf(id)
+      if (c.pending.length > 0) await api('POST', `/api/conversations/${id}/answer`, { request_id: c.pending[0].id, decision: 'deny' })
+      else if (!c.turn_active) await api('POST', `/api/conversations/${id}/read`, { seq: c.last_seq })
+    }
+    return (await workspace()).needs_you.length === 0
+  }, 60000)
+  await until('the list empty', async () => (await nothingLine().count()) === 1)
+  check((await line().count()) === 0, 'with nothing waiting anywhere, "nothing waiting." shows, and no line')
+  await tp.close()
 }
 
 // with no name in the config, the machine's hostname, up to its first dot.

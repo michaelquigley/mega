@@ -24,14 +24,12 @@ horizon:
   - group-the-side-panel-by-working-context.md
 researching:
   - a-denser-side-panel.md
-  - conversation-summarizer.md
   - mega-installs-without-its-checkout.md
   - the-collapsed-side-panel-is-useless.md
+  - conversation-summarizer.md
   - dfw-window-mode.md
-  - harness-session-names.md
   - mega-on-macos-and-windows.md
   - mega-on-windows-under-cygwin.md
-  - escape-interrupts-a-running-turn.md
   - markdown-links.md
   - codex-approval-policy.md
   - queued-operator-messages.md

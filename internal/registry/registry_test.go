@@ -51,7 +51,7 @@ func TestRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := again.Snapshot()
-	if len(doc.Projects) != 1 || doc.Projects[0] != project {
+	if len(doc.Projects) != 1 || !reflect.DeepEqual(doc.Projects[0], project) {
 		t.Errorf("projects = %+v", doc.Projects)
 	}
 	if len(doc.Conversations) != 1 || !reflect.DeepEqual(doc.Conversations[0], conversation) {

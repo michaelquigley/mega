@@ -14,15 +14,19 @@ export const needsYouIcon = dataUrl(needsYouMark)
 // while it applies. a page showing only last-known state shows neither the
 // count nor the needs-you mark, since it cannot say they are live. every
 // title ends with the mega's name, "mega · fortyfive", once the service has
-// said it, so two megas open side by side are told apart.
-export function tabState(waiting: number, ready: boolean, stale: boolean, name?: string): { title: string; icon: string } {
+// said it, so two megas open side by side are told apart, and leads with the
+// tab's pressed tags, "music · (5) mega · fortyfive", so two tabs on
+// different tags are too. the count and the mark are of everything waiting,
+// whatever is pressed.
+export function tabState(waiting: number, ready: boolean, stale: boolean, name?: string, pressed?: string): { title: string; icon: string } {
   const baseTitle = name ? `${productName} · ${name}` : productName
+  const lead = pressed ? `${pressed} · ` : ''
   const live = stale ? 0 : waiting
   const icon = live > 0 ? needsYouIcon : markIcon
   if (ready) {
-    return { title: `Ready to shut down · ${baseTitle}`, icon }
+    return { title: `${lead}Ready to shut down · ${baseTitle}`, icon }
   }
-  return { title: live > 0 ? `(${live}) ${baseTitle}` : baseTitle, icon }
+  return { title: `${lead}${live > 0 ? `(${live}) ${baseTitle}` : baseTitle}`, icon }
 }
 
 // showTab puts the state in the document: the title, and the icon link's href.

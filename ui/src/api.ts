@@ -84,6 +84,17 @@ export const renameProject = (id: string, name: string) =>
 export const starProject = (id: string, starred: boolean) =>
   request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { starred })
 
+// addProjectTag and removeProjectTag change one tag, applied by the service
+// to the tags the project holds then. a change names only the tags it adds or
+// removes and leaves every other tag as it is, so one sent from an older read
+// never undoes a change to another tag; changes naming the same tag take
+// effect in the order the service applies them.
+export const addProjectTag = (id: string, tag: string) =>
+  request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { add_tags: [tag] })
+
+export const removeProjectTag = (id: string, tag: string) =>
+  request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { remove_tags: [tag] })
+
 export const removeProject = (id: string) =>
   request<void>('DELETE', `/api/projects/${encodeURIComponent(id)}`)
 

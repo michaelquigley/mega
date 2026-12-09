@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: a project can hold tags, such as `music` or `hq`, given on its page. Press tags in the control at the top of the side panel, or with Ctrl+|, to narrow the panel to the projects holding them, the needs-you list included, with a line saying how many wait elsewhere; the tab's count stays whole and its title leads with the tags. What is pressed is kept for the tab. In the HTTP API, a project carries `tags`, and `PATCH /api/projects/{id}` takes `add_tags` and `remove_tags`.
+
 CHANGE: an Unsupervised conversation's control bar shows the permission mode, model and effort its next launch will use, each disabled until Resume acknowledges the lost supervision, where it showed none.
 
 CHANGE: a conversation's More menu offers Start beside Release, enabled when the control bar's Start is, so a runtime can be started from either.

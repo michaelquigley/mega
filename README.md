@@ -59,9 +59,10 @@ The first page says what mega found: each harness with its version, or why it ca
    - **Ctrl+Space** puts the cursor back in the reply box from anywhere on the page, except while a dialog is open.
    - **Escape** leaves the box for the history, whose keys then scroll it.
    - **Page Up and Page Down** scroll the history from an empty reply box.
-   - **Ctrl+/** opens the next conversation waiting on you, except while a dialog is open.
+   - **Ctrl+/** opens the next conversation waiting on you that the side panel shows, except while a dialog is open.
    - **Ctrl+'** shows and hides the side panel.
    - **Ctrl+\`** puts the cursor in the side panel's filter, which narrows the projects by what a conversation is called, its types, its working contexts or its project's name; Escape there clears it.
+   - **Ctrl+|** opens the side panel's tags, given on each project's page; a pressed tag narrows the panel, the needs-you list included, to the projects holding it.
 
 ### pi, if you want it
 

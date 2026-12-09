@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { isFilterFocus } from '../filter'
+import { heldTags, isTagsKey } from '../tags'
 import { dialogOpen } from '../modal'
 import { clampWidth, readCollapsed, readWidth, saveCollapsed, saveWidth } from '../prefs'
 import type { Selection } from '../selection'
@@ -56,12 +57,23 @@ function isPanelToggle(event: globalThis.KeyboardEvent): boolean {
 // a handle on its right edge, or collapsed to the rail, by its controls or
 // ctrl+'. width and collapse are preferences of this browser, not workspace
 // state. ctrl+` puts the cursor in the filter's box, opening the panel
-// first from the rail, and does nothing while a dialog is open.
+// first from the rail, and does nothing while a dialog is open. ctrl+| opens
+// the tags' pop-out and puts the cursor in it, opening the panel first from
+// the rail, or closes it; it does nothing while a dialog is open, and
+// nothing, now or later, while there is no control.
 export function SidePanel(props: SidePanelProps) {
   const [width, setWidth] = useState(readWidth)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [showingAbout, setShowingAbout] = useState(false)
   const aboutPanel = showingAbout && props.about && <AboutPanel about={props.about} harnesses={props.harnesses} newer={props.newer} onClose={() => setShowingAbout(false)} />
+
+  // whether the tags' pop-out is open: here, so that its key reaches it.
+  // it is open only while its control is there.
+  const [tagsOpen, setTagsOpen] = useState(false)
+  const hasTagsControl = props.loaded && heldTags(props.projects).length > 0
+  if (tagsOpen && (collapsed || !hasTagsControl)) {
+    setTagsOpen(false)
+  }
 
   const collapse = (next: boolean) => {
     setCollapsed(next)
@@ -116,6 +128,27 @@ export function SidePanel(props: SidePanelProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [collapsed])
 
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (!isTagsKey(event)) {
+        return
+      }
+      event.preventDefault()
+      if (dialogOpen() || !hasTagsControl) {
+        return
+      }
+      if (collapsed) {
+        setCollapsed(false)
+        saveCollapsed(false)
+        setTagsOpen(true)
+      } else {
+        setTagsOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [collapsed, hasTagsControl])
+
   const onDragStart = (event: PointerEvent<HTMLDivElement>) => {
     event.preventDefault()
     const startX = event.clientX
@@ -155,7 +188,7 @@ export function SidePanel(props: SidePanelProps) {
   }
   return (
     <div className="side" style={{ width }}>
-      <Sidebar {...props} filterInput={filterInput} onCollapse={() => collapse(true)} onAbout={() => setShowingAbout(true)} />
+      <Sidebar {...props} filterInput={filterInput} tagsOpen={tagsOpen} onTagsOpen={setTagsOpen} onCollapse={() => collapse(true)} onAbout={() => setShowingAbout(true)} />
       {aboutPanel}
       <div
         className="side-handle"

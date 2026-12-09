@@ -407,6 +407,44 @@ func TestProjectStarOnTheWire(t *testing.T) {
 	}
 }
 
+// PATCH adds and removes tags one by one; left out, they are left as they
+// are, and the project on the wire always carries them as a list. tags given
+// whole are no longer taken.
+func TestProjectTagsOnTheWire(t *testing.T) {
+	f := start(t)
+	_, created := f.do(t, http.MethodPost, "/api/projects", createBody("fixture", f.checkout))
+	id := created["id"].(string)
+	if list, ok := created["tags"].([]any); !ok || len(list) != 0 {
+		t.Fatalf("a new project: tags %#v", created["tags"])
+	}
+	status, tagged := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"add_tags":[" music ","music"]}`)
+	if status != http.StatusOK || fmt.Sprint(tagged["tags"]) != "[music]" {
+		t.Fatalf("add: %d %v", status, tagged)
+	}
+	status, both := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"add_tags":["hq"]}`)
+	if status != http.StatusOK || fmt.Sprint(both["tags"]) != "[music hq]" {
+		t.Fatalf("a second add: %d %v", status, both)
+	}
+	status, starred := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"starred":true}`)
+	if status != http.StatusOK || fmt.Sprint(starred["tags"]) != "[music hq]" {
+		t.Fatalf("a star alone kept the tags: %d %v", status, starred)
+	}
+	_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
+	if project := workspace["projects"].([]any)[0].(map[string]any); fmt.Sprint(project["tags"]) != "[music hq]" {
+		t.Errorf("workspace = %v", project)
+	}
+	if status, body := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"add_tags":"music"}`); status != http.StatusBadRequest {
+		t.Errorf("an add that is not a list: %d %v", status, body)
+	}
+	if status, body := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"tags":[]}`); status != http.StatusBadRequest {
+		t.Errorf("tags given whole, no longer taken: %d %v", status, body)
+	}
+	status, removed := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"remove_tags":["music"]}`)
+	if list, ok := removed["tags"].([]any); status != http.StatusOK || !ok || fmt.Sprint(list) != "[hq]" || removed["starred"] != true {
+		t.Errorf("a remove: %d %v", status, removed)
+	}
+}
+
 // the path search answers names relative to the checkout, at most twenty,
 // and a 404 for a project it does not know.
 func TestPathSearchEndpoint(t *testing.T) {
