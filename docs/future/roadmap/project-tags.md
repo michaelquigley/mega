@@ -1,6 +1,6 @@
 ---
 title: project tags
-state: building
+state: evaluating
 created: 2026-12-08
 tags: [feature]
 ---
@@ -27,7 +27,7 @@ All on 2026-12-08.
 - **The control is small, a pop-out, at the top of the panel.** "ideally the tag controls would be small, possibly a pop-out. we're going to be adding more controls and more functionality to the side panel as time goes on... i do think the top of the panel is probably the right location for this."
 - **The key is Ctrl+|,** a trial: "we could try `ctrl+|`?"
 - **Tags are given on the project's page.** The register dialog was offered as a second place and is left out of this cut.
-- **The spec has two sentences for it,** which he approved: a project may hold tags, and pressing tags narrows the navigator and both routes of attention while the tab's count stays whole (`docs/future/mega.md`).
+- **The spec has two sentences for it,** which he approved: a project may hold tags, and pressing tags narrows the navigator and both routes of attention while the tab's count stays whole (the spec then; since it was split on 2026-12-09, `docs/current/design.md`).
 - **All of it is a starting position.** "as usual, once the code meets testing we may want to make adjustments."
 
 ## the word

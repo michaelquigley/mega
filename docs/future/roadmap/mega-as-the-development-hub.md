@@ -31,7 +31,7 @@ The first three stack: the framework, then environments built on it, then sandbo
 
 ## the principle
 
-Mega carries; it never decides. The spec says mega is not a coordinating agent, not a pipeline engine, and holds no competing copy of project truth. Every integration here is something mega shows the operator or moves at his command. Choosing the next agent, advancing a stage, or keeping its own copy of a card or a verdict would make it the thing the spec ruled out.
+Mega carries; it never decides. The design says mega is not a coordinating agent, not a pipeline engine, and holds no competing copy of project truth. Every integration here is something mega shows the operator or moves at his command. Choosing the next agent, advancing a stage, or keeping its own copy of a card or a verdict would make it the thing the design rules out (`docs/current/design.md`, "What it is").
 
 The sixth direction tests this, and the tension is recorded here and not resolved. Michael, 2026-11-18: "today we manually move work around between agents. future mega potentially auto-coordinates." That is mega choosing the next agent, which this principle rules out. Two readings keep both: coordination that the operator sets up and mega then carries out, so the deciding is still his; or the principle giving way as review and change digestion become good enough to trust. Which it is belongs to the conversation on `agents-roles-and-lifecycles-in-a-project`.
 
@@ -47,7 +47,7 @@ A second rule follows from it: each tool keeps working without mega. Ranger's tr
 
 ## a first step
 
-An operator-initiated hand-off: send this message or this report to that conversation. Pure transport, inside the spec's lines, and the seed of mercurius living in mega. Then the board on the project page, then a review verdict on its conversation.
+An operator-initiated hand-off: send this message or this report to that conversation. Pure transport, inside the design's lines, and the seed of mercurius living in mega. Then the board on the project page, then a review verdict on its conversation.
 
 ## harvested from CodeAF, 2026-11-18
 

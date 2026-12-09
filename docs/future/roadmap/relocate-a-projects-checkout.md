@@ -9,7 +9,7 @@ Give the operator a deliberate way to tell mega that a project's checkout has mo
 
 ## why
 
-The spec says moving a project is a deliberate operation, not a field edit, but no such operation exists. The cutover to mega needed a hand edit of `registry.yaml` with the service stopped, and the first attempt set the wrong path.
+The spec said moving a project is a deliberate operation, not a field edit, which is now on `moving-conversations-between-hosts`, but no such operation exists. The cutover to mega needed a hand edit of `registry.yaml` with the service stopped, and the first attempt set the wrong path.
 
 ## what makes it more than a field
 

@@ -1,5 +1,7 @@
 # Simplify the core: an inventory of the model
 
+Moved here from `docs/future/` on 2026-12-09: it is the record of a finished review, and `docs/future/` holds only what is not built. Nothing else in it was changed. Where it says "the spec", it means `docs/future/mega.md` as it stood then. That document was split the same day: its built part is `docs/current/design.md`, the rest went to the roadmap's cards, and the document was removed.
+
 **Closed with `v0.1.0`, prepared on 2026-11-30.** Ruling 2 lapses at that tag: from it, a change to what the registry or a log holds owes a conversion or a stated rule. The epic's card has what was built and what was not reached. This document stays as the record of the review.
 
 Cards named in quotes in this document were retired on 2026-11-30, once built and in use. Their files are in git at `7ef5c6a` and before.

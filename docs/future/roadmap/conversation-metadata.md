@@ -215,7 +215,7 @@ mega
   ○ what would search index?       design
 ```
 
-Grouping conversations under their piece of work is the other shape. It is the spec's provisional work group, and it adds a level to the tree for rows that mostly come one to a group.
+Grouping conversations under their piece of work is the other shape. It is the provisional work group the spec had, now on `group-the-side-panel-by-working-context`, and it adds a level to the tree for rows that mostly come one to a group.
 
 ### open
 

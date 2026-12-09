@@ -35,4 +35,4 @@ What the Agent SDK's licence allows for redistribution, which decides between in
 
 ## not in this card
 
-Replacing the bridge altogether, which waits for a Go SDK or a stable control protocol, as the spec's seam census records. Prebuilt binaries for macOS, which wait on `mega-on-macos-and-windows`.
+Replacing the bridge altogether, which waits for a Go SDK or a stable control protocol, as the seam census in `docs/current/design.md` records. Prebuilt binaries for macOS, which wait on `mega-on-macos-and-windows`.

@@ -1,8 +1,10 @@
 # The canon read against the design
 
+Moved here from `docs/future/` on 2026-12-09: every item in it is made or declined, so it is a record of a finished review, and `docs/future/` holds only what is not built.
+
 A read of mega's seven qualities in `terminus-canon/projects/mega/`, each whole, against the design and the code as they stand at `bec9fa0` with the batch for pass 7 in the tree. It lists every place where a quality says something the design does not mean, with the wording proposed. Nothing here is in the canon until Michael approves it.
 
-Michael went through the items one at a time on 2026-11-30. Eight are made: 1 and 3 to 9, the last at the tag. Item 2 is a card, with no clause.
+Michael went through the items one at a time on 2026-11-30. Eight are made: 1 and 3 to 9, the last at the tag. Item 2 is a card, with no clause. Item 10 was added on 2026-12-08 and is not made, by his word of 2026-12-09.
 
 Why it was done: five of the batch's resolutions were clauses added to the canon after a review had tripped over them, one finding at a time. Michael, 2026-11-30, on why `clean` matters: "part of getting that `clean` from terminus is ensuring that we've got the design, the code, and the terminus canon aligned."
 
@@ -67,6 +69,26 @@ Approved by Michael on 2026-11-30, and made, both halves: "approve."
 **9. The paragraph on older logs** in `honest-runtime-state` and `bookkeeping-never-creates-attention` lapses at the first tagged release, with ruling 2. "first tagged release" (a card closed on 2026-12-08) carries the reminder.
 
 Made on 2026-11-30, at Michael's word, as he prepared to tag `v0.1.0`: "yes to both." The paragraph is out of both qualities.
+
+## a general rule that does not fit the spec
+
+Added on 2026-12-08, after two batches drew the same finding.
+
+**10. `general-conventions/docs-current-sync`: the spec is a standing document.** The quality says `docs/future/` "holds design for what is still ahead and is removed once realized", and flags "a `docs/future/` document describing work the code has since realized". That fits a feature's spec and its work order. It does not fit `docs/future/mega.md`, which is the description of what mega should do, the whole of it. Its own first paragraph calls it "a future-state description, not a report of built behavior". `AGENTS.md` sends a change in what mega should do there first, and the sentence stays once the change is built, since it is still what mega should do. So every batch that begins in the spec leaves a sentence the quality reads as realized.
+
+Raised three times, each advisory:
+
+- the page batch's pass 2, on "A simpler core" reading as a plan, which was reworded;
+- its pass 4, on the paragraphs for the conversation order and the idle running dot, which Michael ruled to list: "the shape of a design document, not a fault an operator meets";
+- `project-tags`, pass 3, on its two tag sentences, listed the same way. That finding also counted against the spec a corner it leaves out, that Ctrl+/ reaches the conversations waiting elsewhere while their line is open.
+
+The quality is shared by twenty projects and is right for them, so it is not touched. The rubric's `characteristics` already scope two general qualities for mega, the diagrams one and the lowercase one, and this is a third. Add to `projects/mega/rubric.yaml`, under `characteristics`:
+
+> docs/future/mega.md is the standing spec: it describes what mega should do, the whole of it, whether or not a part is built yet. a change to what mega should do is written there first and stays once it is built; docs/current/mega.md says what is built. so a spec sentence that states built behaviour is by design, and a mechanism or a corner the spec leaves to docs/current is not a finding; a spec sentence that contradicts docs/current/mega.md or the code is. general-conventions/docs-current-sync's rule on a realized docs/future document binds the other documents under docs/future
+
+What it keeps: a spec sentence that says something the guide or the code does not do is still raised, and so is any other realized document under `docs/future/`. What it gives up: the reviewer no longer prompts a read of the spec for built against intended. That read, if it is wanted, is one pass over the whole document by the planning agent.
+
+Not made. Michael, 2026-12-09: "i think i disagree with your proposal. if a document is a spec that describes how the system works, it _should_ live in `docs/current/` not `docs/future/`. `docs/future/` is specifically for describing things that are not built yet. maybe the spec needs to be split up accordingly?" So the quality is right about the spec and the rubric is not changed for it. The answer is in the documents: what the spec says of built behaviour moves under `docs/current/`, and `docs/future/mega.md` keeps what is ahead. The spec was split that day: its built part is `docs/current/design.md`, the rest went to the roadmap's cards, and `docs/future/mega.md` was removed.
 
 ## read and left as they are
 

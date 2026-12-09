@@ -1,5 +1,4 @@
 building:
-  - project-tags.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -39,6 +38,7 @@ researching:
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
   - imported-turns-carry-their-own-times.md
 evaluating:
+  - project-tags.md
   - lowercase-nothing-waiting.md
   - releasestart-location-consistency.md
   - featured-conversational-context.md

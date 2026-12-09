@@ -31,3 +31,7 @@ Michael then said the move would be temporary, to another Ubuntu machine, with a
 1. Reach the same mega from another machine. Works today, through a share or a tunnel.
 2. Continue the work on another machine with fresh conversations, and bring it back through git. Works today; what does not travel is the agent's memory folder, which sits outside the repository.
 3. Carry a conversation itself, with its history, to another machine. This card.
+
+## from the spec, 2026-12-09
+
+The spec, `docs/future/mega.md`, was split on 2026-12-09: what was built went to `docs/current/design.md`, and what was not went to the cards it belongs to. It said one thing that belongs here: moving a project between environments is a deliberate operation, not a field edit.

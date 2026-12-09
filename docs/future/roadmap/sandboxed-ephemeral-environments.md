@@ -29,3 +29,23 @@ Today every agent runs as the operator, on the operator's machine, in the operat
 ## depends on
 
 `the-orchestration-framework-is-extracted` and `central-application`. `a-workspace-that-can-be-rebuilt-elsewhere` is close kin: both need to know exactly what a conversation is made of.
+
+## from the spec, 2026-12-09
+
+The spec, `docs/future/mega.md`, was split on 2026-12-09: what was built went to `docs/current/design.md`, and what was not went to the cards it belongs to. This is what it said of an environment that is a container, in its own sentences.
+
+An **environment** is a workstation today. Later it could mean a container per project on either of them, which is why the identity belongs to the environment and not the machine, and why the service runs inside the environment rather than reaching into it from outside. A workstation hosting five project containers would have five enrolled environments. The one real cost containers carry is that so much of what a harness needs lives outside the checkout (logins, trust state, configuration, the session stores themselves) and would have to be provisioned or mounted. That work is deferred, but the shape leaves room for it.
+
+For a container, the registry's durable storage means a mounted volume, or the arrangement dies with the container.
+
+### seam census
+
+| Boundary | Call | Why / revisit when |
+| --- | --- | --- |
+| Environment / machine | Separate identities | Cheap now, expensive later; containers depend on it. |
+
+The call is made and not built: a project's record holds no environment, and nothing enrolls or names one yet.
+
+### deferred, and why
+
+Container environments and the provisioning of logins, trust, configuration, and session stores inside them, because the shape leaves room and the work is separate.

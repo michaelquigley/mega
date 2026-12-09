@@ -9,7 +9,7 @@ Work out, as a design conversation before any building, what the agents in a pro
 
 ## why
 
-Michael, 2026-11-12: a hand-off between conversations is probably bigger than a mechanism to pass work back and forth, and wants a wider conversation about the relationships between a project's agents and their lifecycles. The spec leaves the same question open: roles are optional labels, a project may gather conversations into a provisional work group, and the grouping interactions are "still to be worked out".
+Michael, 2026-11-12: a hand-off between conversations is probably bigger than a mechanism to pass work back and forth, and wants a wider conversation about the relationships between a project's agents and their lifecycles. The spec, which was split and removed on 2026-12-09, left the same question open: roles were optional labels, a project might gather conversations into a provisional work group, and the grouping interactions were "still to be worked out". What it said of grouping is now on `group-the-side-panel-by-working-context`.
 
 ## what the last week showed
 
@@ -76,3 +76,31 @@ A process proposed by the planning agent, as practice first and with nothing bui
 What mega has for it today: the context figure, and archive. What it lacks: working contexts, and one gesture that does steps 3 to 5 together, starting a successor with the same types and contexts and archiving the one it follows.
 
 The conversation that wrote this is four days old and has crossed a triage, a batch of fixes, a tag, two handoffs and a dependency round. It is offered to Michael as the first trial.
+
+## from the spec, 2026-12-09
+
+The spec, `docs/future/mega.md`, was split on 2026-12-09: what was built went to `docs/current/design.md`, and what was not went to the cards it belongs to. This is what it said of the two lifecycles that are not built, per-turn mode and suspension, in its own sentences. Suspension had no card: it was taken off the roadmap on 2026-11-18, when the board was trimmed, because the spec described it. It is here because it is a lifecycle, and it can be a card of its own when it is wanted.
+
+### per-turn mode
+
+Each conversation's **runtime** runs in one of two modes. The long-lived mode, which is built, is the default. In the per-turn mode, opt-in per conversation with a per-harness default and a global switch, the process exits at the end of each turn and the next prompt resumes the exact session. Per-turn makes suspension nearly free, at the cost of per-turn startup and of anything that keeps state inside the harness process. Mercurius and terminus both do that today (session state in memory, review rounds running inside the MCP server), so conversations that drive them stay long-lived until those brokers are made restartable in their own repos. That is follow-on work the practice can ease into one conversation at a time, not a prerequisite. With two modes, the selected conversation shows its runtime mode.
+
+### suspension
+
+**Suspension** is intentional, and distinct from a crash or an outage. A suspended project keeps its roster, native identities, placement, and reading context, and does not wake up because its environment rebooted. The ordinary case is a stopping point: idle long-lived conversations shut down cleanly, per-turn ones are already stopped, and on resume the same conversations come back with history and no model work (for Claude, history first and a runtime only with the next prompt). With a request pending or work active, the interface shows what is in the way and Michael chooses to wait or interrupt; nothing is approved to make shutdown finish, and on Claude a pending request is interrupted or denied before input is closed, since closing first leaves the process alive for minutes. If anything is still running or cannot be verified (the surviving Codex sandbox child is the known case), the project is reported as partly suspended rather than stopped. Project-level suspension is decided; conversation and group level are provisional extensions. Project suspension is expected to reuse the shutdown gate's rule.
+
+A project's conversations stay with it when the project is suspended. The environment service is the single authority for everything about its projects, which will come to include whether each project is suspended.
+
+### seam census
+
+| Boundary | Call | Why / revisit when |
+| --- | --- | --- |
+| Runtime / turn | Per-conversation mode, long-lived default | Per-turn is cheaper to suspend but breaks in-process broker state. Revisit the default once mercurius and terminus are restartable. |
+
+### deferred, and why
+
+Mercurius and terminus restartability, because it lives in those repos and only gates per-turn mode.
+
+### open questions
+
+Suspension completion criteria for active and background tools, and how partial shutdown is presented. Sub-project suspension.

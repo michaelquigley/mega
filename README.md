@@ -168,8 +168,9 @@ The launcher runs `mega daemon` through your interactive shell, from wherever th
 
 ## More
 
+- [`docs/current/design.md`](docs/current/design.md) says what mega is and the promises it keeps, as built.
 - [`docs/current/mega.md`](docs/current/mega.md) describes the system as built, in full.
-- [`docs/future/mega.md`](docs/future/mega.md) is the design it grows toward, and `docs/future/roadmap/` holds the items on the way.
+- `docs/future/roadmap/` holds what is not built yet, one item to a file.
 - [`docs/research/harness-capabilities.md`](docs/research/harness-capabilities.md) records what each harness was observed to do, with versions.
 
 ## License
