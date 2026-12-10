@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { elapsedSince, shortElapsed, useNow } from '../clock'
 import { backgroundOnly, liveIdle, projectTitles, segmentOf, type Segment } from '../attention'
 import type { Attention, Conversation } from '../types'
@@ -13,14 +14,16 @@ const titles: Record<Attention, string> = {
 
 // Mark is the one shape vocabulary for attention: a square for a request, a
 // filled red dot for supervision lost, a red ring for an error, a filled dot
-// for unread, the pulse for working, a dot that breathes with a ring leaving
-// it (muted when the work is only in the background), a small grey dot for
-// idle, in the live colour while the
-// harness is running between turns. a stale mark is only last known:
-// dimmed, and never moving.
+// for unread, a morphing infinity for working (muted for background work),
+// and a small grey dot for idle, in the live colour while the harness is
+// running between turns. a stale mark is dimmed and still.
 function Mark({ attention, title, stale, quiet = false, live = false }: { attention: Attention; title: string; stale: boolean; quiet?: boolean; live?: boolean }) {
   const shown = stale ? `Last known: ${title.charAt(0).toLowerCase()}${title.slice(1)}` : title
-  return <span className={`mark mark-${attention}${quiet ? ' mark-background' : ''}${live ? ' mark-live' : ''}${stale ? ' mark-stale' : ''}`} title={shown} aria-label={shown} role="img" />
+  return (
+    <span className={`mark mark-${attention}${quiet ? ' mark-background' : ''}${live ? ' mark-live' : ''}${stale ? ' mark-stale' : ''}`} title={shown} aria-label={shown} role="img">
+      {attention === 'running' && <WorkingShape still={stale} />}
+    </span>
+  )
 }
 
 const jobs = (n: number) => `${n} background ${n === 1 ? 'job' : 'jobs'} running`
@@ -30,7 +33,6 @@ const jobs = (n: number) => `${n} background ${n === 1 ? 'job' : 'jobs'} running
 export function AttentionMark({ conversation, stale }: { conversation: Conversation; stale: boolean }) {
   const attention = conversation.attention
   if (backgroundOnly(conversation)) {
-    // otherwise idle, but not doing nothing: the pulse, muted.
     return <Mark attention="running" quiet title={jobs(conversation.background!.length)} stale={stale} />
   }
   if (liveIdle(conversation)) {
@@ -89,15 +91,42 @@ export function Elapsed({ conversation }: { conversation: Conversation }) {
   )
 }
 
-// Spinner is the pulse at the size of the text around it, for something live
-// in flight: the activity line and a running tool's row.
+// Four cubic curves in each drawing let the left and right lobes fold in
+// turn. The two circles go around in opposite directions.
+const infinity = 'M 8 7 C 5.6 4.3 1 0.7 1 7 C 1 13.3 5.6 9.7 8 7 C 10.4 4.3 15 0.7 15 7 C 15 13.3 10.4 9.7 8 7 Z'
+const circle = 'M 8 3 C 5.79 3 4 4.79 4 7 C 4 9.21 5.79 11 8 11 C 10.21 11 12 9.21 12 7 C 12 4.79 10.21 3 8 3 Z'
+const reverseCircle = 'M 8 11 C 5.79 11 4 9.21 4 7 C 4 4.79 5.79 3 8 3 C 10.21 3 12 4.79 12 7 C 12 9.21 10.21 11 8 11 Z'
+const workingShapes = [circle, infinity, reverseCircle, infinity, circle].join(';')
+const workingEase = Array(4).fill('0.42 0 0.58 1').join(';')
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+const prefersReducedMotion = () => reducedMotion.matches
+function subscribeToMotion(change: () => void) {
+  reducedMotion.addEventListener('change', change)
+  return () => reducedMotion.removeEventListener('change', change)
+}
+
+function WorkingShape({ still = false }: { still?: boolean }) {
+  const reduce = useSyncExternalStore(subscribeToMotion, prefersReducedMotion)
+  return (
+    <svg className="working-shape" viewBox="0 0 16 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={infinity}>
+        {!still && !reduce && (
+          <animate attributeName="d" values={workingShapes} dur="5s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.25;0.5;0.75;1" keySplines={workingEase} />
+        )}
+      </path>
+    </svg>
+  )
+}
+
+// Spinner is the working mark on the activity line and a running tool's row.
 export function Spinner({ label }: { label: string }) {
-  return <span className="spinner" role="img" aria-label={label} title={label} />
+  return <span className="spinner" role="img" aria-label={label} title={label}><WorkingShape /></span>
 }
 
 // BackgroundLabel is "2 bg" after a conversation's name, so background work
 // shows whatever its mark says; nothing when the mark is already the muted
-// pulse for it, or when there is none.
+// working shape for it, or when there is none.
 export function BackgroundLabel({ conversation, stale }: { conversation: Conversation; stale: boolean }) {
   const n = conversation.background?.length ?? 0
   if (n === 0 || backgroundOnly(conversation)) {
@@ -127,8 +156,8 @@ function arc(from: number, to: number): string {
 
 // ProjectRing is a project's mark on the rail: a ring with a segment for
 // each of its conversations that is not at rest, in the project's order of
-// conversations, each in its mark's colour; only working breathes, in time
-// with the pulse. a project with none shows the small idle dot. a stale ring
+// conversations, each in its mark's colour; only working breathes.
+// a project with none shows the small idle dot. a stale ring
 // is only last known: dimmed, and never moving. what it says is the title of
 // the control around it (ringTitle).
 export function ProjectRing({ conversations, stale }: { conversations: Conversation[]; stale: boolean }) {

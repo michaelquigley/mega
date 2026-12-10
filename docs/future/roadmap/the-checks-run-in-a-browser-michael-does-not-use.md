@@ -36,3 +36,13 @@ So when this card is worked: find out which of those his LibreWolf has on, and r
 `types-and-working-contexts`, `a-name-is-optional` and `a-filter-in-the-side-panel`, with "archive a conversation" (a card closed on 2026-12-08) before them, each ended with the same line: not seen by any gate, Michael's browser. Each changed how the side panel is laid out at 200px.
 
 One thing in them could only be settled by hand. The filter's key was first proposed as Ctrl+;, which GNOME takes for its emoji picker, and Michael chose Ctrl+\`, and confirmed it in LibreWolf himself. A suite in Chromium says nothing about which keys his browser and his desktop pass to the page.
+
+## a first piece, 2026-12-10: three steps in LibreWolf itself
+
+Noted by the planning agent. The handoff for `the-working-mark-is-an-infinity` added `checks/lib/working-mark-gecko.mjs`, which the rail suite calls when `MEGA_CHECK_GECKODRIVER` names a geckodriver, with `MEGA_CHECK_GECKO_BINARY` naming the browser. It was not planned on either card. Michael, asked whether it stays: "if the librewolf check can serve the ... card, i agree we can keep it?" It serves this card in part.
+
+- **What it gives.**
+  - **A way to the browser itself.** It drives the LibreWolf binary, headless, on a scratch profile, through geckodriver. The shape above runs Playwright's own Firefox, which this card already says is not LibreWolf.
+  - **One of his browser's settings, found by running it.** With LibreWolf's fingerprinting resistance on, the page is told that motion is not reduced whatever the desktop says. The step that checks reduced motion turns `privacy.resistFingerprinting` off in its scratch profile to see the preference at all. So in LibreWolf as shipped, nothing mega does for reduced motion is ever seen.
+- **What it does not give.** The suites are written against Playwright, and this is a client of its own, about ninety lines speaking WebDriver, that runs only steps written for it. It does not run the panel or the conversation suite, where both defects under "why" lived.
+- **So the open question here has a third answer to weigh:** Playwright's Firefox, which runs the suites as they are and is not his browser; geckodriver, which is his browser and runs only new steps; or Playwright driving LibreWolf, which has not been looked into.

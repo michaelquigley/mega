@@ -1,4 +1,4 @@
-// browser check: the rail's rings and the pulse, against the fakes.
+// browser check: the rail's rings and the working mark, against the fakes.
 //
 //   make checks SUITE=rail
 //
@@ -13,24 +13,23 @@
 // work move, solid while they breathe; still, on a stale page and under
 // reduced motion, they are dashes, and a stale ring is dimmed and titled
 // last known, as is the count while something waits, to the eye and to a
-// screen reader. the pulse is the working mark on a conversation's row, a
-// project's, the activity line and a running tool's row, its dot at the
-// ring's centre and never as small as the idle dot, and still in the same
-// two cases. a ring pressed opens its project's page and leaves the rail;
-// the count pressed opens the next waiting conversation, as Ctrl+/ does, and
-// leaves the rail.
+// screen reader. the working mark morphs between a circle and an infinity
+// on conversation and project rows, the activity line and running tools.
+// it fits beside other marks and holds as an infinity while still. a ring
+// pressed opens its project's page and leaves the rail; the count pressed
+// opens the next waiting conversation, as Ctrl+/ does, and leaves the rail.
 //
 // what it saves, for an eye to judge, in shots/:
 //   rail-{light,dark}.png       the rail at its own size
 //   rings-{light,dark}-*.png    the rings at three times size, four frames
 //                               of a breath 0.4s apart, still and stale
-//   trio-{light,dark}-*.png     a project's rows: working beside unread,
-//                               live and idle, the same frames
-//   tool-{light,dark}-*.png     a running tool's row, the same frames
-//   line-{light,dark}-*.png     the activity line, the same frames
+//   marks-{light,dark}-*.png    the working mark beside the other marks
+//   tool-{light,dark}-*.png     a running tool's row, through the morph
+//   line-{light,dark}-*.png     the activity line, through the morph
 //   adjacent-dark.png           a request's segment beside an error's, at
 //                               the rail's own size
-//   sheet-{light,dark}.png      all of the frames above on one page
+//   sheet-{light,dark}.png      the marks, activity line and tool frames
+//   rings-sheet-{light,dark}.png the rail's frames
 import { readFileSync, renameSync } from 'node:fs'
 import { reconnectable, suite } from './lib/mega.mjs'
 
@@ -107,7 +106,34 @@ const drawn = (rail) =>
     ss.map((s) => ({ kind: s.getAttribute('class').replace('ring-segment ', ''), moving: getComputedStyle(s).animationName !== 'none', dashed: getComputedStyle(s).strokeDasharray !== 'none' })),
   )
 const breathing = (kind) => kind === 'ring-working' || kind === 'ring-background'
-const frames = [0, 400, 800, 1200]
+const ringFrames = [0, 400, 800, 1200]
+const markFrames = [0, 625, 1250, 1875, 2500, 3125, 3750, 4375]
+const workingPaths = '.working-shape path'
+const seekMarks = (page, at) => page.locator('.working-shape').evaluateAll((shapes, seconds) => {
+  for (const shape of shapes) {
+    shape.pauseAnimations()
+    shape.setCurrentTime(seconds)
+  }
+}, at / 1000)
+const sampleMark = (mark) => mark.locator(workingPaths).evaluate((path) => {
+  const { x, y, width, height } = path.getBBox()
+  return { x, y, width, height, firstY: path.getPointAtLength(0).y }
+})
+const stillInfinity = async (page, mark) => {
+  await seekMarks(page, 0)
+  const first = await sampleMark(mark)
+  await seekMarks(page, 1250)
+  const next = await sampleMark(mark)
+  return first.width === 14 && first.firstY === 7 && JSON.stringify(first) === JSON.stringify(next)
+}
+const markStroke = (mark) => mark.locator(workingPaths).evaluate((path) => {
+  const reference = document.createElement('span')
+  reference.style.color = path.closest('.mark-background, .activity-background') ? 'var(--muted)' : 'var(--accent)'
+  path.ownerSVGElement.parentElement.append(reference)
+  const matches = getComputedStyle(path).stroke === getComputedStyle(reference).color
+  reference.remove()
+  return matches
+})
 const shots = `${t.dir}/shots`
 
 for (const scheme of ['light', 'dark']) {
@@ -159,7 +185,7 @@ for (const scheme of ['light', 'dark']) {
   await zr.locator('.rail-missing').waitFor()
   const zBox = await zr.boundingBox()
   const zClip = { x: 0, y: zBox.y - 4, width: 44, height: zBox.height + 8 }
-  for (const [i, at] of frames.entries()) {
+  for (const [i, at] of ringFrames.entries()) {
     if (i > 0) await zp.waitForTimeout(400)
     await zp.screenshot({ path: `${shots}/rings-${scheme}-${at}.png`, clip: zClip })
   }
@@ -186,50 +212,89 @@ for (const scheme of ['light', 'dark']) {
   await stream.catchUp()
   await until('current again', async () => (await rail.locator('.rail-mark[aria-label^="Last known: "]').count()) === 0)
 
-  // the pulse, in the panel, on the activity line and a running tool's row.
-  const pp = await t.page({ colorScheme: scheme, scale: 3, width: 1100, height: 1000 })
+  const pp = await t.page({ colorScheme: scheme, scale: 2, width: 1100, height: 1000 })
+  const markStream = await reconnectable(pp)
   await pp.goto(`${url}/#/c/${tWork}`)
-  await pp.locator('.activity .spinner').waitFor()
-  const pulses = await pp.evaluate(() => [...document.querySelectorAll('.mark-running, .spinner')].map((m) => getComputedStyle(m, '::before').animationName))
-  check(pulses.length >= 4 && pulses.every((a) => a === 'breathe'), `${scheme}: the working mark is the pulse on a conversation's row, a project's, the activity line and a running tool's row: ${pulses.length}`)
-  // the dot and the ring share the mark's box, so they are drawn about one
-  // centre; and the low point of a breath keeps the dot above the idle dot.
-  const geometry = await pp.locator('.tree-children .mark-running').first().evaluate((m) => {
-    const before = getComputedStyle(m, '::before')
-    const after = getComputedStyle(m, '::after')
-    return { before: before.inset, after: after.inset, low: [...document.styleSheets].flatMap((s) => [...s.cssRules]).find((r) => r.name === 'breathe')?.cssRules[0].style.transform }
-  })
-  check(geometry.before === geometry.after && geometry.low === 'scale(1)', `${scheme}: the dot shares the ring's box, and a breath's low point is its own 6px, above the idle dot's 5px: ${JSON.stringify(geometry)}`)
-  const trioRows = pp.locator('.projects li', { has: pp.locator('.project-item .tree-label', { hasText: /^trio$/ }) })
-  await trioRows.scrollIntoViewIfNeeded()
-  const trioBox = await trioRows.boundingBox()
-  const tool = await pp.locator('.events .spinner').first().boundingBox()
+  const treeMark = (id) => pp.locator(`.tree-children [data-conversation="${id}"] .mark`)
+  const projectMark = pp.locator('.project-item', { has: pp.locator('.tree-label', { hasText: /^solo$/ }) }).locator('.mark')
+  const activityMark = pp.locator('.activity .spinner')
+  const toolMark = pp.locator('.events .spinner')
+  const working = treeMark(tWork)
+  const liveMarks = [working, projectMark, activityMark, toolMark, treeMark(rBg)]
+  await toolMark.waitFor()
+  check((await Promise.all(liveMarks.map(markStroke))).every(Boolean), `${scheme}: conversation, project, activity and tool paths take the accent, and the background path takes the muted colour`)
+  check((await activityMark.boundingBox()).width === 12 && await toolMark.evaluate((m) => Math.abs(m.getBoundingClientRect().width - parseFloat(getComputedStyle(m).fontSize) * 0.8) < 0.02), `${scheme}: the activity mark fills its 12px box and the tool mark its 0.8em box`)
+
+  const xOfName = (id) => pp.locator(`.tree-children [data-conversation="${id}"] .tree-label`).evaluate((label) => label.getBoundingClientRect().x)
+  check((await working.boundingBox()).width === 11 && (await xOfName(tWork)) === (await xOfName(tUnread)), `${scheme}: the row mark is 11px and the working and unread names line up`)
+  const first = await sampleMark(working)
+  await until('the working path morphs on its own', async () => Math.abs((await sampleMark(working)).width - first.width) > 0.5)
+
+  const dp = await t.page({ colorScheme: scheme })
+  await dp.goto(`${url}/#/c/${rBg}`)
+  const backgroundActivity = dp.locator('.activity-background .spinner')
+  await backgroundActivity.waitFor()
+  check(await markStroke(backgroundActivity), `${scheme}: the background activity path takes the muted colour`)
+  await dp.goto(`${url}/#/p/${ringP.id}`)
+  const projectPageMark = dp.locator('.conversation-list .tree-item', { has: dp.getByText('r-working', { exact: true }) }).locator('.mark')
+  await projectPageMark.locator(workingPaths).waitFor()
+  check(await markStroke(projectPageMark), `${scheme}: the working conversation on its project page uses the accent path`)
+  await dp.close()
+
+  const comparison = treeMark(rWork).locator('xpath=ancestor::ul[1]')
+  await comparison.scrollIntoViewIfNeeded()
+  const comparisonBox = await comparison.boundingBox()
+  const { x: markX } = await treeMark(rWork).boundingBox()
+  const marksClip = { ...comparisonBox, x: markX - 8, width: 145 }
+  const tool = await toolMark.boundingBox()
   const line = await pp.locator('.activity').boundingBox()
   const toolClip = { x: tool.x - 230, y: tool.y - 10, width: 280, height: tool.height + 20 }
-  const lineClip = { x: line.x - 8, y: line.y - 8, width: 360, height: line.height + 16 }
-  for (const [i, at] of frames.entries()) {
-    if (i > 0) await pp.waitForTimeout(400)
-    await pp.screenshot({ path: `${shots}/trio-${scheme}-${at}.png`, clip: trioBox })
+  const lineClip = { x: line.x - 8, y: line.y - 8, width: 280, height: line.height + 16 }
+  const saveMarks = async (at) => {
+    await pp.screenshot({ path: `${shots}/marks-${scheme}-${at}.png`, clip: marksClip })
     await pp.screenshot({ path: `${shots}/tool-${scheme}-${at}.png`, clip: toolClip })
     await pp.screenshot({ path: `${shots}/line-${scheme}-${at}.png`, clip: lineClip })
   }
-  await pp.emulateMedia({ reducedMotion: 'reduce' })
-  const pulseStill = await pp.evaluate(() => [...document.querySelectorAll('.mark-running, .spinner')].map((m) => getComputedStyle(m, '::before').animationName))
-  check(pulseStill.every((a) => a === 'none'), `${scheme}: under reduced motion the pulse is still`)
-  await pp.screenshot({ path: `${shots}/trio-${scheme}-still.png`, clip: trioBox })
-  await pp.screenshot({ path: `${shots}/tool-${scheme}-still.png`, clip: toolClip })
-  await pp.screenshot({ path: `${shots}/line-${scheme}-still.png`, clip: lineClip })
 
-  // the sheet: every frame on one page, drawn by the browser.
+  const shapes = []
+  for (const at of markFrames) {
+    await seekMarks(pp, at)
+    shapes.push(await sampleMark(working))
+    await saveMarks(at)
+  }
+  check(shapes.every(({ x, y, width, height }) => x >= 0.99 && x + width <= 15.01 && y >= 0.99 && y + height <= 13.01), `${scheme}: the path and its 2-unit stroke fit within the view box through the turn`)
+  check(shapes.map(({ width }) => Math.round(width)).filter((_, i) => i % 2 === 0).join(',') === '8,14,8,14' && shapes[0].firstY === 3 && shapes[4].firstY === 11, `${scheme}: the two circles face opposite ways and each opens into the infinity`)
+
+  await pp.emulateMedia({ reducedMotion: 'reduce' })
+  await working.locator('animate').waitFor({ state: 'detached' })
+  for (const mark of liveMarks) {
+    check(await stillInfinity(pp, mark), `${scheme}: ${await mark.getAttribute('aria-label')} holds its infinity under reduced motion`)
+  }
+  await saveMarks('still')
+
+  await pp.emulateMedia({ reducedMotion: 'no-preference' })
+  await working.locator('animate').waitFor({ state: 'attached' })
+  await markStream.drop()
+  await pp.locator(`.tree-children [data-conversation="${tWork}"] .mark-stale`).waitFor()
+  check(await stillInfinity(pp, working) && await stillInfinity(pp, projectMark) && await stillInfinity(pp, treeMark(rBg))
+    && await working.evaluate((mark) => Number(getComputedStyle(mark).opacity) < 1), `${scheme}: stale working rows hold the infinity, dimmed`)
+  await pp.screenshot({ path: `${shots}/marks-${scheme}-stale.png`, clip: marksClip })
+
   const sheet = await t.page({ colorScheme: scheme })
-  const img = (name) => `<figure><img src="data:image/png;base64,${readFileSync(`${shots}/${name}.png`).toString('base64')}"><figcaption>${name.replace(/^\w+-\w+-/, '')}</figcaption></figure>`
-  const row = (prefix, extra) => `<section>${[...frames, ...extra].map((at) => img(`${prefix}-${scheme}-${at}`)).join('')}</section>`
-  await sheet.setContent(`<style>
+  const img = (prefix, at) => `<img src="data:image/png;base64,${readFileSync(`${shots}/${prefix}-${scheme}-${at}.png`).toString('base64')}">`
+  const figure = (at, images) => `<figure><figcaption>${typeof at === 'number' ? `${(at / 1000).toFixed(3)} s` : at}</figcaption>${images.map((prefix) => img(prefix, at)).join('')}</figure>`
+  const style = `<style>
     body { background: ${scheme === 'light' ? '#efeee9' : '#232427'}; color: ${scheme === 'light' ? '#24231f' : '#e6e4de'}; font: 13px monospace; margin: 16px; }
-    section { align-items: flex-start; display: flex; gap: 16px; margin-bottom: 16px; }
-    figure { margin: 0; } img { display: block; } figcaption { margin-top: 4px; }
-  </style>${row('rings', ['still', 'stale'])}${row('trio', ['still'])}${row('tool', ['still'])}${row('line', ['still'])}`)
+    section { display: grid; grid-template-columns: repeat(4, max-content); gap: 16px; margin-bottom: 16px; }
+    figure { margin: 0; } img { display: block; margin-bottom: 2px; } figcaption { margin-bottom: 4px; }
+    .small img { zoom: 0.75; }
+  </style>`
+  await sheet.setContent(`${style}
+    <section>${[...markFrames, 'still', 'stale'].map((at) => figure(at, ['marks'])).join('')}</section>
+    <section class="small">${[0, 1250, 'still'].map((at) => figure(at, ['line', 'tool'])).join('')}</section>`)
   await sheet.screenshot({ path: `${shots}/sheet-${scheme}.png`, fullPage: true })
+  await sheet.setContent(`${style}<section>${[...ringFrames, 'still', 'stale'].map((at) => figure(at, ['rings'])).join('')}</section>`)
+  await sheet.screenshot({ path: `${shots}/rings-sheet-${scheme}.png`, fullPage: true })
   for (const p of [zp, pp, sheet]) await p.close()
 
   if (scheme === 'dark') {
@@ -250,6 +315,11 @@ for (const scheme of ['light', 'dark']) {
     check((await rail.count()) === 1, 'the count pressed opens the first waiting conversation, then the second, in the list’s order, leaving the panel collapsed')
   }
   await rp.close()
+}
+
+if (process.env.MEGA_CHECK_GECKODRIVER) {
+  const { checkGeckoWorkingMark } = await import('./lib/working-mark-gecko.mjs')
+  await checkGeckoWorkingMark(t, tWork)
 }
 
 await t.done()

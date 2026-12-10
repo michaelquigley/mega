@@ -405,7 +405,7 @@ pre {
 
 /* a project's ring on the rail: 22px across, a 3px stroke, a segment for
    each conversation not at rest. only working moves: its segment breathes in
-   place, in time with the pulse. still, on a stale page or under reduced
+   place. still, on a stale page or under reduced
    motion, working and background work are dashes, so they are told from a
    solid unread or live segment with nothing moving. */
 .ring {
@@ -1204,39 +1204,16 @@ dialog .actions {
   border-color: var(--accent);
 }
 
-/* working is the pulse: a dot that breathes, and a ring leaving it and
-   fading, one breath every 1.6s. its colour is --pulse, the accent, or the
-   muted grey for work that is only in the background. */
 .mark-running,
 .spinner {
-  --pulse: var(--accent);
   border: 0;
-  border-radius: 50%;
-  position: relative;
+  color: var(--accent);
 }
 
-/* the dot and the ring share one box, the mark's whole, so the two layers
-   are snapped to the same pixels and the dot stays at the ring's centre: a
-   dot inset on a half pixel is rounded apart from the ring while each
-   animates. the dot is drawn inside the box, 6px of the 11. */
-.mark-running::before,
-.spinner::before {
-  animation: breathe 1.6s ease-in-out infinite;
-  background: radial-gradient(circle closest-side, var(--pulse) 54%, transparent 57%);
-  border-radius: 50%;
-  content: '';
-  inset: 0;
-  position: absolute;
-}
-
-.mark-running::after,
-.spinner::after {
-  animation: ping 1.6s ease-out infinite;
-  border: 1.5px solid var(--pulse);
-  border-radius: 50%;
-  content: '';
-  inset: 0;
-  position: absolute;
+.working-shape {
+  display: block;
+  height: 100%;
+  width: 100%;
 }
 
 .mark-error {
@@ -1248,42 +1225,7 @@ dialog .actions {
   border-color: var(--error);
 }
 
-/* a breath never takes the dot below its own 6px, the size the still form
-   shows, so it is always larger than the 5px idle and live dots. */
-@keyframes breathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.15);
-  }
-}
-
-@keyframes ping {
-  0% {
-    opacity: 0.9;
-    transform: scale(0.45);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.25);
-  }
-}
-
-/* a working mark that must not move, because it is only last known, is the
-   pulse held still: the dot inside the ring, as under reduced motion below. */
-.mark-running.mark-stale::before,
-.mark-running.mark-stale::after {
-  animation: none;
-}
-
-.mark-running.mark-stale::after {
-  opacity: 0.8;
-}
-
 .spinner {
-  border-radius: 50%;
   display: inline-block;
   flex: none;
   height: 0.8em;
@@ -1291,7 +1233,6 @@ dialog .actions {
   width: 0.8em;
 }
 
-/* how long a turn in flight has run, beside a name. */
 /* where the operator left off in a project: a small glyph after the name of
    the conversation he last instructed, at the row's text size, in the
    icons' tone. it is not attention, so it takes nothing from the attention
@@ -1844,20 +1785,6 @@ hr.turn {
   font-size: calc(11px * var(--fs));
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .mark-running::before,
-  .mark-running::after,
-  .spinner::before,
-  .spinner::after {
-    animation: none;
-  }
-
-  .mark-running::after,
-  .spinner::after {
-    opacity: 0.8;
-  }
-}
-
 .mcp-parameters {
   margin: 0;
 }
@@ -2334,11 +2261,10 @@ hr.turn {
   top: 6px;
 }
 
-/* background work: the pulse in the muted colour, for a conversation whose
-   only activity is jobs outside a turn. */
+/* background-only work uses the muted colour. */
 .mark-running.mark-background,
 .activity-background .spinner {
-  --pulse: var(--muted);
+  color: var(--muted);
 }
 
 .activity-background {

@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+CHANGE: the working mark folds from a circle into an infinity and back. The infinity holds still under reduced motion and on last-known rows.
+
 CHANGE: the collapsed side panel shows a ring for each starred project, or for every project while none is starred, with a segment for each conversation that is working, waiting, unread, ended in an error or idle with its harness running; working segments breathe. Pressing a ring opens the project's page, and pressing the needs-you count opens the next waiting conversation, as Ctrl+/ does, both leaving the panel collapsed. A missing checkout shows as the tree's error glyph on the ring.
 
-CHANGE: the light palette is stronger in the side panel: the selected row, the muted grey, borders, and the idle and live dots. The whole page's background is a little lighter, so the panel stands off it as much as it does in the dark palette, and the selected row's blue-grey, which also fills your own prompts in a conversation, is a little darker. Waiting on you is magenta, apart from the notices' yellow. The working mark is a pulse in place of the spinning arc. The panel's icons, the fold control, the filter's toggles, type glyphs and the left-off arrow, take a tone of their own between the muted grey and the text, type glyphs sit on their row's centre, and the panel's scroll bars are thin, at its right edge.
+CHANGE: the light palette is stronger in the side panel: the selected row, the muted grey, borders, and the idle and live dots. The whole page's background is a little lighter, so the panel stands off it as much as it does in the dark palette, and the selected row's blue-grey, which also fills your own prompts in a conversation, is a little darker. Waiting on you is magenta, apart from the notices' yellow. The panel's icons, the fold control, the filter's toggles, type glyphs and the left-off arrow, take a tone of their own between the muted grey and the text, type glyphs sit on their row's centre, and the panel's scroll bars are thin, at its right edge.
 
 CHANGE: a project is starred with the star by its name at the head of its page. The side tree no longer has a star on its rows; a starred project still heads the tree in its own group.
 

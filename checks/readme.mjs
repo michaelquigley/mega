@@ -76,6 +76,8 @@ const flakyLast = (await api('GET', `/api/conversations/${flaky}/events?turns=1`
 await api('POST', `/api/conversations/${flaky}/read`, { seq: flakyLast })
 
 const page = await t.page({ width: 1440, height: 900 })
+// Show the infinity in the still picture, regardless of where its turn is.
+await page.emulateMedia({ reducedMotion: 'reduce' })
 await page.goto(`${url}/#/c/${nav}`)
 await until('the scene shown', async () => (await page.locator('.events .message.assistant', { hasText: 'Escape closes the menu' }).count()) === 1)
 const needs = (await workspace()).needs_you
@@ -86,6 +88,7 @@ check((await convOf(summary)).turn_active, 'the pi turn is running')
 // the fold controls only: the footer's pop-out items say aria-expanded too.
 const folded = page.locator('nav.sidebar .project-row .fold[aria-expanded="false"]')
 while ((await folded.count()) > 0) await folded.first().click()
+await page.locator(`[data-conversation="${summary}"] .mark-running .working-shape`).waitFor()
 const lastAction = page.locator('.events details.tool').last()
 await lastAction.locator('summary').click()
 await until('the action read', async () => (await lastAction.locator('pre.command').count()) === 1)
