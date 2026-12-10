@@ -55,3 +55,7 @@ In the suite that covers the naming dialog, and the side suite where the row is 
 ### added during the build
 
 - **An Unsupervised conversation's control bar shows the mode, the model and the effort,** each disabled, its title saying "Resume it before changing it". Before, it showed none of them. Nothing can be changed there, as before, and the service's refusal stays. Michael's ruling of 2026-12-08, on terminus pass 2's one blocking finding (`unsupervised-claude-hides-permission-mode`), which this batch did not cause: a listed blocking finding returns on every review of the input panel, and the mode a lost conversation will resume in is worth seeing. "Resume in" was loose, since Resume acknowledges the loss and starts nothing; what is shown is what the next launch uses. Shown in the conversation suite, on its unsupervised conversation; the guide, the checks guide and the changelog say it.
+
+## revised, 2026-12-10
+
+Noted by the planning agent: a working context added now goes first, by `confusing-conversation-labels`, built in `30c0e45`. A conversation is now called by its first working context and then its name.

@@ -1,5 +1,5 @@
 building:
-  - group-the-side-panel-by-working-context.md
+  - a-denser-side-panel.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -24,9 +24,10 @@ horizon:
   - working-contexts-from-rangers-items.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - confusing-conversation-labels.md
-  - a-denser-side-panel.md
+  - conversation-identity-on-operator-panel.md
+  - operator-panel-visual-context.md
   - mega-installs-without-its-checkout.md
+  - the-incubator.md
   - conversation-summarizer.md
   - dfw-window-mode.md
   - mega-on-macos-and-windows.md
@@ -41,6 +42,8 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
+  - confusing-conversation-labels.md
+  - group-the-side-panel-by-working-context.md
   - a-stale-page-says-so-once.md
   - the-working-mark-is-an-infinity.md
   - the-collapsed-side-panel-is-useless.md

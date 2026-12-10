@@ -46,7 +46,9 @@ interface RailProps {
 // many more wait elsewhere beneath it while its line is closed, which counts
 // only what waits there; while it counts something, pressing it opens the
 // next waiting conversation, as Ctrl+/ does. pressing a ring opens its
-// project's page. neither expands the panel.
+// project's page. neither expands the panel. the plan limits and the keyboard
+// shortcuts are at its foot, above the build and the connection, so the rings
+// stand alone: flat, the plan limits' glyph could pass for one.
 export function Rail({ projects, conversations, needsYou, streamState, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, shutDownHeard, about, newer, onAbout, harnesses }: RailProps) {
   const tagState = useSyncExternalStore(tags.subscribe, tags.get)
   const narrow = narrowing(tagState.pressed, projects)

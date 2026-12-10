@@ -1,13 +1,13 @@
 ---
 title: a denser side panel
-state: researching
+state: building
 created: 2026-12-08
 tags: [enhancement]
 ---
 
 Look at the side panel as a whole for where small, dense controls fit, before more of them arrive one at a time.
 
-**Where this stands, 2026-12-10.** The first handoff and its round, the colours, the star and the icons' tone, are built and committed in `b27d2cf`. What is left is the third handoff, the rest of the pass, which waits for `a-stale-page-says-so-once` and the tree.
+**Where this stands, 2026-12-10.** The first handoff and its round, the colours, the star and the icons' tone, are built and committed in `b27d2cf`. What is left is the third handoff, the rest of the pass. The stale page and the tree it waited for are committed, in `c5e343a` and `30c0e45`, and its plan was made over for them on 2026-12-10.
 
 ## what Michael said
 
@@ -158,44 +158,65 @@ In the side suite, which stars projects through the tree's control today: no sta
 
 As the first handoff, by `the-collapsed-side-panel-is-useless`, including the two working rules added on 2026-12-10: a fix covers its kind, and the guide is swept for the star and for the icons' colour before the review. The changelog's entry for the light palette is reworded for the icons, and starring gets a `CHANGE` of its own.
 
-## the third handoff, 2026-12-09: the rest of the pass
+## the third handoff: the rest of the pass
 
-After the tree, on `group-the-side-panel-by-working-context`, is built and committed, since this restyles its rows and walks them with the keyboard. Michael, of the order: "you order that work however makes the most sense. i just want to get it all handled in this context."
+Planned on 2026-12-09 and made over on 2026-12-10, after the tree was committed in `30c0e45`, since the plan was written before the tree had its headings, before the star left it and before the scroll bars were done. It is next, and the last of the side panel's handoffs. Michael, of the order: "you order that work however makes the most sense. i just want to get it all handled in this context."
 
 ### what changes
 
 All on the page, in the side panel and the rail.
 
 - **Controls are flat:** Register, the tags control, the filter's toggles, the footer's buttons and the rail's. No border and no fill at rest, and a wash under the pointer and with focus. A toggle that is on keeps a pressed look. The focus ring stays.
-- **A row is 24px,** a project's and a conversation's, at the text size it has. A working context's heading is no taller.
+- **A row is 24px,** a project's and a conversation's, at the text size it has, and a working context's heading is no taller.
 - **The filter is a compact field,** a row's height.
-- **Sections sit about 12px apart, inside about 10px of padding.**
+- **Sections sit about 12px apart, inside about 10px of padding.** The regions that scroll still reach the panel's right edge, as the first handoff left them.
 - **The panel's labels do not select as text,** and its buttons keep the arrow. A draft in the filter's box still selects.
-- **The tree takes the keyboard as a tree.** It is one stop for Tab. Up and Down move between the rows in view, Home and End go to the first and the last, Right unfolds a project or goes into it, Left goes to a row's project or folds it, and Enter or Space opens the row. So does the needs-you list, with Up and Down.
+- **The tree takes the keyboard as a tree.** It is one stop for Tab. Up and Down move between the rows in view, a project's and a conversation's; Home and End go to the first and the last; Right unfolds a project or goes into it; Left goes from a conversation to its project, or folds a project; and Enter or Space opens the row. The needs-you list takes Up and Down the same way.
+  - **A heading is not a stop.** It is not a control, so the keys pass over it. A conversation under two headings is two rows and two stops.
   - **Moving never opens.** Opening a conversation acknowledges its output (Attention, in the guide), so only Enter, Space or a click does it.
-- **The left-off arrow is not shown in a project with one active conversation,** where it says nothing. The planning agent's call, told to Michael on 2026-12-09 from his own panel, where five of six arrows were on a project's only row.
+- **The left-off arrow is not shown in a project with one active conversation,** where it says nothing. The planning agent's call, told to Michael on 2026-12-09 from his own panel, where five of six arrows were on a project's only row. A conversation under two headings shows it on both rows, as it does today.
+- **Two things carried from the tree, both at the panel's narrowest:**
+  - **In a needs-you row the project's name keeps a few characters.** Since `30c0e45` it gives way before the title, and at 200px, beside a title as long as a roadmap item's name, it is gone altogether.
+  - **A heading cut short says its whole name in its title.**
 
 ### what does not change
 
-What the panel holds and what each control does. The conversation pane and the dialogs. The shortcuts mega already has.
+What the panel holds and what each control does. The conversation pane and the dialogs. The shortcuts mega already has. The star, which is on the project's page. Nothing new marks itself on a stale page: the page's bar says it, and the canon has the line.
 
 ### to bring back, not decide
 
 - **Whether a flat control can still be told from a label** in his browser, in each palette. Screenshots first.
 - **What 24px does at 200px wide,** with the tree's three levels.
+- **How the tree shows where the keys are,** apart from the selected row. A desktop tree has both, and they are often not the same row. Say what you would draw.
 
 ### how it is shown
 
-In the side suite: a row's height; no border on a control at rest, and one that is pressed told from one that is not; the filter's height; a drag across the tree selecting no text; Tab reaching the tree once, each key above, and Down across three projects posting no read; the arrow absent on an only row and present with two; and the panel at 280px and 200px, light and dark, saved as screenshots.
+- **In the tree's suite,** `checks/tree.mjs`: Tab reaching the tree once; each key above, over a project with unheaded conversations and two headings; a heading never a stop; Down across three projects posting no read, and Enter opening; and the needs-you list's Up and Down.
+- **In the side suite:** a row's height and a heading's; no border on a control at rest, and one that is pressed told from one that is not; the filter's height; a drag across the tree selecting no text; the arrow absent on an only row and present with two; the project's name in a needs-you row at 200px; and the panel at 280px and 200px, light and dark, saved as screenshots.
 
 ### how it is run
 
-As the first handoff is, by `the-collapsed-side-panel-is-useless`: the smallest change that does each part, `make test`, all of `make checks` from a disposable copy on the final tree, terminus to `clean`, findings by the rule in `AGENTS.md`, no `make e2e`, and one handoff.
-
+- **The smallest change that does each part.** If a part wants a new mechanism, stop and say so.
+- **Starting positions.** The heights, the spacing and what a flat control looks like are Michael's to move after trying them, without a new plan. Show him the panel in screenshots before the gates.
+- **The gates:** `make test`, all of `make checks` from a disposable copy on the final tree, and terminus on the working tree. No adapter changes, so no `make e2e`.
+- **Findings** by the standing rule in `AGENTS.md`.
 - **A fix covers its kind, not only the instances a finding names.** Added on 2026-12-10, from the first handoff, where a fix for three stale comments left a fourth for the next pass, and a fix for the count's name was checked in one of its two forms. Before returning a fix, search the batch's files for the rest of its kind, and check every form of what was fixed.
 - **The guide is swept for what the batch changes.** For each thing the batch redraws or moves, search `docs/current/` for its words, its colour and its place before the first review, since the guide says how things look in many scattered sentences and a review finds the missed ones one pass at a time.
+- **Not seen by any gate:** which keys LibreWolf and the desktop pass to the page. Michael tries the arrow keys in his own browser.
+- **Documents:** the guide's side panel, its shortcuts and the keyboard shortcuts item's list; the checks guide; the README's picture; and a `CHANGE` in the changelog.
+- **One handoff,** for Michael to try and commit, with the scratch removed.
 
-Documents: the guide's side panel, its shortcuts and the keyboard shortcuts item's list; the checks guide; the README's picture; and a `CHANGE` in the changelog.
+### ruled on the first look, 2026-12-10
+
+Michael, shown the panel in screenshots: "The panel is right." Three changes went with it, and the focus ring stays as drawn: inside the row's edge, the row's whole width, where a filled row is the open one.
+
+- **The plan limits and the keyboard shortcuts move to the rail's foot,** beside the build's control, so the rings stand alone. Flat, the plan limits' glyph is a broken ring and read as one more project.
+- **A type with no glyph has a thin box around its letter,** so it reads as a glyph and not as text.
+- **The project's name in a needs-you row goes altogether where there is no room,** as it did before this batch, and the row's title says it. This takes back the plan's "keeps a few characters", which at 200px cut `structured-editor` to `stru…`.
+
+### added after the handoff, 2026-12-10
+
+Michael, before the commit: "can we break the side panel footer into 3 rows... the first row is the connection state and the host, the second row is control buttons, and the last row is the version... all 3 rows centered?" Then, having seen it: "the top row is the buttons, the middle row is the connection state/hostname, and the last row is the version". Built into the same batch.
 
 ## background
 

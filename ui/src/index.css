@@ -297,10 +297,10 @@ pre {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
   min-width: 0;
   overflow-y: auto;
-  padding: 14px;
+  padding: 10px;
 }
 
 .sidebar > * {
@@ -325,8 +325,8 @@ pre {
    panel's own edge, where its scroll bar is. the rows keep their place. */
 .needs-you > ul,
 .project-scroll {
-  margin: -3px -14px -3px -3px;
-  padding: 3px 14px 3px 3px;
+  margin: -3px -10px -3px -3px;
+  padding: 3px 10px 3px 3px;
 }
 
 /* the panel's scroll bars: thin, a faded grey on no track. */
@@ -335,6 +335,32 @@ pre {
 .project-scroll {
   scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent;
   scrollbar-width: thin;
+}
+
+/* the panel and the rail are a desktop tool's, not a page's: what they say
+   does not select as text, but for what is typed, a refusal and a pop-out's
+   words, and their buttons keep the arrow. */
+:is(.sidebar, .rail) {
+  user-select: none;
+}
+
+:is(.sidebar, .rail) :is(input, .error, .pop-out-panel) {
+  user-select: text;
+}
+
+:is(.sidebar, .rail) button {
+  cursor: default;
+}
+
+/* their controls are flat: no border and no fill at rest, and a wash under
+   the pointer and with focus. one that is pressed keeps its own look. */
+:is(.sidebar, .rail) :is(.icon-button, .filter-type) {
+  background: none;
+  border-color: transparent;
+}
+
+:is(.sidebar, .rail) :is(.icon-button, .filter-type, .version-label, .waiting-elsewhere, .rail-mark):is(:hover, :focus-visible):not(:disabled, .pressed, [aria-pressed='true']) {
+  background: color-mix(in srgb, var(--selected) 55%, transparent);
 }
 
 /* the handle on the panel's right edge sets its width, 200px to 480px. */
@@ -354,21 +380,23 @@ pre {
   outline: none;
 }
 
-/* the footer is two rows: the connection status, the name and the version,
-   then the controls on a row of their own at the right, so every control is
-   in reach at the panel's narrowest, 200px, and the status has the width. */
+/* the footer is three rows, each centred: the controls, then the connection
+   status and the name, then the version. the controls have a row of their
+   own so that every one is in reach at the panel's narrowest, 200px. */
 .side-foot {
+  align-items: center;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-/* the first row holds together whatever its length: the status wraps, the
-   version is cut short first, and the name gives way last. */
+/* the second row holds together whatever its length: the status wraps, and
+   the name gives way last. */
 .side-foot-status {
   align-items: center;
   display: flex;
-  min-width: 0;
+  max-width: 100%;
+  text-align: center;
 }
 
 /* the collapsed panel: a thin rail of what still needs seeing. */
@@ -400,7 +428,6 @@ pre {
   background: var(--waiting);
   border-color: var(--waiting);
   color: light-dark(#fff, #1b1c1e);
-  cursor: pointer;
   font-weight: 600;
 }
 
@@ -515,16 +542,10 @@ pre {
   width: 12px;
 }
 
-.rail-mark:hover,
-.rail-mark:focus-visible {
-  background: var(--selected);
-}
-
 .rail-stream {
   background: var(--muted);
   border-radius: 50%;
   height: 7px;
-  margin-top: auto;
   width: 7px;
 }
 
@@ -532,13 +553,10 @@ pre {
   background: var(--error);
 }
 
-/* the build, at the rail's foot above the connection dot. */
-.rail-version {
+/* the rail's foot, apart from the rings: the plan limits, the first of it,
+   then the keyboard shortcuts, the build and the connection dot. */
+.rail > .plan-limits {
   margin-top: auto;
-}
-
-.rail-version + .rail-stream {
-  margin-top: 0;
 }
 
 .rail-stream.stream-newer {
@@ -679,7 +697,7 @@ pre {
 /* the mega's name, beside the connection status, so two megas open side by
    side are told apart: plain text, the last thing in the footer to give
    way. it never shrinks; only a name longer than 12em is cut short. the
-   status wraps instead, and the version label yields first. */
+   status wraps instead. */
 .mega-name {
   color: var(--text);
   flex-shrink: 0;
@@ -691,19 +709,16 @@ pre {
   white-space: nowrap;
 }
 
-/* the build's version, beside the connection status: discreet, and a press
-   opens what the service says of its build. in a narrow footer it is the
-   first to give way, cut short with an ellipsis; its title names it whole. */
+/* the build's version, the footer's last row: discreet, and a press opens
+   what the service says of its build. one longer than the panel is wide is
+   cut short with an ellipsis; its title names it whole. */
 .version-label {
   background: none;
   border: 0;
   border-radius: 4px;
   color: var(--muted);
-  cursor: pointer;
-  flex-shrink: 4;
   font: calc(11px * var(--fs)) var(--mono);
-  margin: 0 auto 0 8px;
-  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   padding: 1px 4px;
   text-overflow: ellipsis;
@@ -731,7 +746,6 @@ pre {
 
 .version-label:hover,
 .version-label:focus-visible {
-  background: var(--selected);
   color: var(--text);
 }
 
@@ -766,7 +780,7 @@ pre {
    window too short for the parts that stay. */
 .project-scroll {
   flex: 1 1 0;
-  min-height: 4.5em;
+  min-height: 54px;
   overflow-y: auto;
 }
 
@@ -789,10 +803,12 @@ pre {
   position: relative;
 }
 
+/* the height of a row. */
 .filter-field input {
   flex: 1;
+  height: 24px;
   min-width: 0;
-  padding: 2px 26px 2px 8px;
+  padding: 0 26px 0 8px;
 }
 
 .filter-field .filter-clear {
@@ -855,6 +871,30 @@ pre {
   text-overflow: ellipsis;
   white-space: nowrap;
   width: 100%;
+}
+
+/* a row in the side panel is 24px, whatever it holds. */
+.sidebar .tree-item {
+  line-height: 20px;
+  min-height: 24px;
+  padding-bottom: 2px;
+  padding-top: 2px;
+}
+
+.sidebar .section-head .icon-button {
+  padding: 1px 6px;
+}
+
+/* where the keys are, apart from the selected row: the focus ring, drawn
+   inside the row's edge and as wide as its selection would be. */
+.sidebar .tree-item:focus-visible,
+.project-row:has(> .tree-item:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.sidebar .project-item:focus-visible {
+  outline: none;
 }
 
 /* selection is the row's background alone; hover is a lighter wash of it,
@@ -1129,13 +1169,11 @@ dialog .actions {
    project's mark (11px) and the gap after it (6px). the row itself, and so its
    selection and hover, still spans the panel. one line: its mark, its types,
    its name, the last-instructed arrow, a turn's time and its background work.
-   the name gives way first; the rest are never squeezed out, and a row with
-   no name is as tall as one with. */
+   the name gives way first; the rest are never squeezed out. */
 .tree-children .tree-item {
   align-items: center;
   display: flex;
   gap: 6px;
-  min-height: calc(1.5em + 6px);
   padding-left: 45px;
 }
 
@@ -1158,7 +1196,6 @@ dialog .actions {
 .sidebar.reordering,
 .sidebar.reordering .tree-item {
   cursor: grabbing;
-  user-select: none;
 }
 
 .tree-children .dragging > .tree-item {
@@ -1282,7 +1319,8 @@ dialog .actions {
 }
 
 /* the project's name, at the row's right: it takes what the rest of the row
-   leaves, so it gives way before the title does. */
+   leaves, so it gives way before the title does, altogether where there is
+   no room; the row's title says it. */
 .waiting-project {
   flex: 1 1 0;
   font-size: calc(12px * var(--fs));
@@ -2463,7 +2501,6 @@ hr.turn {
   align-items: center;
   display: flex;
   gap: 2px;
-  justify-content: flex-end;
 }
 
 /* the armed gate on the collapsed rail: how many hold it, or a check. */
@@ -3178,9 +3215,18 @@ kbd {
   width: 14px;
 }
 
+/* a letter, for a type with no glyph, is in a thin box about a glyph's size,
+   so it reads as one and not as text. */
 .type-letter {
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  box-sizing: border-box;
+  font-size: calc(10px * var(--fs));
+  height: 13px;
   justify-content: center;
-  min-width: 14px;
+  line-height: 1;
+  margin: 0 0.5px;
+  width: 13px;
 }
 
 .working-contexts {

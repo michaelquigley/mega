@@ -81,3 +81,7 @@ The row as chosen on 2026-12-05, the glyphs, and the one representation. Adoptio
 - **Bring each new terminus finding to Michael, one at a time,** with the fix proposed. A finding already listed from an earlier handoff is listed at handoff with no question to him: two stand from `types-and-working-contexts`, the changelog's bold lead and the naming dialog's hidden type.
 - **Documents:** the guide, wherever it says a conversation's name is shown, defaulted or required, with the registry's sentence and the HTTP reference; the glossary's "Name"; the checks guide; and the changelog's unreleased `FEATURE` for types and working contexts, reworded where it says a launch is named for its first context. No new entry: the two are one feature to someone running the next tag.
 - **One handoff,** for Michael to try and commit, with the scratch removed.
+
+## revised, 2026-12-10
+
+Noted by the planning agent: the order of its rule is revised, by `confusing-conversation-labels`, built in `30c0e45`. A conversation is now called by its first working context and then its name.

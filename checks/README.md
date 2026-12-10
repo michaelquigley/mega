@@ -253,11 +253,11 @@ Where things go:
   - the page that asked saying when, in the service's zone, while the other shows only what it last knew;
   - the other page, its workspace reads given the refusal a closed service answers in the moment before it stops, `unavailable`, showing the shutdown it last read and no read error;
   - with the footer's longest status, "Shut down from here, retrying", the mega's name beside it shown whole, saved as `shots/foot-shut-down.png`;
-  - with that status, the status, the name and the version on one row above the controls, at the default width and at the panel's 200px, where the version is cut short, saved as `shots/foot-shut-down-narrow.png`;
+  - with that status, the footer's three rows, each centred, the controls, the status and the name, and the version, at the default width and at the panel's 200px, saved as `shots/foot-shut-down-narrow.png`;
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages showing the last-known bar with “Unreachable, retrying” while the service is down, with Send held, and both clearing the bar when they catch up.
 
-- **`side.mjs`** (333 steps): the side panel and the rail. The rail's rings and the working mark are checked by `rail.mjs`, and the tree by working context by `tree.mjs`. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
+- **`side.mjs`** (346 steps): the side panel and the rail. The rail's rings and the working mark are checked by `rail.mjs`, and the tree by working context by `tree.mjs`. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
@@ -282,8 +282,9 @@ Where things go:
     - the pop-out saved as `shots/plan-limits.png`;
   - the keyboard shortcuts:
     - an item beside the plan limits on the rail and in the footer;
-    - from the rail, opening beside it and inside the window, though it is taller than the room above its item, and Escape giving focus back to its rail item;
-    - from the footer, its entries read in full, grouped as Anywhere, While writing and Approvals, with the approvals' condition, Ctrl+\` and Ctrl+| among them, each key in its box;
+    - both at the rail's foot, above the build and the connection, apart from the rings;
+    - from the rail, opening beside it and inside the window, and Escape giving focus back to its rail item;
+    - from the footer, its entries read in full, grouped as Anywhere, In the side panel, While writing and Approvals, with the approvals' condition, Ctrl+\` and Ctrl+| among them, each key in its box;
     - no modal dialog, taking focus, its item saying it is open, and Escape closing it and giving focus back;
     - saved as `shots/shortcuts.png`;
   - the order of conversations in a project:
@@ -367,13 +368,14 @@ Where things go:
     - in each palette, the footer's connection glyph in the muted tone, saved as `shots/foot-live-{light,dark}.png`, a limit's bar the accent on a track in the line colour, saved as `shots/plan-limits-{light,dark}.png`, and the keyboard shortcuts, saved as `shots/shortcuts-{light,dark}.png`;
     - the footer's toggle titled with the palette it switches to, switching the page and its native controls, kept in the browser, and holding over the system's after a reload;
     - in each palette: the colour for waiting, magenta, apart from the notices' yellow, which is unchanged; the fold control, a filter toggle and its glyph and the left-off arrow in the icons' tone, neither the muted grey nor the text; the page's star in it too, released and pressed, with the tree and a project's page saved as `shots/star-unstarred-{light,dark}.png` and `shots/star-starred-{light,dark}.png`; and the projects' scroll bar at the panel's right edge, thin, on no track;
+    - in each palette: the panel's controls flat at rest, with the arrow for a pointer, a wash under it, and a type pressed told from one that is not; the filter's box 24px tall; and a drag across the tree, or a double click on a heading, selecting no text, where what is typed in the filter selects;
     - the light palette's signals against its panel at least as strong as the dark's: the selected row, the muted grey, borders, the idle dot, the icons, and the panel against the page; the live green at 5.56 and the waiting magenta at 3.97, the two named exceptions;
-    - at the panel's 200px, every footer control, the keyboard shortcuts among them, inside the panel and pressable, the collapse control still at the bottom right, the toggle working both ways, and the shortcut reference opening inside the window, saved as `shots/foot-narrow.png`;
+    - at the panel's 200px, every footer control, the keyboard shortcuts among them, inside the panel and pressable, the collapse control last in its row, the footer three rows, each centred, there and at 280px, the toggle working both ways, and the shortcut reference opening inside the window, saved as `shots/foot-narrow.png`;
   - on a first load, before the first workspace read lands, nothing saying Live and no glyph; once it lands, the footer's connection glyph, named "Live", titled with the connection, with no word, saved as `shots/foot-live.png`; after a reconnect, before the workspace read lands, the footer saying "Catching up" in words, with no glyph, and the rail's dot an empty ring, not Live; and Live once it lands. It saves the footer as `shots/foot-catching-up.png`;
   - the last-known bar absent before the first read, while live and through a quick reconnect. During a held reconnect the bar announces one statement and says “Catching up”, then disappears once the workspace read lands. With the stream connected and the workspace read failing, the bar says “Read failed, retrying”;
   - after a reconnect, a change announced while the read is held: once that read lands with another queued behind it, still "Catching up", not Live;
   - where the operator left off, in two new projects:
-    - the glyph on the conversation last instructed in each, one per project, after its name;
+    - none on a project's only conversation, though it was instructed; with a second, the glyph on the conversation last instructed in each, one per project, after its name;
     - moved by a prompt to another conversation in the same project, and not by that project's agent waking on its own, nor by an approval denied;
     - moved by a question answered, to the conversation that asked, at the time of the answer's line;
     - its title saying when, in the service's zone;
@@ -382,17 +384,20 @@ Where things go:
     - the project's rows with the marker saved as `shots/last-instructed.png`;
   - the mega's name, `side-check`, as the config sets it: on `GET /api/version` with where it came from, in the tab title, in the footer beside the connection status, in the version panel, and in the rail's title;
   - then, restarted with no name in the config, the machine's hostname in the same places. These steps compare it without printing it, and nothing is saved after them.
-- **`tree.mjs`** (32 steps): the side tree, project, working context and conversation, for an eye to judge as well as to check. Its own suite, so its screenshots can be made again in seconds. Three projects, two of them starred. It checks the following:
+- **`tree.mjs`** (51 steps): the side tree, project, working context and conversation, for an eye to judge as well as to check. Its own suite, so its screenshots can be made again in seconds. Three projects, two of them starred. It checks the following:
   - under a project, its conversations with no working context first, then a heading for each context in the order the project's conversations first name them, with those that hold it beneath, all in the project's order;
-  - a row with a type and a name, one with types alone, its title saying them, and one with neither, saying its harness, each one line of one height;
+  - a row with a type and a name, one with types alone, its title saying them, and one with neither, saying its harness;
+  - every row 24px tall, whatever it holds, and a heading no taller;
+  - a type with no glyph as its letter in a thin box, in the filter's toggle and on a row;
   - a conversation on two contexts as a row under each, selected in both with its mark in both, and in a short window, opened on a link, the first of them brought into view;
   - a heading that is no control, a press on it doing nothing;
   - the filter: a conversation on two contexts found by either, shown under that one alone; found by its name, a type typed or pressed, or its project, shown under both; and found by a context and its name together, or by a context with a type pressed, shown under that context alone;
-  - two unnamed conversations waiting on one context told apart by their glyphs in the needs-you list; at 200px, a title there cut short only once its project's name has given way, and at 280px both whole where there is room;
+  - two unnamed conversations waiting on one context told apart by their glyphs in the needs-you list; at 200px, a title there cut short only once its project's name has given way, the row's own title saying both, and at 280px both whole where there is room;
   - at 200px, every heading and row inside the panel;
+  - the keys: Tab stopping at the needs-you list once and at the tree once, on the selected row, and leaving from any row; Down over every row across three projects and back with Up, a heading never a stop; Home and End; Right and Left going into a project and out of it, unfolding and folding; nothing with a modifier held; under the filter, over what it shows, folding nothing; the needs-you list the same way; none of it opening anything or posting a read; and Enter and Space opening the row, typing nothing into the reply box;
   - a row dragged into another list, from a heading's or from the rows with none, landing nowhere and sending nothing; one dragged within a heading's list drawn there alone, moving the conversation in its project, and the headings following the order it leaves.
 
-  It saves the panel as `shots/tree-{light,dark}-{280,200}.png` and filtered by a working context as `shots/tree-filter-{light,dark}.png`.
+  It saves the panel as `shots/tree-{light,dark}-{280,200}.png` and filtered by a working context as `shots/tree-filter-{light,dark}.png`. `shots/tree-keys-{light,dark}.png` has the keys on a row that is not the selected one, `shots/tree-controls-{light,dark}-{280,200}.png` a type and a tag pressed and the pointer over Register, `shots/tree-tags-{light,dark}.png` the tags open, `shots/tree-rail-{light,dark}.png` the rail, and `shots/tree-empty-{light,dark}.png` the panel with no project yet.
 
 Each suite also checks that the page raised no errors and fetched nothing off 127.0.0.1.
 

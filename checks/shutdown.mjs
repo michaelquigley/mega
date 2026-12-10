@@ -144,39 +144,40 @@ check(could.includes(saidAt) && !could.includes(await clockIn(askedFrom, 'UTC'))
 await until('its footer', async () => (await page.locator('.side-foot .stream').textContent()) === 'Shut down from here, retrying')
 check(true, 'and its footer says it keeps trying')
 // the footer's longest status: the mega's name is the last thing to give
-// way, shown whole, while the status wraps and the version yields.
+// way, shown whole, while the status wraps.
 const footName = page.locator('.side-foot .mega-name')
 const nameFits = await footName.evaluate((e) => ({ text: e.textContent, whole: e.scrollWidth <= e.clientWidth, width: e.clientWidth }))
 check(nameFits.text === 'mega-check' && nameFits.whole && nameFits.width > 0, `beside it, the mega's name is shown whole: ${JSON.stringify(nameFits)}`)
 await page.locator('.side-foot').screenshot({ path: `${t.dir}/shots/foot-shut-down.png` })
-// with that status, the footer's first row holds together: the status, the
-// name and the version on one row above the controls, at the default width
-// and at the panel's narrowest, 200px, where the version is cut short, not
-// moved to a row of its own.
-const firstRow = () =>
+// with that status, the footer keeps its three rows, each centred: the
+// controls, then the status and the name, then the version, at the default
+// width and at the panel's narrowest, 200px.
+const footRows = () =>
   page.evaluate(() => {
+    const foot = document.querySelector('nav.sidebar .side-foot').getBoundingClientRect()
     const box = (sel) => document.querySelector(`nav.sidebar .side-foot ${sel}`).getBoundingClientRect()
-    const [status, name, version, actions] = ['.stream', '.mega-name', '.version-label', '.side-foot-actions'].map(box)
+    const [status, name, actions, version] = ['.stream', '.mega-name', '.side-foot-actions', '.version-label'].map(box)
     const mid = (r) => r.top + r.height / 2
-    const label = document.querySelector('nav.sidebar .side-foot .version-label')
+    const off = (left, right) => Math.abs((left + right) / 2 - (foot.left + foot.right) / 2)
     const megaName = document.querySelector('nav.sidebar .side-foot .mega-name')
     return {
-      together: Math.abs(mid(status) - mid(name)) < 2 && Math.abs(mid(name) - mid(version)) < 2,
-      above: actions.top >= Math.max(status.bottom, name.bottom, version.bottom) - 0.5,
-      versionCut: label.scrollWidth > label.clientWidth,
+      together: Math.abs(mid(status) - mid(name)) < 2,
+      stacked: Math.min(status.top, name.top) >= actions.bottom - 0.5 && version.top >= Math.max(status.bottom, name.bottom) - 0.5,
+      centred: [off(status.left, name.right), off(actions.left, actions.right), off(version.left, version.right)].every((d) => d <= 1),
       nameWhole: megaName.scrollWidth <= megaName.clientWidth,
     }
   })
-const atDefault = await firstRow()
-check(atDefault.together && atDefault.above && atDefault.nameWhole, `with the longest status, the status, the name and the version share the footer's first row, above the controls: ${JSON.stringify(atDefault)}`)
+const rowsHold = (r) => r.together && r.stacked && r.centred && r.nameWhole
+const atDefault = await footRows()
+check(rowsHold(atDefault), `with the longest status, the footer is three rows, each centred, the controls, the status and the name, and the version: ${JSON.stringify(atDefault)}`)
 const handle = page.getByRole('separator', { name: 'Resize the side panel' })
 const panelWidth = async () => Math.round((await page.locator('.side').boundingBox()).width)
 const before = await panelWidth()
 await handle.focus()
 for (let i = 0; i < 30; i++) await handle.press('ArrowLeft')
 await until('the narrowest panel', async () => (await panelWidth()) === 200)
-const atNarrowest = await firstRow()
-check(atNarrowest.together && atNarrowest.above && atNarrowest.nameWhole && atNarrowest.versionCut, `and at 200px, the version cut short, not moved to a row of its own: ${JSON.stringify(atNarrowest)}`)
+const atNarrowest = await footRows()
+check(rowsHold(atNarrowest), `and at 200px: ${JSON.stringify(atNarrowest)}`)
 await page.locator('.side-foot').screenshot({ path: `${t.dir}/shots/foot-shut-down-narrow.png` })
 for (let i = 0; i < 30 && (await panelWidth()) < before; i++) await handle.press('ArrowRight')
 await until('the panel as it was', async () => (await panelWidth()) === before)

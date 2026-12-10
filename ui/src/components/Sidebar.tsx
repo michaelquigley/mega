@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type Ref } from 'react'
 import { moveConversation, type Place } from '../api'
 import { folds, isFolded, palette } from '../prefs'
 import { useReorder } from '../reorder'
+import { oneStop, onRowKey } from '../rows'
 import { select, type Selection } from '../selection'
 import { connectionLabel, connectionOf, failing, liveTitle, serviceAddress, type Knowledge, type StreamState } from '../stream'
 import { useWallNow } from '../clock'
@@ -197,6 +198,20 @@ export function Sidebar(props: SidebarProps) {
     }
   })
 
+  // the tree and the needs-you list are each one stop for Tab, and the arrow
+  // keys move between a list's rows (rows.ts). which row is the stop is
+  // settled again with each render, as rows come and go.
+  useEffect(() => {
+    for (const region of nav.current?.querySelectorAll('.needs-you > ul, .project-scroll') ?? []) {
+      oneStop(region)
+    }
+  })
+  const rowKeys = {
+    onKeyDown: onRowKey,
+    onFocus: (event: FocusEvent<HTMLElement>) => oneStop(event.currentTarget),
+    onBlur: (event: FocusEvent<HTMLElement>) => oneStop(event.currentTarget),
+  }
+
   const attempt = async (action: () => Promise<unknown>) => {
     setTreeError(null)
     try {
@@ -276,6 +291,8 @@ export function Sidebar(props: SidebarProps) {
                   : `Hide the conversations in ${project.name}`
             }
             aria-expanded={!folded}
+            // the row's Left and Right fold it from the keyboard.
+            tabIndex={-1}
             disabled={filtering}
             onClick={() => folds.toggle(project)}
           />
@@ -323,13 +340,15 @@ export function Sidebar(props: SidebarProps) {
         {unknown ?? (inside.length === 0 && elsewhere.length === 0 ? (
           <p className="muted">nothing waiting.</p>
         ) : waiting.length > 0 && (
-          <ul>
+          <ul {...rowKeys}>
             {waiting.map((conversation) => (
               <li key={conversation.id}>
                 <button
                   type="button"
                   className={isSelected('conversation', conversation.id) ? 'tree-item waiting selected' : 'tree-item waiting'}
                   aria-current={isSelected('conversation', conversation.id) ? 'true' : undefined}
+                  // the project's name gives way where there is no room for it.
+                  title={`${conversation.title}, in ${projectNames.get(conversation.project_id) ?? conversation.project_id}`}
                   onClick={() => select({ kind: 'conversation', id: conversation.id })}
                 >
                   <AttentionMark conversation={conversation} stale={stale} />
@@ -362,7 +381,7 @@ export function Sidebar(props: SidebarProps) {
         {unknown}
         {loaded && projects.length === 0 && <p className="muted">no projects yet.</p>}
         {loaded && projects.length > 0 && <FilterBox types={types} inputRef={filterInput} />}
-        <div className="project-scroll">
+        <div className="project-scroll" {...rowKeys}>
           {loaded && projects.length > 0 && filtering && shownProjects.length === 0 && <p className="muted filter-none">no conversation matches the filter.</p>}
           {starred.length > 0 && (
             <ul className="project-group starred-group" aria-label="Starred projects">
@@ -378,26 +397,8 @@ export function Sidebar(props: SidebarProps) {
       </section>
       {!shutDownAt && <FooterGate gate={gate} stale={stale} busy={gateBusy} onCancel={onCancelShutdown} />}
       <footer className="side-foot">
-        {/* the first row: the status, the name and the version, one row
-            whatever their length, so the version yields first. */}
-        <span className="side-foot-status">
-          <ConnectionStatus
-            className={`stream stream-${connection}`}
-            label={down ? shutDownFooter(shutDownHeard) : showNewer ? newerLabel : connectionLabel(knowledge, streamState)}
-            live={connection === 'connected'}
-            waiting={waitingFor}
-          />
-          {about?.name && (
-            <span className="mega-name" title={`This mega is ${about.name}`}>
-              {about.name}
-            </span>
-          )}
-          {about && (
-            <button type="button" className="version-label" title={aboutTitle(about)} aria-label={aboutTitle(about)} onClick={onAbout}>
-              {about.version}
-            </button>
-          )}
-        </span>
+        {/* three rows, each centred: the controls, the status and the name,
+            and the version. */}
         <span className="side-foot-actions">
           <IconButton
             className="palette-toggle"
@@ -412,6 +413,24 @@ export function Sidebar(props: SidebarProps) {
           )}
           <IconButton icon="keyboard_double_arrow_left" label={`Collapse the side panel (${panelShortcut})`} onClick={onCollapse} />
         </span>
+        <span className="side-foot-status">
+          <ConnectionStatus
+            className={`stream stream-${connection}`}
+            label={down ? shutDownFooter(shutDownHeard) : showNewer ? newerLabel : connectionLabel(knowledge, streamState)}
+            live={connection === 'connected'}
+            waiting={waitingFor}
+          />
+          {about?.name && (
+            <span className="mega-name" title={`This mega is ${about.name}`}>
+              {about.name}
+            </span>
+          )}
+        </span>
+        {about && (
+          <button type="button" className="version-label" title={aboutTitle(about)} aria-label={aboutTitle(about)} onClick={onAbout}>
+            {about.version}
+          </button>
+        )}
       </footer>
     </nav>
   )

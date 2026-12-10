@@ -404,7 +404,7 @@ check(
     })),
   `the footer shows it beside the connection status: "${await megaName.textContent()}"`,
 )
-check((await label.textContent()) === about.version && (await label.getAttribute('title')) === buildTitle, `the footer shows the version beside the connection status: "${await label.textContent()}"`)
+check((await label.textContent()) === about.version && (await label.getAttribute('title')) === buildTitle, `the footer shows the version: "${await label.textContent()}"`)
 await label.click()
 const panel = page.locator('dialog[open]')
 await panel.waitFor()
@@ -510,7 +510,16 @@ for (const name of ['left-off-one', 'left-off-two']) {
   if ((await row(name).locator('.fold').getAttribute('aria-expanded')) === 'false') await row(name).locator('.fold').click()
 }
 const marked = async (name) => children(name).filter({ has: page.locator('.last-instructed') }).locator('.tree-label').allTextContents()
-await until('the markers', async () => (await marked('left-off-one')).length === 1 && (await marked('left-off-two')).length === 1)
+// a project with one conversation has no marker, which would say nothing;
+// with a second, the one last instructed has it.
+await until('the marker', async () => (await marked('left-off-one')).length === 1)
+await until('its only row', async () => (await children('left-off-two').count()) === 1)
+check((await convOf(reviewer)).instructed_at !== undefined && (await marked('left-off-two')).length === 0, "a project's only conversation has no marker, though it was instructed")
+const auditor = (await t.launch(two.id, 'claude', 'echo\nhello', { name: 'auditor' })).id
+await t.idle(auditor)
+await until('a marker in each', async () => (await marked('left-off-two')).join() === 'auditor')
+check((await api('POST', `/api/conversations/${reviewer}/prompt`, { text: 'echo\nagain' })).status === 202, 'the first of the two is prompted')
+await until('the markers', async () => (await marked('left-off-two')).join() === 'reviewer')
 check(
   (await marked('left-off-one')).join() === 'implementer' && (await marked('left-off-two')).join() === 'reviewer',
   `one marker in each project, on the conversation last instructed: ${JSON.stringify([await marked('left-off-one'), await marked('left-off-two')])}`,
@@ -704,6 +713,17 @@ const keysWanted = [
     ],
   },
   {
+    where: 'In the side panel',
+    note: 'With the focus on a row of the projects or the needs-you list, which Tab reaches. Moving opens nothing.',
+    keys: [
+      'Up / Down: Move to the row above or below',
+      'Home / End: Move to the first row or the last',
+      'Right: Unfold a project, or move to its first conversation',
+      'Left: Move from a conversation to its project, or fold a project',
+      'Enter / Space: Open the row',
+    ],
+  },
+  {
     where: 'While writing',
     note: null,
     keys: [
@@ -720,10 +740,22 @@ const keysWanted = [
 const railKeys = rail.getByRole('button', { name: 'Keyboard shortcuts', exact: true })
 const railItems = await rail.evaluate((r) => [...r.querySelectorAll('.pop-out > button')].map((b) => b.getAttribute('aria-label')))
 check(JSON.stringify(railItems) === '["Plan limits","Keyboard shortcuts"]', `on the rail, the keyboard shortcuts sit beside the plan limits: ${JSON.stringify(railItems)}`)
+// both at the rail's foot, with the build and the connection, apart from the
+// rings: flat, the plan limits' glyph could pass for one.
+const railFoot = await rail.evaluate((r) => {
+  const box = (e) => e.getBoundingClientRect()
+  const rings = [...r.querySelectorAll('.rail-mark')].map((e) => box(e).bottom)
+  const foot = [...r.querySelectorAll('.pop-out > button, .rail-version, .rail-stream')].map(box)
+  return { name: [...r.querySelectorAll('.pop-out > button, .rail-version')].map((b) => b.getAttribute('aria-label').split(/[ ,]/)[0]), ringsEnd: Math.round(Math.max(...rings)), tops: foot.map((b) => Math.round(b.top)), end: Math.round(box(r).bottom - foot.at(-1).bottom) }
+})
+check(
+  railFoot.name[0] === 'Plan' && railFoot.name[1] === 'Keyboard' && railFoot.tops.length === 4 && railFoot.tops[0] - railFoot.ringsEnd > 100 && railFoot.tops.every((top, i) => i === 0 || (top > railFoot.tops[i - 1] && top - railFoot.tops[i - 1] < 50)) && railFoot.end <= 12,
+  `the plan limits and the keyboard shortcuts are at the rail's foot, above the build and the connection, apart from the rings: ${JSON.stringify(railFoot)}`,
+)
 await railKeys.click()
 await keysPop.waitFor()
 const railKeysBox = await keysPop.boundingBox()
-check(railKeysBox.x >= railBox.x + railBox.width && railKeysBox.y >= 0 && JSON.stringify(await keysRead()) === JSON.stringify(keysWanted), `from the rail, it opens beside the rail, inside the window though it is taller than the room above its item, with the same entries: ${JSON.stringify(railKeysBox)}`)
+check(railKeysBox.x >= railBox.x + railBox.width && railKeysBox.y >= 0 && JSON.stringify(await keysRead()) === JSON.stringify(keysWanted), `from the rail, it opens beside the rail, inside the window, with the same entries: ${JSON.stringify(railKeysBox)}`)
 await page.keyboard.press('Escape')
 await until('closed by Escape on the rail', async () => (await keysPop.count()) === 0)
 check((await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'Keyboard shortcuts', 'Escape closes it there and gives focus back to its rail item')
@@ -736,7 +768,7 @@ await keysPop.waitFor()
 const keysGot = await keysRead()
 check(JSON.stringify(keysGot) === JSON.stringify(keysWanted), `the footer item opens the reference, grouped by where the keys work: ${JSON.stringify(keysGot)}`)
 check(
-  (await page.locator('dialog[open]').count()) === 0 && (await keysPop.evaluate((p) => p.contains(document.activeElement))) && (await footKeys.getAttribute('aria-expanded')) === 'true' && (await keysPop.locator('kbd').count()) === 9,
+  (await page.locator('dialog[open]').count()) === 0 && (await keysPop.evaluate((p) => p.contains(document.activeElement))) && (await footKeys.getAttribute('aria-expanded')) === 'true' && (await keysPop.locator('kbd').count()) === 14,
   'it is no modal dialog, takes focus, its item says it is open, and each key is in its own box',
 )
 await keysPop.screenshot({ path: `${t.dir}/shots/shortcuts.png` })
@@ -1162,6 +1194,8 @@ for (const system of ['light', 'dark']) {
   check(read.waiting === WAITING[system] && read.notice === NOTICE[system], `in the ${system} palette, waiting on the operator has its own colour, and the notices keep theirs: ${read.waiting}, ${read.notice}`)
   // icons in a tone of their own, between the muted grey and the text: the
   // fold control, a filter toggle and its glyph, and the left-off arrow.
+  await pp.getByRole('button', { name: 'Show the conversations in left-off-one' }).click()
+  await pp.locator('nav.sidebar .last-instructed').first().waitFor()
   const icons = await pp.evaluate(() => {
     const colour = (sel) => {
       const e = document.querySelector(sel)
@@ -1178,6 +1212,58 @@ for (const system of ['light', 'dark']) {
     Object.values(icons).every((c) => c === ICON[system]) && ICON[system] !== MUTED[system] && ICON[system] !== TEXT[system],
     `in the ${system} palette, the panel's icons are in their own tone, neither the muted grey nor the text: ${JSON.stringify(icons)}`,
   )
+  // the panel's controls are flat: no border and no fill at rest, a wash
+  // under the pointer, and one that is pressed told from one that is not.
+  await pp.mouse.move(900, 500)
+  const drawn = (loc) =>
+    loc.evaluateAll((es) =>
+      es.map((e) => {
+        const style = getComputedStyle(e)
+        return { name: e.getAttribute('aria-label'), border: style.borderTopColor, fill: style.backgroundColor, cursor: style.cursor }
+      }),
+    )
+  const CLEAR = 'rgba(0, 0, 0, 0)'
+  const isFlat = (c) => c.border === CLEAR && c.fill === CLEAR && c.cursor === 'default'
+  const panelControls = pp.locator('nav.sidebar :is(.section-head, .filter-types, .side-foot-actions) button')
+  const atRest = await drawn(panelControls)
+  check(atRest.length >= 10 && atRest.every(isFlat), `in the ${system} palette, every control in the panel is flat at rest, with the arrow: ${JSON.stringify(atRest.filter((c) => !isFlat(c)))} of ${atRest.length}`)
+  const oneType = pp.locator('nav.sidebar .filter-type').first()
+  const released = pp.locator('nav.sidebar .filter-type').nth(1)
+  await oneType.hover()
+  const [hovered] = await drawn(oneType)
+  await oneType.click()
+  await pp.mouse.move(900, 500)
+  const [pressedType] = await drawn(oneType)
+  const [releasedType] = await drawn(released)
+  check(
+    hovered.fill !== CLEAR && pressedType.fill === read.selected && pressedType.border === ACCENT[system] && pressedType.fill !== hovered.fill && isFlat(releasedType),
+    `in the ${system} palette, a control takes a wash under the pointer, and a type pressed is told from one that is not: ${JSON.stringify({ hovered, pressedType, releasedType })}`,
+  )
+  await oneType.click()
+  await pp.mouse.move(900, 500)
+  const field = await pp.getByRole('textbox', { name: 'Filter the conversations' }).boundingBox()
+  check(field.height === 24, `the filter's box is a row's height: ${field.height}px`)
+  // a drag across the tree selects no text; what is typed in the filter does.
+  const dragOver = async (a, b) => {
+    await pp.mouse.move(a.x + 60, a.y + a.height / 2)
+    await pp.mouse.down()
+    await pp.mouse.move(b.x + b.width - 20, b.y + b.height / 2, { steps: 8 })
+    await pp.mouse.up()
+    return pp.evaluate(() => getSelection().toString())
+  }
+  const treeRows = pp.locator('.project-scroll .project-item')
+  const headingBox = await pp.locator('.projects h2').boundingBox()
+  const dragged = [await dragOver(await treeRows.first().boundingBox(), await treeRows.nth(3).boundingBox()), await dragOver(headingBox, await treeRows.nth(2).boundingBox())]
+  await pp.locator('.projects h2').dblclick()
+  dragged.push(await pp.evaluate(() => getSelection().toString()))
+  const filterField = pp.getByRole('textbox', { name: 'Filter the conversations' })
+  await filterField.fill('live')
+  await filterField.dblclick()
+  const typedText = await filterField.evaluate((e) => e.value.slice(e.selectionStart, e.selectionEnd))
+  check(dragged.every((text) => text === '') && typedText === 'live', `a drag across the tree, or a double click on a heading, selects no text, and what is typed in the filter still selects: ${JSON.stringify([...dragged, typedText])}`)
+  await filterField.fill('')
+  await pp.goto(`${url}/#/p/${live.id}`)
+  await until("still on live's page", async () => (await pp.locator('.detail h1').textContent()) === 'live')
   // the projects' scroll bar at the panel's right edge, thin and faded.
   const bar = await pp.evaluate(() => {
     const region = document.querySelector('nav.sidebar .project-scroll')
@@ -1257,10 +1343,22 @@ const footControls = () =>
   })
 const narrow = await footControls()
 const collapseAt = await page.getByRole('button', { name: /^Collapse the side panel/ }).boundingBox()
-const lowest = Math.max(...(await page.locator('nav.sidebar .side-foot button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().top))))
+// the three rows, each centred in the panel: the controls, the status and the
+// name, and the version.
+const footRows = () =>
+  page.locator('nav.sidebar .side-foot').evaluate((foot) => {
+    const of = foot.getBoundingClientRect()
+    return [['.side-foot-actions'], ['.stream', '.mega-name'], ['.version-label']].map((sels) => {
+      const boxes = sels.map((sel) => foot.querySelector(sel).getBoundingClientRect())
+      return { top: Math.min(...boxes.map((b) => b.top)), bottom: Math.max(...boxes.map((b) => b.bottom)), off: Math.abs((boxes[0].left + boxes.at(-1).right) / 2 - (of.left + of.right) / 2) }
+    })
+  })
+const threeRows = (rows) => rows.every((r, i) => r.off <= 1 && (i === 0 || r.top >= rows[i - 1].bottom - 0.5))
+const rowsAt200 = await footRows()
+check(threeRows(rowsAt200), `at 200px the footer is three rows, each centred, the controls, the status and the name, and the version: ${JSON.stringify(rowsAt200)}`)
 check(
-  narrow.length === 6 && narrow.every((c) => c.reachable) && narrow.some((c) => c.name === 'Keyboard shortcuts') && Math.round(collapseAt.y) === Math.round(lowest) && Math.round(collapseAt.x + collapseAt.width) === Math.max(...narrow.map((c) => c.right)),
-  `at 200px every footer control, the keyboard shortcuts with them, is in the panel and can be pressed, the collapse control still at the bottom right: ${JSON.stringify(narrow)}`,
+  narrow.length === 6 && narrow.every((c) => c.reachable) && narrow.some((c) => c.name === 'Keyboard shortcuts') && Math.round(collapseAt.y) === Math.round(rowsAt200[0].top) && Math.round(collapseAt.x + collapseAt.width) === Math.max(...narrow.map((c) => c.right)),
+  `at 200px every footer control, the keyboard shortcuts with them, is in the panel and can be pressed, the collapse control last in its row: ${JSON.stringify(narrow)}`,
 )
 await page.locator('nav.sidebar .side-foot').screenshot({ path: `${t.dir}/shots/foot-narrow.png` })
 await page.locator('nav.sidebar .side-foot').getByRole('button', { name: 'Keyboard shortcuts', exact: true }).click()
@@ -1278,6 +1376,8 @@ await until('light again', async () => (await page.evaluate(() => getComputedSty
 check(true, 'and the toggle works there, both ways')
 for (let i = 0; i < 5; i++) await handle.press('ArrowRight')
 await until('280 again', async () => (await width()) === 280)
+const rowsAt280 = await footRows()
+check(threeRows(rowsAt280), `and at 280px: ${JSON.stringify(rowsAt280)}`)
 
 // released, the held conversation's dot and its project's go grey.
 await api('POST', `/api/conversations/${held}/release`)

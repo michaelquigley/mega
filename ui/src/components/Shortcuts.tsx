@@ -6,9 +6,9 @@ import { tagsShortcut } from '../tags'
 
 // the keys mega handles, as the shortcut reference lists them, grouped by
 // where they work. each entry says what its handler does and when it does
-// nothing: App.tsx (Ctrl+/), SidePanel.tsx (Ctrl+', Ctrl+` and Ctrl+|), InputPanel.tsx
-// (Ctrl+Space, the reply box's Ctrl+Enter and Escape, and the allow keys),
-// LaunchDialog.tsx (the opening prompt's Ctrl+Enter). the ordinary keys of a
+// nothing: App.tsx (Ctrl+/), SidePanel.tsx (Ctrl+', Ctrl+` and Ctrl+|), rows.ts
+// (the side panel's rows), InputPanel.tsx (Ctrl+Space, the reply box's
+// Ctrl+Enter and Escape, and the allow keys), LaunchDialog.tsx (the opening prompt's Ctrl+Enter). the ordinary keys of a
 // single field or menu stay with it and are not listed. the list is made as
 // the reference renders, not as the module loads: SidePanel imports the
 // panel that imports this module, so its key is not defined yet at load.
@@ -21,6 +21,17 @@ const groups = (): { where: string; note?: string; keys: { keys: string; does: s
       { keys: filterShortcut, does: 'Put the cursor in the side panel’s filter, opening the panel first, except in a dialog; Escape there clears the filter' },
       { keys: tagsShortcut, does: 'Open or close the side panel’s tags, opening the panel first, except in a dialog or while no project holds a tag' },
       { keys: replyShortcut, does: 'Put the cursor in the open conversation’s reply box, except in a dialog' },
+    ],
+  },
+  {
+    where: 'In the side panel',
+    note: 'With the focus on a row of the projects or the needs-you list, which Tab reaches. Moving opens nothing.',
+    keys: [
+      { keys: 'Up / Down', does: 'Move to the row above or below' },
+      { keys: 'Home / End', does: 'Move to the first row or the last' },
+      { keys: 'Right', does: 'Unfold a project, or move to its first conversation' },
+      { keys: 'Left', does: 'Move from a conversation to its project, or fold a project' },
+      { keys: 'Enter / Space', does: 'Open the row' },
     ],
   },
   {

@@ -1,10 +1,12 @@
 ---
 title: confusing conversation labels
-state: researching
+state: evaluating
 created: 2026-12-09
 ---
 
 i find it somewhat confusing that a context can sit in the place where a name sits when no name is present.
+
+**Where this stands, 2026-12-10.** Built and committed in `30c0e45`, with the tree, and in evaluating.
 
 i think we need to revisit the conversation labels.
 

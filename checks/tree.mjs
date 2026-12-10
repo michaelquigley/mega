@@ -14,14 +14,23 @@
 // headings following the order it leaves, and none across lists; the filter,
 // a kept conversation under the headings whose names hold a word typed, or
 // under all of its own where none does; two unnamed conversations waiting on
-// one context, told apart by their glyphs in the needs-you list, whose title
-// gives way only after its project's name; and the tree at 200px. what a
+// one context, told apart by their glyphs in the needs-you list, where a
+// project's name gives way before the title, and the row's own title says it;
+// a type's letter in a thin box; every row 24px; the tree at 200px; and the keys: the tree and the needs-you list each
+// one stop for Tab, the arrow keys, Home and End moving over the rows and
+// never a heading, moving opening nothing, and Enter and Space opening. what a
 // conversation is called in its header and on its project's page, and the
 // dialogs' contexts, are the side suite's.
 //
 // what it saves, for an eye to judge, in shots/:
 //   tree-{light,dark}-{280,200}.png   the side panel, at each width
 //   tree-filter-{light,dark}.png      the filter, by a working context
+//   tree-keys-{light,dark}.png        the keys on a row that is not selected
+//   tree-controls-{light,dark}-{280,200}.png  a type and a tag pressed, and
+//                                     the pointer over Register
+//   tree-tags-{light,dark}.png        the tags open
+//   tree-rail-{light,dark}.png        the rail
+//   tree-empty-{light,dark}.png       no project yet
 import { suite } from './lib/mega.mjs'
 
 const t = await suite('tree', { types: ['design', 'planning', 'implementation', 'review'] })
@@ -31,10 +40,21 @@ const dense = 'a-denser-side-panel'
 const once = 'a-stale-page-says-so-once'
 const editor = 'structured-editor'
 
+// the panel with no project yet, where Register says its name in a word.
+for (const colorScheme of ['light', 'dark']) {
+  const p = await t.page({ width: 1100, height: 420, colorScheme, scale: 2 })
+  await p.goto(`${url}/`)
+  await p.getByText('no projects yet.').waitFor()
+  await p.locator('.side').screenshot({ path: `${t.dir}/shots/tree-empty-${colorScheme}.png` })
+  await p.close()
+}
+
 const mega = await t.register('mega', t.checkout('mega'))
 const ranger = await t.register('ranger', t.checkout('ranger'))
 const grimoire = await t.register('grimoire', t.checkout('grimoire'))
 for (const p of [mega, ranger]) await api('PATCH', `/api/projects/${p.id}`, { starred: true })
+const tagged = await api('PATCH', `/api/projects/${mega.id}`, { add_tags: ['tools'] })
+must(tagged.status === 200, `mega tagged: ${tagged.status} ${JSON.stringify(tagged.body)}`)
 
 const launch = async (p, name, types, working_contexts, prompt = 'echo\nhello') =>
   (await t.launch(p.id, 'claude', prompt, { name, types, working_contexts })).id
@@ -107,6 +127,32 @@ for (const colorScheme of ['light', 'dark']) {
     await p.locator('.side').screenshot({ path: `${t.dir}/shots/tree-${colorScheme}-${px}.png` })
   }
   await widen(p, 280)
+  // where the keys are, on a row that is not the selected one.
+  await rowsOf(p, impl).focus()
+  await p.keyboard.press('ArrowUp')
+  await p.keyboard.press('ArrowDown')
+  await p.locator('.side').screenshot({ path: `${t.dir}/shots/tree-keys-${colorScheme}.png` })
+  await rowsOf(p, impl).evaluate((e) => e.blur())
+  // the controls: a type and a tag pressed, the pointer over Register.
+  await p.locator('.side-filter').getByRole('button', { name: 'implementation', exact: true }).click()
+  await p.locator('.tags-control > button').click()
+  await p.getByRole('dialog', { name: 'Tags' }).getByRole('button', { name: 'tools', exact: true }).click()
+  await p.locator('.side').screenshot({ path: `${t.dir}/shots/tree-tags-${colorScheme}.png` })
+  await p.keyboard.press('Escape')
+  await p.getByRole('button', { name: 'Register a project' }).hover()
+  for (const px of [280, 200]) {
+    await widen(p, px)
+    await p.getByRole('button', { name: 'Register a project' }).hover()
+    await p.locator('.side').screenshot({ path: `${t.dir}/shots/tree-controls-${colorScheme}-${px}.png` })
+  }
+  await widen(p, 280)
+  await p.evaluate(() => sessionStorage.clear())
+  await p.reload()
+  await p.locator('.side-foot .stream-connected').waitFor()
+  await p.getByRole('button', { name: /^Collapse the side panel/ }).click()
+  await p.mouse.move(900, 400)
+  await p.locator('.side').screenshot({ path: `${t.dir}/shots/tree-rail-${colorScheme}.png` })
+  await p.getByRole('button', { name: /^Expand the side panel/ }).click()
   await p.getByRole('textbox', { name: 'Filter the conversations' }).fill('denser')
   await until('filtered', async () => (await p.locator('.projects .project-row').count()) === 1)
   await p.locator('.side').screenshot({ path: `${t.dir}/shots/tree-filter-${colorScheme}.png` })
@@ -141,7 +187,28 @@ const plain = await facts(rowsOf(page, bare))
 check(same(named.parts.slice(0, 3), ['mark', 'types', 'tree-label']) && named.name === 'look' && same(named.types, ['review']), `a row with a type and a name is its mark, its type and its name: ${JSON.stringify(named)}`)
 check(typed.name === null && same(typed.types, ['design']) && typed.title === 'design', `a row with types alone has no words, and its title says them: ${JSON.stringify(typed)}`)
 check(plain.name === 'claude session' && plain.types.length === 0, `a row with neither says its harness: ${JSON.stringify(plain)}`)
-check(named.height === typed.height && typed.height === plain.height, `each is one line, of one height: ${named.height}, ${typed.height}, ${plain.height}`)
+const heights = await page.locator('.sidebar').evaluate((panel) => {
+  const of = (sel) => [...new Set([...panel.querySelectorAll(sel)].map((e) => e.getBoundingClientRect().height))]
+  return { conversations: of('.tree-children .tree-item'), projects: of('.project-row'), waiting: of('.needs-you .tree-item'), headings: of('.context-heading') }
+})
+check(
+  same([heights.conversations, heights.projects, heights.waiting], [[24], [24], [24]]) && heights.headings.every((h) => h <= 24),
+  `every row is 24px, whatever it holds, and a heading is no taller: ${JSON.stringify(heights)}`,
+)
+
+// a type with no glyph is its letter in a thin box, about a glyph's size, in
+// the filter's toggle and on a row.
+const letters = await page.locator('.side-filter .type-letter, .tree-children .type-letter').evaluateAll((es) =>
+  es.map((e) => {
+    const style = getComputedStyle(e)
+    const box = e.getBoundingClientRect()
+    return { letter: e.textContent, on: e.closest('.side-filter') ? 'toggle' : 'row', border: `${style.borderTopWidth} ${style.borderTopStyle}`, own: style.borderTopColor === style.color, width: box.width, height: box.height }
+  }),
+)
+check(
+  same(letters.map((l) => l.on), ['toggle', 'row']) && letters.every((l) => l.letter === 'r' && l.border === '1px solid' && l.own && l.width === 13 && l.height === 13),
+  `a type with no glyph is its letter in a thin box, in the filter and on a row: ${JSON.stringify(letters)}`,
+)
 
 // one conversation under two headings, selected in both, its mark in both.
 await rowUnder(page, once, designer).click()
@@ -164,7 +231,7 @@ check(
 // the first of a selected conversation's rows is the one brought into view:
 // in a short window, opened on a link, its first is shown and its second is
 // below.
-await page.setViewportSize({ width: 1280, height: 520 })
+await page.setViewportSize({ width: 1280, height: 420 })
 await open(page, '/#/')
 await open(page, `/#/c/${designer}`)
 await page.reload()
@@ -214,8 +281,8 @@ must((await api('PATCH', `/api/conversations/${designer}`, { name: '', ...naming
 await until('unfiltered', async () => same(await treeOf(page, 'mega'), expected) && (await rowsOf(page, designer).first().locator('.tree-label').count()) === 0)
 
 // two unnamed conversations waiting on one context are told apart by their
-// glyphs, and at 200px the project's name gives way before the title: a
-// title cut short has no room of the project's left to take.
+// glyphs, and at 200px the project's name gives way before the title, the
+// row's own title saying it.
 const needs = () =>
   page.locator('.needs-you > ul .tree-item').evaluateAll((rows) =>
     rows.map((r) => {
@@ -223,6 +290,7 @@ const needs = () =>
       const project = r.querySelector('.waiting-project')
       return {
         title: label.textContent,
+        said: r.getAttribute('title'),
         types: [...r.querySelectorAll('.types [role="img"]')].map((e) => e.getAttribute('aria-label')).join(),
         shown: Math.round(label.getBoundingClientRect().width),
         cut: label.scrollWidth > label.clientWidth,
@@ -236,7 +304,10 @@ const waiting = (await needs()).filter((r) => r.title === editor).map((r) => r.t
 check(same(waiting, ['design,planning', 'implementation']), `two unnamed conversations waiting on one context are told apart by their glyphs: ${JSON.stringify(waiting)}`)
 await widen(page, 200)
 const narrow = await needs()
-check(narrow.length === 3 && narrow.every((r) => r.shown >= 60 && (!r.cut || r.projectShown === 0)), `at 200px a waiting row's title gives way only once its project's name has: ${JSON.stringify(narrow)}`)
+check(
+  narrow.length === 3 && narrow.every((r) => r.shown >= 60 && (!r.cut || r.projectShown === 0) && r.said === `${r.title}, in ${r.project}`),
+  `at 200px a waiting row's title gives way only once its project's name has, and the row's own title says both: ${JSON.stringify(narrow)}`,
+)
 
 // the tree at 200px: nothing is pushed out of the panel, and what is cut is
 // cut with an ellipsis.
@@ -252,6 +323,104 @@ check(!inside.sideways && inside.out.length === 0 && inside.headings, `at 200px 
 await widen(page, 280)
 const wide = await needs()
 check(wide.some((r) => !r.cut && !r.projectCut), `at 280px a row with room shows both whole: ${JSON.stringify(wide)}`)
+
+// the keys. a project's page is open, so no reply box takes the cursor.
+await page.evaluate((id) => {
+  location.hash = `#/p/${id}`
+}, mega.id)
+await until("mega's page", async () => (await page.locator('.project-row.selected .tree-label').textContent()) === 'mega')
+const reads = []
+page.on('request', (r) => {
+  if (r.method() === 'POST' && r.url().endsWith('/read')) reads.push(r.url())
+})
+// where the focus is: which region, and which row of it, by its project's
+// name, or its heading and its conversation's id; null off any row.
+const at = () =>
+  page.evaluate(() => {
+    const e = document.activeElement
+    const region = e.closest('.project-scroll') ? 'tree' : e.closest('.needs-you > ul') ? 'needs' : null
+    if (!region) return { region, row: null }
+    if (!e.classList.contains('tree-item')) return { region, row: `not a row: ${e.className}` }
+    if (region === 'needs') return { region, row: [...document.querySelectorAll('.needs-you > ul .tree-item')].indexOf(e) }
+    const li = e.closest('[data-conversation]')
+    return { region, row: li ? `${li.parentElement.getAttribute('aria-label') ?? ''}/${li.dataset.conversation}` : e.querySelector('.tree-label').textContent }
+  })
+const key = async (k) => {
+  await page.keyboard.press(k)
+  return (await at()).row
+}
+// every stop Tab makes from the panel's head to its edge.
+await page.locator('.tags-control > button').focus()
+const stops = []
+for (let i = 0; i < 40; i++) {
+  await page.keyboard.press('Tab')
+  if (await page.evaluate(() => document.activeElement.classList.contains('side-handle'))) break
+  stops.push(await at())
+}
+check(
+  same(stops.filter((s) => s.region !== null), [{ region: 'needs', row: 0 }, { region: 'tree', row: 'mega' }]),
+  `Tab reaches the needs-you list once and the tree once, at the selected row: ${JSON.stringify(stops)}`,
+)
+// Down from the first row to the last and no further, a heading never a
+// stop; Up the other way; Home and End.
+const rowsInView = [
+  'mega',
+  ...[notes, look, wordless].map((id) => `/${id}`),
+  ...[designer, stage].map((id) => `${dense}/${id}`),
+  ...[designer, impl, bare].map((id) => `${once}/${id}`),
+  'ranger',
+  ...[rDesign, rImpl, rStage].map((id) => `${editor}/${id}`),
+  'grimoire',
+]
+const before = page.url()
+await page.locator('.project-item', { hasText: 'mega' }).focus()
+const walked = ['mega']
+for (let i = 0; i < rowsInView.length; i++) walked.push(await key('ArrowDown'))
+check(same(walked, [...rowsInView, 'grimoire']), `Down goes over every row in view, across three projects, no heading a stop, and stays on the last: ${JSON.stringify(walked)}`)
+const back = []
+for (let i = 0; i < rowsInView.length; i++) back.push(await key('ArrowUp'))
+check(same(back, [...rowsInView.slice(0, -1).reverse(), 'mega']), `and Up the same way back: ${JSON.stringify(back)}`)
+check((await key('End')) === 'grimoire' && (await key('Home')) === 'mega', 'End goes to the last row and Home to the first')
+// Right and Left.
+check((await key('ArrowRight')) === `/${notes}`, 'Right on an unfolded project goes to its first conversation')
+check((await key('ArrowRight')) === `/${notes}`, 'and on a conversation goes nowhere')
+for (let i = 0; i < 7; i++) await key('ArrowDown')
+check((await at()).row === `${once}/${bare}` && (await key('ArrowLeft')) === 'mega', 'Left on a conversation under a heading goes to its project')
+const foldOf = (name) => page.locator('.project-row', { hasText: name }).locator('.fold').getAttribute('aria-expanded')
+check((await key('ArrowLeft')) === 'mega' && (await foldOf('mega')) === 'false' && (await key('ArrowDown')) === 'ranger', 'Left on an unfolded project folds it, the focus staying, and Down goes past what it hides')
+check((await key('ArrowUp')) === 'mega' && (await key('ArrowLeft')) === 'mega' && (await foldOf('mega')) === 'false', 'Left on a folded project does nothing')
+check((await key('ArrowRight')) === 'mega' && (await foldOf('mega')) === 'true', 'and Right unfolds it')
+check((await key('Alt+ArrowDown')) === 'mega' && (await key('Shift+End')) === 'mega', 'with a modifier held the keys are not the tree’s')
+// Tab leaves the tree from wherever the keys are, and so does Shift+Tab.
+await key('ArrowDown')
+await page.keyboard.press('Tab')
+const out = await at()
+await page.keyboard.press('Shift+Tab')
+const returned = await at()
+check(out.region === null && same(returned, { region: 'tree', row: 'mega' }), `Tab leaves the tree from any row, and comes back to the selected one: ${JSON.stringify([out, returned])}`)
+// while the filter is on it decides what shows, so Left folds nothing.
+await box.fill('denser')
+await until('filtered', async () => same(await treeOf(page, 'mega'), [[null, []], [dense, [designer, stage]]]))
+await page.locator('.project-item', { hasText: 'mega' }).focus()
+check((await key('ArrowLeft')) === 'mega' && (await key('ArrowDown')) === `${dense}/${designer}` && (await key('End')) === `${dense}/${stage}`, 'under the filter the keys go over what it shows, and Left folds nothing')
+await box.fill('')
+await until('unfiltered', async () => same(await treeOf(page, 'mega'), expected))
+// the needs-you list, the same way.
+await page.locator('.needs-you > ul .tree-item').first().focus()
+const listed = [await key('ArrowDown'), await key('ArrowDown'), await key('ArrowDown'), await key('ArrowUp'), await key('Home'), await key('End'), await key('ArrowLeft'), await key('ArrowRight')]
+check(same(listed, [1, 2, 2, 1, 0, 2, 2, 2]), `the needs-you list takes Up and Down, Home and End, and nothing of Left and Right: ${JSON.stringify(listed)}`)
+check(page.url() === before && reads.length === 0 && (await convOf(impl)).attention === 'unread', `moving opened nothing and posted no read: ${JSON.stringify(reads)}`)
+// Enter opens the row, which acknowledges it, and the reply box, which takes
+// the cursor, gets no line of its own; Space opens one too.
+await rowUnder(page, once, impl).focus()
+await page.keyboard.press('Enter')
+await until('the implementer open', async () => page.url().endsWith(`#/c/${impl}`) && reads.length > 0)
+await until('read', async () => (await convOf(impl)).attention === 'idle')
+check((await page.locator('.main textarea').inputValue()) === '', `Enter opens the row, its output is read, and nothing is typed: ${reads.length}`)
+await page.locator('.needs-you > ul .tree-item').nth(1).focus()
+await page.keyboard.press('Space')
+await until('the second waiting open', async () => page.url().endsWith(`#/c/${rImpl}`))
+check((await page.locator('.main textarea').inputValue()) === '', 'and so does Space, in the needs-you list')
 
 // dragging: within a heading's list, which moves the conversation in its
 // project; only the row pressed is dragged, though it has another; and into

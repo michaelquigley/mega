@@ -1,11 +1,13 @@
 ---
 title: group the side panel by working context
-state: building
+state: evaluating
 created: 2026-12-08
 tags: [feature]
 ---
 
 A way of looking at a project's conversations gathered under the pieces of work they are on, in place of the one flat list.
+
+**Where this stands, 2026-12-10.** Built and committed in `30c0e45`, and in evaluating. During the build Michael ruled two things the plan below does not have: under the filter a conversation shows only under the headings whose names hold a word typed, and under all of them when none does; and in a needs-you row the project's name gives way before the title.
 
 Captured by the planning agent from `conversation-metadata`, where it is named as later work, so that it outlives that card.
 

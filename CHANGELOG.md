@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+CHANGE: the side panel looks and works more like a desktop application's. Its rows are tighter, its controls are flat until pointed at or pressed, and a type with no glyph shows its letter in a box; its footer is three centred rows, the controls, the connection and the mega's name, and the version; on the rail, the plan limits and the keyboard shortcuts sit at the foot. From a row, the arrow keys, Home and End move through the projects or the needs-you list without opening anything, and Enter opens. The arrow marking where you left off no longer shows in a project with one conversation.
+
 CHANGE: the side panel gathers a project's conversations under their working contexts. Each context is a heading with the conversations on it beneath, one on several shows under each, and one on none sits directly under its project. A row is one line, its types and then its name, and the needs-you list shows types too.
 
 CHANGE: a conversation is called by its first working context and then its name, such as "structured-editor · stage-3", where its name came first and hid its context. A working context added in either dialog now goes first, so the conversation is called by what it is on now.

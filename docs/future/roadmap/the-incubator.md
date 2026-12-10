@@ -1,6 +1,6 @@
 ---
 title: the incubator
-state: inbox
+state: researching
 created: 2026-12-10
 tags: [epic, spike]
 ---
