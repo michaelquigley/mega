@@ -1,11 +1,13 @@
 ---
 title: a stale page says so once
-state: building
+state: evaluating
 created: 2026-12-09
 tags: [enhancement]
 ---
 
 Decide how a page that has lost mega marks what it shows, once, so that last-known state is not marked one element at a time.
+
+**Where this stands, 2026-12-10.** Built and committed in `c5e343a`, and in evaluating: the page says it once in a bar at its root, and a modal says it at its head. The canon's line is made in `terminus-canon`, uncommitted there. Two instances stay listed below, the pi tool row's words, which the bar now covers, and the MCP dialog's read after a catch-up, which is not this family.
 
 ## why
 

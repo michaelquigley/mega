@@ -1,6 +1,6 @@
 ---
 title: group the side panel by working context
-state: researching
+state: building
 created: 2026-12-08
 tags: [feature]
 ---
