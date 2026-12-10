@@ -1,6 +1,6 @@
 ---
 title: the release dialog shows stale background jobs as running
-state: building
+state: evaluating
 created: 2026-12-09
 tags: [defect]
 ---

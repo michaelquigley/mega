@@ -1,6 +1,6 @@
 ---
 title: the question card reads Claude's SDK selection mode
-state: building
+state: evaluating
 created: 2026-12-09
 tags: [defect]
 ---
