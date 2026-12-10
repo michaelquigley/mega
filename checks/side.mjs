@@ -1023,10 +1023,8 @@ await until('both last-known background badges', () => badgesShow(true))
 await lpStream.catchUp()
 await until('both background badges current again', () => badgesShow(false))
 check(true, 'the tree and needs-you background badges dim and say last known in their titles and accessible names on disconnect, then return to current on reconnect')
-// the Release dialog marks itself as last known: opened on the disconnected
-// page it says so at its head, and once the page catches up with the dialog
-// open the notice goes. the read of opening the conversation lands first, so
-// the conversation has left needs-you before the stream drops.
+// Open Release after the stream drops. The workspace has already read the
+// conversation, so it has left needs-you before the disconnect.
 await jobsRows[0].click()
 await until('the jobs conversation open and read', async () => lp.url().endsWith(`#/c/${jobsID}`) && (await jobsRows[1].count()) === 0)
 await lpStream.drop()
@@ -1035,20 +1033,45 @@ await lp.getByRole('button', { name: 'More', exact: true }).click()
 await lp.getByRole('menuitem', { name: 'Release' }).click()
 const releaseOpen = lp.locator('dialog[open]')
 await releaseOpen.waitFor()
-const staleNotice = releaseOpen.locator('p.notice.release-stale')
+const staleNotice = releaseOpen.getByRole('status').filter({ hasText: 'Everything shown is last known.' })
 const words = async (loc) => (await loc.textContent()).replace(/\s+/g, ' ').trim()
 await until('the dialog says last known', async () => (await staleNotice.count()) === 1)
 check(
-  (await words(staleNotice)) === 'The page has not caught up with mega: what this dialog says is only last known.' &&
+  (await words(staleNotice)) === 'Everything shown is last known.' &&
+    (await releaseOpen.locator('.dialog-head + .notice').count()) === 1 &&
+    (await releaseOpen.getByText(/last known/i).count()) === 1 &&
     (await words(releaseOpen.locator('.release-background > p').first())) === '2 background jobs are running:' &&
     (await releaseOpen.getByRole('button', { name: 'Release', exact: true }).isEnabled()),
   `the Release dialog opened on a disconnected page says at its head that it is only last known, and Release can still be pressed: "${await words(staleNotice)}"`,
 )
 await releaseOpen.screenshot({ path: `${t.dir}/shots/release-stale.png` })
+const dialogBar = lp.locator('.stale-bar')
+await dialogBar.waitFor()
+const barBounds = await dialogBar.boundingBox()
+const releaseBounds = await releaseOpen.boundingBox()
+check(barBounds.y + barBounds.height <= releaseBounds.y, 'the workspace bar sits above the open Release dialog, behind its backdrop')
+await t.shot(lp, 'stale-release-dialog')
 await lpStream.catchUp()
 await until('the notice gone', async () => (await staleNotice.count()) === 0 && (await lp.locator('.side-foot .stream-connected').count()) === 1)
 check((await words(releaseOpen.locator('.release-background > p').first())) === '2 background jobs are running:', 'once the page catches up with the dialog open, the notice is gone and the jobs are still listed')
 await lp.keyboard.press('Escape')
+await releaseOpen.waitFor({ state: 'detached' })
+
+// The native dialogs with their own shells get the same notice while stale.
+await lp.evaluate((id) => { location.hash = `#/p/${id}` }, live.id)
+await lp.getByRole('button', { name: 'New conversation', exact: true }).waitFor()
+await lpStream.drop()
+await lp.locator('.app.page-stale').waitFor()
+for (const title of ['Register a project', 'Adopt a session', 'New conversation']) {
+  await lp.getByRole('button', { name: title, exact: true }).click()
+  const dialog = lp.locator('dialog[open]')
+  const notice = dialog.getByRole('status').filter({ hasText: 'Everything shown is last known.' })
+  await notice.waitFor()
+  check((await notice.count()) === 1 && (await dialog.locator('.dialog-head + .notice').count()) === 1,
+    `${title}, opened while stale, has one last-known notice at its head`)
+  await lp.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+}
 await lp.close()
 await api('POST', `/api/conversations/${jobsID}/release`)
 await until('the jobs runtime released', async () => (await convOf(jobsID)).state === 'none')
@@ -1441,9 +1464,11 @@ const firstReads = []
 await cp.route('**/api/workspace', (route) => firstReads.push(route))
 await cp.goto(url)
 const cpStatus = cp.locator('.side-foot .stream')
+const cpBar = cp.locator('.stale-bar')
 await until('the first read held', async () => firstReads.length > 0)
-await cp.waitForTimeout(800)
+await cp.waitForTimeout(1100)
 check((await footStatus(cp)) !== 'Live' && (await cpStatus.locator('svg').count()) === 0 && !(await cp.locator('.stream-connected').count()), `on a first load, before the first workspace read lands, nothing says Live and there is no glyph: "${await cpStatus.textContent()}"`)
+check((await cpBar.count()) === 0, 'there is no last-known bar before the first workspace read')
 const firstHeld = firstReads.splice(0)
 await cp.unroute('**/api/workspace')
 for (const route of firstHeld) await route.continue().catch(() => undefined)
@@ -1459,6 +1484,28 @@ check(
   `once the first read lands, the footer shows the connection glyph, named "Live" and titled "${await cpGlyph.getAttribute('title')}", with no word`,
 )
 await cp.locator('.side-foot').screenshot({ path: `${t.dir}/shots/foot-live.png` })
+check((await cpBar.count()) === 0, 'there is no last-known bar on a live page')
+// Watch the full interval, including any bar that disappears before Live.
+await cp.evaluate(() => {
+  const app = document.querySelector('.app')
+  const result = { since: null, elapsed: null, shown: false }
+  window.shortReconnect = result
+  const monitor = new MutationObserver(() => {
+    result.shown ||= app.querySelector('.stale-bar') !== null
+    if (app.classList.contains('page-stale')) {
+      result.since ??= performance.now()
+    } else if (result.since !== null) {
+      result.elapsed = Math.round(performance.now() - result.since)
+      monitor.disconnect()
+    }
+  })
+  monitor.observe(app, { attributes: true, attributeFilter: ['class'], subtree: true })
+})
+await cpStream.drop()
+await cpStream.catchUp()
+await cp.waitForFunction(() => window.shortReconnect.elapsed !== null)
+const brief = await cp.evaluate(() => window.shortReconnect)
+check(brief.elapsed < 1000 && !brief.shown, `a ${brief.elapsed}ms reconnect never shows the bar`)
 await cpStream.drop()
 await until('the footer catching up', async () => (await cpStatus.textContent()) === 'Catching up' && cpStream.held() > 0)
 check((await cpStatus.getAttribute('class')).includes('stream-catching-up') && (await cpStatus.locator('svg').count()) === 0, 'after a reconnect, before the workspace read lands, the footer says "Catching up" in words, with no glyph')
@@ -1475,12 +1522,26 @@ await cpStream.releaseOne()
 await until('the first read landed and the queued one sent', async () => cpStream.held() === 1)
 await cp.waitForTimeout(300)
 check((await cpDot.getAttribute('title')) === 'Catching up', `with a read still queued after the one that landed, the page is not Live: "${await cpDot.getAttribute('title')}"`)
+await cpBar.waitFor()
+const barAnnouncement = await cpBar.getByRole('status').ariaSnapshot()
+check(barAnnouncement.includes('Everything shown is last known.') && (await cpBar.locator('span').textContent()) === 'Catching up', `the last-known bar announces the loss in one status region and says Catching up: ${barAnnouncement}`)
 await cpStream.catchUp()
 await api('PATCH', `/api/projects/${Alpha.id}`, { starred: false })
 await until('the rail live', async () => (await cpDot.getAttribute('title')) === 'Live')
+check((await cpBar.count()) === 0, 'the last-known bar disappears once the workspace catches up')
 await cp.keyboard.press('Control+Quote')
 await until('the footer live', async () => (await footStatus(cp)) === 'Live')
 check((await cpStatus.getAttribute('class')).includes('stream-connected') && (await cpGlyph.count()) === 1, 'once the read lands, the rail says Live and the footer shows the glyph again')
+
+// The stream can reconnect while the separate workspace request fails.
+const failedWorkspace = (route) => route.abort('connectionrefused')
+await cp.route('**/api/workspace', failedWorkspace)
+await cpStream.drop()
+await cpStream.catchUp()
+await cpBar.getByText('Read failed, retrying', { exact: true }).waitFor()
+check((await cpStatus.getAttribute('class')).includes('stream-catching-up'), 'a failed workspace read on a connected stream says Read failed, retrying')
+await cp.unroute('**/api/workspace', failedWorkspace)
+await until('the failed workspace read retried', async () => (await footStatus(cp)) === 'Live')
 await cp.close()
 
 // archive: a conversation at rest leaves the tree, the needs-you list and

@@ -1,6 +1,7 @@
-import { useSyncExternalStore } from 'react'
+import { useContext, useSyncExternalStore } from 'react'
 import { elapsedSince, shortElapsed, useNow } from '../clock'
 import { backgroundOnly, liveIdle, projectTitles, segmentOf, type Segment } from '../attention'
+import { PageStale } from '../pageState'
 import type { Attention, Conversation } from '../types'
 
 const titles: Record<Attention, string> = {
@@ -107,11 +108,12 @@ function subscribeToMotion(change: () => void) {
 }
 
 function WorkingShape({ still = false }: { still?: boolean }) {
+  const stale = useContext(PageStale)
   const reduce = useSyncExternalStore(subscribeToMotion, prefersReducedMotion)
   return (
     <svg className="working-shape" viewBox="0 0 16 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={infinity}>
-        {!still && !reduce && (
+        {!stale && !still && !reduce && (
           <animate attributeName="d" values={workingShapes} dur="5s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.25;0.5;0.75;1" keySplines={workingEase} />
         )}
       </path>

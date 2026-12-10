@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent 
 import { createProject, getFolders, type Folders } from '../api'
 import type { Project } from '../types'
 import { IconButton } from './Icon'
+import { DialogStaleNotice } from './DialogStaleNotice'
 
 interface RegisterProjectDialogProps {
   onClose: () => void
@@ -168,6 +169,7 @@ export function RegisterProjectDialog({ onClose, onRegistered }: RegisterProject
           <h2>Register a project</h2>
           <IconButton icon="close" label="Cancel" onClick={onClose} />
         </div>
+        <DialogStaleNotice />
         <label>
           Checkout
           <input

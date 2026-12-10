@@ -64,6 +64,8 @@ The first slice kept two facts about a conversation in two places: its runtime s
 
 None of this changes what an operator sees when nothing has gone wrong, and none of it touches the promises: a session is resumed by its exact id, permissions are never weakened, nothing is answered for the operator, and a state mega cannot vouch for is never shown as certain.
 
+A browser that has read the workspace and loses contact with mega marks the whole page as last known. Motion and elapsed clocks stop at once. Request answers and changes to permission mode, model and effort wait for a current workspace read. After one second a bar across the top says that everything shown is last known and tells the operator what the page is doing about it. The workspace indicators share that statement. An open modal makes the page behind it inert, so the same statement appears immediately in the modal's own status region. A successful workspace read on the current connection clears the notices. Before the first read the page says what it is waiting for, since it has no last-known workspace.
+
 ## Seam census
 
 The boundary calls as they stand in what is built. A call whose other side is not built is on the roadmap item for that side.

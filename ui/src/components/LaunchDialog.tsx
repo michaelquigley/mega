@@ -8,6 +8,7 @@ import type { Conversation } from '../types'
 import { ModelPicker } from './ModelPicker'
 import { ContextsField, TypeToggles } from './Naming'
 import { IconButton } from './Icon'
+import { DialogStaleNotice } from './DialogStaleNotice'
 
 interface LaunchDialogProps {
   projectId: string
@@ -101,6 +102,7 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
           <h2>New conversation</h2>
           <IconButton icon="close" label="Cancel" onClick={onClose} />
         </div>
+        <DialogStaleNotice />
         <label>
           Harness
           <select

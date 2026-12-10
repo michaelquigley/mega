@@ -1,11 +1,13 @@
 ---
 title: a denser side panel
-state: building
+state: researching
 created: 2026-12-08
 tags: [enhancement]
 ---
 
 Look at the side panel as a whole for where small, dense controls fit, before more of them arrive one at a time.
+
+**Where this stands, 2026-12-10.** The first handoff and its round, the colours, the star and the icons' tone, are built and committed in `b27d2cf`. What is left is the third handoff, the rest of the pass, which waits for `a-stale-page-says-so-once` and the tree.
 
 ## what Michael said
 

@@ -23,17 +23,18 @@ Where things go:
 
 ## What each suite covers
 
-- **`conversation.mjs`** (155 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
+- **`conversation.mjs`** (159 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
   - opening reads only the tail: ten turns, at the newest reply, saying how much is earlier;
   - Show earlier and Show all, each holding the view;
   - the native events toggle refetching what is shown;
   - a log that ends in a native event read through it;
   - a streamed reply re-rendering only the tail with no long task;
   - a dropped stream naming what it waits for, and its reconnect reading only what it missed;
+  - the MCP dialog, opened while live, gaining one accessible last-known notice when the service stops and clearing it when the workspace catches up. The stale modal is saved as `shots/mcp-stale.png`;
   - on a second page that hears nothing while a reply is recorded, a history read that fails after a reconnect named while it waits, tried again on that connection, and the reply arriving; against the page before this step, it fails;
   - each upward scroll made with the mouse wheel (`toTop`), as a reader makes it;
   - a held, then failed, opening read naming the request, its time, the attempt and the error;
-  - the connecting view naming a failing workspace read;
+  - the connecting view naming a failing first workspace read, with no last-known bar;
   - the 960px column centred in its pane, with the panel open and collapsed to the rail, light and dark; the header, history, input panel, show-earlier bar, newer-activity control and shutdown banner sharing it; the project page and the connecting view centred the same way;
   - a stop an earlier build flagged as a gap, shown as any stop, with no gap sentence and nothing of the work seeded on its session outside mega; More offering no transcript, and the transcript route gone;
   - an older log, read as today's build reads it:
@@ -196,17 +197,17 @@ Where things go:
   - a name is optional, in the change dialog: its name "Optional"; with the name emptied and no type or context left, Save waiting and a note saying why, saved as `shots/naming-nothing.png`; a type chosen letting Save go; and saved, no name, the header calling it by its types in words.
 
   The dock's steps turn off chromium's scroll anchoring, which re-pins a view at the bottom by itself and so hides the defect; firefox does not. The suite moves the view up with the mouse wheel (`wheel`), as a reader does. Any move up that mega did not make ends following, so a scripted one would do too, and step 7 relies on it. It saves the control bar for each harness, collapsed and open, light and dark, as `shots/bar-{claude,codex}-{collapsed,open}[-dark].png`, and pi's as `shots/bar-pi-{collapsed,small}.png` and `shots/bar-pi-{collapsed,open}-dark.png`, and the `@~/` lists as `shots/path-search-{outside,second}.png`.
-- **`rail.mjs`** (59 steps): the rail's rings and the working mark, for an eye to judge as well as to check. Its own suite, so its screenshots can be made again in seconds. Seven projects: six starred, each holding a case, and one not. It checks the following, in each palette:
+- **`rail.mjs`** (67 steps): the rail's rings and the working mark, for an eye to judge as well as to check. Its own suite, so its screenshots can be made again in seconds. Seven projects: six starred, each holding a case, and one not. It checks the following, in each palette:
   - a ring for each starred project, in tree order, and none for the project that is not;
   - on one project, a segment for each conversation not at rest, in the project's order, working, waiting, error, unread, background work and live idle, and none for the one at rest; the ring's title saying each state, most urgent first;
   - working beside unread, on a project of its own; one working conversation as one unbroken ring; a project of only conversations at rest showing the idle dot; ten conversations as ten segments, the counts in the title; a missing checkout as the tree's glyph at the ring's lower right, its reason in the title;
   - only working and background work moving, every segment solid while they breathe, and a working segment's opacity moving through the breath;
   - under reduced motion, and on a stale page, every ring still, working and background work dashed; on the stale page each ring dimmed and its title led by "Last known:", and the count, while something waits, dimmed, its title and accessible name one text led by "Last known:";
   - the working path on a conversation’s row in the tree and on its project page, a project’s row, the activity line and a running tool’s row, in the accent colour or muted for background work;
-  - live motion and the shapes at each quarter of the five-second turn, a circle, an infinity, the circle drawn the other way round, and an infinity again. The stroke fits the mark’s box and working and unread names line up. The working mark holds as an infinity under reduced motion and on stale rows;
+  - live motion and the shapes at each quarter of the five-second turn, a circle, an infinity, the circle drawn the other way round, and an infinity again. The stroke fits the mark’s box and working and unread names line up. The working mark holds as an infinity under reduced motion and on stale rows. Under the last-known bar the rail stays still, and the activity line and running tool show their last-known text in place of moving marks;
   - a ring pressed opens the project’s page with the panel collapsed, and the count pressed opens the next waiting conversation, as Ctrl+/ does.
 
-  It saves `shots/sheet-{light,dark}.png` with eight frames of the working mark beside the other marks, the still and stale views, and frames of the activity line and the running tool. `shots/rings-sheet-{light,dark}.png` shows the rail at three times size through a breath, still and stale. `shots/rail-{light,dark}.png` shows the rail at its own size and `shots/adjacent-dark.png` shows a waiting segment beside an error's.
+  It saves `shots/sheet-{light,dark}.png` with eight frames of the working mark beside the other marks, the still and stale views, and frames of the activity line and the running tool. `shots/rings-sheet-{light,dark}.png` shows the rail at three times size through a breath, still and stale. `shots/rail-{light,dark}.png` shows the rail at its own size and `shots/adjacent-dark.png` shows a waiting segment beside an error's. `shots/stale-{light,dark}-{open,collapsed}.png` shows the last-known bar spanning the workspace above the 200px panel and the rail.
 
   Set `MEGA_CHECK_GECKODRIVER` to a local geckodriver executable to add three steps in a Firefox-family browser with scratch profiles. They check the moving, reduced-motion and stale shapes. Set `MEGA_CHECK_GECKO_BINARY` to select the browser executable, for example LibreWolf.
 - **`readme.mjs`** (5 steps): the README's picture of a workspace. A scratch workspace of three projects, with conversations on all three harnesses in the states the side panel shows: a Claude Code approval waiting, a Codex reply unread, a pi turn running, one read and idle, and one Claude Code conversation holding hand-written turns from `lib/scene.mjs`, so its history reads as real work. It checks that needs-you holds the approval and the unread reply and that the pi turn is running. It then opens the hand-written conversation, unfolds every project, opens the last action, holds the working mark still, and saves the page at 1440×900 as `shots/workspace.png`. `make readme-image` runs it and copies the picture to `docs/images/workspace.png`.
@@ -240,7 +241,7 @@ Where things go:
     - a release with a dialog pending, whose dialog warns that pi is ended and the gated command does not run, leaving the dialog's row "never answered". The release dialog is a confirmation: it says Release stops the runtime and the next prompt or Start brings the conversation back on the same session, with no terminal command and no copy control.
 
   It saves the pi dialog and the release warning as `shots/pi-{dialog,release-warning}.png`, the closed question's history as `shots/question-unconfirmed.png`, the question card with its copy controls as `shots/question-copy.png`, and the approval the keys answer, with its Allow's title written under it by the check, since the browser draws a title outside the page, as `shots/approval-key.png`.
-- **`shutdown.mjs`** (37 steps): the shutdown gate. Its service runs in `Asia/Kolkata` and its pages in UTC. It checks the following:
+- **`shutdown.mjs`** (39 steps): the shutdown gate. Its service runs in `Asia/Kolkata` and its pages in UTC. It checks the following:
   - arming from the footer, with the banner naming what it waits for by count and by name, and the request marked as the operator's;
   - a second page seeing it;
   - new work refused with the reason, on the page and by the API;
@@ -254,9 +255,9 @@ Where things go:
   - with the footer's longest status, "Shut down from here, retrying", the mega's name beside it shown whole, saved as `shots/foot-shut-down.png`;
   - with that status, the status, the name and the version on one row above the controls, at the default width and at the panel's 200px, where the version is cut short, saved as `shots/foot-shut-down-narrow.png`;
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
-  - both pages recovering when the service returns.
+  - both pages showing the last-known bar with “Unreachable, retrying” while the service is down, with Send held, and both clearing the bar when they catch up.
 
-- **`side.mjs`** (322 steps): the side panel and the rail. The rail's rings and the working mark are checked by `rail.mjs`. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
+- **`side.mjs`** (332 steps): the side panel and the rail. The rail's rings and the working mark are checked by `rail.mjs`. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
@@ -301,7 +302,8 @@ Where things go:
     - the project's dot folded, and, starred, a live segment on its ring on the rail;
     - on a disconnected page, dimmed and titled as last known;
     - the background badge beside an unread conversation in both the tree and the needs-you list, dimmed with its title and accessible name saying "Last known" on disconnect, and current again on reconnect;
-    - the Release dialog, opened on the jobs conversation once its read has landed and the page has disconnected, marking itself as last known with a notice at its head and Release still pressable, saved as `shots/release-stale.png`, and the notice gone once the page catches up with the dialog open, the jobs still listed;
+    - the Release dialog, opened on the jobs conversation once its read has landed and the page has disconnected, showing one shared last-known notice at its head with Release still pressable, saved as `shots/release-stale.png`, and the notice gone once the page catches up with the dialog open, the jobs still listed. `shots/stale-release-dialog.png` shows the workspace bar above the dialog, dimmed by its backdrop;
+    - Register, Adopt and New conversation each showing one notice at the head of the dialog when opened while stale;
     - released, the row and the project back to grey;
   - the layout, at 420px tall with ten more conversations waiting in a new project:
     - the heading counting what waits, "Needs you (11)";
@@ -368,6 +370,7 @@ Where things go:
     - the light palette's signals against its panel at least as strong as the dark's: the selected row, the muted grey, borders, the idle dot, the icons, and the panel against the page; the live green at 5.56 and the waiting magenta at 3.97, the two named exceptions;
     - at the panel's 200px, every footer control, the keyboard shortcuts among them, inside the panel and pressable, the collapse control still at the bottom right, the toggle working both ways, and the shortcut reference opening inside the window, saved as `shots/foot-narrow.png`;
   - on a first load, before the first workspace read lands, nothing saying Live and no glyph; once it lands, the footer's connection glyph, named "Live", titled with the connection, with no word, saved as `shots/foot-live.png`; after a reconnect, before the workspace read lands, the footer saying "Catching up" in words, with no glyph, and the rail's dot an empty ring, not Live; and Live once it lands. It saves the footer as `shots/foot-catching-up.png`;
+  - the last-known bar absent before the first read, while live and through a quick reconnect. During a held reconnect the bar announces one statement and says “Catching up”, then disappears once the workspace read lands. With the stream connected and the workspace read failing, the bar says “Read failed, retrying”;
   - after a reconnect, a change announced while the read is held: once that read lands with another queued behind it, still "Catching up", not Live;
   - where the operator left off, in two new projects:
     - the glyph on the conversation last instructed in each, one per project, after its name;

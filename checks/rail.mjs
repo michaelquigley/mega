@@ -30,6 +30,7 @@
 //                               the rail's own size
 //   sheet-{light,dark}.png      the marks, activity line and tool frames
 //   rings-sheet-{light,dark}.png the rail's frames
+//   stale-{light,dark}-{open,collapsed}.png the page-wide bar at 200px and on the rail
 import { readFileSync, renameSync } from 'node:fs'
 import { reconnectable, suite } from './lib/mega.mjs'
 
@@ -209,10 +210,12 @@ for (const scheme of ['light', 'dark']) {
   // and its accessible name are one text, led by "Last known:".
   const staleCount = await rail.locator('.rail-count').evaluate((e) => ({ title: e.getAttribute('title'), name: e.getAttribute('aria-label'), dim: Number(getComputedStyle(e).opacity) < 1 }))
   check(staleCount.title === staleCount.name && staleCount.name.startsWith('Last known: ') && staleCount.name.endsWith('. Open the next (Ctrl+/)') && staleCount.dim, `${scheme}: on a stale page the count is dimmed, and its title and accessible name both say last known: ${JSON.stringify(staleCount)}`)
+  await rp.locator('.stale-bar').waitFor()
+  check((await drawn(rail)).every((s) => !s.moving), `${scheme}: the rings remain still under the stale bar`)
   await stream.catchUp()
   await until('current again', async () => (await rail.locator('.rail-mark[aria-label^="Last known: "]').count()) === 0)
 
-  const pp = await t.page({ colorScheme: scheme, scale: 2, width: 1100, height: 1000 })
+  const pp = await t.page({ colorScheme: scheme, scale: 2, width: 1100, height: 1000, init: () => localStorage.setItem('mega.panelWidth', '200') })
   const markStream = await reconnectable(pp)
   await pp.goto(`${url}/#/c/${tWork}`)
   const treeMark = (id) => pp.locator(`.tree-children [data-conversation="${id}"] .mark`)
@@ -279,6 +282,21 @@ for (const scheme of ['light', 'dark']) {
   check(await stillInfinity(pp, working) && await stillInfinity(pp, projectMark) && await stillInfinity(pp, treeMark(rBg))
     && await working.evaluate((mark) => Number(getComputedStyle(mark).opacity) < 1), `${scheme}: stale working rows hold the infinity, dimmed`)
   await pp.screenshot({ path: `${shots}/marks-${scheme}-stale.png`, clip: marksClip })
+  const bar = pp.locator('.stale-bar')
+  await bar.waitFor()
+  check((await activityMark.count()) === 0 && (await toolMark.count()) === 0 && (await pp.locator('.working-shape animate').count()) === 0,
+    `${scheme}: the activity line and running tool show their last-known text and no working shape animates under the bar`)
+  for (const panel of ['open', 'collapsed']) {
+    const bounds = await bar.boundingBox()
+    const side = await pp.locator('.side').boundingBox()
+    check(bounds.x === 0 && bounds.y === 0 && bounds.width === pp.viewportSize().width && side.y === bounds.height
+      && (panel === 'open' ? side.width === 200 : side.width < 200), `${scheme}: the bar spans the window above the ${panel} panel`)
+    await pp.screenshot({ path: `${shots}/stale-${scheme}-${panel}.png`, scale: 'css' })
+    if (panel === 'open') {
+      await pp.getByRole('button', { name: /^Collapse the side panel/ }).click()
+      await pp.locator('nav.rail').waitFor()
+    }
+  }
 
   const sheet = await t.page({ colorScheme: scheme })
   const img = (prefix, at) => `<img src="data:image/png;base64,${readFileSync(`${shots}/${prefix}-${scheme}-${at}.png`).toString('base64')}">`

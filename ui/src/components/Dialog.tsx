@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { IconButton } from './Icon'
+import { DialogStaleNotice } from './DialogStaleNotice'
 
 // Dialog is a modal with a title and a close control. it closes natively, by
 // the control, by Escape, or by being unmounted, so the browser hands focus
@@ -26,6 +27,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
           <h2>{title}</h2>
           <IconButton icon="close" label="Close" onClick={() => ref.current?.close()} />
         </div>
+        <DialogStaleNotice />
         {children}
       </div>
     </dialog>

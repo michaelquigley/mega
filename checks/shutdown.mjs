@@ -186,6 +186,10 @@ check((await banner(other).getByRole('button', { name: 'Shut down mega now' }).c
 await until('the other page to read during the shutdown', async () => refusedReads > 0)
 check((await other.locator('.main-error').count()) === 0 && (await banner(other).count()) === 1, `its reads refused as the closed service refuses them, it shows the shutdown and no read error: ${refusedReads} refused`)
 await other.unroute('**/api/workspace')
+for (const p of [page, other]) {
+  await until('the service is unreachable', async () => (await p.locator('.stale-bar span').allTextContents())[0] === 'Unreachable, retrying')
+}
+check(await send.isDisabled(), 'both pages show the last-known bar while mega is down, and Send stays disabled')
 await t.shot(page, 'shut-down')
 
 // the service returns: both pages recover, the gate lifted. the asking page
@@ -206,6 +210,7 @@ const rearmed = (await page.locator('section.gate-banner').textContent()) ?? ''
 check(!rearmed.includes('Shutting down') && !rearmed.includes('being released') && (await page.locator('section.gate-banner.shut-down').count()) === 0, `a gate armed afresh is shown as itself, never as the old shutdown: "${rearmed}"`)
 check((await api('POST', '/api/shutdown/cancel')).status === 202, 'and that arming is cancelled')
 for (const p of [page, other]) await p.locator('.side-foot .stream-connected').waitFor({ timeout: 30000 })
+check((await page.locator('.stale-bar').count()) === 0 && (await other.locator('.stale-bar').count()) === 0, 'the stale bars are gone on both caught-up pages')
 await until('the banners gone', async () => (await page.locator('section.gate-banner').count()) === 0 && (await banner(other).count()) === 0)
 await until('the asking page free', async () => (await page.locator('form.reply button[type=submit]').getAttribute('aria-label')) === 'Send (Ctrl+Enter)')
 const after = await workspace()

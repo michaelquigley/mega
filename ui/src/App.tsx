@@ -4,7 +4,7 @@ import { ApiError, armShutdown, cancelShutdown, getAbout, getHistory, getWorkspa
 import { isNewer } from './build'
 import { freezeClock, useWallNow } from './clock'
 import { parseHash, select, type Selection } from './selection'
-import { serviceAddress, useStream, type Knowledge } from './stream'
+import { connectionLabel, serviceAddress, useStream, type Knowledge } from './stream'
 import { caughtUp, earlier, emptyLog, opened, received, withNative, withoutNative, type ConversationLog } from './log'
 import type { About, StreamFrame, Workspace } from './types'
 import { AdoptDialog } from './components/AdoptDialog'
@@ -14,6 +14,7 @@ import { FirstRun } from './components/FirstRun'
 import { ProjectDetail } from './components/ProjectDetail'
 import { RegisterProjectDialog } from './components/RegisterProjectDialog'
 import { SidePanel } from './components/SidePanel'
+import { WorkspacePage } from './components/WorkspacePage'
 import { ShutdownBanner } from './components/Gate'
 import { pendingReason, shutDownLostReason, shutDownReason } from './gate'
 import { claudeCannotRun, environmentReason, missingReason } from './checkout'
@@ -376,6 +377,16 @@ export function App() {
   } else {
     knowledge = stale ? 'stale' : 'current'
   }
+  let staleRetry: string | null = null
+  if (knowledge === 'stale') {
+    let retryKnowledge: Knowledge = 'stale'
+    if (streamState === 'disconnected' && (streamWaiting?.attempts ?? 0) > 1) {
+      retryKnowledge = 'unreachable'
+    } else if (streamState === 'connected' && workspaceWaiting && workspaceWaiting.error !== null) {
+      retryKnowledge = 'unreadable'
+    }
+    staleRetry = connectionLabel(retryKnowledge, streamState)
+  }
   // elapsed labels stand still while the page shows only last-known state.
   useEffect(() => freezeClock(stale), [stale])
 
@@ -611,7 +622,7 @@ export function App() {
   }
 
   return (
-    <div className="app">
+    <WorkspacePage stale={stale} retry={staleRetry}>
       <SidePanel
         projects={projects}
         conversations={active}
@@ -692,7 +703,7 @@ export function App() {
           }}
         />
       )}
-    </div>
+    </WorkspacePage>
   )
 }
 

@@ -254,6 +254,32 @@ pre {
   height: 100%;
 }
 
+.app:has(> .stale-bar) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.stale-bar {
+  align-items: baseline;
+  background: var(--notice-bg);
+  border-bottom: 1px solid var(--notice-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  grid-column: 1 / -1;
+  padding: 5px 14px;
+}
+
+.stale-bar span {
+  color: var(--muted);
+}
+
+/* Stop CSS animations across the workspace, including those on pseudo-elements. */
+:is(.page-stale, .page-stale *),
+:is(.page-stale, .page-stale *)::before,
+:is(.page-stale, .page-stale *)::after {
+  animation: none !important;
+}
+
 .side {
   display: flex;
   height: 100%;
@@ -2611,6 +2637,10 @@ dialog.adopt-dialog form {
   gap: 10px;
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   height: 100%;
+}
+
+.adopt-head > .notice {
+  margin-top: 10px;
 }
 
 .adopt-controls {

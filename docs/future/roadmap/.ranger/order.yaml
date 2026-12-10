@@ -1,6 +1,5 @@
 building:
-  - the-collapsed-side-panel-is-useless.md
-  - a-denser-side-panel.md
+  - a-stale-page-says-so-once.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -25,10 +24,9 @@ horizon:
   - working-contexts-from-rangers-items.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - the-working-mark-is-an-infinity.md
-  - a-stale-page-says-so-once.md
   - group-the-side-panel-by-working-context.md
   - confusing-conversation-labels.md
+  - a-denser-side-panel.md
   - mega-installs-without-its-checkout.md
   - conversation-summarizer.md
   - dfw-window-mode.md
@@ -44,6 +42,8 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
+  - the-working-mark-is-an-infinity.md
+  - the-collapsed-side-panel-is-useless.md
   - the-question-card-reads-claudes-sdk-selection-mode.md
   - the-release-dialog-shows-stale-background-jobs-as-running.md
   - the-round-trips-answer-questions-they-did-not-check.md

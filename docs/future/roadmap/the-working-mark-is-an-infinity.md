@@ -1,11 +1,13 @@
 ---
 title: the working mark is an infinity
-state: researching
+state: evaluating
 created: 2026-12-10
 tags: [enhancement]
 ---
 
 The mark for a conversation that is working becomes a small infinity that folds out of a circle and back, wherever the pulse is drawn today.
+
+**Where this stands, 2026-12-10.** Built and committed in `6ad668c`, and in evaluating. Michael: "i dig the new spinner."
 
 ## what Michael said
 

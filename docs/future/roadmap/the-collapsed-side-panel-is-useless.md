@@ -1,10 +1,12 @@
 ---
 title: the collapsed side panel is useless
-state: building
+state: evaluating
 created: 2026-12-08
 ---
 
 when the side panel is collapsed, it doesn't really show anything that's easily interpretable visually.
+
+**Where this stands, 2026-12-10.** Built and committed in `b27d2cf`, and in evaluating. The working mark the rings were first timed to has since become the infinity, on `the-working-mark-is-an-infinity`; the rings breathe as they did.
 
 we should revisit the collapsed side panel to figure out what we can do there.
 

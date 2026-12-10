@@ -5,6 +5,7 @@ import { harnesses } from '../harnesses'
 import type { Conversation } from '../types'
 import { HarnessIcon } from './HarnessIcon'
 import { IconButton } from './Icon'
+import { DialogStaleNotice } from './DialogStaleNotice'
 
 interface AdoptDialogProps {
   projectId: string
@@ -107,9 +108,12 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
   return (
     <dialog ref={dialogRef} onClose={onClose} className="adopt-dialog">
       <form onSubmit={(event) => void onSubmit(event)}>
-        <div className="dialog-head">
-          <h2>Adopt a session</h2>
-          <IconButton icon="close" label="Cancel" onClick={onClose} />
+        <div className="adopt-head">
+          <div className="dialog-head">
+            <h2>Adopt a session</h2>
+            <IconButton icon="close" label="Cancel" onClick={onClose} />
+          </div>
+          <DialogStaleNotice />
         </div>
         <div className="adopt-controls">
           <div className="harness-switch" role="radiogroup" aria-label="Harness">

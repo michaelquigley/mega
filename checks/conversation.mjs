@@ -707,14 +707,34 @@ await until('B shown again', async () => (await page.getByText('Line 60 of a str
 // a reconnect reads only what the page missed.
 await until('B idle', async () => !(await convOf(B)).turn_active)
 const through = (await api('GET', `/api/conversations/${B}/events?turns=1`)).body.through
+
+// Keep an MCP dialog open in another browser while the service stops.
+const modalPage = await t.page()
+await modalPage.goto(`${url}/#/c/${X}`)
+await modalPage.locator('.side-foot .stream-connected').waitFor()
+await modalPage.getByRole('button', { name: 'More', exact: true }).click()
+await modalPage.getByRole('menuitem', { name: /MCP server/ }).click()
+const openMcp = modalPage.locator('dialog[open]')
+await openMcp.getByText('Connected', { exact: true }).first().waitFor()
+const modalNotice = openMcp.getByRole('status').filter({ hasText: 'Everything shown is last known.' })
+check((await modalNotice.count()) === 0, 'an MCP dialog opened while live has no last-known notice')
 reads.length = 0
 await t.stop()
+await modalNotice.waitFor()
+check((await modalNotice.ariaSnapshot()).includes('status: Everything shown is last known.') &&
+  (await openMcp.locator('.dialog-head + .notice').count()) === 1,
+  'the open MCP dialog gains one accessible last-known notice at its head when the service stops')
+await modalPage.locator('.stale-bar').waitFor()
+await t.shot(modalPage, 'mcp-stale')
 const footer = page.locator('.side-foot .stream')
 const waiting = new RegExp(`the stream at ws://127\\.0\\.0\\.1:${port}/api/stream · \\d+s · attempt \\d+ · last error: the connection closed \\(code \\d+\\)`)
 await until('the footer to name what it waits for', async () => waiting.test((await footer.getAttribute('title')) ?? ''))
 check(true, `the footer names what it waits for: "${await footer.getAttribute('title')}"`)
 await t.start()
 await page.locator('.side-foot .stream-connected').waitFor({ timeout: 30000 })
+await modalPage.locator('.side-foot .stream-connected').waitFor({ timeout: 30000 })
+check((await openMcp.count()) === 1 && (await modalNotice.count()) === 0, 'the MCP dialog stays open and its last-known notice clears when the workspace catches up')
+await modalPage.close()
 await until('the reconnect read', async () => reads.some((u) => /events\?since=\d+$/.test(u)))
 // the stop recorded the runtime's release, which the page may have been given
 // before the stream dropped, so it asks from wherever its own through stood.
@@ -811,6 +831,7 @@ await until('the connecting view on its third attempt', async () =>
 )
 check(true, `the connecting view names the read, attempts and error: ${JSON.stringify(await waits.allTextContents())}`)
 check(centred(await column(fresh, '.unknown')), 'the connecting view is centred in the pane')
+check((await fresh.locator('.stale-bar').count()) === 0, 'retrying a first read never labels the unknown workspace as last known')
 await t.shot(fresh, 'connecting')
 
 // the project page is centred the same way.
