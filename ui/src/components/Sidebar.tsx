@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react'
-import { moveConversation, starProject, type Place } from '../api'
+import { moveConversation, type Place } from '../api'
 import { folds, isFolded, palette } from '../prefs'
 import { useReorder } from '../reorder'
 import { select, type Selection } from '../selection'
@@ -69,9 +69,10 @@ interface SidebarProps {
 // scroll: the needs-you list takes up to a third of it and scrolls within
 // that, the projects scroll in what is left, and the footer stays at the
 // foot. a starred project is unfolded and any other folded, until the
-// operator folds or unfolds it himself, which this browser keeps; stars are
-// workspace state, written through the service. so is a project's order of
-// conversations, which a row dragged within its project sets. the pressed
+// operator folds or unfolds it himself, which this browser keeps. a star is
+// set on the project's page, and the tree has none. a project's order of
+// conversations is workspace state, written through the service, which a
+// row dragged within its project sets. the pressed
 // tags, from the control on the needs-you heading's line, narrow the
 // projects to those holding one, and the needs-you list to theirs, with a
 // line for what waits elsewhere. the filter, at the head of the projects,
@@ -90,8 +91,8 @@ export function Sidebar(props: SidebarProps) {
         : 'Not known yet: connecting.'
   const unknown = !loaded ? <p className="muted unknown-line">{unknownText}</p> : null
   const foldState = useSyncExternalStore(folds.subscribe, folds.get)
-  // a refused star or move, said above the projects; the tree keeps the
-  // confirmed state.
+  // a refused move, said above the projects; the tree keeps the confirmed
+  // state.
   const [treeError, setTreeError] = useState<string | null>(null)
   const shownPalette = useSyncExternalStore(palette.subscribe, palette.get)
   const isSelected = (kind: Selection['kind'], id: string) => selection?.kind === kind && selection.id === id
@@ -199,7 +200,6 @@ export function Sidebar(props: SidebarProps) {
       setTreeError(failure instanceof Error ? failure.message : String(failure))
     }
   }
-  const toggleStar = (project: Project) => attempt(() => starProject(project.id, !project.starred))
   const reorder = useReorder((id: string, place: Place) => void attempt(() => moveConversation(id, place)))
 
   // where the operator left off in each project; not attention.
@@ -245,13 +245,6 @@ export function Sidebar(props: SidebarProps) {
               </span>
             )}
           </button>
-          <IconButton
-            className={project.starred ? 'star starred' : 'star'}
-            icon={project.starred ? 'star' : 'star_border'}
-            label={project.starred ? `Unstar ${project.name}` : `Star ${project.name}`}
-            aria-pressed={project.starred}
-            onClick={() => void toggleStar(project)}
-          />
         </div>
         {!folded && (
           <ul className="tree-children">

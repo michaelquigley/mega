@@ -1,6 +1,6 @@
 ---
 title: a row's own menu on a right click
-state: inbox
+state: horizon
 created: 2026-12-09
 tags: [feature]
 ---

@@ -425,8 +425,10 @@ export async function suite(name, { bare = false, tz, searchDirs = [], megaName 
   const pages = []
   // timezoneId gives the page a zone of its own, as a hardened browser that
   // tells a page it is in UTC does.
-  const page = async ({ width = 1280, height = 900, colorScheme = 'light', init, initArg, timezoneId } = {}) => {
-    const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, ...(timezoneId ? { timezoneId } : {}) })
+  // scale draws the page at that many device pixels to one, for a
+  // screenshot of something small enough to need a closer look.
+  const page = async ({ width = 1280, height = 900, colorScheme = 'light', init, initArg, timezoneId, scale } = {}) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, ...(timezoneId ? { timezoneId } : {}), ...(scale ? { deviceScaleFactor: scale } : {}) })
     if (init) await ctx.addInitScript(init, initArg)
     const p = await ctx.newPage()
     pages.push(p)

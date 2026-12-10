@@ -455,22 +455,27 @@ export function App() {
   useEffect(() => {
     shownWaitingRef.current = () => waitingShown(needsYou, active, projects, tags.get()).shown
   })
+  // the rail's count opens the next by the same function, so the two cannot
+  // differ.
+  const openNextWaiting = useCallback(() => {
+    const list = shownWaitingRef.current()
+    if (list.length === 0 || dialogOpen()) {
+      return
+    }
+    const at = list.indexOf(selectedRef.current ?? '')
+    select({ kind: 'conversation', id: list[(at + 1) % list.length] })
+  }, [])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!isNextWaiting(event)) {
         return
       }
       event.preventDefault()
-      const list = shownWaitingRef.current()
-      if (list.length === 0 || dialogOpen()) {
-        return
-      }
-      const at = list.indexOf(selectedRef.current ?? '')
-      select({ kind: 'conversation', id: list[(at + 1) % list.length] })
+      openNextWaiting()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [openNextWaiting])
 
   // opening a conversation acknowledges what is on screen: once its history is
   // loaded and current, the reading position moves to its last event. this
@@ -618,6 +623,7 @@ export function App() {
         knowledge={knowledge}
         waiting={streamWaiting ?? workspaceWaiting}
         onRegister={() => setRegistering(true)}
+        onNextWaiting={openNextWaiting}
         gate={gate}
         shutDownAt={shutDownAt}
         shutDownHeard={shutDownHeard}

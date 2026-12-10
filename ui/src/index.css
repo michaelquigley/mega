@@ -79,24 +79,39 @@
   /* the two palettes: each colour as light-dark(light, dark), resolved by the
      page's color-scheme. it follows the system's preference until the
      operator chooses one with the footer's toggle, which sets data-palette
-     on this element (prefs.ts), so native controls follow the choice too. */
-  --bg: light-dark(#f7f6f3, #1b1c1e);
+     on this element (prefs.ts), so native controls follow the choice too.
+     each signal the side panel draws has at least the contrast against the
+     light panel that it has against the dark one: the selected row, the
+     muted grey, borders, the idle dot, the icons, and the panel against the
+     page, which is why the light page is lighter than its panel by the dark
+     palette's margin. the live green stops short, at 5.56 where the dark
+     has 8.47, since the rule would make it nearly black; and the colour for
+     waiting is the one picked by eye in each palette. */
+  --bg: light-dark(#faf9f7, #1b1c1e);
   --panel: light-dark(#efeee9, #232427);
   --text: light-dark(#24231f, #e6e4de);
-  --muted: light-dark(#6d6b63, #9b998f);
-  --line: light-dark(#d9d7cf, #38393d);
+  --muted: light-dark(#615f58, #9b998f);
+  --line: light-dark(#d1cec5, #38393d);
   --accent: light-dark(#1f5f8b, #7ab3d9);
-  --selected: light-dark(#dfe7ec, #2e3a42);
+  --selected: light-dark(#c3d2db, #2e3a42);
   --notice-bg: light-dark(#fbf1d9, #3a3220);
   --notice-line: light-dark(#d9b75b, #8a7433);
   --error: light-dark(#a4372c, #e58a7f);
   /* the small idle dot: the muted grey, faded, so a live dot beside it
      stands out. */
-  --idle: light-dark(rgb(109 107 99 / 45%), rgb(155 153 143 / 45%));
+  --idle: light-dark(rgb(97 95 88 / 55%), rgb(155 153 143 / 45%));
   /* live: a harness running between turns, on the small idle dot. a clear
      green, apart from the faded grey and from the blue of unread and
      working. */
-  --live: light-dark(#12863b, #46d97a);
+  --live: light-dark(#0f6d30, #46d97a);
+  /* waiting on the operator: a request's mark, the needs-you count and a
+     request's segment on the rail. its own colour, apart from the notices'
+     yellow, which a light panel can only deepen to a brown. */
+  --waiting: light-dark(#d6336c, #f783ac);
+  /* the side panel's icons: the fold control, the filter's toggles, a
+     conversation's type glyphs and the left-off arrow. between the muted
+     grey, which was too faint for them, and the text, too heavy. */
+  --icon: light-dark(#42413c, #c0beb6);
   /* serif for what speaks; mono for what labels. */
   --serif: 'Source Serif 4 Variable', Georgia, 'Times New Roman', serif;
   --mono: 'Nordwand Mono', ui-monospace, 'SF Mono', 'Cascadia Code', monospace;
@@ -280,11 +295,20 @@ pre {
 }
 
 /* a region that scrolls clips at its edge, so each reaches 3px past the rows
-   it holds, enough for a focused row's outline. */
+   it holds, enough for a focused row's outline, and on the right to the
+   panel's own edge, where its scroll bar is. the rows keep their place. */
 .needs-you > ul,
 .project-scroll {
-  margin: -3px;
-  padding: 3px;
+  margin: -3px -14px -3px -3px;
+  padding: 3px 14px 3px 3px;
+}
+
+/* the panel's scroll bars: thin, a faded grey on no track. */
+.sidebar,
+.needs-you > ul,
+.project-scroll {
+  scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent;
+  scrollbar-width: thin;
 }
 
 /* the handle on the panel's right edge sets its width, 200px to 480px. */
@@ -344,11 +368,19 @@ pre {
   text-align: center;
 }
 
+/* while it counts something, a solid badge in the colour for waiting, and a
+   control: it opens the next waiting conversation. */
 .rail-count.waiting {
-  background: var(--notice-bg);
-  border-color: var(--notice-line);
-  color: var(--text);
+  background: var(--waiting);
+  border-color: var(--waiting);
+  color: light-dark(#fff, #1b1c1e);
+  cursor: pointer;
   font-weight: 600;
+}
+
+.rail-count.waiting:hover,
+.rail-count.waiting:focus-visible {
+  filter: brightness(1.1);
 }
 
 .rail-count.stale {
@@ -367,7 +399,94 @@ pre {
   border: 0;
   border-radius: 4px;
   line-height: 0;
-  padding: 6px;
+  padding: 4px;
+  position: relative;
+}
+
+/* a project's ring on the rail: 22px across, a 3px stroke, a segment for
+   each conversation not at rest. only working moves: its segment breathes in
+   place, in time with the pulse. still, on a stale page or under reduced
+   motion, working and background work are dashes, so they are told from a
+   solid unread or live segment with nothing moving. */
+.ring {
+  display: block;
+  height: 22px;
+  width: 22px;
+}
+
+.ring-idle {
+  background: radial-gradient(circle, var(--idle) 0 2.5px, transparent 3px);
+}
+
+.ring-segment {
+  fill: none;
+  stroke-width: 3px;
+}
+
+.ring-request {
+  stroke: var(--waiting);
+}
+
+.ring-error {
+  stroke: var(--error);
+}
+
+.ring-unread {
+  stroke: var(--accent);
+}
+
+.ring-live {
+  stroke: var(--live);
+}
+
+.ring-working,
+.ring-background {
+  animation: ring-breathe 1.6s ease-in-out infinite;
+  stroke: var(--accent);
+}
+
+.ring-background {
+  stroke: var(--muted);
+}
+
+@keyframes ring-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.ring.mark-stale :is(.ring-working, .ring-background) {
+  animation: none;
+  stroke-dasharray: 2 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring :is(.ring-working, .ring-background) {
+    animation: none;
+    stroke-dasharray: 2 1.6;
+  }
+}
+
+/* a project whose checkout is missing: the tree's error glyph, small, at
+   the ring's lower right. */
+.rail-missing {
+  bottom: 0;
+  color: var(--error);
+  line-height: 0;
+  position: absolute;
+  right: 0;
+}
+
+.rail-missing .icon svg {
+  background: var(--panel);
+  border-radius: 50%;
+  fill: currentColor;
+  height: 12px;
+  width: 12px;
 }
 
 .rail-mark:hover,
@@ -675,7 +794,7 @@ pre {
 
 .filter-type {
   align-items: center;
-  color: var(--muted);
+  color: var(--icon);
   display: inline-flex;
   font: calc(12px * var(--fs)) var(--mono);
   justify-content: center;
@@ -724,7 +843,7 @@ pre {
   background: var(--selected);
 }
 
-/* a project row: its fold control, the project, and its star. project names
+/* a project row: its fold control and the project. project names
    are always at 600; conversations below keep the body weight. */
 .project-row {
   align-items: center;
@@ -744,7 +863,7 @@ pre {
 .project-row .icon-button {
   background: none;
   border: 0;
-  color: var(--muted);
+  color: var(--icon);
   flex: none;
   padding: 2px;
 }
@@ -752,22 +871,6 @@ pre {
 .project-row .icon svg {
   height: 16px;
   width: 16px;
-}
-
-/* an unstarred project's star shows on the row under the pointer or with
-   focus; a starred one always shows, in the notice colour. */
-.project-row .star:not(.starred) {
-  opacity: 0;
-}
-
-.project-row:hover .star,
-.project-row:focus-within .star,
-.project-row .star:focus-visible {
-  opacity: 1;
-}
-
-.project-row .star.starred {
-  color: var(--notice-line);
 }
 
 .starred-group {
@@ -864,6 +967,34 @@ pre {
 
 .detail code {
   overflow-wrap: anywhere;
+}
+
+/* a project's name and its star, at the head of its page. the star is flat,
+   in the icons' tone, outlined until it is set. */
+.project-title {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.project-title h1 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-title .star {
+  background: none;
+  border: 0;
+  color: var(--icon);
+  flex: none;
+  padding: 2px;
+}
+
+.project-title .star .icon svg {
+  height: 20px;
+  width: 20px;
 }
 
 .notice {
@@ -1063,8 +1194,8 @@ dialog .actions {
 }
 
 .mark-request {
-  background: var(--notice-line);
-  border-color: var(--notice-line);
+  background: var(--waiting);
+  border-color: var(--waiting);
   border-radius: 2px;
 }
 
@@ -1073,13 +1204,39 @@ dialog .actions {
   border-color: var(--accent);
 }
 
-/* working is a rotating arc: a quarter-lit ring turning once a second. */
+/* working is the pulse: a dot that breathes, and a ring leaving it and
+   fading, one breath every 1.6s. its colour is --pulse, the accent, or the
+   muted grey for work that is only in the background. */
 .mark-running,
 .spinner {
-  animation: spin 1s linear infinite;
-  border: 2px solid color-mix(in srgb, var(--accent) 22%, transparent);
-  border-top-color: var(--accent);
-  border-right-color: var(--accent);
+  --pulse: var(--accent);
+  border: 0;
+  border-radius: 50%;
+  position: relative;
+}
+
+/* the dot and the ring share one box, the mark's whole, so the two layers
+   are snapped to the same pixels and the dot stays at the ring's centre: a
+   dot inset on a half pixel is rounded apart from the ring while each
+   animates. the dot is drawn inside the box, 6px of the 11. */
+.mark-running::before,
+.spinner::before {
+  animation: breathe 1.6s ease-in-out infinite;
+  background: radial-gradient(circle closest-side, var(--pulse) 54%, transparent 57%);
+  border-radius: 50%;
+  content: '';
+  inset: 0;
+  position: absolute;
+}
+
+.mark-running::after,
+.spinner::after {
+  animation: ping 1.6s ease-out infinite;
+  border: 1.5px solid var(--pulse);
+  border-radius: 50%;
+  content: '';
+  inset: 0;
+  position: absolute;
 }
 
 .mark-error {
@@ -1091,18 +1248,38 @@ dialog .actions {
   border-color: var(--error);
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+/* a breath never takes the dot below its own 6px, the size the still form
+   shows, so it is always larger than the 5px idle and live dots. */
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.15);
   }
 }
 
-/* a working mark that must not move, because it is only last known, is a
-   still half-filled ring, as under reduced motion below. */
-.mark-running.mark-stale {
+@keyframes ping {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+/* a working mark that must not move, because it is only last known, is the
+   pulse held still: the dot inside the ring, as under reduced motion below. */
+.mark-running.mark-stale::before,
+.mark-running.mark-stale::after {
   animation: none;
-  background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
-  border-color: var(--accent);
+}
+
+.mark-running.mark-stale::after {
+  opacity: 0.8;
 }
 
 .spinner {
@@ -1115,11 +1292,12 @@ dialog .actions {
 }
 
 /* how long a turn in flight has run, beside a name. */
-/* where the operator left off in a project: a small muted glyph after the
-   name of the conversation he last instructed, at the row's text size. it
-   is not attention, so it takes nothing from the attention marks. */
+/* where the operator left off in a project: a small glyph after the name of
+   the conversation he last instructed, at the row's text size, in the
+   icons' tone. it is not attention, so it takes nothing from the attention
+   marks. */
 .last-instructed {
-  color: var(--muted);
+  color: var(--icon);
   display: inline-flex;
   flex: none;
 }
@@ -1667,11 +1845,16 @@ hr.turn {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mark-running,
-  .spinner {
+  .mark-running::before,
+  .mark-running::after,
+  .spinner::before,
+  .spinner::after {
     animation: none;
-    background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
-    border-color: var(--accent);
+  }
+
+  .mark-running::after,
+  .spinner::after {
+    opacity: 0.8;
   }
 }
 
@@ -2151,26 +2334,11 @@ hr.turn {
   top: 6px;
 }
 
-/* background work: the working arc and spinner in the muted colour, for a
-   conversation whose only activity is jobs outside a turn. */
+/* background work: the pulse in the muted colour, for a conversation whose
+   only activity is jobs outside a turn. */
 .mark-running.mark-background,
 .activity-background .spinner {
-  border-color: color-mix(in srgb, var(--muted) 25%, transparent);
-  border-right-color: var(--muted);
-  border-top-color: var(--muted);
-}
-
-.mark-running.mark-background.mark-stale {
-  background: linear-gradient(90deg, var(--muted) 50%, transparent 50%);
-  border-color: var(--muted);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mark-running.mark-background,
-  .activity-background .spinner {
-    background: linear-gradient(90deg, var(--muted) 50%, transparent 50%);
-    border-color: var(--muted);
-  }
+  --pulse: var(--muted);
 }
 
 .activity-background {
@@ -2378,7 +2546,7 @@ hr.turn {
 }
 
 /* a project whose checkout cannot be worked in: a notice on its page, a mark
-   on its row in the tree, and a ring on its rail mark. */
+   on its row in the tree, and the same glyph on its ring on the rail. */
 .checkout-missing-notice {
   border-color: var(--error);
 }
@@ -2389,10 +2557,6 @@ hr.turn {
   margin-left: auto;
 }
 
-.rail-mark.checkout-missing {
-  border-radius: 50%;
-  box-shadow: 0 0 0 1.5px var(--error);
-}
 
 /* what the page is waiting for, while it connects or loads: the request, how
    long, which attempt, the last error. */
@@ -3038,16 +3202,24 @@ kbd {
 }
 
 /* a conversation's types and working contexts, one representation wherever
-   a conversation shows them: a type is a 14px glyph, or the first letter of
-   a type of the operator's own, and a working context its name, both muted
-   and in the mono face. */
+   a conversation shows them: a type is a 14px glyph in the icons' tone, or
+   the first letter of a type of the operator's own, and a working context
+   its name, muted, as a label in words; both in the mono face. */
 .types {
   align-items: center;
-  color: var(--muted);
+  color: var(--icon);
   display: inline-flex;
   flex: none;
   font: calc(12px * var(--fs)) var(--mono);
   gap: 2px;
+}
+
+/* a glyph is centred in its own box: as a plain inline span, its icon rested
+   on the text's baseline with the descender's room beneath, 2px above the
+   row's centre. */
+.type-glyph {
+  align-items: center;
+  display: inline-flex;
 }
 
 .type-glyph .icon svg {
@@ -3056,9 +3228,8 @@ kbd {
 }
 
 .type-letter {
-  display: inline-block;
+  justify-content: center;
   min-width: 14px;
-  text-align: center;
 }
 
 .working-contexts {

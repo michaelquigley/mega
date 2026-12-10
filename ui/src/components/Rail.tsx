@@ -6,9 +6,10 @@ import type { About, Conversation, HarnessStatus, Project, ShutdownGate } from '
 import { RailGate } from './Gate'
 import { PlanLimits } from './Limits'
 import { KeyboardShortcuts } from './Shortcuts'
-import { ProjectMark } from './AttentionMark'
+import { ProjectRing } from './AttentionMark'
+import { ringTitle } from '../attention'
 import { missingReason } from '../checkout'
-import { IconButton } from './Icon'
+import { Icon, IconButton } from './Icon'
 import { panelShortcut } from './SidePanel'
 import { aboutTitle, newerLabel } from '../build'
 import { shutDownFooter } from '../gate'
@@ -23,6 +24,9 @@ interface RailProps {
   loaded: boolean
   knowledge: Knowledge
   onExpand: () => void
+  // opens the next waiting conversation the needs-you list shows, as Ctrl+/
+  // does, with the panel left collapsed.
+  onNextWaiting: () => void
   gate: ShutdownGate | undefined
   shutDownAt: Date | null
   shutDownHeard: boolean
@@ -34,18 +38,22 @@ interface RailProps {
 }
 
 // Rail is the collapsed side panel: the control to expand, how many
-// conversations need the operator, one mark per project in tree order, and the
-// connection. collapsing hides no mark of attention or activity that the
-// expanded panel shows: each project's mark is the same rollup the tree shows,
-// working arc included. while tags are pressed, the marks are the projects
-// holding one, as the panel's are, so work running in a project the tags hide
-// has no mark here or in the tree; the count is what the needs-you list
-// shows, with how many more wait elsewhere beneath it while its line is
-// closed, which counts only what waits there.
-export function Rail({ projects, conversations, needsYou, streamState, stale, loaded, knowledge, onExpand, gate, shutDownAt, shutDownHeard, about, newer, onAbout, harnesses }: RailProps) {
+// conversations need the operator, a ring for each starred project in tree
+// order, and the connection. a ring has a segment for each of the project's
+// conversations that is not at rest; with no project starred, every project
+// has one. while tags are pressed, the rings are the projects holding one,
+// as the panel's are. the count is what the needs-you list shows, with how
+// many more wait elsewhere beneath it while its line is closed, which counts
+// only what waits there; while it counts something, pressing it opens the
+// next waiting conversation, as Ctrl+/ does. pressing a ring opens its
+// project's page. neither expands the panel.
+export function Rail({ projects, conversations, needsYou, streamState, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, shutDownHeard, about, newer, onAbout, harnesses }: RailProps) {
   const tagState = useSyncExternalStore(tags.subscribe, tags.get)
   const narrow = narrowing(tagState.pressed, projects)
+  // the starred projects, or every project while the workspace stars none.
   const { starred, rest } = treeGroups(projects.filter((project) => holds(project, narrow)))
+  const anyStarred = projects.some((project) => project.starred)
+  const ringed = anyStarred ? starred : rest
   const list = waitingShown(needsYou, conversations, projects, tagState)
   const waiting = list.shown.length
   // what waits elsewhere and is not counted: the line is closed.
@@ -63,19 +71,34 @@ export function Rail({ projects, conversations, needsYou, streamState, stale, lo
           ? 'Not known: the service could not read the workspace'
           : 'Not known yet: connecting'
   }
+  // what the count says, title and accessible name alike: only last known
+  // while the page has lost mega.
+  const said = loaded && stale ? `Last known: ${count.charAt(0).toLowerCase()}${count.slice(1)}` : count
   const down = shutDownAt !== null && streamState !== 'connected'
   const showNewer = newer && !down && connectionOf(knowledge, streamState) === 'connected' && !failing(knowledge)
   const connection = down ? shutDownFooter(shutDownHeard) : showNewer ? newerLabel : connectionLabel(knowledge, streamState)
   return (
     <nav className="rail" aria-label="Side panel, collapsed">
       <IconButton icon="keyboard_double_arrow_right" label={`Expand the side panel (${panelShortcut})`} onClick={onExpand} />
-      <span
-        className={`rail-count${!loaded ? ' unknown' : waiting > 0 ? ' waiting' : ''}${loaded && stale ? ' stale' : ''}`}
-        title={loaded && stale ? `Last known: ${count.toLowerCase()}` : count}
-        aria-label={count}
-      >
-        {loaded ? waiting : '?'}
-      </span>
+      {loaded && waiting > 0 ? (
+        <button
+          type="button"
+          className={`rail-count waiting${stale ? ' stale' : ''}`}
+          title={`${said}. Open the next (Ctrl+/)`}
+          aria-label={`${said}. Open the next (Ctrl+/)`}
+          onClick={onNextWaiting}
+        >
+          {waiting}
+        </button>
+      ) : (
+        <span
+          className={`rail-count${!loaded ? ' unknown' : ''}${loaded && stale ? ' stale' : ''}`}
+          title={said}
+          aria-label={said}
+        >
+          {loaded ? waiting : '?'}
+        </span>
+      )}
       {loaded && more > 0 && (
         <span className="rail-more muted" aria-hidden="true">
           +{more}
@@ -83,22 +106,29 @@ export function Rail({ projects, conversations, needsYou, streamState, stale, lo
       )}
       {!shutDownAt && <RailGate gate={gate} stale={stale} onExpand={onExpand} />}
       <ul className="rail-projects">
-        {[...starred, ...rest].map((project) => (
-          <li key={project.id}>
-            <button
-              type="button"
-              className={`rail-mark${project.checkout_missing ? ' checkout-missing' : ''}`}
-              title={project.checkout_missing ? `${project.name}: ${missingReason(project)}` : project.name}
-              aria-label={project.checkout_missing ? `${project.name}: ${missingReason(project)}` : project.name}
-              onClick={() => {
-                onExpand()
-                select({ kind: 'project', id: project.id })
-              }}
-            >
-              <ProjectMark conversations={conversations.filter((c) => c.project_id === project.id)} stale={stale} />
-            </button>
-          </li>
-        ))}
+        {ringed.map((project) => {
+          const inProject = conversations.filter((c) => c.project_id === project.id)
+          const missing = missingReason(project)
+          const title = missing ? `${ringTitle(project.name, inProject, stale)}. ${missing}` : ringTitle(project.name, inProject, stale)
+          return (
+            <li key={project.id}>
+              <button
+                type="button"
+                className={`rail-mark${project.checkout_missing ? ' checkout-missing' : ''}`}
+                title={title}
+                aria-label={title}
+                onClick={() => select({ kind: 'project', id: project.id })}
+              >
+                <ProjectRing conversations={inProject} stale={stale} />
+                {missing && (
+                  <span className="rail-missing">
+                    <Icon name="error_outline" />
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
       </ul>
       <PlanLimits statuses={harnesses} side="right" />
       <KeyboardShortcuts side="right" />

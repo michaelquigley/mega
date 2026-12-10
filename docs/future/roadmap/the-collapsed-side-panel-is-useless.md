@@ -1,6 +1,6 @@
 ---
 title: the collapsed side panel is useless
-state: researching
+state: building
 created: 2026-12-08
 ---
 
@@ -106,4 +106,13 @@ In the side suite, where the rail's steps are:
 - **Findings** are worked by the standing rule in `AGENTS.md`: one on the batch's own code comes to Michael, one at a time, with the fix proposed; one on code the batch did not change is listed at handoff with no question. The ring is a new live element, so its stale state is the batch's own.
 - **Documents:** the guide's paragraph on the rail, which today says collapsing hides no mark of attention or activity, and its paragraphs on the marks, the star and the palettes; the glossary's "Mark"; the checks guide; the README's picture; and two `CHANGE` entries in the changelog, one for the rail and one for the light palette.
 - **One handoff,** for Michael to try in his browser and commit, with the scratch removed.
+
+## ruled on the first return, 2026-12-10
+
+The implementer stopped with the ring and the pulse in screenshots. Michael's rulings, on the planning agent's reading of them:
+
+- **A working segment is solid and breathes, and is dashed only when still.** The return had it dashed at every moment, which made every working ring a dotted circle. Michael: "we're going to want the rings to work as we described in this session." A lone working conversation is one unbroken ring.
+- **No second drawing for many conversations.** The return proposed one arc for each state past six. Michael: "we'll deal with that if/when it becomes a problem." Past about six a ring reads as busy, and its title has the counts.
+- **A missing checkout is the tree's `error_outline`, small, at the ring's lower right,** as built. "agreed."
+- **Magenta beside the error's colour, in dark, is left as built.** The implementer and the planning agent both doubted they can be told apart at the rail's size. Michael: "i'll check it out in practice." It is his to judge in his browser, and is listed at handoff.
 

@@ -1,6 +1,6 @@
 ---
 title: a denser side panel
-state: researching
+state: building
 created: 2026-12-08
 tags: [enhancement]
 ---
@@ -106,6 +106,7 @@ What he picked, as the sketch drew it, so that what is built is what he saw:
 /* still: no animation, the ring shown whole at .8 around the dot */
 ```
 
+- **The pulse's low point is lifted,** ruled on 2026-12-10 from the implementer's first return: at the bottom of a breath the working dot was about the size of the idle dot, with only its colour to tell them apart. "agreed." How far is the implementer's to show.
 - **The rail's ring:** 22px across, a 3px stroke on a radius of 8.5px, about 3px between segments, and one unbroken ring for a single segment. A working segment's opacity goes from .35 to 1 and back in 1.6 seconds. Still, it is dashes about 2px long.
 - **The scroll bar:** the region reaching the panel's edge, `scrollbar-width: thin`, and a thumb of the muted grey at 40% on a transparent track.
 
@@ -116,6 +117,7 @@ What any mark means, and the shape of every mark but the working one. The dark p
 ### to bring back, not decide
 
 - **Magenta beside the error's colour in the dark palette,** `#f783ac` and `#e58a7f`, on the rail's ring, where a segment has a colour and no shape. Show a request's segment next to an error's, and say whether they can be told apart.
+- **Answered on 2026-12-10, for the prompts:** his own prompts in the conversation are drawn in `--selected`, and the retuned value makes them darker. Michael, shown both: "the background is just a little bit darker... i don't think there's a problem with that." They take the new value, with no colour of their own.
 - **What the retuned light palette does to the conversation pane,** where `--selected` and `--line` are also used: a pressed control, the request cards, every border. If something there reads worse, say so with a screenshot before choosing between the two.
 
 ### how it is shown
@@ -131,6 +133,28 @@ In the side suite:
 - the working mark: on a conversation's row, a project's row, the activity line and a running tool's row; not the shape of unread or of live idle; and still, in its still form, on a stale page and under reduced motion.
 
 And the README's picture made again (`make readme-image`), since it shows the panel in the light palette.
+
+## a round on the first handoff, 2026-12-10: the star and the icons' tone
+
+Michael, with the first handoff built and not yet committed: "the "favorite stars" in the favorite section... they clutter up the side panel, so i'm wondering if maybe we don't show those, and we move that onto the project page? also, i think the icons may be too bold now." Slotted by the planning agent as one more round on the first handoff, before it is committed: both are on its surface and in its files, neither waits on the tree, and the star it restyled would otherwise be committed and then removed.
+
+### what changes
+
+- **The side tree has no star.** Not on a starred project's row, where the starred group already says it, and not under the pointer on any other, since a tree that could star and not unstar would be half a control. The starred group, its place at the head of the tree and its rule stay as they are.
+- **The project's page has the star.** A toggle at the head of the page, by the project's name, saved at once as the tree's was, through the same call (`starProject`). A refusal is said on the page. The project's page has no star control today.
+- **Icons take a tone of their own, between the muted grey and the text.** Muted was too faint for him and the text colour too heavy. A new variable, as a starting position halfway between the two: `#42413c` in light, 8.8 against the panel, and `#c0beb6` in dark, 8.3. It is used by what the first handoff moved to the text colour: the fold control, the filter's toggles, the type glyphs and the left-off arrow.
+
+### what it costs, told to Michael
+
+- Starring a project is two presses, its page and then the star, where it was one in the tree.
+
+### how it is shown
+
+In the side suite, which stars projects through the tree's control today: no star control in the tree, in either group; the page's toggle starring and unstarring, the tree's groups and the rail following in a second browser from the stream alone; a refused star said on the page; and the icons in the new tone in each palette, told from both the muted grey and the text.
+
+### how it is run
+
+As the first handoff, by `the-collapsed-side-panel-is-useless`, including the two working rules added on 2026-12-10: a fix covers its kind, and the guide is swept for the star and for the icons' colour before the review. The changelog's entry for the light palette is reworded for the icons, and starring gets a `CHANGE` of its own.
 
 ## the third handoff, 2026-12-09: the rest of the pass
 
@@ -155,7 +179,6 @@ What the panel holds and what each control does. The conversation pane and the d
 
 ### to bring back, not decide
 
-- **How the star is reached from the keyboard,** once the tree is one stop. Say what you would do before doing it.
 - **Whether a flat control can still be told from a label** in his browser, in each palette. Screenshots first.
 - **What 24px does at 200px wide,** with the tree's three levels.
 
@@ -165,7 +188,12 @@ In the side suite: a row's height; no border on a control at rest, and one that 
 
 ### how it is run
 
-As the first handoff is, by `the-collapsed-side-panel-is-useless`: the smallest change that does each part, `make test`, all of `make checks` from a disposable copy on the final tree, terminus to `clean`, findings by the rule in `AGENTS.md`, no `make e2e`, and one handoff. Documents: the guide's side panel, its shortcuts and the keyboard shortcuts item's list; the checks guide; the README's picture; and a `CHANGE` in the changelog.
+As the first handoff is, by `the-collapsed-side-panel-is-useless`: the smallest change that does each part, `make test`, all of `make checks` from a disposable copy on the final tree, terminus to `clean`, findings by the rule in `AGENTS.md`, no `make e2e`, and one handoff.
+
+- **A fix covers its kind, not only the instances a finding names.** Added on 2026-12-10, from the first handoff, where a fix for three stale comments left a fourth for the next pass, and a fix for the count's name was checked in one of its two forms. Before returning a fix, search the batch's files for the rest of its kind, and check every form of what was fixed.
+- **The guide is swept for what the batch changes.** For each thing the batch redraws or moves, search `docs/current/` for its words, its colour and its place before the first review, since the guide says how things look in many scattered sentences and a review finds the missed ones one pass at a time.
+
+Documents: the guide's side panel, its shortcuts and the keyboard shortcuts item's list; the checks guide; the README's picture; and a `CHANGE` in the changelog.
 
 ## background
 

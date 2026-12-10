@@ -1,6 +1,6 @@
 ---
 title: group the side panel by working context
-state: horizon
+state: researching
 created: 2026-12-08
 tags: [feature]
 ---
@@ -65,7 +65,7 @@ Told to Michael on 2026-12-09, and his to reverse:
 
 ## the plan, 2026-12-09: the second handoff
 
-The tree and what a conversation is called, as one handoff, with `confusing-conversation-labels`, which holds the rule for what a conversation is called. After the rail and the colours, and before the rest of the pass on `a-denser-side-panel`. This card is the plan; there is no work order.
+The tree and what a conversation is called, as one handoff, with `confusing-conversation-labels`, which holds the rule for what a conversation is called. After the rail and the colours, then `a-stale-page-says-so-once`, which was put before this one on 2026-12-10, and before the rest of the pass on `a-denser-side-panel`. This card is the plan; there is no work order.
 
 ### in the service
 
@@ -109,5 +109,8 @@ Told to Michael on 2026-12-09 with the plan, and his to reverse: the row's role 
 ### how it is run
 
 As the first handoff is, by `the-collapsed-side-panel-is-useless`: the smallest change that does each part, `make test`, all of `make checks` from a disposable copy on the final tree, terminus to `clean`, findings by the rule in `AGENTS.md`, no `make e2e` since no adapter changes, and one handoff.
+
+- **A fix covers its kind, not only the instances a finding names.** Added on 2026-12-10, from the first handoff, where a fix for three stale comments left a fourth for the next pass, and a fix for the count's name was checked in one of its two forms. Before returning a fix, search the batch's files for the rest of its kind, and check every form of what was fixed.
+- **The guide is swept for what the batch changes.** For each thing the batch redraws or moves, search `docs/current/` for its words, its colour and its place before the first review, since the guide says how things look in many scattered sentences and a review finds the missed ones one pass at a time.
 
 Documents, in the same change: `docs/current/design.md`, where a conversation is described and where the navigator is, since this changes what mega does; the guide, wherever it says what a conversation is called, the row, the tree, the filter and the dialogs, with the HTTP reference for `title`; the glossary's "Name", "Working context" and "Mark"; the checks guide; the README's picture; and a `CHANGE` in the changelog.

@@ -23,6 +23,8 @@ interface SidePanelProps {
   // what the page is waiting for while it has no connection or no workspace.
   waiting: Waiting | null
   onRegister: () => void
+  // the rail's count: the next waiting conversation, as Ctrl+/ opens it.
+  onNextWaiting: () => void
   // the shutdown gate, the page's own shutdown, and the gate's controls.
   gate: ShutdownGate | undefined
   shutDownAt: Date | null

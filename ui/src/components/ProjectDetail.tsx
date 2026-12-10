@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { select } from '../selection'
-import { addProjectTag, reactivateConversation, removeProject, removeProjectTag, renameProject } from '../api'
+import { addProjectTag, reactivateConversation, removeProject, removeProjectTag, renameProject, starProject } from '../api'
 import type { Conversation, Project } from '../types'
 import { AttentionMark } from './AttentionMark'
 import { EnvironmentSection } from './EnvironmentSection'
@@ -62,7 +62,19 @@ export function ProjectDetail({ project, projects, conversations, stale, onLaunc
   return (
     <article className="detail">
       <header>
-        <h1>{project.name}</h1>
+        {/* the star, by the name: saved at once, and a refusal is said
+            below, as the page's other refusals are. starred, the project
+            heads the side panel's tree. */}
+        <div className="project-title">
+          <h1>{project.name}</h1>
+          <IconButton
+            className="star"
+            icon={project.starred ? 'star' : 'star_border'}
+            label={project.starred ? `Unstar ${project.name}` : `Star ${project.name}`}
+            aria-pressed={project.starred}
+            onClick={() => void attempt(() => starProject(project.id, !project.starred))}
+          />
+        </div>
         <code>{project.checkout}</code>
       </header>
       {project.checkout_missing && (

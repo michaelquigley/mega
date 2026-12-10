@@ -6,13 +6,15 @@
 // background and project-remove scripts and from docs/current. what it
 // checks: projects sorted by name ignoring case, the id breaking a tie,
 // starred first in their own group; project rows bolder than conversations;
-// a fold hiding conversations and keeping the rollup mark; stars moving a
-// project to its group, seen by a second page from the stream alone; the
-// panel's width resized within its bounds and kept; a removed project's
-// fold forgotten; the rail: the count, one mark per project in tree order,
-// the working arc, its width, kept across a reload, and a mark opening the
-// panel on its project; a missing checkout's mark in the tree and on the
-// rail, lifting when it is back; project removal refused while a runtime
+// a fold hiding conversations and keeping the rollup mark; stars, set by
+// the toggle on a project's page and absent from the tree, moving a project
+// to its group, seen in a second page's tree and rail from the stream alone,
+// and a refused star said on the page; the panel's width resized within its
+// bounds and kept; a removed project's fold forgotten; the rail: the count,
+// a ring for each starred project in tree order, or for every project while
+// none is starred, the working segment, its width, kept across a reload, and
+// a ring opening its project's page with the panel left collapsed; a missing
+// checkout's mark in the tree and on the rail, lifting when it is back; project removal refused while a runtime
 // lives and naming it, then deleting the project's logs; the shortcuts,
 // Ctrl+/ for the next waiting conversation and Ctrl+' for the panel, from
 // anywhere, and no bare n; folds, by default from the star, by choice kept in
@@ -45,7 +47,8 @@
 // project's dot folded and on the rail, a higher mark winning, last known on
 // disconnect, and grey once released. and the palette: a fresh browser in
 // each system palette, the footer's toggle, the choice kept across a reload,
-// and every footer control in reach at the panel's 200px. and the healthy
+// the panel's icons in a tone of their own, and every footer control in
+// reach at the panel's 200px. and the healthy
 // connection as the footer's glyph, named Live, with no word, and words for
 // every other state. and archive: a conversation at rest leaving the tree,
 // the needs-you list and the rail in a second browser from the stream alone,
@@ -66,7 +69,7 @@
 // it was, a row dragged, the filter within them and blind to tags; the
 // needs-you list narrowed with its line for what waits elsewhere, opened and
 // closed, alone with nothing inside, and gone with nothing anywhere; Ctrl+/
-// over the list as shown; the tab's title, count and mark; the rail's marks,
+// over the list as shown; the tab's title, count and mark; the rail's rings,
 // count and "+N"; kept for the tab, a reload, a second page, and a tag no
 // project holds dropped; Ctrl+| from the page, the reply box and the rail,
 // again to close, and nothing in a dialog or with no control; and at 200px,
@@ -183,14 +186,16 @@ await box.fill('another draft')
 await box.press("Control+Quote")
 await rail.waitFor()
 check((await box.inputValue()) === 'another draft' && (await page.getByRole('button', { name: "Expand the side panel (Ctrl+')" }).getAttribute('title')) === "Expand the side panel (Ctrl+')", "Ctrl+' from the reply box collapses the panel to the rail, typing nothing; the expand control names it")
-const alphaMark = rail.getByRole('button', { name: /^Alpha$/ }).locator('.mark')
+// with no project starred, every project has a ring; its title is what the
+// ring shows.
+const alphaMark = rail.locator('.rail-mark[aria-label^="Alpha:"]')
 const railCount = rail.locator('.rail-count')
 // the idler's harness is still running between turns.
-const alphaIdle = '1 idle, 1 with the harness running'
+const alphaIdle = 'Alpha: 1 idle with the harness running'
 await until('the idler has no unread output', async () => (await alphaMark.getAttribute('title')) === alphaIdle)
 const beforeOutput = Number(await railCount.textContent())
 await prompt(I, 'echo\nnew output while the rail is open')
-await until('unread output on the rail', async () => (await alphaMark.getAttribute('title')) === '1 unread' && Number(await railCount.textContent()) === beforeOutput + 1)
+await until('unread output on the rail', async () => (await alphaMark.getAttribute('title')) === 'Alpha: 1 unread' && Number(await railCount.textContent()) === beforeOutput + 1)
 check(page.url().endsWith(`#/c/${U}`), 'a reply in an unopened conversation adds its unread mark and count to the rail')
 await api('POST', `/api/conversations/${I}/read`, { seq: (await convOf(I)).last_seq })
 await until('the idler is read', async () => (await alphaMark.getAttribute('title')) === alphaIdle && Number(await railCount.textContent()) === beforeOutput)
@@ -207,30 +212,65 @@ await page.locator('.side-foot .stream-connected').waitFor()
 await until('the tree again', async () => (await names()).length === 6)
 check((await folded('beta')) && (await folded('Delta')), 'after a reload, the choice stands and what navigation unfolded is folded again')
 
-// stars: a starred project moves to its own group at the top, unfolded
-// unless a choice says otherwise, and a second page sees it from the stream.
+// stars: set on the project's page, by its name, and nowhere in the tree. a
+// starred project moves to its own group at the top, unfolded unless a
+// choice says otherwise, and a second page sees it, in the tree and on the
+// rail, from the stream.
 const other = await t.page()
 await other.goto(`${url}/`)
 await other.locator('.side-foot .stream-connected').waitFor()
+const otherRail = other.locator('nav.rail')
 const starredNames = (p) => p.locator('ul[aria-label="Starred projects"] .project-item .tree-label').allTextContents()
-await row('gamma').getByRole('button', { name: 'Star gamma' }).click()
+const otherRings = () => otherRail.locator('.rail-mark').evaluateAll((ms) => ms.map((m) => m.getAttribute('aria-label').split(':')[0]))
+const pageStar = () => page.locator('.detail .project-title .star')
+// the toggle on a project's page, reached from its row in the tree; the
+// name says which way it goes, and so does aria-pressed.
+const pressStar = async (name, label) => {
+  await row(name).locator('.project-item').click()
+  await until(`${name}'s page`, async () => (await page.locator('.detail h1').textContent()) === name)
+  await page.locator('.detail .project-title').getByRole('button', { name: `${label} ${name}` }).click()
+}
+const treeStars = (p) => p.locator('nav.sidebar .projects').getByRole('button', { name: /^(Un)?star / }).count()
+await row('gamma').hover()
+check((await treeStars(page)) === 0 && (await page.locator('nav.sidebar .star').count()) === 0, 'the tree has no star, not even under the pointer')
+await pressStar('gamma', 'Star')
 await until('gamma starred', async () => JSON.stringify(await starredNames(page)) === '["gamma"]')
 await until('gamma unfolded', async () => (await children('gamma').count()) === 1)
-check((await names())[0] === 'gamma' && !((gamma.id) in (await choices())), 'a star moves the project to the starred group, first, and with no choice it is unfolded')
+check((await names())[0] === 'gamma' && !((gamma.id) in (await choices())), 'a star on the page moves the project to the starred group, first, and with no choice it is unfolded')
+check((await pageStar().getAttribute('aria-pressed')) === 'true' && (await pageStar().getAttribute('aria-label')) === 'Unstar gamma', 'the page\'s toggle shows it pressed, and offers the unstar')
+await row('gamma').hover()
+check((await treeStars(page)) === 0 && (await page.locator('nav.sidebar .star').count()) === 0, 'a starred project\'s row has no star either, and nor does any other')
 await until('the other page sees it', async () => JSON.stringify(await starredNames(other)) === '["gamma"]')
-check(true, 'a second page sees the star from the stream alone')
-await row('beta').getByRole('button', { name: 'Star beta' }).click()
+check(true, 'a second page sees the star in its tree from the stream alone')
+await pressStar('beta', 'Star')
 await until('two starred', async () => JSON.stringify(await starredNames(page)) === '["beta","gamma"]')
 check((await folded('beta')) && (await page.locator('ul[aria-label="Other projects"]').count()) === 1, 'two starred sort by name; a star leaves a project folded by choice folded')
+await other.getByRole('button', { name: /^Collapse the side panel/ }).click()
+await otherRail.waitFor()
+await until('the other rail', async () => JSON.stringify(await otherRings()) === '["beta","gamma"]')
+check(true, 'and its rail holds their rings')
 // a choice to unfold outlasts an unstar.
 await row('gamma').getByRole('button', { name: 'Hide the conversations in gamma' }).click()
 await row('gamma').getByRole('button', { name: 'Show the conversations in gamma' }).click()
 await until('gamma unfolded by choice', async () => (await choices())[gamma.id] === 'unfolded')
-await row('gamma').getByRole('button', { name: 'Unstar gamma' }).click()
+await pressStar('gamma', 'Unstar')
 await until('gamma unstarred', async () => JSON.stringify(await starredNames(page)) === '["beta"]')
-check((await children('gamma').count()) === 1, 'an unstar leaves a project unfolded by choice unfolded')
-await row('gamma').getByRole('button', { name: 'Star gamma' }).click()
+check((await children('gamma').count()) === 1 && (await pageStar().getAttribute('aria-pressed')) === 'false', 'an unstar on the page leaves a project unfolded by choice unfolded, and the toggle released')
+await until('the other rail follows', async () => JSON.stringify(await otherRings()) === '["beta"]')
+check(true, "a second page's rail follows the unstar from the stream alone")
+// a refused star: the service refuses a change that names nothing, and the
+// page says so; the toggle keeps the confirmed state.
+await page.route('**/api/projects/*', (route) => (route.request().method() === 'PATCH' ? route.continue({ postData: '{}' }) : route.continue()), { times: 1 })
+await page.locator('.detail .project-title').getByRole('button', { name: 'Star gamma' }).click()
+const starRefusal = page.locator('.detail > .error')
+await until('the star refused', async () => (await starRefusal.count()) === 1)
+check(
+  (await starRefusal.textContent()).includes('nothing to change') && (await pageStar().getAttribute('aria-pressed')) === 'false' && JSON.stringify(await starredNames(page)) === '["beta"]',
+  `a refused star is said on the page, and the star and the groups keep the confirmed state: "${await starRefusal.textContent()}"`,
+)
+await pressStar('gamma', 'Star')
 await until('gamma starred again', async () => JSON.stringify(await starredNames(page)) === '["beta","gamma"]')
+check((await starRefusal.count()) === 0, 'a star that is saved clears the refusal')
 await other.close()
 
 // the folded list kept before choices were carries over as folded choices,
@@ -281,24 +321,30 @@ check((await api('DELETE', `/api/projects/${alpha.id}`)).status === 204, 'alpha 
 await until('its choice forgotten', async () => !(alpha.id in (await choices())))
 check(true, "a removed project's choice is forgotten")
 
-// the rail: the count, one mark per project in tree order, the working arc.
+// the rail: the count, a ring for each starred project in tree order, the
+// working segment, and a ring pressed opening its project's page with the
+// panel left collapsed.
 await page.getByRole('button', { name: /^Collapse the side panel/ }).click()
 await rail.waitFor()
 const count = rail.locator('.rail-count')
 const needing = (await workspace()).needs_you.length
-check(needing === 2 && (await count.textContent()) === '2' && (await count.getAttribute('class')).includes('waiting') && (await count.getAttribute('title')) === '2 conversations need you', `the rail counts what needs you: "${await count.getAttribute('title')}"`)
+check(needing === 2 && (await count.textContent()) === '2' && (await count.getAttribute('class')).includes('waiting') && (await count.getAttribute('title')) === '2 conversations need you. Open the next (Ctrl+/)', `the rail counts what needs you: "${await count.getAttribute('title')}"`)
 const railNames = await rail.locator('.rail-mark').evaluateAll((ms) => ms.map((m) => m.getAttribute('aria-label').split(':')[0]))
-check(JSON.stringify(railNames) === JSON.stringify(['beta', 'gamma', 'Alpha', 'Delta', 'roamer']), `one mark per project, in tree order: ${JSON.stringify(railNames)}`)
-check((await rail.getByRole('button', { name: 'gamma' }).locator('.mark').getAttribute('class')).includes('mark-running'), "gamma's mark is the working arc")
+check(JSON.stringify(railNames) === JSON.stringify(['beta', 'gamma']), `a ring for each starred project, in tree order, and none for the rest: ${JSON.stringify(railNames)}`)
+check((await rail.locator('.rail-mark[aria-label^="gamma:"] .ring-working').count()) === 1 && (await rail.locator('.rail-mark[aria-label^="gamma:"]').getAttribute('title')) === 'gamma: 1 working', "gamma's ring is one working segment")
 check(Math.round((await rail.boundingBox()).width) <= 46, `the rail is at most 46px wide: ${Math.round((await rail.boundingBox()).width)}`)
 await page.reload()
 await rail.waitFor()
 check(true, 'the collapse is kept across a reload')
-await rail.getByRole('button', { name: 'Delta' }).click()
-await until('the panel open on Delta', async () => page.url().endsWith(`#/p/${Delta.id}`) && (await row('Delta').getAttribute('class')).includes('selected'))
-check(true, 'a rail mark opens the panel on its project')
+await rail.locator('.rail-mark[aria-label^="beta:"]').click()
+await until("beta's page", async () => page.url().endsWith(`#/p/${beta.id}`))
+check((await rail.count()) === 1 && (await page.locator('nav.sidebar').count()) === 0, 'a ring pressed opens its project’s page and leaves the panel collapsed')
+await page.getByRole('button', { name: /^Expand the side panel/ }).click()
+await until('the panel open on beta', async () => (await row('beta').getAttribute('class')).includes('selected'))
 
-// a missing checkout: its mark in the tree and on the rail, lifted once back.
+// a missing checkout: its mark in the tree and, starred, on its ring on the
+// rail, lifted once back.
+await api('PATCH', `/api/projects/${roamer.id}`, { starred: true })
 renameSync(roamerPath, `${roamerPath}-away`)
 await page.reload()
 const missing = `The checkout is missing: '${roamerPath}' (does not exist)`
@@ -308,7 +354,7 @@ check((await treeMissing.getAttribute('title')) === missing, `the tree marks the
 await page.getByRole('button', { name: /^Collapse the side panel/ }).click()
 const railMissing = rail.locator('.rail-mark.checkout-missing')
 await railMissing.waitFor()
-check((await railMissing.getAttribute('title')) === `roamer: ${missing}`, 'and so does its rail mark, ringed and titled')
+check((await railMissing.getAttribute('title')) === `roamer: 1 idle. ${missing}` && (await railMissing.locator('.rail-missing .icon').count()) === 1, `and so does its ring on the rail, with the tree's glyph and the reason in its title: "${await railMissing.getAttribute('title')}"`)
 renameSync(`${roamerPath}-away`, roamerPath)
 await page.reload()
 await rail.waitFor()
@@ -316,6 +362,7 @@ await until('the rail mark lifted', async () => (await rail.locator('.rail-mark.
 await page.getByRole('button', { name: /^Expand the side panel/ }).click()
 await until('the tree mark lifted', async () => (await row('roamer').locator('.checkout-missing-mark').count()) === 0)
 check(true, 'back in place, both marks lift at the next read')
+await api('PATCH', `/api/projects/${roamer.id}`, { starred: false })
 
 // project removal: refused while a runtime lives, naming it; then the
 // project and its logs go.
@@ -939,10 +986,13 @@ await until('held live again', async () => (await markOf(heldMark)).cls.includes
 await row('live').getByRole('button', { name: 'Hide the conversations in live' }).click()
 await until('live folded', async () => (await children('live').count()) === 0)
 check((await markOf(liveMark)).cls.includes('mark-live'), "a folded project keeps the live dot")
+await api('PATCH', `/api/projects/${live.id}`, { starred: true })
 await page.getByRole('button', { name: /^Collapse the side panel/ }).click()
 await rail.waitFor()
-const liveRail = rail.getByRole('button', { name: 'live' }).locator('.mark')
-check((await markOf(liveRail)).cls.includes('mark-live') && (await liveRail.getAttribute('title')) === '2 idle, 1 with the harness running', 'and so does its mark on the rail')
+const liveRail = rail.locator('.rail-mark[aria-label^="live:"]')
+await until('live on the rail', async () => (await liveRail.count()) === 1)
+check((await liveRail.locator('.ring-live').count()) === 1 && (await liveRail.getAttribute('title')) === 'live: 1 idle with the harness running', `and, starred, its ring on the rail has a live segment: "${await liveRail.getAttribute('title')}"`)
+await api('PATCH', `/api/projects/${live.id}`, { starred: false })
 await page.getByRole('button', { name: /^Expand the side panel/ }).click()
 await row('live').getByRole('button', { name: 'Show the conversations in live' }).click()
 // on disconnect, only last known.
@@ -1008,11 +1058,33 @@ await api('DELETE', `/api/conversations/${jobsID}`)
 // operator switches with the footer's toggle; the choice is kept in that
 // browser across a reload, and native controls follow it. the live and idle
 // dots differ in both palettes.
-const BG = { light: 'rgb(247, 246, 243)', dark: 'rgb(27, 28, 30)' }
-const LIVE = { light: 'rgb(18, 134, 59)', dark: 'rgb(70, 217, 122)' }
-const GREY = { light: 'rgba(109, 107, 99, 0.45)', dark: 'rgba(155, 153, 143, 0.45)' }
-const MUTED = { light: 'rgb(109, 107, 99)', dark: 'rgb(155, 153, 143)' }
-const LINE = { light: 'rgb(217, 215, 207)', dark: 'rgb(56, 57, 61)' }
+const BG = { light: 'rgb(250, 249, 247)', dark: 'rgb(27, 28, 30)' }
+const LIVE = { light: 'rgb(15, 109, 48)', dark: 'rgb(70, 217, 122)' }
+const GREY = { light: 'rgba(97, 95, 88, 0.55)', dark: 'rgba(155, 153, 143, 0.45)' }
+const MUTED = { light: 'rgb(97, 95, 88)', dark: 'rgb(155, 153, 143)' }
+const LINE = { light: 'rgb(209, 206, 197)', dark: 'rgb(56, 57, 61)' }
+const TEXT = { light: 'rgb(36, 35, 31)', dark: 'rgb(230, 228, 222)' }
+const ICON = { light: 'rgb(66, 65, 60)', dark: 'rgb(192, 190, 182)' }
+const WAITING = { light: 'rgb(214, 51, 108)', dark: 'rgb(247, 131, 172)' }
+const NOTICE = { light: 'rgb(217, 183, 91)', dark: 'rgb(138, 116, 51)' }
+// contrast between two colours, by the WCAG formula; a colour with alpha is
+// laid over the second first.
+const parse = (c) => c.match(/[\d.]+/g).map(Number)
+const over = (fg, bg) => {
+  const [r, g, b, a = 1] = parse(fg)
+  const [R, G, B] = parse(bg)
+  return [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a)]
+}
+const luminance = ([r, g, b]) => {
+  const f = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+}
+const contrast = (fg, bg) => {
+  const [a, b] = [luminance(over(fg, bg)), luminance(parse(bg))]
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
+// the side panel's signals against its own background, in each palette.
+const signals = {}
 const ACCENT = { light: 'rgb(31, 95, 139)', dark: 'rgb(122, 179, 217)' }
 for (const system of ['light', 'dark']) {
   const other = system === 'light' ? 'dark' : 'light'
@@ -1038,6 +1110,75 @@ for (const system of ['light', 'dark']) {
   const d = await dots()
   check(d.held.includes(LIVE[system]) && d.letGo.includes(GREY[system]) && d.held !== d.letGo, `in the ${system} palette, the live dot and the grey dot differ: ${JSON.stringify(d)}`)
   await pp.locator('.conversation-list').screenshot({ path: `${t.dir}/shots/live-idle-${system}.png` })
+  // the panel's colours, each read from the page through an element of its
+  // own, so light-dark() is resolved as the panel resolves it.
+  const read = await pp.evaluate(() => {
+    const probe = (v) => {
+      const e = document.createElement('span')
+      e.style.color = `var(${v})`
+      document.querySelector('nav.sidebar').append(e)
+      const c = getComputedStyle(e).color
+      e.remove()
+      return c
+    }
+    return {
+      panel: getComputedStyle(document.querySelector('nav.sidebar')).backgroundColor,
+      page: getComputedStyle(document.body).backgroundColor,
+      selected: probe('--selected'),
+      muted: probe('--muted'),
+      line: probe('--line'),
+      idle: probe('--idle'),
+      live: probe('--live'),
+      waiting: probe('--waiting'),
+      icon: probe('--icon'),
+      notice: probe('--notice-line'),
+    }
+  })
+  signals[system] = Object.fromEntries(['selected', 'muted', 'line', 'idle', 'live', 'waiting', 'icon'].map((k) => [k, contrast(read[k], read.panel)]))
+  signals[system].page = contrast(read.panel, read.page)
+  check(read.waiting === WAITING[system] && read.notice === NOTICE[system], `in the ${system} palette, waiting on the operator has its own colour, and the notices keep theirs: ${read.waiting}, ${read.notice}`)
+  // icons in a tone of their own, between the muted grey and the text: the
+  // fold control, a filter toggle and its glyph, and the left-off arrow.
+  const icons = await pp.evaluate(() => {
+    const colour = (sel) => {
+      const e = document.querySelector(sel)
+      return e ? getComputedStyle(e).color : null
+    }
+    return {
+      fold: colour('nav.sidebar .project-row .fold'),
+      toggle: colour('nav.sidebar .filter-type'),
+      glyph: colour('nav.sidebar .filter-type .type-glyph'),
+      arrow: colour('nav.sidebar .last-instructed'),
+    }
+  })
+  check(
+    Object.values(icons).every((c) => c === ICON[system]) && ICON[system] !== MUTED[system] && ICON[system] !== TEXT[system],
+    `in the ${system} palette, the panel's icons are in their own tone, neither the muted grey nor the text: ${JSON.stringify(icons)}`,
+  )
+  // the projects' scroll bar at the panel's right edge, thin and faded.
+  const bar = await pp.evaluate(() => {
+    const region = document.querySelector('nav.sidebar .project-scroll')
+    const panel = document.querySelector('nav.sidebar')
+    const style = getComputedStyle(region)
+    return { gap: Math.round(panel.getBoundingClientRect().right - parseFloat(getComputedStyle(panel).borderRightWidth) - region.getBoundingClientRect().right), width: style.scrollbarWidth, colour: style.scrollbarColor }
+  })
+  check(Math.abs(bar.gap) <= 2 && bar.width === 'thin' && /(transparent|rgba\(0, 0, 0, 0\))$/.test(bar.colour), `in the ${system} palette, the projects' scroll bar is at the panel's right edge, thin, on no track: ${JSON.stringify(bar)}`)
+  // the star on a project's page, outlined and then filled, in the icons'
+  // tone; the tree and the page saved in each palette to be looked at, one
+  // project not starred and one starred.
+  const pageStarOf = pp.locator('.detail .project-title .star')
+  const unstarredStar = await pageStarOf.evaluate((e) => ({ colour: getComputedStyle(e).color, pressed: e.getAttribute('aria-pressed') }))
+  await pp.screenshot({ path: `${t.dir}/shots/star-unstarred-${system}.png` })
+  await pp.goto(`${url}/#/p/${beta.id}`)
+  await until("beta's page", async () => (await pp.locator('.detail h1').textContent()) === 'beta')
+  const starredStar = await pageStarOf.evaluate((e) => ({ colour: getComputedStyle(e).color, pressed: e.getAttribute('aria-pressed') }))
+  await pp.screenshot({ path: `${t.dir}/shots/star-starred-${system}.png` })
+  check(
+    unstarredStar.colour === ICON[system] && unstarredStar.pressed === 'false' && starredStar.colour === ICON[system] && starredStar.pressed === 'true',
+    `in the ${system} palette, the page's star is in the icons' tone, released and pressed: ${JSON.stringify({ unstarredStar, starredStar })}`,
+  )
+  await pp.goto(`${url}/#/p/${live.id}`)
+  await until('back on live', async () => (await pp.locator('.detail h1').textContent()) === 'live')
   // the footer's glyph and the two pop-outs, saved in each palette to be
   // looked at: the glyph in the muted tone, the bars on their track.
   const ppGlyph = pp.locator('.side-foot').getByRole('img', { name: 'Live', exact: true })
@@ -1067,6 +1208,16 @@ for (const system of ['light', 'dark']) {
   check(reloaded.bg === BG[other] && reloaded.chosen === other && (await toggle.getAttribute('title')) === `Switch to the ${system} palette`, `after a reload, the chosen ${other} palette holds over the ${system} system: ${JSON.stringify(reloaded)}`)
   await pp.close()
 }
+// in the light palette, each signal has at least the contrast against its
+// panel that it has in the dark: the selected row, the muted grey, borders,
+// the idle dot, the icons, and the panel against the page. the live green stops at
+// 5.56 by the operator's leave, since the rule would make it near black, and
+// the colour for waiting is as picked by eye.
+const short = Object.fromEntries(Object.entries(signals).map(([k, v]) => [k, Object.fromEntries(Object.entries(v).map(([n, c]) => [n, Number(c.toFixed(2))]))]))
+check(
+  ['selected', 'muted', 'line', 'idle', 'icon', 'page'].every((k) => signals.light[k] >= signals.dark[k] - 0.005) && Math.abs(signals.light.live - 5.56) < 0.02 && Math.abs(signals.light.waiting - 3.97) < 0.02,
+  `the light palette's signals are at least as strong as the dark's, the live green and the waiting magenta as named: ${JSON.stringify(short)}`,
+)
 // at the panel's narrowest, 200px, every footer control is still in the
 // panel and can be pressed, the toggle with them.
 await handle.focus()
@@ -1360,14 +1511,16 @@ check(
     (await apNeeds.locator('.tree-item .tree-label').allTextContents()).join() === 'parked',
   'before the archive, a second browser shows parked in the tree and, unread, in the needs-you list with its count',
 )
+await api('PATCH', `/api/projects/${parking.id}`, { starred: true })
 const rp = await t.page({ width: 1280, height: 900 })
 await rp.goto(`${url}/`)
 await rp.locator('.side-foot .stream-connected').waitFor()
 await rp.getByRole('button', { name: /^Collapse the side panel/ }).click()
 const rpRail = rp.locator('nav.rail')
 await rpRail.waitFor()
-const rpMark = rpRail.getByRole('button', { name: 'parking', exact: true }).locator('.mark')
-check((await rpRail.locator('.rail-count').textContent()) === '1' && (await rpMark.getAttribute('title')) === '1 unread', 'and a third, collapsed to the rail, counts it and marks its project unread')
+const rpMark = rpRail.locator('.rail-mark[aria-label^="parking:"]')
+await until('parking on the rail', async () => (await rpMark.count()) === 1)
+check((await rpRail.locator('.rail-count').textContent()) === '1' && (await rpMark.getAttribute('title')) === 'parking: 1 unread', 'and a third, collapsed to the rail, counts it and marks its project unread on its ring')
 
 const archived = await api('POST', `/api/conversations/${parked}/archive`)
 check(archived.status === 204 && typeof (await convOf(parked)).archived_at === 'string', `the archive answers 204 and the workspace read carries archived_at: ${archived.status}`)
@@ -1375,7 +1528,7 @@ await until('the tree without parked', async () => JSON.stringify(await apChildr
 await until('needs-you empty', async () => (await apNeeds.getByText('nothing waiting.').count()) === 1)
 check((await apNeeds.locator('.section-head').textContent()) === 'Needs you', 'the second browser, from the stream alone, drops parked from the tree and the needs-you list, whose heading loses its count')
 await until('the rail without it', async () => (await rpRail.locator('.rail-count').textContent()) === '0')
-check((await rpMark.getAttribute('title')) === '2 idle', `and the rail's count and its project's mark lose it: "${await rpMark.getAttribute('title')}"`)
+check((await rpMark.getAttribute('title')) === 'parking: 2 idle' && (await rpMark.locator('.ring-idle').count()) === 1 && (await rpRail.locator('.rail-count').evaluate((e) => e.tagName)) === 'SPAN', `and the rail's count and its project's ring lose it, and at zero the count is not a control: "${await rpMark.getAttribute('title')}"`)
 check((await convOf(parked)).attention === 'idle' && (await workspace()).needs_you.length === 0, 'an archived conversation raises no attention, unread as its log is')
 
 // the project's page: the active ones, and under them "Archived", with when.
@@ -1402,9 +1555,10 @@ await archivedRow.getByRole('button', { name: 'Re-activate parked' }).click()
 await until('the archived section gone', async () => (await archivedSection.count()) === 0)
 await until('parked back in its place', async () => JSON.stringify(await apChildren()) === '["keep-one","parked","keep-two"]')
 await until('the rail counting it again', async () => (await rpRail.locator('.rail-count').textContent()) === '1')
-check(!('archived_at' in (await convOf(parked))) && (await rpMark.getAttribute('title')) === '1 unread', 'Re-activate on its row brings it back to its place in the tree, unread again, and the rail counts it again')
+check(!('archived_at' in (await convOf(parked))) && (await rpMark.getAttribute('title')) === 'parking: 1 unread', 'Re-activate on its row brings it back to its place in the tree, unread again, and the rail counts it again')
 await ap.close()
 await rp.close()
+await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
 
 // types and working contexts (types-and-working-contexts): the launch
 // dialog's two fields, the rows at the panel's narrowest, the header and the
@@ -1517,6 +1671,30 @@ await rp.close()
   if ((await nRow.locator('.fold').getAttribute('aria-expanded')) === 'false') await nRow.locator('.fold').click()
   const nRows = nRow.locator('xpath=..').locator('.tree-children .tree-item')
   await until('the naming rows', async () => (await nRows.count()) === 6)
+  // a type glyph sits on its row's centre: within a pixel of its title's, at
+  // 200px and at 280px. the offset of each glyph's centre from its title's,
+  // and of the span around it, which says why when it does not.
+  const glyphOffsets = () =>
+    nRows.evaluateAll((rows) =>
+      rows.flatMap((r) =>
+        [...r.querySelectorAll('.row-top .types .type-glyph:not(.type-letter)')].map((span) => {
+          const centre = (e) => {
+            const b = e.getBoundingClientRect()
+            return b.top + b.height / 2
+          }
+          const title = centre(r.querySelector('.tree-label'))
+          return { glyph: Number((centre(span.querySelector('svg')) - title).toFixed(1)), span: Number((centre(span) - title).toFixed(1)), height: Math.round(span.getBoundingClientRect().height) }
+        }),
+      ),
+    )
+  const at200 = await glyphOffsets()
+  for (let i = 0; i < 30 && Math.round((await np.locator('.side').boundingBox()).width) < 280; i++) await nHandle.press('ArrowRight')
+  const at280 = await glyphOffsets()
+  t.say(`  glyph centres against their titles' at 200px ${JSON.stringify(at200)} and ${Math.round((await np.locator('.side').boundingBox()).width)}px ${JSON.stringify(at280)}`)
+  check(at200.length >= 4 && [...at200, ...at280].every((o) => Math.abs(o.glyph) <= 1), 'a type glyph’s centre is within a pixel of its title’s, at 200px and at 280px')
+  await nHandle.focus()
+  for (let i = 0; i < 30; i++) await nHandle.press('ArrowLeft')
+  await until('200px again', async () => Math.round((await np.locator('.side').boundingBox()).width) === 200)
   const rowFacts = await nRows.evaluateAll((rows) => {
     const side = document.querySelector('.side').getBoundingClientRect()
     return rows.map((r) => {
@@ -2319,19 +2497,19 @@ await rp.close()
   await until('the line closed', async () => JSON.stringify((await needsNow()).names) === '["tune"]')
   check(tp.url().endsWith(`#/c/${elsewhereMusic[0]}`), 'pressing the line again hides them, and what is open stays open')
 
-  // the rail: a mark for each project shown, its count, "+N" and its title;
-  // with the line open, everything, and no "+N". Ctrl+| from it opens the
-  // panel first.
+  // the rail: a ring for each starred project holding the tag, its count,
+  // "+N" and its title; with the line open, everything, and no "+N". Ctrl+|
+  // from it opens the panel first.
   await tp.keyboard.press('Control+Quote')
   const tRail = tp.locator('nav.rail')
   await tRail.waitFor()
   const railNow = () =>
-    tRail.evaluate((r) => ({ marks: [...r.querySelectorAll('.rail-mark')].map((m) => m.getAttribute('aria-label')), count: r.querySelector('.rail-count').textContent, more: r.querySelector('.rail-more')?.textContent ?? null, title: r.querySelector('.rail-count').getAttribute('title') }))
+    tRail.evaluate((r) => ({ marks: [...r.querySelectorAll('.rail-mark')].map((m) => m.getAttribute('aria-label').split(':')[0]), count: r.querySelector('.rail-count').textContent, more: r.querySelector('.rail-more')?.textContent ?? null, title: r.querySelector('.rail-count').getAttribute('title') }))
   const r1 = await railNow()
   const railOut = (await waitingFor(['music'])).elsewhere.length
   check(
-    JSON.stringify(r1.marks) === '["tag-both","tag-music"]' && r1.count === '1' && r1.more === `+${railOut}` && r1.title === `1 conversation needs you in music; ${railOut} more ${railOut === 1 ? 'waits' : 'wait'} outside`,
-    `on the rail, a mark for each project holding music, the count of what waits in them, "+N" beneath it, and both numbers in its title: ${JSON.stringify(r1)}`,
+    JSON.stringify(r1.marks) === '["tag-both"]' && r1.count === '1' && r1.more === `+${railOut}` && r1.title === `1 conversation needs you in music; ${railOut} more ${railOut === 1 ? 'waits' : 'wait'} outside. Open the next (Ctrl+/)`,
+    `on the rail, a ring for each starred project holding music, the count of what waits in them, "+N" beneath it, and both numbers in its title: ${JSON.stringify(r1)}`,
   )
   await tagKey()
   await tp.locator('nav.sidebar').waitFor()

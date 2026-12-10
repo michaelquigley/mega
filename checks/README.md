@@ -196,6 +196,16 @@ Where things go:
   - a name is optional, in the change dialog: its name "Optional"; with the name emptied and no type or context left, Save waiting and a note saying why, saved as `shots/naming-nothing.png`; a type chosen letting Save go; and saved, no name, the header calling it by its types in words.
 
   The dock's steps turn off chromium's scroll anchoring, which re-pins a view at the bottom by itself and so hides the defect; firefox does not. The suite moves the view up with the mouse wheel (`wheel`), as a reader does. Any move up that mega did not make ends following, so a scripted one would do too, and step 7 relies on it. It saves the control bar for each harness, collapsed and open, light and dark, as `shots/bar-{claude,codex}-{collapsed,open}[-dark].png`, and pi's as `shots/bar-pi-{collapsed,small}.png` and `shots/bar-pi-{collapsed,open}-dark.png`, and the `@~/` lists as `shots/path-search-{outside,second}.png`.
+- **`rail.mjs`** (39 steps): the rail's rings and the pulse, the working mark, for an eye to judge as well as to check. Its own suite, so its screenshots can be made again in seconds. Seven projects: six starred, each holding a case, and one not. It checks the following, in each palette:
+  - a ring for each starred project, in tree order, and none for the project that is not;
+  - on one project, a segment for each conversation not at rest, in the project's order, working, waiting, error, unread, background work and live idle, and none for the one at rest; the ring's title saying each state, most urgent first;
+  - working beside unread, on a project of its own; one working conversation as one unbroken ring; a project of only conversations at rest showing the idle dot; ten conversations as ten segments, the counts in the title; a missing checkout as the tree's glyph at the ring's lower right, its reason in the title;
+  - only working and background work moving, every segment solid while they breathe, and a working segment's opacity moving through the breath;
+  - under reduced motion, and on a stale page, every ring still, working and background work dashed; on the stale page each ring dimmed and its title led by "Last known:", and the count, while something waits, dimmed, its title and accessible name one text led by "Last known:";
+  - the pulse on a conversation's row, a project's, the activity line and a running tool's row; its dot in the ring's own box, so the two share a centre; a breath's low point the dot's own 6px, above the idle dot's 5px; and still under reduced motion;
+  - in the dark palette, a ring pressed opening its project's page and the count pressed opening the first waiting conversation, then the second, each leaving the panel collapsed.
+
+  It saves, in each palette: `shots/rail-{light,dark}.png`, the rail at its own size; `shots/rings-{light,dark}-{0,400,800,1200,still,stale}.png`, the rings at three times size through a breath, still and stale; `shots/trio-…`, a project's rows, working beside unread, live and idle, through the same breath and still; `shots/tool-…` and `shots/line-…`, a running tool's row and the activity line; `shots/adjacent-dark.png`, a waiting segment beside an error's at the rail's own size; and `shots/sheet-{light,dark}.png`, every frame on one page.
 - **`readme.mjs`** (5 steps): the README's picture of a workspace. A scratch workspace of three projects, with conversations on all three harnesses in the states the side panel shows: a Claude Code approval waiting, a Codex reply unread, a pi turn running, one read and idle, and one Claude Code conversation holding hand-written turns from `lib/scene.mjs`, so its history reads as real work. It checks that needs-you holds the approval and the unread reply and that the pi turn is running. It then opens the hand-written conversation, unfolds every project, opens the last action, and saves the page at 1440×900 as `shots/workspace.png`. `make readme-image` runs it and copies the picture to `docs/images/workspace.png`.
 - **`requests.mjs`** (89 steps): requests. Every request it allows, answers with a choice, or presses a key at, is first checked to be the fake's own, by kind, tool and command or MCP parameters, as is every one it denies or dismisses as a step's subject, and a step that only needs its cards cleared interrupts and answers nothing. It checks the following:
   - a permission card docked above the reply box, not in the history, with its one-line row there;
@@ -243,15 +253,15 @@ Where things go:
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages recovering when the service returns.
 
-- **`side.mjs`** (305 steps): the side panel and the rail. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
+- **`side.mjs`** (322 steps): the side panel and the rail. The rings on the rail, and the pulse, are `rail.mjs`'s. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
-  - stars seen by a second page from the stream alone;
+  - stars set by the toggle on a project's page, and none in the tree, in either group or under the pointer; the toggle pressed and released with the star; a second page's tree and rail following a star and an unstar from the stream alone; a refused star said on the page, the toggle and the groups keeping the confirmed state, and cleared by the next star saved;
   - the panel's width within 200 to 480, kept across a reload;
   - shortcuts: Ctrl+/ from the page and from the reply box, no bare n, Ctrl+' collapsing and expanding from either, typing nothing, the titles naming them, and the "Needs you" heading carrying no hint now, only its count;
-  - the rail: the count, one mark per project in tree order, unread output in an unopened conversation updating its mark and the count, the working arc, its width, kept across a reload, and a mark opening the panel on its project;
-  - a missing checkout's mark in the tree and on the rail, lifting when it is back;
+  - the rail: with no project starred, a ring for every project, unread output in an unopened conversation updating its ring and the count; with two starred, the count, titled with what pressing it does, a ring for each starred project in tree order and none for the rest, the working segment, its width, kept across a reload, and a ring opening its project's page with the panel left collapsed;
+  - a missing checkout's mark in the tree and, starred, the same glyph on its ring on the rail with the reason in its title, lifting when it is back;
   - project removal refused while a runtime lives and naming it, then deleting the project's logs;
   - the build: `GET /api/version` naming this page's interface, the footer's version and its panel, with each harness's tested range and the version found (the fake Codex's inside its range, the stand-in Claude Code's unknown and said so, in the notice colour), and when the newest configuration snapshot was taken and where the snapshots are, with nothing of what one holds, the rail's control, and a page older than the service saying so where the connection status is, without reloading;
   - the plan limits, with the fakes' made-up figures:
@@ -285,7 +295,7 @@ Where things go:
   - the live dot, a harness running between turns:
     - an idle conversation with its runtime running, titled "Harness running, idle", beside a released one with the grey dot, and the project's dot in the live colour, saved as `shots/live-idle.png`;
     - unread output still winning on the row and the project;
-    - the project's dot folded and on the rail;
+    - the project's dot folded, and, starred, a live segment on its ring on the rail;
     - on a disconnected page, dimmed and titled as last known;
     - the background badge beside an unread conversation in both the tree and the needs-you list, dimmed with its title and accessible name saying "Last known" on disconnect, and current again on reconnect;
     - the Release dialog, opened on the jobs conversation once its read has landed and the page has disconnected, marking itself as last known with a notice at its head and Release still pressable, saved as `shots/release-stale.png`, and the notice gone once the page catches up with the dialog open, the jobs still listed;
@@ -299,8 +309,8 @@ Where things go:
     - saved as `shots/side-layout.png`, and in a fresh browser in each palette as `shots/side-layout-{light,dark}.png`;
     - once every request is denied and every conversation read, the heading reading "Needs you" with no count;
   - archive, on a project of three conversations at rest, the middle one unread:
-    - before it, a second browser showing it in the tree and in the needs-you list with its count, and a third, collapsed to the rail, counting it and marking its project unread;
-    - archived through the service, gone from the second browser's tree and needs-you list, whose heading loses its count, and from the rail's count and its project's mark, from the stream alone, with `archived_at` on the workspace read and no attention;
+    - before it, a second browser showing it in the tree and in the needs-you list with its count, and a third, collapsed to the rail with the project starred, counting it and marking its ring unread;
+    - archived through the service, gone from the second browser's tree and needs-you list, whose heading loses its count, and from the rail's count, which at zero is not a control, and its project's ring, from the stream alone, with `archived_at` on the workspace read and no attention;
     - the project's page listing it under "Archived" below the active ones, with the harness's mark and when, titled with the full time, saved as `shots/archived-project.png`;
     - Re-activate on its row bringing it back to its place in the tree, unread, and the rail counting it again;
   - types and working contexts, in a project of their own:
@@ -310,7 +320,7 @@ Where things go:
     - the name's placeholder "Optional"; a launch with no name storing none and called by its context, with its type, and a context typed and never entered taken at launch, saved as `shots/types-launch.png`;
     - that unnamed launch called by its context in the needs-you list, after a turn ends with the page elsewhere, and in its header, with no context after the title, which says its one, and its change dialog showing its name empty;
     - a conversation with types and no context called by its types in words, "design · planning";
-    - at 200px: the implementer on one context one line, with its glyph; a conversation holding two contexts and its own name showing the first on a second line and `+1`, every context in its tooltip; one context its name does not say alone on the second line; `review` as its letter; the row with types and no context called by them; and every row's mark, types and some of its title in the panel, two implementers told apart by their contexts, saved as `shots/types-rows-200.png`;
+    - at 200px: the implementer on one context one line, with its glyph; a conversation holding two contexts and its own name showing the first on a second line and `+1`, every context in its tooltip; one context its name does not say alone on the second line; `review` as its letter; the row with types and no context called by them; and every row's mark, types and some of its title in the panel, two implementers told apart by their contexts, saved as `shots/types-rows-200.png`; and each type glyph's centre within a pixel of its title's, at 200px and at 280px;
     - the header, the project's page and its archived list showing the same glyphs and names, saved as `shots/types-project.png`;
     - the change dialog opening on the contexts held, Enter in it saving nothing, and a type taken off and a context added, seen in a second browser from the stream alone, the name unchanged;
     - that conversation's name emptied: its header, and the second browser's project page and tree, calling it by its first context, the row's second line holding the next with `+1`, and the header and the project page showing every context after the title but the one it says;
@@ -341,7 +351,7 @@ Where things go:
     - the filter within the pressed tag; a conversation outside it not found; a tag's name typed finding nothing by it; Escape clearing the filter and leaving the tag;
     - the tab's title leading with the tag, its count of everything waiting and its mark gold;
     - Ctrl+/ walking only what is shown; the line opened, listing the others after, the heading still counting those inside; Ctrl+/ then walking on to them, the one opened there with no row and the panel not scrolled to look for it; the line closed again, what is open staying open;
-    - the rail: a mark for each project shown, the count, "+N" beneath it and both numbers in its title; Ctrl+| there opening the panel and the tags; and with the line open, everything counted and no "+N";
+    - the rail: a ring for each starred project holding the tag, the count, "+N" beneath it and both numbers in its title; Ctrl+| there opening the panel and the tags; and with the line open, everything counted and no "+N";
     - a reload keeping the tag and closing the line;
     - a second page starting with none; there, a tag whose projects have nothing waiting: the line alone with no "nothing waiting.", and the tab's mark gold with its count whole; each page keeping its own across a reload; and that tag taken off its last project from the service, dropped from the page's store, the panel whole;
     - Ctrl+| with a dialog open doing nothing;
@@ -351,6 +361,8 @@ Where things go:
     - a fresh browser in each system palette following it, with the live and the grey dot told apart in it, saved as `shots/live-idle-{light,dark}.png`;
     - in each palette, the footer's connection glyph in the muted tone, saved as `shots/foot-live-{light,dark}.png`, a limit's bar the accent on a track in the line colour, saved as `shots/plan-limits-{light,dark}.png`, and the keyboard shortcuts, saved as `shots/shortcuts-{light,dark}.png`;
     - the footer's toggle titled with the palette it switches to, switching the page and its native controls, kept in the browser, and holding over the system's after a reload;
+    - in each palette: the colour for waiting, magenta, apart from the notices' yellow, which is unchanged; the fold control, a filter toggle and its glyph and the left-off arrow in the icons' tone, neither the muted grey nor the text; the page's star in it too, released and pressed, with the tree and a project's page saved as `shots/star-unstarred-{light,dark}.png` and `shots/star-starred-{light,dark}.png`; and the projects' scroll bar at the panel's right edge, thin, on no track;
+    - the light palette's signals against its panel at least as strong as the dark's: the selected row, the muted grey, borders, the idle dot, the icons, and the panel against the page; the live green at 5.56 and the waiting magenta at 3.97, the two named exceptions;
     - at the panel's 200px, every footer control, the keyboard shortcuts among them, inside the panel and pressable, the collapse control still at the bottom right, the toggle working both ways, and the shortcut reference opening inside the window, saved as `shots/foot-narrow.png`;
   - on a first load, before the first workspace read lands, nothing saying Live and no glyph; once it lands, the footer's connection glyph, named "Live", titled with the connection, with no word, saved as `shots/foot-live.png`; after a reconnect, before the workspace read lands, the footer saying "Catching up" in words, with no glyph, and the rail's dot an empty ring, not Live; and Live once it lands. It saves the footer as `shots/foot-catching-up.png`;
   - after a reconnect, a change announced while the read is held: once that read lands with another queued behind it, still "Catching up", not Live;

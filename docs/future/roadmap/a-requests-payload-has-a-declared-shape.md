@@ -1,6 +1,6 @@
 ---
 title: a request's payload has a declared shape
-state: inbox
+state: researching
 created: 2026-12-09
 tags: [enhancement]
 ---

@@ -1,4 +1,6 @@
 building:
+  - the-collapsed-side-panel-is-useless.md
+  - a-denser-side-panel.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -21,10 +23,10 @@ horizon:
   - updating-harnesses-from-mega.md
   - search-over-what-was-said.md
   - working-contexts-from-rangers-items.md
-  - group-the-side-panel-by-working-context.md
+  - a-rows-own-menu-on-a-right-click.md
 researching:
-  - a-denser-side-panel.md
-  - the-collapsed-side-panel-is-useless.md
+  - a-stale-page-says-so-once.md
+  - group-the-side-panel-by-working-context.md
   - confusing-conversation-labels.md
   - mega-installs-without-its-checkout.md
   - conversation-summarizer.md
@@ -39,6 +41,7 @@ researching:
   - reviewing-changes-from-outside.md
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
   - imported-turns-carry-their-own-times.md
+  - a-requests-payload-has-a-declared-shape.md
 evaluating:
   - the-question-card-reads-claudes-sdk-selection-mode.md
   - the-release-dialog-shows-stale-background-jobs-as-running.md
