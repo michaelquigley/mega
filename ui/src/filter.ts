@@ -53,6 +53,15 @@ export function named(project: string, filter: Filter): boolean {
   return filter.types.length === 0 && typed.length > 0 && typed.every((word) => name.includes(word))
 }
 
+// contextsShown is the working contexts a conversation is shown under in the
+// side tree: those whose names hold a word typed, or, when none does, since
+// it is kept for something else or nothing is typed, all of them.
+export function contextsShown(conversation: Conversation, filter: Filter): string[] {
+  const typed = words(filter.text)
+  const found = conversation.working_contexts.filter((context) => typed.some((word) => context.toLowerCase().includes(word)))
+  return found.length > 0 ? found : conversation.working_contexts
+}
+
 const key = 'mega.sidePanelFilter'
 
 function read(): Filter {

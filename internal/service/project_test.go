@@ -294,13 +294,17 @@ func TestMoveConversationRefusals(t *testing.T) {
 	seedConversations(t, svc,
 		model.Conversation{ID: "a", Name: "a", ProjectID: p.ID},
 		model.Conversation{ID: "b", Name: "b", ProjectID: p.ID},
-		model.Conversation{ID: "x", Name: "x", ProjectID: q.ID})
+		model.Conversation{ID: "x", Name: "x", WorkingContexts: []string{"search"}, ProjectID: q.ID})
 	before, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	wantCode(t, svc.MoveConversation("a", Place{Before: "x"}), CodeInvalid)
+	err = svc.MoveConversation("a", Place{Before: "x"})
+	wantCode(t, err, CodeInvalid)
+	if err == nil || !strings.Contains(err.Error(), "'search · x'") {
+		t.Errorf("the refusal across projects: %v", err)
+	}
 	wantCode(t, svc.MoveConversation("x", Place{After: "b"}), CodeInvalid)
 	wantCode(t, svc.MoveConversation("nope", Place{Before: "a"}), CodeNotFound)
 	wantCode(t, svc.MoveConversation("a", Place{Before: "nope"}), CodeNotFound)

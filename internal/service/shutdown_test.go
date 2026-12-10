@@ -280,19 +280,19 @@ func TestALaunchUnderWayHoldsTheGate(t *testing.T) {
 	}
 }
 
-// a blocker says what its conversation is called, which for one with no name
-// is its first working context.
+// a blocker says what its conversation is called, its first working context
+// and then its name, and so does the refusal to remove its project.
 func TestABlockerCarriesWhatItsConversationIsCalled(t *testing.T) {
 	r := newRig(t)
-	conv := r.launch("", "go", nil, []string{"search"})
+	conv := r.launch("stage-3", "go", nil, []string{"search"})
 	started(r.fake.Last())
 	g := r.gate()
-	if len(g.Blockers) != 1 || g.Blockers[0].ConversationID != conv.ID || g.Blockers[0].Title != "search" {
+	if len(g.Blockers) != 1 || g.Blockers[0].ConversationID != conv.ID || g.Blockers[0].Title != "search · stage-3" {
 		t.Fatalf("blockers = %+v", g.Blockers)
 	}
 	err := r.svc.RemoveProject(r.project.ID)
 	wantCode(t, err, CodeConflict)
-	if err == nil || !strings.Contains(err.Error(), "'search'") {
+	if err == nil || !strings.Contains(err.Error(), "'search · stage-3'") {
 		t.Errorf("the refusal to remove its project: %v", err)
 	}
 }

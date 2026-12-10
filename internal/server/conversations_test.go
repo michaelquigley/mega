@@ -785,7 +785,7 @@ func TestTypesAndWorkingContextsOnTheWire(t *testing.T) {
 	}
 
 	status, body := f.do(t, http.MethodPatch, "/api/conversations/"+id, `{"name":"search","types":["design","planning"],"working_contexts":["filter"]}`)
-	if status != http.StatusOK || body["name"] != "search" || body["title"] != "search" || fmt.Sprint(body["types"]) != "[design planning]" || fmt.Sprint(body["working_contexts"]) != "[filter]" {
+	if status != http.StatusOK || body["name"] != "search" || body["title"] != "filter · search" || fmt.Sprint(body["types"]) != "[design planning]" || fmt.Sprint(body["working_contexts"]) != "[filter]" {
 		t.Errorf("change: %d %v", status, body)
 	}
 	// the name is given whole too: left out, it is emptied, and the

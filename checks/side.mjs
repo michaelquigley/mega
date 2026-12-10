@@ -520,7 +520,7 @@ check((await api('POST', `/api/conversations/${helper}/prompt`, { text: 'echo\na
 await until('the marker moved', async () => (await marked('left-off-one')).join() === 'helper')
 check((await marked('left-off-two')).join() === 'reviewer', 'the marker moves to it, and the other project keeps its own')
 const glyph = helperRow.locator('.last-instructed')
-const order = await helperRow.locator('.row-top').evaluate((r) => [...r.children].map((e) => e.className.split(' ')[0]))
+const order = await helperRow.evaluate((r) => [...r.children].map((e) => e.className.split(' ')[0]))
 check(order.indexOf('last-instructed') === order.indexOf('tree-label') + 1, `the glyph follows the title: ${JSON.stringify(order)}`)
 // an agent's own turn, nobody's prompt: the implementer's background job
 // finishes and wakes it; and the planner's request answered. neither moves
@@ -1731,28 +1731,30 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   const nRow = np.locator('.projects .project-row', { has: np.locator('.tree-label', { hasText: /^naming$/ }) })
   if ((await nRow.locator('.fold').getAttribute('aria-expanded')) === 'false') await nRow.locator('.fold').click()
   const nRows = nRow.locator('xpath=..').locator('.tree-children .tree-item')
-  await until('the naming rows', async () => (await nRows.count()) === 6)
-  // a type glyph sits on its row's centre: within a pixel of its title's, at
-  // 200px and at 280px. the offset of each glyph's centre from its title's,
-  // and of the span around it, which says why when it does not.
+  // seven rows of six conversations: the designer's two contexts give it two.
+  await until('the naming rows', async () => (await nRows.count()) === 7)
+  // a type glyph sits on its row's centre: within a pixel of its name's, or
+  // of the row's own where it has none, at 200px and at 280px. the offset of
+  // each glyph's centre from that, and of the span around it, which says why
+  // when it does not.
   const glyphOffsets = () =>
     nRows.evaluateAll((rows) =>
       rows.flatMap((r) =>
-        [...r.querySelectorAll('.row-top .types .type-glyph:not(.type-letter)')].map((span) => {
+        [...r.querySelectorAll('.types .type-glyph:not(.type-letter)')].map((span) => {
           const centre = (e) => {
             const b = e.getBoundingClientRect()
             return b.top + b.height / 2
           }
-          const title = centre(r.querySelector('.tree-label'))
-          return { glyph: Number((centre(span.querySelector('svg')) - title).toFixed(1)), span: Number((centre(span) - title).toFixed(1)), height: Math.round(span.getBoundingClientRect().height) }
+          const name = centre(r.querySelector('.tree-label') ?? r)
+          return { glyph: Number((centre(span.querySelector('svg')) - name).toFixed(1)), span: Number((centre(span) - name).toFixed(1)), height: Math.round(span.getBoundingClientRect().height) }
         }),
       ),
     )
   const at200 = await glyphOffsets()
   for (let i = 0; i < 30 && Math.round((await np.locator('.side').boundingBox()).width) < 280; i++) await nHandle.press('ArrowRight')
   const at280 = await glyphOffsets()
-  t.say(`  glyph centres against their titles' at 200px ${JSON.stringify(at200)} and ${Math.round((await np.locator('.side').boundingBox()).width)}px ${JSON.stringify(at280)}`)
-  check(at200.length >= 4 && [...at200, ...at280].every((o) => Math.abs(o.glyph) <= 1), 'a type glyph’s centre is within a pixel of its title’s, at 200px and at 280px')
+  t.say(`  glyph centres against their names' at 200px ${JSON.stringify(at200)} and ${Math.round((await np.locator('.side').boundingBox()).width)}px ${JSON.stringify(at280)}`)
+  check(at200.length >= 4 && [...at200, ...at280].every((o) => Math.abs(o.glyph) <= 1), 'a type glyph’s centre is within a pixel of its name’s, at 200px and at 280px')
   await nHandle.focus()
   for (let i = 0; i < 30; i++) await nHandle.press('ArrowLeft')
   await until('200px again', async () => Math.round((await np.locator('.side').boundingBox()).width) === 200)
@@ -1760,47 +1762,36 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
     const side = document.querySelector('.side').getBoundingClientRect()
     return rows.map((r) => {
       const box = (sel) => r.querySelector(sel)?.getBoundingClientRect()
-      const label = box('.tree-label')
-      const types = box('.row-top .types')
+      const types = box('.types')
       const mark = box('.mark')
       return {
-        title: r.querySelector('.tree-label').textContent,
-        shown: Math.round(label.width),
-        types: [...r.querySelectorAll('.row-top .types [role="img"]')].map((e) => e.getAttribute('aria-label')),
+        id: r.closest('li').dataset.conversation,
+        under: r.closest('ul').getAttribute('aria-label'),
+        name: r.querySelector('.tree-label')?.textContent ?? null,
+        shown: Math.round(box('.tree-label')?.width ?? 0),
+        types: [...r.querySelectorAll('.types [role="img"]')].map((e) => e.getAttribute('aria-label')),
         letter: r.querySelector('.type-letter')?.textContent ?? null,
         inside: (!types || (types.left >= side.left && types.right <= side.right)) && mark.left >= side.left && mark.width > 0,
-        lines: r.querySelector('.row-contexts') ? 2 : 1,
-        second: r.querySelector('.row-contexts .working-context')?.textContent ?? null,
-        more: r.querySelector('.row-more')?.textContent ?? null,
-        tooltip: r.querySelector('.row-contexts')?.getAttribute('title') ?? null,
       }
     })
   })
   t.say(`  rows at 200px: ${JSON.stringify(rowFacts)}`)
-  const rowOf = (title) => rowFacts.find((r) => r.title === title)
+  const rowsFor = (id) => rowFacts.filter((r) => r.id === id).map(({ under, name, types }) => [under, name, types.join()])
   check(
-    JSON.stringify(rowOf('types-and-working-contexts').types) === '["implementation"]' && rowOf('types-and-working-contexts').lines === 1,
-    'the implementer called by its one context is one line, its glyph at the right edge',
+    JSON.stringify([rowsFor(implOne.id), rowsFor(implTwo.id)]) === '[[["types-and-working-contexts",null,"implementation"]],[["archive-a-conversation",null,"implementation"]]]',
+    `two implementers on different contexts are told apart by the headings over them, each a row of its glyph: ${JSON.stringify([rowsFor(implOne.id), rowsFor(implTwo.id)])}`,
   )
   check(
-    rowOf('mega design').lines === 2 && rowOf('mega design').second === 'conversation-metadata' && rowOf('mega design').more === '+1' && rowOf('mega design').tooltip === 'conversation-metadata, archive-a-conversation' && JSON.stringify(rowOf('mega design').types) === '["design","planning"]',
-    'a conversation holding two contexts and its own name shows the first on a second line, then +1, every context in its tooltip',
+    JSON.stringify(rowsFor(designer)) === '[["archive-a-conversation","mega design","design,planning"],["conversation-metadata","mega design","design,planning"]]',
+    `a conversation holding two contexts and a name is under both, by its name: ${JSON.stringify(rowsFor(designer))}`,
   )
-  check(rowOf('what would search index?').lines === 2 && rowOf('what would search index?').second === 'search' && rowOf('what would search index?').more === null, 'one context its title does not say is the second line, with no count')
-  check(rowOf('reviewer').letter === 'r' && JSON.stringify(rowOf('reviewer').types) === '["review"]', 'a type of the operator’s own shows its first letter, named for the type')
-  check(rowOf('design · planning')?.lines === 1 && JSON.stringify(rowOf('design · planning').types) === '["design","planning"]', 'the row with types and no context is called by its types in words, and shows its glyphs too')
+  check(JSON.stringify(rowsFor(ideas)) === '[["search","what would search index?","design"]]', 'and one on one context under that, by its name')
+  check(rowFacts.find((r) => r.name === 'reviewer')?.letter === 'r' && JSON.stringify(rowFacts.find((r) => r.name === 'reviewer').types) === '["review"]', 'a type of the operator’s own shows its first letter, named for the type')
+  check(JSON.stringify(rowsFor(wordy)) === '[[null,null,"design,planning"]]', 'the row with types and no context or name is its glyphs, under no heading')
   check(
-    rowFacts.every((r) => r.inside && r.shown >= 30) && rowOf('types-and-working-contexts').shown > 0 && rowOf('archive-a-conversation').shown > 0,
-    'at 200px every row keeps its mark, its types inside the panel, and some of its title',
+    rowFacts.every((r) => r.inside && (r.name === null || r.shown >= 30)),
+    'at 200px every row keeps its mark, its types inside the panel, and some of its name',
   )
-  const [oneShown, twoShown] = await Promise.all(
-    ['types-and-working-contexts', 'archive-a-conversation'].map((n) => nRows.filter({ has: np.locator('.tree-label', { hasText: new RegExp(`^${n}$`) }) }).locator('.tree-label').evaluate((e) => {
-      const r = document.createRange()
-      r.selectNodeContents(e)
-      return { visible: Math.round(e.getBoundingClientRect().width), text: e.textContent }
-    })),
-  )
-  check(oneShown.visible >= 30 && twoShown.visible >= 30 && JSON.stringify(rowOf('archive-a-conversation').types) === '["implementation"]', `two implementers on different contexts are told apart at 200px by their titles, each with its glyph and its mark: ${JSON.stringify([oneShown, twoShown])}`)
   await nRow.locator('xpath=..').screenshot({ path: `${t.dir}/shots/types-rows-200.png` })
 
   // the header and the project's page: the same glyphs and names.
@@ -1808,14 +1799,14 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await np.locator('.conversation-head h1', { hasText: 'mega design' }).waitFor()
   const head = np.locator('.conversation-head')
   check(
-    JSON.stringify(await glyphs(head)) === '["design","planning"]' && JSON.stringify(await head.locator('.working-context').allTextContents()) === '["conversation-metadata","archive-a-conversation"]',
-    'the header shows the types and every working context after the title',
+    JSON.stringify(await glyphs(head)) === '["design","planning"]' && (await head.locator('h1').textContent()) === 'conversation-metadata · mega design' && JSON.stringify(await head.locator('.working-context').allTextContents()) === '["archive-a-conversation"]',
+    'the header calls it by its first context and then its name, and shows its types and the context after the first',
   )
   await np.goto(`${url}/#/p/${naming.id}`)
   const pageRow = np.locator('.detail .conversation-list li', { hasText: 'mega design' })
   await pageRow.waitFor()
   check(
-    JSON.stringify(await glyphs(pageRow)) === '["design","planning"]' && JSON.stringify(await pageRow.locator('.working-context').allTextContents()) === '["conversation-metadata","archive-a-conversation"]',
+    JSON.stringify(await glyphs(pageRow)) === '["design","planning"]' && (await pageRow.locator('.tree-label').textContent()) === 'conversation-metadata · mega design' && JSON.stringify(await pageRow.locator('.working-context').allTextContents()) === '["archive-a-conversation"]',
     "the project's page shows the same on the active row",
   )
   await api('POST', `/api/conversations/${ideas}/release`)
@@ -1824,7 +1815,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   must(parkedIdeas.status === 204, `archiving ideas: ${parkedIdeas.status}`)
   const archivedIdeas = np.locator('.detail section.archived li', { hasText: 'what would search index?' })
   await archivedIdeas.waitFor()
-  check(JSON.stringify(await glyphs(archivedIdeas)) === '["design"]' && JSON.stringify(await archivedIdeas.locator('.working-context').allTextContents()) === '["search"]', 'and its archived list the same, its contexts with them')
+  check(JSON.stringify(await glyphs(archivedIdeas)) === '["design"]' && (await archivedIdeas.locator('.tree-label').textContent()) === 'search · what would search index?' && (await archivedIdeas.locator('.working-context').count()) === 0, 'and its archived list the same, its one context in what it is called and not again after it')
   await np.screenshot({ path: `${t.dir}/shots/types-project.png` })
 
   // the change dialog: a type taken off and a context added, seen in a second
@@ -1849,42 +1840,44 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await cd.getByRole('button', { name: 'Save' }).click()
   await until('the second browser', async () => JSON.stringify(await glyphs(spRow)) === '["design"]')
   check(
-    JSON.stringify(await spRow.locator('.working-context').allTextContents()) === '["conversation-metadata","archive-a-conversation","filter"]' && (await convOf(designer)).name === 'mega design',
-    'the second browser, from the stream alone, shows planning taken off and filter added, and the name is unchanged',
+    (await spRow.locator('.tree-label').textContent()) === 'filter · mega design' && JSON.stringify(await spRow.locator('.working-context').allTextContents()) === '["conversation-metadata","archive-a-conversation"]' && (await convOf(designer)).name === 'mega design',
+    'the second browser, from the stream alone, shows planning taken off and filter, added, gone first: the conversation is called by it, and the name is unchanged',
   )
 
-  // a named conversation's name emptied: it falls to its first context, and
-  // the row's second line holds the next.
-  const spTree = (title) => sp.locator('.projects .tree-children .tree-item', { has: sp.locator('.tree-label', { hasText: new RegExp(`^${title}$`) }) })
+  // a named conversation's name emptied: it is called by its first context
+  // alone, and its rows in the tree are its glyphs.
+  const spRows = (id) =>
+    sp.locator(`.tree-children [data-conversation="${id}"]`).evaluateAll((lis) => lis.map((li) => [li.closest('ul').getAttribute('aria-label'), li.querySelector('.tree-label')?.textContent ?? null]))
   const spProject = sp.locator('.projects .project-row', { has: sp.locator('.tree-label', { hasText: /^naming$/ }) })
   if ((await spProject.locator('.fold').getAttribute('aria-expanded')) === 'false') await spProject.locator('.fold').click()
-  // the project page's row for it, found by the context only it holds.
-  const spPageRow = sp.locator('.detail .conversation-list li', { has: sp.locator('.working-context', { hasText: /^filter$/ }) })
+  // the project page's row for it, found by a context only it holds.
+  const spPageRow = sp.locator('.detail .conversation-list li', { has: sp.locator('.working-context', { hasText: /^conversation-metadata$/ }) })
   await np.getByRole('button', { name: 'More', exact: true }).click()
   await np.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
   await cd.waitFor()
   await cd.getByRole('textbox', { name: 'Name' }).fill('')
   await cd.getByRole('button', { name: 'Save' }).click()
-  await until('the header falling to its context', async () => (await np.locator('.conversation-head h1').textContent()) === 'conversation-metadata')
-  await until('the second browser following', async () => (await spPageRow.locator('.tree-label').textContent()) === 'conversation-metadata')
+  await until('the header falling to its context', async () => (await np.locator('.conversation-head h1').textContent()) === 'filter')
+  await until('the second browser following', async () => (await spPageRow.locator('.tree-label').textContent()) === 'filter')
   const emptied = await convOf(designer)
-  const spDesigner = spTree('conversation-metadata')
-  await until('its row in the second browser', async () => (await spDesigner.count()) === 1)
+  await until('its rows in the second browser', async () => (await spRows(designer)).every(([, name]) => name === null))
+  const designerRows = (await spRows(designer)).map(([under]) => under).sort()
   check(
-    emptied.name === '' && emptied.title === 'conversation-metadata' && (await spDesigner.locator('.row-contexts .working-context').textContent()) === 'archive-a-conversation' && (await spDesigner.locator('.row-more').textContent()) === '+1',
-    'a name emptied falls to its first context, in its header and in a second browser, whose row shows the next context on its second line',
+    emptied.name === '' && emptied.title === 'filter' && JSON.stringify(designerRows) === '["archive-a-conversation","conversation-metadata","filter"]',
+    `a name emptied leaves its first context, in its header and in a second browser, whose tree has it under each of its three, the new one among them: ${JSON.stringify(designerRows)}`,
   )
   const headContexts = await np.locator('.conversation-head .working-context').allTextContents()
   const pageContexts = await spPageRow.locator('.working-context').allTextContents()
   check(
-    JSON.stringify(headContexts) === '["archive-a-conversation","filter"]' && JSON.stringify(pageContexts) === '["archive-a-conversation","filter"]',
+    JSON.stringify(headContexts) === '["conversation-metadata","archive-a-conversation"]' && JSON.stringify(pageContexts) === '["conversation-metadata","archive-a-conversation"]',
     `its header, and the project's page in the second browser, show every context after the title and not the one the title says: ${JSON.stringify([headContexts, pageContexts])}`,
   )
 
-  // a second context made first on the unnamed implementer
-  // (featured-conversational-context): the first chip has no control for it
-  // and says what being first means, the order alone wakes Save, and every
-  // place follows, in the second browser from the stream alone.
+  // a second context added to the unnamed implementer goes first, and the
+  // one that was first is made first again (featured-conversational-context):
+  // the first chip has no control for it and says what being first means, the
+  // order alone wakes Save, and every place follows, in the second browser
+  // from the stream alone.
   await sp.goto(`${url}/#/c/${implOne.id}`)
   await until('the implementer open in the second browser', async () => (await sp.locator('.conversation-head h1').textContent()) === 'types-and-working-contexts')
   await np.goto(`${url}/#/c/${implOne.id}`)
@@ -1898,32 +1891,33 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await cdInput.fill('a-name-is-optional')
   await cdInput.press('Enter')
   await cd.getByRole('button', { name: 'Save' }).click()
-  await until('the second context saved', async () => JSON.stringify((await convOf(implOne.id)).working_contexts) === '["types-and-working-contexts","a-name-is-optional"]')
+  await until('the second context saved', async () => JSON.stringify((await convOf(implOne.id)).working_contexts) === '["a-name-is-optional","types-and-working-contexts"]')
+  await until('the second browser’s header, called by it', async () => (await sp.locator('.conversation-head h1').textContent()) === 'a-name-is-optional')
+  check(true, 'a context added goes first, and the conversation is called by it in the second browser from the stream alone')
   await cd.waitFor({ state: 'detached' })
   await openNaming()
   const firstChip = cd.locator('.context-chip').first()
   check(
-    (await cd.getByRole('button', { name: 'Make types-and-working-contexts first' }).count()) === 0 &&
-      (await cd.getByRole('button', { name: 'Make a-name-is-optional first' }).count()) === 1 &&
-      (await firstChip.getAttribute('title')) === 'First: what the conversation is called when it has no name, and the context shown first',
+    (await cd.getByRole('button', { name: 'Make a-name-is-optional first' }).count()) === 0 &&
+      (await cd.getByRole('button', { name: 'Make types-and-working-contexts first' }).count()) === 1 &&
+      (await firstChip.getAttribute('title')) === 'First: what the conversation is called by, with its name after it when it has one',
     `the first chip has no control to make it first, and its title says what being first means; the second has the control: ${await firstChip.getAttribute('title')}`,
   )
   const saveButton = cd.getByRole('button', { name: 'Save' })
   check(await saveButton.isDisabled(), 'Save waits while nothing has changed')
-  await cd.getByRole('button', { name: 'Make a-name-is-optional first' }).click()
+  await cd.getByRole('button', { name: 'Make types-and-working-contexts first' }).click()
   check(
-    JSON.stringify(await cd.locator('.context-chip .working-context').allTextContents()) === '["a-name-is-optional","types-and-working-contexts"]' && (await saveButton.isEnabled()),
+    JSON.stringify(await cd.locator('.context-chip .working-context').allTextContents()) === '["types-and-working-contexts","a-name-is-optional"]' && (await saveButton.isEnabled()),
     'pressing it puts that context first and the rest after it, and the order alone wakes Save',
   )
   await saveButton.click()
-  await until('the second browser’s header', async () => (await sp.locator('.conversation-head h1').textContent()) === 'a-name-is-optional')
+  await until('the second browser’s header', async () => (await sp.locator('.conversation-head h1').textContent()) === 'types-and-working-contexts')
   const spHeadContexts = await sp.locator('.conversation-head .working-context').allTextContents()
-  check(JSON.stringify(spHeadContexts) === '["types-and-working-contexts"]', `with two contexts and no name, its header shows the second after the title, and not the first: ${JSON.stringify(spHeadContexts)}`)
-  const spImpl = spTree('a-name-is-optional')
-  await until('its row in the second browser', async () => (await spImpl.count()) === 1)
+  check(JSON.stringify(spHeadContexts) === '["a-name-is-optional"]', `with two contexts and no name, its header shows the second after the title, and not the first: ${JSON.stringify(spHeadContexts)}`)
+  await until('its rows in the second browser', async () => (await spRows(implOne.id)).length === 2)
   check(
-    (await spImpl.locator('.row-contexts .working-context').textContent()) === 'types-and-working-contexts' && (await spImpl.locator('.row-more').count()) === 0 && (await convOf(implOne.id)).title === 'a-name-is-optional',
-    'a second context made first: the second browser’s header and row follow it from the stream alone, the row’s second line holding the context that was first',
+    (await convOf(implOne.id)).title === 'types-and-working-contexts' && JSON.stringify((await spRows(implOne.id)).map(([under]) => under).sort()) === '["a-name-is-optional","types-and-working-contexts"]',
+    'a context made first: the second browser’s header follows it from the stream alone, and its tree has the conversation under both',
   )
   await sp.screenshot({ path: `${t.dir}/shots/unnamed-second-browser.png` })
   await sp.close()
@@ -1974,10 +1968,12 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await ld.waitFor()
   const later = 'featured-context-launched-second-with-a-name-long-enough-to-be-cut'
   const lInput = ld.getByRole('textbox', { name: 'Working contexts' })
-  for (const ctx of ['featured-first-at-launch', later]) {
+  for (const ctx of [later, 'featured-first-at-launch']) {
     await lInput.fill(ctx)
     await lInput.press('Enter')
   }
+  const added = await ld.locator('.context-chip .working-context').allTextContents()
+  check(JSON.stringify(added) === JSON.stringify(['featured-first-at-launch', later]), `in the launch dialog each context added goes first: ${JSON.stringify(added)}`)
   const reach = await ld.evaluate((dialog, name) => {
     const box = dialog.getBoundingClientRect()
     return [`Make ${name} first`, `Take off ${name}`].map((label) => {
@@ -2033,6 +2029,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   }
   const quiet = await fLaunch(fOne, 'quiet', { types: ['implementation'], working_contexts: ['kestrel-route'] })
   await fLaunch(fOne, 'loud', { types: ['design'], working_contexts: ['osprey-nest'] })
+  await fLaunch(fOne, 'calm', { types: ['implementation'], working_contexts: ['osprey-nest'] })
   await fLaunch(fTwo, '', { types: ['planning'], working_contexts: ['kestrel-route'] })
   const harrier = await fLaunch(fTwo, 'harrier', { types: ['review'] })
   await fLaunch(fThree, 'lonely', { types: ['design'] })
@@ -2044,7 +2041,11 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await fp.locator('.side-foot .stream-connected').waitFor()
   const shown = () => fp.locator('.projects .project-item .tree-label').allTextContents()
   const pRow = (name) => fp.locator('.projects .project-row', { has: fp.locator('.tree-label', { hasText: new RegExp(`^${name}$`) }) })
-  const rowsIn = (name) => rowsOf(name, fp)
+  // a row by its name, or by its types where it has none.
+  const rowsIn = (name) =>
+    pRow(name).locator('xpath=..').locator('.tree-children .tree-item').evaluateAll((rs) =>
+      rs.map((r) => r.querySelector('.tree-label')?.textContent ?? [...r.querySelectorAll('.types [role="img"]')].map((e) => e.getAttribute('aria-label')).join(' · ')),
+    )
   const treeRow = (name, label) => pRow(name).locator('xpath=..').locator('.tree-children .tree-item', { has: fp.locator('.tree-label', { hasText: new RegExp(`^${label}$`) }) })
   const expanded = () =>
     fp.locator('.projects .project-row').evaluateAll((rs) => Object.fromEntries(rs.map((r) => [r.querySelector('.project-item .tree-label').textContent, r.querySelector('.fold').getAttribute('aria-expanded')])))
@@ -2062,7 +2063,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
 
   await until('the filter projects', async () => (await shown()).includes('filter-three'))
   await pRow('filter-one').getByRole('button', { name: 'Show the conversations in filter-one' }).click()
-  await until('filter-one unfolded', async () => (await rowsIn('filter-one')).length === 2)
+  await until('filter-one unfolded', async () => (await rowsIn('filter-one')).length === 3)
   const everything = await shown()
   const foldsBefore = await expanded()
   const foldsStored = await storedFolds()
@@ -2092,7 +2093,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await fbox.fill('kestrel')
   await until('kestrel', async () => JSON.stringify(await shown()) === '["filter-one","filter-two"]')
   check(
-    JSON.stringify(await rowsIn('filter-one')) === '["quiet"]' && JSON.stringify(await rowsIn('filter-two')) === '["kestrel-route"]',
+    JSON.stringify(await rowsIn('filter-one')) === '["quiet"]' && JSON.stringify(await rowsIn('filter-two')) === '["planning"]',
     'typing a working context shows the conversations holding it, filter-two, folded, among them, and no project without one',
   )
   check((await pRow('filter-two').locator('.fold').isDisabled()) && (await storedFolds()) === foldsStored, 'the fold is not changed or recorded, and its control waits while the filter is on')
@@ -2104,7 +2105,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   // two words, each found in a different thing, and in another case.
   await fbox.fill('kestrel quiet')
   await until('kestrel quiet', async () => JSON.stringify(await shown()) === '["filter-one"]')
-  check(JSON.stringify(await rowsIn('filter-one')) === '["quiet"]', 'two words, one in a working context and one in the title, keep only the conversation holding both')
+  check(JSON.stringify(await rowsIn('filter-one')) === '["quiet"]', 'two words, one in a working context and one in the name, keep only the conversation holding both')
   await fbox.fill('KESTREL Impl')
   await until('KESTREL Impl', async () => JSON.stringify(await shown()) === '["filter-one"]')
   check(JSON.stringify(await rowsIn('filter-one')) === '["quiet"]', 'a word in another case matches, and a word matches a type by its name')
@@ -2113,7 +2114,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   // conversations found by it.
   await fbox.fill('filter-two')
   await until('a project by its name', async () => JSON.stringify(await shown()) === '["filter-two"]')
-  check(JSON.stringify(await rowsIn('filter-two')) === '["kestrel-route","harrier"]', `a project's name alone shows the project with every conversation in it: ${JSON.stringify(await rowsIn('filter-two'))}`)
+  check(JSON.stringify(await rowsIn('filter-two')) === '["harrier","planning"]', `a project's name alone shows the project with every conversation in it: ${JSON.stringify(await rowsIn('filter-two'))}`)
   await fbox.fill('filter loud')
   await until('a project name and a second word', async () => JSON.stringify(await shown()) === '["filter-one"]')
   check(JSON.stringify(await rowsIn('filter-one')) === '["loud"]', 'a project’s name with a second word keeps only its conversation holding both')
@@ -2127,11 +2128,11 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await until('design pressed', async () => JSON.stringify(await rowsIn('filter-one')) === '["loud"]' && JSON.stringify(await rowsIn('filter-three')) === '["lonely"]')
   check(!(await shown()).includes('filter-two') && (await toggle('design').getAttribute('aria-pressed')) === 'true', 'a type pressed alone keeps the conversations holding it')
   await toggle('planning').click()
-  await until('design and planning', async () => JSON.stringify(await rowsIn('filter-two')) === '["kestrel-route"]')
+  await until('design and planning', async () => JSON.stringify(await rowsIn('filter-two')) === '["planning"]')
   check(JSON.stringify(await rowsIn('filter-one')) === '["loud"]' && JSON.stringify(await rowsIn('filter-three')) === '["lonely"]', 'two pressed keep a conversation holding either')
   await fbox.fill('kestrel')
   await until('a word and two types', async () => JSON.stringify(await shown()) === '["filter-two"]')
-  check(JSON.stringify(await rowsIn('filter-two')) === '["kestrel-route"]', 'a word typed with types pressed keeps only what holds both')
+  check(JSON.stringify(await rowsIn('filter-two')) === '["planning"]', 'a word typed with types pressed keeps only what holds both')
   await toggle('planning').click()
   await fbox.fill('filter-')
   await until('a project name with a type pressed', async () => JSON.stringify(await shown()) === '["filter-one","filter-three"]')
@@ -2161,9 +2162,9 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   )
 
   // no drag while the filter is on, and a drag again once it is cleared.
-  const dragLoud = async () => {
-    const a = await treeRow('filter-one', 'loud').boundingBox()
-    const b = await treeRow('filter-one', 'quiet').boundingBox()
+  const dragCalm = async () => {
+    const a = await treeRow('filter-one', 'calm').boundingBox()
+    const b = await treeRow('filter-one', 'loud').boundingBox()
     await fp.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
     await fp.mouse.down()
     await fp.mouse.move(a.x + a.width / 2, b.y + b.height * 0.25, { steps: 8 })
@@ -2173,14 +2174,14 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   }
   await toggle('design').click()
   await toggle('implementation').click()
-  await until('both in filter-one', async () => JSON.stringify(await rowsIn('filter-one')) === '["quiet","loud"]')
-  const heldOn = await dragLoud()
+  await until('all in filter-one', async () => JSON.stringify(await rowsIn('filter-one')) === '["quiet","loud","calm"]')
+  const heldOn = await dragCalm()
   await fp.waitForTimeout(300)
-  check(!heldOn.reordering && heldOn.dragging === 0 && (await orderOf(fOne.id)) === 'quiet,loud', `no row is dragged while the filter is on: ${JSON.stringify(heldOn)}`)
+  check(!heldOn.reordering && heldOn.dragging === 0 && (await orderOf(fOne.id)) === 'quiet,loud,calm', `no row is dragged while the filter is on: ${JSON.stringify(heldOn)}`)
   await clearControl.click()
   await until('cleared for the drag', async () => JSON.stringify(await shown()) === JSON.stringify(everything))
-  const heldOff = await dragLoud()
-  await until('loud moved', async () => (await orderOf(fOne.id)) === 'loud,quiet')
+  const heldOff = await dragCalm()
+  await until('calm moved', async () => (await orderOf(fOne.id)) === 'quiet,calm,loud')
   check(heldOff.dragging === 1, 'once cleared, a row is dragged again')
 
   // kept for the tab: a reload keeps it, a new tab starts with none, and a
@@ -2215,7 +2216,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await fp.setViewportSize({ width: 1280, height: 420 })
   await fp.locator('.needs-you .tree-item', { hasText: 'harrier' }).click()
   await until('harrier open', async () => (await fp.locator('.conversation-head h1').textContent()) === 'harrier')
-  check((await treeRow('filter-two', 'harrier').count()) === 0 && JSON.stringify(await rowsIn('filter-two')) === '["kestrel-route"]', 'opened from the needs-you list, harrier is open and has no row while the filter hides it')
+  check((await treeRow('filter-two', 'harrier').count()) === 0 && JSON.stringify(await rowsIn('filter-two')) === '["planning"]', 'opened from the needs-you list, harrier is open and has no row while the filter hides it')
   await fbox.fill('kestrel-r')
   await until('filter changed', async () => (await fbox.inputValue()) === 'kestrel-r')
   check((await fp.locator('.conversation-head h1').textContent()) === 'harrier', 'it stays open as the filter changes')

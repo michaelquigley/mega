@@ -6,8 +6,9 @@
 // a scratch workspace, never anyone's own: three projects, and conversations
 // on all three harnesses in different states. one Claude conversation holds
 // hand-written turns (lib/scene.mjs), so the history reads as real work; the
-// rest are the fakes in the states the side panel shows: a Claude approval
-// waiting, a Codex reply unread, a pi turn running, and one idle. the mega is
+// rest, two of them on one working context, are the fakes in the states the
+// side panel shows: a Claude approval waiting, a Codex reply unread, a pi
+// turn running, and one idle. the mega is
 // the checks' own, mega-check. what it checks: the needs-you list holds the
 // approval and the unread reply, the running pi turn shows as working, and
 // the open conversation shows the scene's last reply; then it saves the page
@@ -25,7 +26,7 @@ const notes = await t.register('field-notes', t.checkout('field-notes', { git: t
 
 // the conversation the picture opens, given its history while the service is
 // stopped.
-const nav = (await t.launch(web.id, 'claude', 'Make the nav bar collapse on small screens.', { name: 'nav on small screens' })).id
+const nav = (await t.launch(web.id, 'claude', 'Make the nav bar collapse on small screens.', { types: ['implementation'], working_contexts: ['nav-on-small-screens'] })).id
 await t.idle(nav)
 await api('POST', `/api/conversations/${nav}/release`)
 await until('nav released', async () => (await convOf(nav)).state === 'none')
@@ -64,8 +65,8 @@ await t.start()
 
 // the rest, in the states the side panel shows.
 const review = (await t.launch(web.id, 'claude', 'ask', { name: 'review the login form' })).id
-const limits = (await t.launch(apiProject.id, 'codex', 'hello', { name: 'rate limits' })).id
-const flaky = (await t.launch(apiProject.id, 'claude', 'echo\nhello', { name: 'flaky retry test' })).id
+const limits = (await t.launch(apiProject.id, 'codex', 'hello', { types: ['design'], working_contexts: ['rate-limits'] })).id
+const flaky = (await t.launch(apiProject.id, 'claude', 'echo\nhello', { name: 'flaky retry', types: ['implementation'], working_contexts: ['rate-limits'] })).id
 const summary = (await t.launch(notes.id, 'pi', 'hold', { name: 'weekly summary' })).id
 await until('the approval waiting', async () => (await convOf(review)).pending.length === 1)
 await t.idle(limits)

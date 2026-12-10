@@ -38,9 +38,10 @@ const (
 type Conversation struct {
 	ID        string
 	ProjectID string
-	// Name is the stored name, and may be empty: what the conversation is
-	// called is then worked out from the rest (Title). the service fills it
-	// only at a launch with no type or working context, and on adoption.
+	// Name is the stored name, and may be empty: a qualifier on the work, so
+	// what the conversation is called leads with its first working context
+	// (Title). the service fills it only at a launch with no type or working
+	// context, and on adoption.
 	Name string
 	// Types are what the conversation is, such as design or implementation,
 	// and WorkingContexts the pieces of work it is on, each a name. both are
@@ -82,17 +83,20 @@ type Conversation struct {
 	LastSeq int64 `dd:"-"`
 }
 
-// Title is what a conversation is called: its name, else its first working
-// context, else its types in words, else its harness. this is the one place
-// the rule lives; the page and the service's own messages read it. the
-// service never makes a conversation with none of the first three, but an
-// older build keeps an empty name and drops the lists at its next write.
+// Title is what a conversation is called: its first working context, with
+// its name after it when it has one; else its name, else its types in words,
+// else its harness. this is the one place the rule lives; the page and the
+// service's own messages read it. the service never makes a conversation
+// with no name, context or type, but an older build keeps an empty name and
+// drops the lists at its next write.
 func (c Conversation) Title() string {
 	switch {
-	case c.Name != "":
-		return c.Name
+	case len(c.WorkingContexts) > 0 && c.Name != "":
+		return c.WorkingContexts[0] + " · " + c.Name
 	case len(c.WorkingContexts) > 0:
 		return c.WorkingContexts[0]
+	case c.Name != "":
+		return c.Name
 	case len(c.Types) > 0:
 		return strings.Join(c.Types, " · ")
 	default:

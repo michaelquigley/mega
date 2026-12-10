@@ -42,8 +42,11 @@ func TestALaunchWithNoNameStoresNoneWhenItHasAContextOrAType(t *testing.T) {
 	if conv := r.launch("", "first line\nsecond", nil, nil); conv.Name != "first line" {
 		t.Errorf("with neither, named for its prompt: %q", conv.Name)
 	}
-	if conv := r.launch(" mine ", "first line", nil, []string{"search"}); conv.Name != "mine" || conv.Title() != "mine" {
-		t.Errorf("a name typed wins: %q", conv.Name)
+	if conv := r.launch(" mine ", "first line", nil, []string{"search"}); conv.Name != "mine" || conv.Title() != "search · mine" {
+		t.Errorf("with a context and a name: name %q, called %q", conv.Name, conv.Title())
+	}
+	if conv := r.launch("mine", "first line", []string{"design"}, nil); conv.Name != "mine" || conv.Title() != "mine" {
+		t.Errorf("with a name and no context: name %q, called %q", conv.Name, conv.Title())
 	}
 }
 
@@ -116,16 +119,29 @@ func TestWhatAnUnnamedConversationIsCalledFollowsItsFirstContext(t *testing.T) {
 	}
 }
 
-// a registry from before, whose conversations all have names, reads as it
-// did: each is called by its name, a context it was named for included.
-func TestARegistryOfNamedConversationsReadsAsBefore(t *testing.T) {
+// a registry from before, whose conversations all have names, is read and
+// written with nothing in it changed: only what each is called differs, its
+// context leading its name, a name copied from that context included.
+func TestARegistryOfNamedConversationsIsNotConverted(t *testing.T) {
 	r := newRig(t)
 	named := r.launch("implementer", "go", []string{"implementation"}, []string{"search"})
 	copied := r.launch("search", "go", nil, []string{"search", "archive"})
 	r.restart()
+	// a write of its own: a move, which a move back undoes.
+	before := r.registryBytes()
+	for _, place := range []Place{{After: copied.ID}, {Before: copied.ID}} {
+		if err := r.svc.MoveConversation(named.ID, place); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !bytes.Equal(r.registryBytes(), before) {
+		t.Error("the registry was rewritten with something in it changed")
+	}
+	names := map[string]string{named.ID: "implementer", copied.ID: "search"}
+	titles := map[string]string{named.ID: "search · implementer", copied.ID: "search · search"}
 	for _, conv := range workspaceOf(t, r.svc).Conversations {
-		if want := map[string]string{named.ID: "implementer", copied.ID: "search"}[conv.ID]; conv.Name != want || conv.Title() != want {
-			t.Errorf("%s: name %q, called %q, want %q", conv.ID, conv.Name, conv.Title(), want)
+		if conv.Name != names[conv.ID] || conv.Title() != titles[conv.ID] {
+			t.Errorf("%s: name %q, called %q", conv.ID, conv.Name, conv.Title())
 		}
 	}
 }

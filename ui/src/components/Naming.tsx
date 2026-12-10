@@ -1,12 +1,13 @@
 import { useId } from 'react'
-import { typeGlyphs, unsaid } from '../naming'
+import { typeGlyphs, unsaid, withContext } from '../naming'
 import type { Conversation } from '../types'
 import { Icon, IconButton } from './Icon'
 
 // the one representation of a conversation's types and working contexts,
 // wherever a conversation shows them (types-and-working-contexts): a type is
 // its glyph, or its first letter for a type of the operator's own, named in
-// its title; a working context is its name, in the mono face, muted.
+// its title; a working context is its name, in the mono face, muted but as a
+// heading in the side tree (Sidebar).
 
 // TypeGlyph is one type as a glyph, or its first letter. named is whether it
 // carries the type's name itself, as on a row; a toggle beside the word does
@@ -37,9 +38,8 @@ export function Types({ types }: { types: string[] }) {
 }
 
 // WorkingContexts is the working contexts a conversation's title does not
-// already say, every one, in order, as the header and the project's page show
-// them: the side tree's rule (unsaid), with room for all and no count.
-// nothing when the title says them all.
+// say (unsaid), every one, in order, as the header and the project's page
+// show them. nothing when it holds one or none.
 export function WorkingContexts({ conversation }: { conversation: Conversation }) {
   const contexts = unsaid(conversation)
   if (contexts.length === 0) {
@@ -52,22 +52,6 @@ export function WorkingContexts({ conversation }: { conversation: Conversation }
           {context}
         </span>
       ))}
-    </span>
-  )
-}
-
-// RowContexts is the side tree's second line: the first working context the
-// conversation's title does not already say, then how many more, with every
-// context in its tooltip. nothing when the title says them all.
-export function RowContexts({ conversation }: { conversation: Conversation }) {
-  const rest = unsaid(conversation)
-  if (rest.length === 0) {
-    return null
-  }
-  return (
-    <span className="row-contexts" title={conversation.working_contexts.join(', ')}>
-      <span className="working-context">{rest[0]}</span>
-      {rest.length > 1 && <span className="row-more">+{rest.length - 1}</span>}
     </span>
   )
 }
@@ -96,15 +80,16 @@ export function TypeToggles({ offered, kept = [], chosen, onChange }: { offered:
 }
 
 // firstContextTitle is the first chip's title: what being first means.
-const firstContextTitle = 'First: what the conversation is called when it has no name, and the context shown first'
+const firstContextTitle = 'First: what the conversation is called by, with its name after it when it has one'
 
 // ContextsField is the dialogs' working contexts: each chosen one a chip, in
 // order, with a control to take it off and, on each but the first, one that
 // makes it first, the rest keeping their order; one input that adds what is
 // typed on Enter, which never submits the dialog; and the contexts the
 // project's conversations hold, each a button that adds itself and leaves the
-// row once chosen. text left in the input is the caller's to take at submit
-// (withDraft), so a context typed and not entered is not lost.
+// row once chosen. one added goes first. text left in the input is the
+// caller's to take at submit (withContext), so a context typed and not
+// entered is not lost.
 export function ContextsField({
   contexts,
   draft,
@@ -120,12 +105,7 @@ export function ContextsField({
 }) {
   const id = useId()
   const offered = held.filter((context) => !contexts.includes(context))
-  const add = (context: string) => {
-    const name = context.trim()
-    if (name !== '' && !contexts.includes(name)) {
-      onChange([...contexts, name])
-    }
-  }
+  const add = (context: string) => onChange(withContext(contexts, context))
   return (
     <div className="contexts-field">
       <label htmlFor={id}>Working contexts</label>

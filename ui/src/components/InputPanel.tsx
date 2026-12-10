@@ -12,7 +12,7 @@ import { usePathSearch } from '../mention'
 import { ActivityLine } from './ActivityLine'
 import { ModeControl, ModelControl } from './Controls'
 import { ContextsField, TypeToggles } from './Naming'
-import { names, withDraft } from '../naming'
+import { names, withContext } from '../naming'
 import { PathList } from './PathList'
 import { Dialog } from './Dialog'
 import { Icon, IconButton } from './Icon'
@@ -870,7 +870,7 @@ function NamingForm({
   const [chosenTypes, setChosenTypes] = useState(conversation.types)
   const [contexts, setContexts] = useState(conversation.working_contexts)
   const [draft, setDraft] = useState('')
-  const nextContexts = withDraft(contexts, draft)
+  const nextContexts = withContext(contexts, draft)
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
   const unchanged = name.trim() === conversation.name && same(names(chosenTypes), conversation.types) && same(nextContexts, conversation.working_contexts)
   const nothing = name.trim() === '' && names(chosenTypes).length === 0 && nextContexts.length === 0

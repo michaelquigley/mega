@@ -29,14 +29,29 @@ export function names(given: string[]): string[] {
 }
 
 // heldContexts is every working context the project's conversations hold,
-// in the order they show, each once: what the contexts field offers.
+// in the order they show, each once: the side tree's headings, and what the
+// contexts field offers.
 export const heldContexts = (conversations: Conversation[], projectId: string): string[] =>
   names(conversations.filter((c) => c.project_id === projectId).flatMap((c) => c.working_contexts))
 
-// unsaid is the working contexts a conversation's title does not already
-// say, which the side tree's second line holds.
-export const unsaid = (conversation: Conversation): string[] => conversation.working_contexts.filter((c) => c !== conversation.title)
+// unsaid is the working contexts a conversation's title does not say: those
+// after the first, which the title leads with.
+export const unsaid = (conversation: Conversation): string[] => conversation.working_contexts.slice(1)
 
-// withDraft is the working contexts with the text left in the field's input
-// taken as one more, as a dialog sends them.
-export const withDraft = (contexts: string[], draft: string): string[] => names([...contexts, draft])
+// withContext is the working contexts with one more, which goes first: the
+// work the conversation is on now. an empty one, or one already held, changes
+// nothing.
+export function withContext(contexts: string[], added: string): string[] {
+  const context = added.trim()
+  return context === '' || contexts.includes(context) ? contexts : [context, ...contexts]
+}
+
+// rowName is what a conversation's row in the side tree says after its type
+// glyphs: its name, or, with no name and no type, its harness. null is a row
+// its glyphs say alone.
+export function rowName(conversation: Conversation): string | null {
+  if (conversation.name !== '') {
+    return conversation.name
+  }
+  return conversation.types.length > 0 ? null : `${conversation.harness} session`
+}

@@ -134,8 +134,9 @@ export interface Conversation {
   project_id: string
   // name is the stored name, which may be empty: the service fills it only at
   // a launch with no type or working context, and on adoption. title is what
-  // it is called, worked out by the service: the name, else its first working
-  // context, else its types, else its harness. the page shows title.
+  // it is called, worked out by the service: its first working context and
+  // then its name, else its name, its types or its harness. the page shows
+  // title, but for a row in the side tree (rowName).
   name: string
   title: string
   // what it is and what it is on, the operator's names, in order; [] for

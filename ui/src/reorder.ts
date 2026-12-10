@@ -6,14 +6,14 @@ import type { Place } from './api'
 const threshold = 5
 
 // Landing is where a drop would put the dragged conversation: just before or
-// just after a sibling.
+// just after a sibling in its list.
 export interface Landing {
   target: string
   place: 'before' | 'after'
 }
 
-// landingAt is where a drop at (x, y) lands among the rows of one project's
-// list, each an li naming its conversation in data-conversation: before or
+// landingAt is where a drop at (x, y) lands among the rows of one list, each
+// an li naming its conversation in data-conversation: before or
 // after the row under the pointer, by its half. it is null outside the list's
 // box, across as well as down, so a row taken out into the main pane lands
 // nowhere, and where the drop would leave the order as it is. only the part of
@@ -47,10 +47,13 @@ function landingAt(list: HTMLElement, id: string, x: number, y: number): Landing
   return { target: rows[index].dataset.conversation!, place }
 }
 
-// useReorder drags a conversation's row within its project's list. a press
-// that travels past the threshold is a drag: the row being moved and where it
-// would land are shown while it lasts, Escape abandons it, and a release over
-// the project's list sends the move; one anywhere else sends nothing. one rule
+// useReorder drags a conversation's row within its own list, which the caller
+// names: a working context's in a project, or the project's own. a
+// conversation may have a row in several, and only the one pressed is
+// dragged. a press that travels past the threshold is a drag: the row being
+// moved and where it would land are shown while it lasts, Escape abandons it,
+// and a release over that list sends the move; one anywhere else sends
+// nothing. one rule
 // serves the line and the move: landingAt, from where the pointer is and the
 // rows as they are now. so the line follows the pointer, and the panel
 // scrolling under a still pointer, and the release reckons the landing again
@@ -58,13 +61,13 @@ function landingAt(list: HTMLElement, id: string, x: number, y: number): Landing
 // the workspace read brings back. the click that ends a drag opens nothing, so
 // the selection stays where it was.
 export function useReorder(move: (id: string, place: Place) => void) {
-  const [dragging, setDragging] = useState<string | null>(null)
+  const [dragging, setDragging] = useState<{ id: string; list: string } | null>(null)
   const [landing, setLanding] = useState<Landing | null>(null)
   const dropped = useRef(false)
   const stopping = useRef<(() => void) | null>(null)
   useEffect(() => () => stopping.current?.(), [])
 
-  const onPointerDown = (event: PointerEvent<HTMLElement>, id: string) => {
+  const onPointerDown = (event: PointerEvent<HTMLElement>, id: string, listName: string) => {
     if (event.button !== 0 || !event.isPrimary) {
       return
     }
@@ -93,7 +96,7 @@ export function useReorder(move: (id: string, place: Place) => void) {
           return
         }
         active = true
-        setDragging(id)
+        setDragging({ id, list: listName })
       }
       lastX = e.clientX
       lastY = e.clientY

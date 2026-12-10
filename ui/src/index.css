@@ -1127,44 +1127,33 @@ dialog .actions {
 /* a conversation row is indented one level: its mark starts under its
    project's name, past the fold control (20px), the row's padding (8px), the
    project's mark (11px) and the gap after it (6px). the row itself, and so its
-   selection and hover, still spans the panel. */
+   selection and hover, still spans the panel. one line: its mark, its types,
+   its name, the last-instructed arrow, a turn's time and its background work.
+   the name gives way first; the rest are never squeezed out, and a row with
+   no name is as tall as one with. */
 .tree-children .tree-item {
-  align-items: stretch;
-  display: flex;
-  flex-direction: column;
-  padding-left: 45px;
-}
-
-/* a conversation row's first line: its mark, its name, the last-instructed
-   arrow, a turn's time, its background work and its types at the right edge.
-   the name gives way first; the rest are never squeezed out. */
-.row-top {
   align-items: center;
   display: flex;
   gap: 6px;
-  min-width: 0;
+  min-height: calc(1.5em + 6px);
+  padding-left: 45px;
 }
 
-.row-top .types {
-  margin-left: auto;
+/* a working context's heading, where a conversation's mark would start, and
+   the conversations that hold it a step further in. */
+.context-heading {
+  font: calc(12px * var(--fs))/1.5 var(--mono);
+  overflow: hidden;
+  padding: 3px 8px 3px 45px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* its second line, under the name: the first working context the name does
-   not already say, and how many more. */
-.row-contexts {
-  color: var(--muted);
-  display: flex;
-  font: calc(12px * var(--fs))/1.35 var(--mono);
-  gap: 6px;
-  min-width: 0;
-  padding-left: 17px;
+.tree-contexts .tree-item {
+  padding-left: 57px;
 }
 
-.row-more {
-  flex: none;
-}
-
-/* a conversation dragged within its project: the row moving is faded, and a
+/* a conversation dragged within its list: the row moving is faded, and a
    line in the accent colour says where it would land. */
 .sidebar.reordering,
 .sidebar.reordering .tree-item {
@@ -1292,10 +1281,16 @@ dialog .actions {
   gap: 6px;
 }
 
+/* the project's name, at the row's right: it takes what the rest of the row
+   leaves, so it gives way before the title does. */
 .waiting-project {
-  flex: none;
+  flex: 1 1 0;
   font-size: calc(12px * var(--fs));
-  margin: 0 0 0 auto;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
 }
 
 .conversation-list .tree-item {

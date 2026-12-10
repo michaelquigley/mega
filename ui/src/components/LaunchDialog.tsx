@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { startConversation } from '../api'
 import { harnessOf, harnesses } from '../harnesses'
 import { effortsFor, useModels } from '../models'
-import { names, withDraft } from '../naming'
+import { names, withContext } from '../naming'
 import { permissionModes } from '../permissions'
 import type { Conversation } from '../types'
 import { ModelPicker } from './ModelPicker'
@@ -77,7 +77,7 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
           model,
           effort,
           types: names(chosenTypes),
-          workingContexts: withDraft(contexts, draft),
+          workingContexts: withContext(contexts, draft),
         }),
       )
     } catch (failure) {

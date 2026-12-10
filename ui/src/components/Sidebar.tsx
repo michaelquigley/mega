@@ -19,8 +19,9 @@ import { missingReason } from '../checkout'
 import { panelShortcut } from './SidePanel'
 import { aboutTitle, newerLabel } from '../build'
 import { shutDownFooter } from '../gate'
-import { RowContexts, Types } from './Naming'
-import { filter, filterOn, matches, named } from '../filter'
+import { Types } from './Naming'
+import { heldContexts, rowName } from '../naming'
+import { contextsShown, filter, filterOn, matches, named } from '../filter'
 import { FilterBox } from './Filter'
 import { heldTags, holds, narrowing, tags, waitingShown } from '../tags'
 import { ElsewhereLine, TagsControl } from './Tags'
@@ -65,14 +66,17 @@ interface SidebarProps {
 
 // Sidebar is the expanded side panel: the needs-you list, then the projects,
 // starred first, each group by name, each project folding to its row and its
-// rollup mark, then the armed gate and the footer. the panel itself does not
+// rollup mark, then the armed gate and the footer. under a project are its
+// conversations with no working context, then each working context its
+// conversations hold, a heading with those that hold it beneath, so one on
+// several has several rows. the panel itself does not
 // scroll: the needs-you list takes up to a third of it and scrolls within
 // that, the projects scroll in what is left, and the footer stays at the
 // foot. a starred project is unfolded and any other folded, until the
 // operator folds or unfolds it himself, which this browser keeps. a star is
 // set on the project's page, and the tree has none. a project's order of
 // conversations is workspace state, written through the service, which a
-// row dragged within its project sets. the pressed
+// row dragged within its list sets. the pressed
 // tags, from the control on the needs-you heading's line, narrow the
 // projects to those holding one, and the needs-you list to theirs, with a
 // line for what waits elsewhere. the filter, at the head of the projects,
@@ -162,9 +166,10 @@ export function Sidebar(props: SidebarProps) {
   }, [selectedProject, selectedId])
 
   // and a new selection is brought into view, in each region that shows it,
-  // once its row is there: a project's conversations appear a render after
-  // the unfold above, and a page opened on a link has no rows until the
-  // first read. after that the operator's own scrolling is left alone.
+  // by the first of its rows, once that is there: a project's conversations
+  // appear a render after the unfold above, and a page opened on a link has
+  // no rows until the first read. after that the operator's own scrolling is
+  // left alone.
   const nav = useRef<HTMLElement>(null)
   const reveal = useRef<Selection | null>(null)
   useEffect(() => {
@@ -175,8 +180,8 @@ export function Sidebar(props: SidebarProps) {
     if (!wanted || !nav.current) {
       return
     }
-    for (const row of nav.current.querySelectorAll('[aria-current="true"]')) {
-      row.scrollIntoView({ block: 'nearest' })
+    for (const region of nav.current.querySelectorAll('.needs-you, .projects')) {
+      region.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
     }
     // the tree's row is the last to appear; once it has, this one is done.
     // so is one the tree never shows: a conversation that is archived, or
@@ -204,15 +209,58 @@ export function Sidebar(props: SidebarProps) {
 
   // where the operator left off in each project; not attention.
   const leftOff = lastInstructed(conversations)
-  // a row while one is dragged: the one moving, and where it would land.
-  const rowPlace = (id: string) =>
-    [reorder.dragging === id && 'dragging', reorder.landing?.target === id && `drop-${reorder.landing.place}`].filter(Boolean).join(' ') || undefined
+  // a row while one is dragged in its list: the one moving, and where it
+  // would land.
+  const rowPlace = (list: string, id: string) =>
+    reorder.dragging?.list !== list
+      ? undefined
+      : [reorder.dragging.id === id && 'dragging', reorder.landing?.target === id && `drop-${reorder.landing.place}`].filter(Boolean).join(' ') || undefined
+  // conversationRow is a conversation's row, one line, the same in whichever
+  // list it sits: its mark, its types and its name, then where the operator
+  // left off, a turn's time and its background work.
+  const conversationRow = (list: string, conversation: Conversation) => {
+    const selected = isSelected('conversation', conversation.id)
+    const name = rowName(conversation)
+    return (
+      <li key={conversation.id} data-conversation={conversation.id} className={rowPlace(list, conversation.id)}>
+        <button
+          type="button"
+          className={selected ? 'tree-item selected' : 'tree-item'}
+          aria-current={selected ? 'true' : undefined}
+          // a row with no words says its types in its title.
+          title={name === null ? conversation.types.join(' · ') : undefined}
+          // a place among the rows the filter shows is not a place among all
+          // of them, so none is dragged while it is on.
+          onPointerDown={filtering ? undefined : (event) => reorder.onPointerDown(event, conversation.id, list)}
+          onClick={() => {
+            if (!reorder.endsDrag()) {
+              select({ kind: 'conversation', id: conversation.id })
+            }
+          }}
+        >
+          <AttentionMark conversation={conversation} stale={stale} />
+          <Types types={conversation.types} />
+          {name !== null && <span className="tree-label">{name}</span>}
+          {leftOff.has(conversation.id) && <LastInstructed conversation={conversation} />}
+          <Elapsed conversation={conversation} />
+          <BackgroundLabel conversation={conversation} stale={stale} />
+        </button>
+      </li>
+    )
+  }
   const projectItem = (project: Project) => {
     // the mark says all of the project's conversations; the rows, while the
     // filter is on, only those it keeps, whatever the fold, which is left as
     // it was.
     const inProject = conversations.filter((conversation) => conversation.project_id === project.id)
     const rows = filtering ? inProject.filter((conversation) => kept.has(conversation.id)) : inProject
+    // those that hold no working context, then each context's, the contexts
+    // in the order the project's conversations first name them; while the
+    // filter is on, only those each is shown under (contextsShown).
+    const unheaded = rows.filter((conversation) => conversation.working_contexts.length === 0)
+    const headings = heldContexts(conversations, project.id)
+      .map((context) => ({ context, held: rows.filter((conversation) => contextsShown(conversation, filterState).includes(context)) }))
+      .filter(({ held }) => held.length > 0)
     const folded = !filtering && isFolded(foldState, project)
     return (
       <li key={project.id}>
@@ -246,36 +294,17 @@ export function Sidebar(props: SidebarProps) {
             )}
           </button>
         </div>
-        {!folded && (
-          <ul className="tree-children">
-            {rows.map((conversation) => (
-              <li key={conversation.id} data-conversation={conversation.id} className={rowPlace(conversation.id)}>
-                <button
-                  type="button"
-                  className={isSelected('conversation', conversation.id) ? 'tree-item selected' : 'tree-item'}
-                  aria-current={isSelected('conversation', conversation.id) ? 'true' : undefined}
-                  // a place among the rows the filter shows is not a place
-                  // among all of them, so none is dragged while it is on.
-                  onPointerDown={filtering ? undefined : (event) => reorder.onPointerDown(event, conversation.id)}
-                  onClick={() => {
-                    if (!reorder.endsDrag()) {
-                      select({ kind: 'conversation', id: conversation.id })
-                    }
-                  }}
-                >
-                  {/* the row's first line, and under the title, only for a
-                      working context the title does not already say, its
-                      second (RowContexts). */}
-                  <span className="row-top">
-                    <AttentionMark conversation={conversation} stale={stale} />
-                    <span className="tree-label">{conversation.title}</span>
-                    {leftOff.has(conversation.id) && <LastInstructed conversation={conversation} />}
-                    <Elapsed conversation={conversation} />
-                    <BackgroundLabel conversation={conversation} stale={stale} />
-                    <Types types={conversation.types} />
-                  </span>
-                  <RowContexts conversation={conversation} />
-                </button>
+        {!folded && unheaded.length > 0 && <ul className="tree-children">{unheaded.map((conversation) => conversationRow(project.id, conversation))}</ul>}
+        {!folded && headings.length > 0 && (
+          <ul className="tree-contexts">
+            {headings.map(({ context, held }) => (
+              <li key={context}>
+                <div className="context-heading" title={context}>
+                  {context}
+                </div>
+                <ul className="tree-children" aria-label={context}>
+                  {held.map((conversation) => conversationRow(`${project.id}/${context}`, conversation))}
+                </ul>
               </li>
             ))}
           </ul>
@@ -304,6 +333,7 @@ export function Sidebar(props: SidebarProps) {
                   onClick={() => select({ kind: 'conversation', id: conversation.id })}
                 >
                   <AttentionMark conversation={conversation} stale={stale} />
+                  <Types types={conversation.types} />
                   <span className="tree-label">{conversation.title}</span>
                   <Elapsed conversation={conversation} />
                   <BackgroundLabel conversation={conversation} stale={stale} />

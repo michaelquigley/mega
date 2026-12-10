@@ -257,7 +257,7 @@ Where things go:
   - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
   - both pages showing the last-known bar with “Unreachable, retrying” while the service is down, with Send held, and both clearing the bar when they catch up.
 
-- **`side.mjs`** (332 steps): the side panel and the rail. The rail's rings and the working mark are checked by `rail.mjs`. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
+- **`side.mjs`** (333 steps): the side panel and the rail. The rail's rings and the working mark are checked by `rail.mjs`, and the tree by working context by `tree.mjs`. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
   - projects sorted by name ignoring case, the id breaking a tie, and starred first in their own group;
   - project rows bolder than their conversations;
   - folds: a starred project unfolded and any other folded until the operator chooses; his choice kept across a reload and outlasting a star or an unstar; navigation by the needs-you list or Ctrl+/ unfolding without recording a choice; the old folded list carried over as folded choices; a removed project's choice forgotten; a folded project keeping its rollup mark;
@@ -325,17 +325,17 @@ Where things go:
     - the name's placeholder "Optional"; a launch with no name storing none and called by its context, with its type, and a context typed and never entered taken at launch, saved as `shots/types-launch.png`;
     - that unnamed launch called by its context in the needs-you list, after a turn ends with the page elsewhere, and in its header, with no context after the title, which says its one, and its change dialog showing its name empty;
     - a conversation with types and no context called by its types in words, "design · planning";
-    - at 200px: the implementer on one context one line, with its glyph; a conversation holding two contexts and its own name showing the first on a second line and `+1`, every context in its tooltip; one context its name does not say alone on the second line; `review` as its letter; the row with types and no context called by them; and every row's mark, types and some of its title in the panel, two implementers told apart by their contexts, saved as `shots/types-rows-200.png`; and each type glyph's centre within a pixel of its title's, at 200px and at 280px;
-    - the header, the project's page and its archived list showing the same glyphs and names, saved as `shots/types-project.png`;
-    - the change dialog opening on the contexts held, Enter in it saving nothing, and a type taken off and a context added, seen in a second browser from the stream alone, the name unchanged;
-    - that conversation's name emptied: its header, and the second browser's project page and tree, calling it by its first context, the row's second line holding the next with `+1`, and the header and the project page showing every context after the title but the one it says;
-    - on the unnamed implementer, a second context added and then made first: the first chip with no control to make it first and its title saying what being first means, Save waiting until the order alone changes, and the second browser's header and row following it from the stream alone, the context that was first moving to the row's second line, and the header, with two contexts and no name, showing the second after the title and not the first, saved as `shots/unnamed-second-browser.png`;
+    - at 200px: two unnamed implementers, each its glyph under its own context's heading; a conversation holding two contexts and a name under both, by its name, and one on one context under that; `review` as its letter; the row with types and no context its glyphs under no heading; and every row's mark, types and some of its name in the panel, saved as `shots/types-rows-200.png`; and each type glyph's centre within a pixel of its name's, at 200px and at 280px;
+    - the header, the project's page and its archived list calling a conversation by its first context and then its name, with the same glyphs and the contexts after the first, saved as `shots/types-project.png`;
+    - the change dialog opening on the contexts held, Enter in it saving nothing, and a type taken off and a context added, seen in a second browser from the stream alone: the one added gone first and the conversation called by it, the name unchanged;
+    - that conversation's name emptied: its header and the second browser's project page calling it by its first context alone, with every context after the first, and the second browser's tree holding it under each of its three;
+    - on the unnamed implementer, a second context added, going first, the second browser's header called by it from the stream alone; then the other made first again: the first chip with no control to make it first and its title saying what being first means, Save waiting until the order alone changes, the second browser's header following from the stream alone, showing the second context after the title and not the first, and its tree holding the conversation under both, saved as `shots/unnamed-second-browser.png`;
     - a registry seeded with a label, `combined`, read as that one type and shown by its letter, not offered by the launch dialog, offered chosen in its change dialog, and gone from the registry once taken off;
-    - in a 360px window, the launch dialog at its narrowest, with a long context's chip keeping both its controls inside the dialog and in reach, saved as `shots/contexts-narrow.png`; the second context made first, the first gaining the control; and a launch with no name called by the context made first;
+    - in a 360px window, the launch dialog at its narrowest, with a long context's chip keeping both its controls inside the dialog and in reach, saved as `shots/contexts-narrow.png`; each context added going first; the second made first, the first gaining the control; and a launch with no name called by the context made first;
   - the filter, in four projects of its own, one with no conversations, the first unfolded and the others folded, with one conversation waiting:
     - off at first, its box's title naming Ctrl+\`, and a toggle for each of the config's types, its glyph, and `review` by its letter;
     - a working context typed: its conversations shown, a folded project with a match showing it, its fold control waiting and no fold recorded, the projects with none gone, the hidden waiting conversation's project still marked for it, and the clear control there, saved as `shots/filter.png`;
-    - two words, one in a working context and one in the title; a word in another case, and one matching a type by its name;
+    - two words, one in a working context and one in the name; a word in another case, and one matching a type by its name;
     - a project's name alone, showing every conversation in it; with a second word, only the conversation holding both; a project with no conversations found by its name, with no line saying nothing matches; and a project's name with a type pressed, keeping only its conversations of that type and no project without one;
     - a type pressed alone, two pressed, and a type pressed with a word typed; `review` pressed by its letter;
     - nothing matching: the line and the clear control; then cleared, every project back with the fold it had, the box empty and no type pressed;
@@ -382,6 +382,17 @@ Where things go:
     - the project's rows with the marker saved as `shots/last-instructed.png`;
   - the mega's name, `side-check`, as the config sets it: on `GET /api/version` with where it came from, in the tab title, in the footer beside the connection status, in the version panel, and in the rail's title;
   - then, restarted with no name in the config, the machine's hostname in the same places. These steps compare it without printing it, and nothing is saved after them.
+- **`tree.mjs`** (32 steps): the side tree, project, working context and conversation, for an eye to judge as well as to check. Its own suite, so its screenshots can be made again in seconds. Three projects, two of them starred. It checks the following:
+  - under a project, its conversations with no working context first, then a heading for each context in the order the project's conversations first name them, with those that hold it beneath, all in the project's order;
+  - a row with a type and a name, one with types alone, its title saying them, and one with neither, saying its harness, each one line of one height;
+  - a conversation on two contexts as a row under each, selected in both with its mark in both, and in a short window, opened on a link, the first of them brought into view;
+  - a heading that is no control, a press on it doing nothing;
+  - the filter: a conversation on two contexts found by either, shown under that one alone; found by its name, a type typed or pressed, or its project, shown under both; and found by a context and its name together, or by a context with a type pressed, shown under that context alone;
+  - two unnamed conversations waiting on one context told apart by their glyphs in the needs-you list; at 200px, a title there cut short only once its project's name has given way, and at 280px both whole where there is room;
+  - at 200px, every heading and row inside the panel;
+  - a row dragged into another list, from a heading's or from the rows with none, landing nowhere and sending nothing; one dragged within a heading's list drawn there alone, moving the conversation in its project, and the headings following the order it leaves.
+
+  It saves the panel as `shots/tree-{light,dark}-{280,200}.png` and filtered by a working context as `shots/tree-filter-{light,dark}.png`.
 
 Each suite also checks that the page raised no errors and fetched nothing off 127.0.0.1.
 
