@@ -4,13 +4,42 @@ import type { Blocker, ShutdownGate } from './types'
 // every control it holds back.
 export const pendingReason = 'Waiting to shut down once every agent is idle; cancel the shutdown to start new work'
 
-// shutDownReason is why new work waits on the page that shut the service down,
-// until the service is back.
-export const shutDownReason = 'mega was shut down from this page; new work waits for the service to start again'
+// ShutdownPhase is where a shutdown this page asked for, and the service
+// accepted, stands as far as the page can say. underway: the stream that was
+// open when it asked is still open, or a current read still shows the gate it
+// shut down under. checking: back in touch on a later stream, reading the
+// workspace. done: that first stream said the shutdown finished, and then
+// closed. lost: it closed without saying so.
+export type ShutdownPhase = 'underway' | 'checking' | 'done' | 'lost'
 
-// shutDownLostReason is why new work waits on a page that asked for a
-// shutdown and then lost contact before mega said it had finished.
-export const shutDownLostReason = 'A shutdown was asked for from this page and contact was lost; new work waits until mega answers again'
+// shutdownPhase says the phase from what the page has seen: heard, the
+// asking stream's last word; original, that stream still open; connected
+// and stale, the stream open now and whether its workspace has been read.
+// only the asking stream's last word confirms: a later stream's comes from
+// whatever service answers now, which may be another one. the shutdown is
+// done only once that stream has closed too, as the footer says it.
+export function shutdownPhase(heard: boolean, original: boolean, connected: boolean, stale: boolean): ShutdownPhase {
+  if (original) {
+    return 'underway'
+  }
+  if (connected && stale) {
+    return 'checking'
+  }
+  if (heard) {
+    return 'done'
+  }
+  return connected ? 'underway' : 'lost'
+}
+
+// shutdownReasons is why new work waits on the page that asked for a
+// shutdown, in each phase: the title of every control it holds back, which
+// says no more than the banner does.
+export const shutdownReasons: Record<ShutdownPhase, string> = {
+  underway: 'mega is shutting down, as asked from this page; new work waits for the service to start again',
+  checking: 'A shutdown was asked for from this page; new work waits while the page reads the workspace again',
+  done: 'mega was shut down from this page; new work waits for the service to start again',
+  lost: 'A shutdown was asked for from this page and contact was lost, so whether mega shut down is not known; new work waits until mega answers again',
+}
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 

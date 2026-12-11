@@ -149,29 +149,96 @@ const reserved = (port) => port === 6342 || port === 8470
 // without stopping the service, so pending requests stay pending. the
 // workspace read the page makes on reconnecting is held until catchUp, so
 // the page is connected and catching up for as long as the check needs.
-// install it before the page loads.
-export async function reconnectable(p) {
+// install it before the page loads. watch, when given, is text the page
+// itself counts the stream frames holding, as it receives them.
+export async function reconnectable(p, { watch } = {}) {
   let current = null
   let held = null
   // a read made after catchUp, while the route is still being taken away,
   // goes straight through.
   const hold = (route) => (held ? held.push(route) : route.continue())
   // dropping, when set, is a test of a frame the service sends that the page
-  // never receives; every other frame is forwarded as it comes.
+  // never receives; holding, a test of a frame kept back until deliver, and
+  // with it the service's close of that stream. every other frame is
+  // forwarded as it comes, and given lists each frame the page was given.
   let dropping = null
+  let holding = null
+  let heldFrames = []
+  let heldClose = null
+  const given = []
+  // a close is passed on with the service's code and reason, as the route
+  // passes it on by itself while no handler is set.
+  const closePage = (ws, code, reason) => ws.close({ code, reason })
   await p.routeWebSocket(/\/api\/stream/, (ws) => {
     const server = ws.connectToServer()
     server.onMessage((message) => {
-      if (!dropping || !dropping(String(message))) ws.send(message)
+      const frame = String(message)
+      if (dropping && dropping(frame)) return
+      if (holding && holding(frame)) {
+        heldFrames.push({ ws, message })
+        return
+      }
+      ws.send(message)
+      given.push(frame)
+    })
+    server.onClose((code, reason) => {
+      if (holding) heldClose = { ws, code, reason }
+      else closePage(ws, code, reason)
     })
     current = ws
   })
+  // the page's own count of frames it was given holding watch: a listener on
+  // the stream it opens, added before the page's own handler, so once the
+  // count is seen the page has handled that frame.
+  if (watch) {
+    await p.addInitScript((watch) => {
+      window.__watched = 0
+      const Socket = window.WebSocket
+      window.WebSocket = class extends Socket {
+        constructor(...args) {
+          super(...args)
+          this.addEventListener('message', (message) => {
+            if (String(message.data).includes(watch)) window.__watched++
+          })
+        }
+      }
+    }, watch)
+  }
   return {
     // dropFrames keeps the frames for which test is true from the page, from
     // now on; null forwards everything again.
     dropFrames(test) {
       dropping = test
     },
+    // holdFrames keeps back the frames for which test is true, and the
+    // service's close of their stream, so the page stays connected until
+    // deliver.
+    holdFrames(test) {
+      holding = test
+    },
+    // heldFrames is how many frames are kept back.
+    heldFrames: () => heldFrames.length,
+    // deliverFrames gives the page the frames kept back, still holding the
+    // close and any frame like them after.
+    deliverFrames() {
+      for (const { ws, message } of heldFrames) {
+        ws.send(message)
+        given.push(String(message))
+      }
+      heldFrames = []
+    },
+    // deliver gives the page the frames kept back, then the close if the
+    // service has closed, and holds nothing more.
+    deliver() {
+      holding = null
+      this.deliverFrames()
+      if (heldClose) closePage(heldClose.ws, heldClose.code, heldClose.reason)
+      heldClose = null
+    },
+    // received is how many frames holding watch the page has handled.
+    received: () => p.evaluate(() => window.__watched),
+    // given is how many frames for which test is true the page was given.
+    given: (test) => given.filter(test).length,
     // hold holds the page's workspace reads from now on, with the stream left
     // as it is: for a stream that drops by itself, as when the service stops.
     async hold() {

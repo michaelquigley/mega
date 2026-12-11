@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FIX: the page that shut mega down no longer says it finished too early. Send and Start say the shutdown is under way until mega confirms it. If the page lost contact before that, a mega started afterwards and shut down from elsewhere no longer counts as confirmation.
+
 CHANGE: the collapsed rail pins the palette, plan limits, keyboard shortcuts, idle shutdown and expand controls beneath the scrolling project rings. Both footers use the same connection icons, with the state, host and retry details in their tooltips.
 
 FEATURE: the operator panel keeps the reply recipient in view with its type glyphs, project and conversation title, even when the side panel is folded. Context use is a small ring that turns red at 80%, with the full report in its tooltip.

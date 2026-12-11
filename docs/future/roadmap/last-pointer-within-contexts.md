@@ -1,6 +1,6 @@
 ---
 title: last pointer within contexts?
-state: inbox
+state: researching
 created: 2026-12-11
 ---
 

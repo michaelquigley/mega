@@ -1,6 +1,6 @@
 ---
 title: the footer on the collapsed rail
-state: building
+state: evaluating
 created: 2026-12-11
 tags: [enhancement]
 ---

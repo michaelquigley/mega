@@ -245,7 +245,7 @@ Where things go:
     - a release with a dialog pending, whose dialog warns that pi is ended and the gated command does not run, leaving the dialog's row "never answered". The release dialog is a confirmation: it says Release stops the runtime and the next prompt or Start brings the conversation back on the same session, with no terminal command and no copy control.
 
   It saves the pi dialog and the release warning as `shots/pi-{dialog,release-warning}.png`, the closed question's history as `shots/question-unconfirmed.png`, the question card with its copy controls as `shots/question-copy.png`, and the approval the keys answer, with its Allow's title written under it by the check, since the browser draws a title outside the page, as `shots/approval-key.png`.
-- **`shutdown.mjs`** (43 steps): the shutdown gate. Its service runs in `Asia/Kolkata` and its pages in UTC. It checks the following:
+- **`shutdown.mjs`** (66 steps): the shutdown gate. Its service runs in `Asia/Kolkata` and its pages in UTC. It checks the following:
   - arming from the rail, which replaces the arm control with the gate badge, and arming from the expanded footer. The banner names what it waits for by count and by name, and marks the operator's request;
   - a second page seeing it;
   - new work refused with the reason, on the page and by the API;
@@ -254,11 +254,13 @@ Where things go:
   - cancelling lifting it on both pages;
   - at idle, Shut down offered, the title saying so and one notification, each carrying the mega's name;
   - Shut down ending the service with status 0;
+  - the page that asked, on a stopped conversation with a native session, so that Send and Start are both shown. With the service's acceptance given and its last word, `shutdown_finished`, held with the close after it, the banner says "Shutting down" and both disabled controls say mega is shutting down. The last word is then delivered with the close still held. The page counts the frame as it handles it, and the banner and both controls still say the shutdown is under way. The footer shows no shutdown glyph. Once the close is delivered, the banner, both controls and both footers say mega was shut down. In the other order, the acceptance is held until the last word has arrived and the stream has closed. Meanwhile the page claims no shutdown of its own. Once the acceptance arrives, the page says the shutdown finished. Against the page before this step, the controls say it finished while it is still under way, and the late acceptance reads as lost contact;
   - the page that asked saying when, in the service's zone, while the other shows only what it last knew;
   - the other page, its workspace reads given the refusal a closed service answers in the moment before it stops, `unavailable`, showing the shutdown it last read and no read error;
   - the exact glyph, accessible name and tooltip in both footers for confirmed shutdown, loss of contact before confirmation, and the other page's ordinary reconnect. The expanded footer keeps the mega's name in view, saved after confirmed shutdown as `shots/foot-shut-down.png`;
   - with that status, the footer's three rows, each centred, the controls, the status and the name, and the version, at the default width and at the panel's 200px, saved as `shots/foot-shut-down-narrow.png`;
-  - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
+  - the asking page, back in touch before its first workspace read of the new service has landed, which the check holds, not reporting the old shutdown as under way, with Send and Start saying it is reading the workspace; and, the new service armed from elsewhere before that read lands, showing the gate armed afresh, never the old shutdown;
+  - a shutdown whose last word is dropped. A new service then starts, and the asking page's first read of it is held. That service is shut down from elsewhere, and its own last word is given to the page. The banner still says contact was lost, Send and Start say it is not known whether mega shut down, and both footers show the crossed link. The page recovers when the read is let go and mega starts again. Against the page before this step, the new service's last word reads as the page's own shutdown finishing;
   - both pages showing the last-known bar with “Unreachable, retrying” while the service is down, with Send held, and both clearing the bar when they catch up.
 
 - **`side.mjs`** (352 steps): the side panel and the rail. The rail's rings and the working mark are checked by `rail.mjs`, and the tree by working context by `tree.mjs`. Its mega is named `side-check` in its config, which names `review` as a fourth type. It checks the following:
@@ -445,6 +447,10 @@ await t.done()
 - `held()` counts the reads waiting.
 - `releaseOne()` lets the oldest go, still holding those after it.
 - `catchUp()` lets them all go, and every read after them.
+- `dropFrames(test)` keeps the stream frames for which `test` is true from the page; `null` forwards them all again.
+- `holdFrames(test)` keeps those frames back, and the service's close of their stream with them, so the page stays connected. `heldFrames()` counts them. `deliverFrames()` gives the page the frames and still holds the close. `deliver()` gives the page the frames, then the close, and holds nothing more.
+- `given(test)` counts the frames for which `test` is true that the page has been given.
+- `received()`, when `reconnectable(page, { watch })` names text, counts the frames holding it that the page itself has handled. A listener added before the page's own counts them.
 
 The rules:
 

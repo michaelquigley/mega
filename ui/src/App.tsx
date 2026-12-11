@@ -16,7 +16,7 @@ import { RegisterProjectDialog } from './components/RegisterProjectDialog'
 import { SidePanel } from './components/SidePanel'
 import { WorkspacePage } from './components/WorkspacePage'
 import { ShutdownBanner } from './components/Gate'
-import { pendingReason, shutDownLostReason, shutDownReason } from './gate'
+import { pendingReason, shutdownPhase, shutdownReasons } from './gate'
 import { claudeCannotRun, environmentReason, missingReason } from './checkout'
 import { showTab, tabState } from './favicon'
 import { productName } from './brand'
@@ -34,15 +34,20 @@ export function App() {
   // answered: the last failed workspace read was answered by the service with
   // an error, rather than reaching nothing.
   const [answered, setAnswered] = useState(false)
-  // shutDownAt: when this page's shutdown was accepted. it stands until a read
-  // finds that gate gone: unarmed, or armed afresh (another armed_at), which
-  // only a new service can say, since the gate is memory and a restart is what
-  // clears it. shutDownGate is the armed_at of the gate it shut down under.
-  const [shutDownAt, setShutDownAt] = useState<Date | null>(null)
-  const shutDownGate = useRef<string | undefined>(undefined)
-  // shutDownHeard: the stream's last word said the shutdown finished. a
-  // page that lost contact without hearing it says only that one was asked.
-  const [shutDownHeard, setShutDownHeard] = useState(false)
+  // shutdown: this page's shutdown, from the press of Shut down. it stands
+  // until the service refuses it, or a read finds the gate it shut down under
+  // gone: unarmed, or armed afresh (another armed_at), which only a new service
+  // can say, since the gate is memory and a restart is what clears it.
+  // attemptRef is the same, for the handlers, which see it at once.
+  const [shutdown, setShutdownState] = useState<ShutdownAttempt | null>(null)
+  const attemptRef = useRef<ShutdownAttempt | null>(null)
+  const attempts = useRef(0)
+  const setShutdown = useCallback((next: ShutdownAttempt | null) => {
+    attemptRef.current = next
+    setShutdownState(next)
+  }, [])
+  const shutDownAt = shutdown?.at ?? null
+  const shutDownHeard = shutdown?.heard ?? false
   const [gateBusy, setGateBusy] = useState(false)
   const [gateError, setGateError] = useState<string | null>(null)
   const [selection, setSelection] = useState<Selection | null>(parseHash)
@@ -77,6 +82,12 @@ export function App() {
   // current one can mark the page up to date: one still out when its
   // connection dropped lands on a page that has moved on, and changes nothing.
   const connection = useRef(0)
+  // openStream is the number of the stream socket open now, null while none
+  // is; streams counts the sockets opened. unlike connection, it changes only when a socket opens or closes, so
+  // a frame can be told by the socket it came on.
+  const streams = useRef(0)
+  const openStreamRef = useRef<number | null>(null)
+  const [openStream, setOpenStream] = useState<number | null>(null)
 
   // refreshes are numbered and coalesced: at most one workspace fetch is in
   // flight, changes announced meanwhile get one follow-up fetch, and only the
@@ -121,9 +132,9 @@ export function App() {
             setZone(fetched.time_zone)
             setWorkspace(fetched)
             setLoadError(null)
-            if (fetched.shutdown && (!fetched.shutdown.armed || fetched.shutdown.armed_at !== shutDownGate.current)) {
-              setShutDownAt(null)
-              setShutDownHeard(false)
+            const asked = attemptRef.current
+            if (asked && fetched.shutdown && (!fetched.shutdown.armed || fetched.shutdown.armed_at !== asked.gate)) {
+              setShutdown(null)
             }
             ok = true
             // caught up only on the current connection, and only when no
@@ -156,7 +167,7 @@ export function App() {
     }
     state.current = run()
     return state.current
-  }, [])
+  }, [setShutdown])
 
   // opening or switching to a conversation reads its newest turns and the turn
   // in flight, never the whole history. a read that fails is tried again, after
@@ -302,6 +313,8 @@ export function App() {
   // its own, so whatever was missed comes from the workspace and the log.
   const onOpen = useCallback(() => {
     connection.current++
+    openStreamRef.current = ++streams.current
+    setOpenStream(openStreamRef.current)
     setSynced(false)
     void refresh()
     // a service that came back may be another build.
@@ -319,8 +332,11 @@ export function App() {
       if (frame.workspace_changed) {
         void refresh()
       }
-      if (frame.shutdown_finished) {
-        setShutDownHeard(true)
+      // only the last word of the stream this page asked on confirms its
+      // shutdown: a later stream's is from whatever service answers now.
+      const asked = attemptRef.current
+      if (frame.shutdown_finished && asked && !asked.heard && asked.stream !== null && asked.stream === openStreamRef.current) {
+        setShutdown({ ...asked, heard: true })
       }
       if (!frame.conversation_id || frame.conversation_id !== selectedRef.current) {
         return
@@ -334,11 +350,13 @@ export function App() {
         setLog((current) => (current && current.id === id ? { ...current, delta: current.delta + delta } : current))
       }
     },
-    [refresh],
+    [refresh, setShutdown],
   )
 
   const onClose = useCallback(() => {
     connection.current++
+    openStreamRef.current = null
+    setOpenStream(null)
     setSynced(false)
   }, [])
   const { state: streamState, waiting: streamWaiting } = useStream(onOpen, onFrame, onClose)
@@ -393,7 +411,10 @@ export function App() {
   // the shutdown gate. while armed, new work waits; at idle the page says so
   // in its title and with a notification, once, so nobody has to watch.
   const gate = workspace?.shutdown
-  const heldBy = shutDownAt !== null ? (streamState === 'connected' || shutDownHeard ? shutDownReason : shutDownLostReason) : gate?.armed ? pendingReason : null
+  // the banner and the controls it holds back say one phase, from the same
+  // evidence.
+  const phase = shutdown && shutDownAt ? shutdownPhase(shutdown.heard, shutdown.stream !== null && shutdown.stream === openStream, streamState === 'connected', stale) : null
+  const heldBy = phase ? shutdownReasons[phase] : gate?.armed ? pendingReason : null
   const gateAction = async (action: () => Promise<void>, asking = false): Promise<boolean> => {
     if (asking && 'Notification' in window && Notification.permission === 'default') {
       // asked on the press that arms, the one gesture the page gets.
@@ -652,20 +673,24 @@ export function App() {
         <ShutdownBanner
           gate={gate}
           shutDownAt={shutDownAt}
-          heard={shutDownHeard}
-          connected={streamState === 'connected'}
+          phase={phase}
           stale={stale}
           busy={gateBusy}
           error={gateError}
-          onShutDown={() =>
+          onShutDown={() => {
+            // observed from the press: the stream's last word can reach the
+            // page before the service's answer does. a refusal discards the
+            // attempt, and an answer to one a read has since cleared, or a
+            // later press replaced, changes nothing.
+            const id = ++attempts.current
+            setShutdown({ id, stream: openStreamRef.current, gate: gate?.armed_at, at: null, heard: false })
             void gateAction(shutDown).then((ok) => {
-              if (ok) {
-                shutDownGate.current = gate?.armed_at
-                setShutDownHeard(false)
-                setShutDownAt(new Date())
+              const asked = attemptRef.current
+              if (asked?.id === id) {
+                setShutdown(ok ? { ...asked, at: new Date() } : null)
               }
             })
-          }
+          }}
           onCancel={() => void gateAction(cancelShutdown)}
         />
         {loadError && workspace !== null && shutDownAt === null && <p className="error main-error">The workspace could not be read: {loadError}</p>}
@@ -766,3 +791,15 @@ function WaitingList({ waiting }: { waiting: (Waiting | null)[] }) {
   )
 }
 
+// ShutdownAttempt is a shutdown this page asked for: which press it was; the
+// stream open when the operator pressed Shut down, whose last word alone can confirm it; the
+// armed_at of the gate it was asked under; when the service accepted it, null
+// while the request is out; and whether that stream's last word said it
+// finished, which outlasts the stream.
+interface ShutdownAttempt {
+  id: number
+  stream: number | null
+  gate: string | undefined
+  at: Date | null
+  heard: boolean
+}

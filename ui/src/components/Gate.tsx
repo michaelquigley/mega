@@ -1,4 +1,4 @@
-import { blockerKinds, clockTime, gateCounts, gateSummary } from '../gate'
+import { blockerKinds, clockTime, gateCounts, gateSummary, type ShutdownPhase } from '../gate'
 import type { ShutdownGate } from '../types'
 import { Icon, IconButton } from './Icon'
 
@@ -21,9 +21,8 @@ interface BannerProps {
   gate: ShutdownGate | undefined
   // set once this page's shutdown was accepted: when it asked.
   shutDownAt: Date | null
-  // the page heard mega say its shutdown finished before contact was lost.
-  heard: boolean
-  connected: boolean
+  // where that shutdown stands, as the controls it holds back say too.
+  phase: ShutdownPhase | null
   // the page shows only what it last read: the gate is last known, and nothing
   // is offered on it.
   stale: boolean
@@ -36,18 +35,18 @@ interface BannerProps {
 // ShutdownBanner runs across the top of the main column while the gate is
 // armed: what it waits for, and at idle the offer to shut down. on the page
 // that shut the service down it says so, and when, until the service is back.
-export function ShutdownBanner({ gate, shutDownAt, heard, connected, stale, busy, error, onShutDown, onCancel }: BannerProps) {
-  if (shutDownAt) {
+export function ShutdownBanner({ gate, shutDownAt, phase, stale, busy, error, onShutDown, onCancel }: BannerProps) {
+  if (shutDownAt && phase) {
     return (
       <section className="gate-banner shut-down" role="status">
         <Icon name="power_settings_new" />
         <div className="gate-body">
-          {connected && !stale ? (
+          {phase === 'underway' ? (
             <>
               <strong>Shutting down</strong>
               <p>Asked from this page at {clockTime(shutDownAt)}. Every runtime is being released.</p>
             </>
-          ) : connected ? (
+          ) : phase === 'checking' ? (
             // back in touch, but the workspace not yet read again: the
             // service that answers may be a new one, so the shutdown is not
             // reported as under way until a current read says so.
@@ -55,7 +54,7 @@ export function ShutdownBanner({ gate, shutDownAt, heard, connected, stale, busy
               <strong>A shutdown was asked for from this page at {clockTime(shutDownAt)}</strong>
               <p>The page has reached mega again and is reading the workspace, which says whether that shutdown is still under way.</p>
             </>
-          ) : heard ? (
+          ) : phase === 'done' ? (
             <>
               <strong>mega was shut down from this page at {clockTime(shutDownAt)}</strong>
               <p>The page keeps trying, and the workspace comes back by itself when the service starts again.</p>
