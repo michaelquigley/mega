@@ -14,8 +14,10 @@
 // reduced motion, they are dashes, and a stale ring is dimmed and titled
 // last known, as is the count while something waits, to the eye and to a
 // screen reader. the working mark morphs between a circle and an infinity
-// on conversation and project rows, the activity line and running tools.
-// it fits beside other marks and holds as an infinity while still. a ring
+// on conversation and project rows, the activity line and running tools,
+// always turning the same way, so where its line crosses itself travels
+// from left to right in both halves of its turn. it fits beside other marks
+// and holds as an infinity while still. a ring
 // pressed opens its project's page and leaves the rail; the count pressed
 // opens the next waiting conversation, as Ctrl+/ does, and leaves the rail.
 //
@@ -120,6 +122,28 @@ const seekMarks = (page, at) => page.locator('.working-shape').evaluateAll((shap
 const sampleMark = (mark) => mark.locator(workingPaths).evaluate((path) => {
   const { x, y, width, height } = path.getBBox()
   return { x, y, width, height, firstY: path.getPointAtLength(0).y }
+})
+// crossingsOf is where the line the browser draws crosses itself, by x
+// across the mark's 16 units: wherever two of its chords that do not touch
+// meet, a hair either side of a chord's end allowed, as at the infinity's
+// centre, where the path starts.
+const crossingsOf = (mark) => mark.locator(workingPaths).evaluate((path) => {
+  const length = path.getTotalLength()
+  const pts = Array.from({ length: 401 }, (_, i) => path.getPointAtLength((length * i) / 400))
+  const found = []
+  for (let i = 0; i < 400; i++) {
+    for (let j = i + 2; j < 400; j++) {
+      if (i === 0 && j === 399) continue
+      const [a, b, c, e] = [pts[i], pts[i + 1], pts[j], pts[j + 1]]
+      const den = (b.x - a.x) * (e.y - c.y) - (b.y - a.y) * (e.x - c.x)
+      if (Math.abs(den) < 1e-12) continue
+      const s = ((c.x - a.x) * (e.y - c.y) - (c.y - a.y) * (e.x - c.x)) / den
+      const u = ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / den
+      const at = a.x + s * (b.x - a.x)
+      if (s >= -0.01 && s <= 1.01 && u >= -0.01 && u <= 1.01 && !found.some((x) => Math.abs(x - at) < 0.05)) found.push(at)
+    }
+  }
+  return found
 })
 const stillInfinity = async (page, mark) => {
   await seekMarks(page, 0)
@@ -277,13 +301,20 @@ for (const scheme of ['light', 'dark']) {
   }
 
   const shapes = []
+  const crossings = []
   for (const at of markFrames) {
     await seekMarks(pp, at)
     shapes.push(await sampleMark(working))
+    crossings.push(await crossingsOf(working))
     await saveMarks(at)
   }
   check(shapes.every(({ x, y, width, height }) => x >= 0.99 && x + width <= 15.01 && y >= 0.99 && y + height <= 13.01), `${scheme}: the path and its 2-unit stroke fit within the view box through the turn`)
   check(shapes.map(({ width }) => Math.round(width)).filter((_, i) => i % 2 === 0).join(',') === '8,14,8,14' && shapes[0].firstY === 3 && shapes[4].firstY === 11, `${scheme}: the two circles face opposite ways and each opens into the infinity`)
+  // an eighth of a turn in, in each half, the line crosses itself left of
+  // the centre, and three eighths in, right of it: the crossing comes in at
+  // the left and goes out at the right both times, rather than going back.
+  const crossed = crossings.map((xs) => xs.map((x) => x.toFixed(1)).join('/') || '-').join(' ')
+  check([1, 5].every((i) => crossings[i].length === 1 && crossings[i][0] < 8) && [3, 7].every((i) => crossings[i].length === 1 && crossings[i][0] > 8), `${scheme}: where the line crosses itself travels left to right in both halves of the turn: ${crossed}`)
 
   await pp.emulateMedia({ reducedMotion: 'reduce' })
   await working.locator('animate').waitFor({ state: 'detached' })

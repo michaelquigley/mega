@@ -92,12 +92,18 @@ export function Elapsed({ conversation }: { conversation: Conversation }) {
   )
 }
 
-// Four cubic curves in each drawing let the left and right lobes fold in
-// turn. The two circles go around in opposite directions.
-const infinity = 'M 8 7 C 5.6 4.3 1 0.7 1 7 C 1 13.3 5.6 9.7 8 7 C 10.4 4.3 15 0.7 15 7 C 15 13.3 10.4 9.7 8 7 Z'
-const circle = 'M 8 3 C 5.79 3 4 4.79 4 7 C 4 9.21 5.79 11 8 11 C 10.21 11 12 9.21 12 7 C 12 4.79 10.21 3 8 3 Z'
-const reverseCircle = 'M 8 11 C 5.79 11 4 9.21 4 7 C 4 4.79 5.79 3 8 3 C 10.21 3 12 4.79 12 7 C 12 9.21 10.21 11 8 11 Z'
-const workingShapes = [circle, infinity, reverseCircle, infinity, circle].join(';')
+// The circle and the infinity are one ring seen as it turns over, a quarter
+// turn apart; each reverse is its drawing flipped top to bottom, the ring
+// half a turn on. Eight cubic curves in each drawing give the infinity round
+// lobes, and let the left and right lobes fold in turn. Taken in this order
+// the ring keeps turning the same way, so the place where the line crosses
+// itself always travels from left to right. probes/working-mark/sketch.mjs
+// --paths prints these drawings.
+const circle = 'M 8 3 C 6.9 3 5.9 3.45 5.17 4.17 C 4.45 4.89 4 5.9 4 7 C 4 8.11 4.45 9.11 5.17 9.83 C 5.9 10.55 6.9 11 8 11 C 9.11 11 10.11 10.55 10.83 9.83 C 11.55 9.11 12 8.11 12 7 C 12 5.9 11.55 4.89 10.83 4.17 C 10.11 3.45 9.11 3 8 3 Z'
+const reverseCircle = 'M 8 11 C 6.9 11 5.9 10.55 5.17 9.83 C 4.45 9.11 4 8.11 4 7 C 4 5.9 4.45 4.89 5.17 4.17 C 5.9 3.45 6.9 3 8 3 C 9.11 3 10.11 3.45 10.83 4.17 C 11.55 4.89 12 5.9 12 7 C 12 8.11 11.55 9.11 10.83 9.83 C 10.11 10.55 9.11 11 8 11 Z'
+const infinity = 'M 8 7 C 7 5.89 6.55 3.5 4.1 3.5 C 2.39 3.5 1 5.07 1 7 C 1 8.93 2.39 10.5 4.1 10.5 C 6.55 10.5 7 8.11 8 7 C 9 5.89 9.45 3.5 11.9 3.5 C 13.61 3.5 15 5.07 15 7 C 15 8.93 13.61 10.5 11.9 10.5 C 9.45 10.5 9 8.11 8 7 Z'
+const reverseInfinity = 'M 8 7 C 7 8.11 6.55 10.5 4.1 10.5 C 2.39 10.5 1 8.93 1 7 C 1 5.07 2.39 3.5 4.1 3.5 C 6.55 3.5 7 5.89 8 7 C 9 8.11 9.45 10.5 11.9 10.5 C 13.61 10.5 15 8.93 15 7 C 15 5.07 13.61 3.5 11.9 3.5 C 9.45 3.5 9 5.89 8 7 Z'
+const workingShapes = [circle, reverseInfinity, reverseCircle, infinity, circle].join(';')
 const workingEase = Array(4).fill('0.42 0 0.58 1').join(';')
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')

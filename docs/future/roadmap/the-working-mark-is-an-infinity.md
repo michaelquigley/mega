@@ -9,6 +9,8 @@ The mark for a conversation that is working becomes a small infinity that folds 
 
 **Where this stands, 2026-12-10.** Built and committed in `6ad668c`, and in evaluating. Michael: "i dig the new spinner."
 
+**Where this stands, 2026-12-11.** The onward turn, left to right, and the round infinity of eight curves are built and uncommitted, under "onward, explored 2026-12-11" below.
+
 ## what Michael said
 
 On 2026-12-10, after the pulse was committed in `b27d2cf`, he brought two drawings he had found, a ripple and the "morphing infinity" from loading-ui.com, and was shown both at 11px beside mega's other marks, the infinity as the library gives it and fitted to the mark's box: "i like the fitted infinity, also. i think we should consider switching to the fitted infinity everywhere the pulse dot is used today. the rail's indicators are fine as is."
@@ -59,3 +61,16 @@ In `checks/rail.mjs`, which holds the working mark's frames:
 - **Findings** by the standing rule in `AGENTS.md`.
 - **Documents:** the guide, the glossary, the checks guide, the README's picture, which shows a working mark, and a `CHANGE` in the changelog.
 - **One handoff,** for Michael to try and commit, with the scratch removed.
+
+## onward, explored 2026-12-11
+
+Michael asked whether the infinity could "always continue to proceed in one direction, rather than going back and forth between two sides". It can. Nothing is built yet.
+
+- **Why it rocks.** The four drawings are one ring turned 0, 90, 180 and 90 degrees, so the second half of the turn replays the first backwards. The knot where the line crosses itself comes in at the right and goes out at the left, then comes back in at the left and goes out at the right.
+- **The change.** The fourth drawing becomes the infinity drawn the other way round, the infinity flipped top to bottom, so the turns are 0, 90, 180, 270 and 360. The crossing then goes the same way on every half turn. The quarters keep their shapes, the easing and the five seconds, and the line stays in its box. Putting the two infinities in the other order reverses the direction.
+- **Evidence.** `probes/working-mark/` holds the sketch page, the measurements and their readings. The crossing was read from the paths that Chromium and LibreWolf 162 draw, and the two browsers agree.
+- **Ruled, having seen the sketch:** "i like the left-to-right version. i agree that we don't need the eased version so small." So the crossing goes left to right, with the infinity flipped top to bottom first. The four drawings stay; the version that follows the turn between the quarters, with 48 drawings, is not taken.
+- **Rounder, from the same look:** "the infinity shape itself could use a bit more rounding... it has what looks like a slightly sharper pair of corners, rather than being round." Each lobe runs nearly straight from the centre and turns at a radius of 1.35 at its outer shoulders, under a pixel at 11px, then runs flat down to the tip. Three rounder drawings, with the same box and crossing at the centre, are in the sketch, each turning left to right: four curves crossing at 55° (tightest turn 1.97) or 60° (2.31), where only the infinity's numbers change; and eight curves at today's 48° (2.63), the roundest, where the circle is drawn as eight curves too. Which one is his to pick by eye; the readings are in the probe's README.
+- **Ruled:** "i like the eight curves version the best... but if it ends up being a large change, i could live with the 4 curve 60 degree version." It was small: the four drawings in `AttentionMark.tsx` become eight curves each. The circle stays the same circle, each quarter cut in two.
+- **Built, 2026-12-11, uncommitted.** The drawings are `eight(48, 4.1, 1.5, 2.45)` and the circle cut in two, printed by `probes/working-mark/sketch.mjs --paths`, in the order circle, infinity flipped, circle reversed, infinity, circle. `checks/rail.mjs` reads where the drawn line crosses itself an eighth and three eighths into each half of the turn, and requires left of centre, then right of it. The step fails on `HEAD`'s mark, which goes 11.1, 8.0, 4.9, then 4.9, 8.0, 11.1.
+- **What building it would touch:** the drawings and their comment in `AttentionMark.tsx`; a step in `checks/rail.mjs` that sees the crossing go the same way in both halves; the motion's sentence in the guide and the checks guide; and the unreleased `CHANGE` line, which would be amended rather than joined by another.

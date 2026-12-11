@@ -14,7 +14,7 @@ CHANGE: a conversation is called by its first working context and then its name,
 
 CHANGE: when a loaded workspace loses contact with mega for a second, a bar above the whole page says everything shown is last known and reports the retry state. An open dialog shows the same statement at its head as soon as the workspace goes stale. The notices clear when the workspace catches up.
 
-CHANGE: the working mark folds from a circle into an infinity and back. The infinity holds still under reduced motion and on last-known rows.
+CHANGE: the working mark is a small ring that keeps turning over, from a circle into an infinity with round lobes and on, so the place where its line crosses itself always travels from left to right. The infinity holds still under reduced motion and on last-known rows.
 
 CHANGE: the collapsed side panel shows a ring for each starred project, or for every project while none is starred, with a segment for each conversation that is working, waiting, unread, ended in an error or idle with its harness running; working segments breathe. Pressing a ring opens the project's page, and pressing the needs-you count opens the next waiting conversation, as Ctrl+/ does, both leaving the panel collapsed. A missing checkout shows as the tree's error glyph on the ring.
 
