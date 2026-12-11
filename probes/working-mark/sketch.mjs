@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// writes a sketch page of the working mark's motion, the infinity as built
-// beside ways of making it go on in one direction, for an eye to judge in a
-// browser.
+// writes a sketch page of the working mark's motion, the infinity as first
+// built, in 6ad668c, beside ways of making it go on in one direction and
+// rounder drawings of it, for an eye to judge in a browser. the mark as built
+// since 2026-12-11 is ltr-eight-48.
 //
 //   node probes/working-mark/sketch.mjs OUT [--crossing] [--frames] [--gecko] [--search] [--paths]
 //
@@ -23,7 +24,7 @@ const out = resolve(process.argv[2] ?? '.')
 const frames = process.argv.includes('--frames')
 mkdirSync(out, { recursive: true })
 
-// the two drawings in AttentionMark.tsx, as their thirteen points: the start
+// the mark's first two drawings, from 6ad668c, as their thirteen points: the start
 // and four cubic curves of three points each. the circle starts at its top;
 // the infinity at its crossing, and its first curve is the left lobe's upper
 // arc.
@@ -35,13 +36,13 @@ const d = (pts) => `M ${n(pts[0][0])} ${n(pts[0][1])} ` + Array.from({ length: (
 const mirror = (pts) => pts.map(([x, y]) => [x, 14 - y])
 const flip = (pts) => pts.map(([x, y]) => [16 - x, y])
 
-// rounder infinities, for the corners at the outer ends of today's lobes:
+// rounder infinities, for the corners at the outer ends of the first lobes:
 // its curve from the centre runs nearly straight, then turns at a radius of
 // 1.37 at each outer shoulder, then runs nearly straight down the tip.
 //
 // four keeps one curve from the centre to each tip, leaving the centre at
 // deg above level with a handle of a, and arriving at the tip upright with
-// a handle of b. today's infinity is four(48.37, 3.613, 6.3). with one curve
+// a handle of b. the first infinity is four(48.37, 3.613, 6.3). with one curve
 // to a tip, the lobe only rounds as the crossing steepens: at 48 degrees the
 // roundest has a tightest turn of 1.47, at 55 1.97, at 60 2.31, with its top
 // kept at 3.5.
@@ -54,7 +55,7 @@ const four = (deg, a, b) => {
 // eight takes two curves to each half lobe: from the centre to the lobe's
 // top at xt, level there, with handles a and c, then a quarter ellipse to
 // the tip. the circle it turns into is the same circle, each quarter cut in
-// two. it keeps today's crossing and is the roundest, with a tightest turn
+// two. it keeps the first's crossing and is the roundest, with a tightest turn
 // of 2.62 at 48 degrees.
 const eight = (deg, xt, a, c) => {
   const r = (deg * Math.PI) / 180
@@ -132,10 +133,10 @@ const search = () => {
 // circle, 90 the infinity, 180 the circle drawn the other way round and 270
 // the infinity drawn the other way round. the width widens from the
 // circle's 8 to the infinity's 14 with sin squared, so it is the same at 90
-// and 270. the four drawings in the mark as built are 0, 90, 180 and 90
+// and 270. the four drawings in the mark as first built were 0, 90, 180 and 90
 // again, which is why it goes back the way it came.
 const tumble = (deg) => {
-  // only for today's drawings.
+  // only for the first drawings.
   const t = (deg * Math.PI) / 180
   const c = Math.cos(t)
   const s = Math.sin(t)
@@ -170,8 +171,8 @@ const ways = [
   {
     group: 'direction',
     held: d(infinity),
-    key: 'now',
-    name: 'As built',
+    key: 'first',
+    name: 'As first built',
     says: 'Circle, infinity, the circle drawn the other way round, the same infinity, circle: in turns of the ring, 0, 90, 180, 90 and 0 degrees. The crossing comes in at the right and goes out at the left, then comes back in at the left and goes out at the right. It rocks.',
     values: [circle, infinity, mirror(circle), infinity, circle].map(d),
     ...quarters,
@@ -217,9 +218,9 @@ const ways = [
   },
   {
     group: 'rounding',
-    key: 'ltr-today',
-    name: 'Today\'s infinity',
-    says: 'Left to right, with today\'s drawing, for comparison. Each lobe runs nearly straight from the centre, turns sharply at its outer shoulders, and has a flat end.',
+    key: 'ltr-first',
+    name: 'The first infinity',
+    says: 'Left to right, with the first drawing, for comparison. Each lobe runs nearly straight from the centre, turns sharply at its outer shoulders, and has a flat end.',
     held: d(infinity),
     values: rolling(circle, infinity),
     ...quarters,
@@ -228,7 +229,7 @@ const ways = [
     group: 'rounding',
     key: 'ltr-four-55',
     name: 'Four curves, crossing at 55°',
-    says: 'Still one curve from the centre to each tip, so only the infinity changes. The strands cross a little more steeply than today\'s 48°.',
+    says: 'Still one curve from the centre to each tip, so only the infinity changes. The strands cross a little more steeply than the first\'s 48°.',
     held: d(four(55, 7.2, 3.25)),
     values: rolling(circle, four(55, 7.2, 3.25)),
     ...quarters,
@@ -245,8 +246,8 @@ const ways = [
   {
     group: 'rounding',
     key: 'ltr-eight-48',
-    name: 'Eight curves, crossing at 48°',
-    says: 'Today\'s crossing angle with round lobes: two curves to each half lobe, a quarter ellipse at the outer end. The circle is the same circle, drawn as eight curves so the two can still turn into each other.',
+    name: 'Eight curves, crossing at 48°: built',
+    says: 'The mark as built since 2026-12-11. The first\'s crossing angle with round lobes: two curves to each half lobe, a quarter ellipse at the outer end. The circle is the same circle, drawn as eight curves so the two can still turn into each other.',
     held: d(eight(48, 4.1, 1.5, 2.45)),
     values: rolling(halves(circle), eight(48, 4.1, 1.5, 2.45)),
     ...quarters,
