@@ -1,6 +1,6 @@
 ---
 title: conversation identity on operator panel
-state: building
+state: evaluating
 created: 2026-12-10
 ---
 

@@ -1,6 +1,4 @@
 building:
-  - conversation-identity-on-operator-panel.md
-  - operator-panel-visual-context.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -41,6 +39,8 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
+  - operator-panel-visual-context.md
+  - conversation-identity-on-operator-panel.md
   - a-denser-side-panel.md
   - confusing-conversation-labels.md
   - group-the-side-panel-by-working-context.md

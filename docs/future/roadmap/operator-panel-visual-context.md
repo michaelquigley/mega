@@ -1,6 +1,6 @@
 ---
 title: operator panel visual context
-state: building
+state: evaluating
 created: 2026-12-10
 ---
 
