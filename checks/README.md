@@ -23,7 +23,7 @@ Where things go:
 
 ## What each suite covers
 
-- **`conversation.mjs`** (159 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
+- **`conversation.mjs`** (168 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
   - opening reads only the tail: ten turns, at the newest reply, saying how much is earlier;
   - Show earlier and Show all, each holding the view;
   - the native events toggle refetching what is shown;
@@ -65,9 +65,11 @@ Where things go:
     - never attention;
     - cleared on release;
   - context use, for the fake Claude, the fake Codex and the fake pi, with their made-up figures:
-    - one item on the control bar after a turn, first on the side with the mode, model and effort, as the share of the whole window and its size, and the tokens alone where Codex names no window;
+    - a still ring on the control bar after a turn, before the mode, model and effort, with the share and window size as its accessible value;
+    - an empty track for measured zero, a muted arc at 79%, red at 80% and muted again at 79%;
+    - the token count in text where Codex names no window, and no item before usage has been reported;
     - in view with the history scrolled to its top, and nothing of it in the header, whose first line is the harness and its version alone;
-    - its title giving the figures in full and when they were reported, and for Claude where it compacts, and nothing of compaction for Codex;
+    - its tooltip giving the ring's short label, the full figures and report time, and for Claude where it compacts;
     - following a turn's end, carried by the workspace read, and never attention;
     - kept on release, its title saying the runtime has stopped since;
     - on a pi conversation, its figure rounded from pi's own unrounded percentage, with nothing of compaction;
@@ -145,12 +147,13 @@ Where things go:
   - the override;
   - values only on request;
   - a project with no file.
-- **`panel.mjs`** (160 steps): the input panel. Its config names `~/Sandbox` and `~/Screenshots`, in its scratch `HOME`, beyond the checkout. It checks the following:
+- **`panel.mjs`** (168 steps): the input panel. Its config names `~/Sandbox` and `~/Screenshots`, in its scratch `HOME`, beyond the checkout. It checks the following:
   - the reply box resting at one line with the cursor in it when the page loads on a conversation, and its title naming Ctrl+Space;
   - focus alone leaving it at one line, the first character opening it to its height, and a draft opening it on focus;
   - the line above the panel staying put as the box opens and closes, and a view at the bottom staying there;
   - a control in the bar keeping the box open, and a press outside closing it;
   - a draft kept across a switch of conversation, the box open on return with the cursor at its end;
+  - at the foot of two long conversations on the same working context, the reply recipient's type, project and title visible with the side panel open and folded. Ctrl+/ switches between them with the panel folded and the heading out of view. In a narrow pane the title truncates with the full identity in its tooltip, Send stays visible and the prompt goes to the displayed recipient. The views are saved as `shots/recipient-{light,dark}-{open,folded}.png` and `shots/recipient-dark-narrow.png`;
   - the focus following the switch: the cursor in the reply box, at one line, after a pick in the side panel or the needs-you list, Ctrl+/, launching and adopting; never with a dialog open, nor from a field being typed in; and Ctrl+/ doing nothing while a dialog is open;
   - nothing read behind a dialog: a conversation switched to by the address behind one, and output arriving in the open conversation while one is open, staying unread until the dialog closes and read then;
   - Ctrl+Space from the history and from the side panel, and nothing with a dialog open or with the cursor already there;

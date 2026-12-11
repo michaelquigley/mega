@@ -17,7 +17,7 @@ export function tokens(n: number): string {
   return String(n)
 }
 
-// contextLabel is the header's item: the share of the whole window and the
+// contextLabel is the control bar's short label: the share of the whole window and the
 // window's size, or the tokens alone where the harness named no window.
 export function contextLabel(use: ContextUse): string {
   if (!use.window) {
@@ -26,12 +26,15 @@ export function contextLabel(use: ContextUse): string {
   return `context ${use.percent}% of ${tokens(use.window)}`
 }
 
-// contextTitle says the figures in full, when they were reported, whether
-// the runtime has stopped since, and, for Claude, where it will compact.
+// contextTitle gives the ring's short label, the figures in full, when they
+// were reported, whether the runtime has stopped since, and, for Claude,
+// where it will compact.
 export function contextTitle(conversation: Conversation, use: ContextUse): string {
   const harness = harnessLabel(conversation.harness)
   const full = (n: number) => n.toLocaleString()
-  const parts = [use.window ? `${full(use.tokens)} of ${full(use.window)} tokens in use.` : `${full(use.tokens)} tokens in use; ${harness} named no window.`]
+  const parts = use.window
+    ? [`${contextLabel(use)}.`, `${full(use.tokens)} of ${full(use.window)} tokens in use.`]
+    : [`${full(use.tokens)} tokens in use; ${harness} named no window.`]
   const stopped = conversation.state === 'none'
   parts.push(`Reported at ${shortTime(new Date(use.at))}${stopped ? ', and the runtime has stopped since' : ''}.`)
   if (conversation.harness === 'claude') {

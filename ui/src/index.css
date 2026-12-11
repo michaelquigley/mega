@@ -2088,7 +2088,6 @@ hr.turn {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  justify-content: space-between;
   padding: 4px 6px;
 }
 
@@ -2100,6 +2099,37 @@ hr.turn {
   gap: 6px;
 }
 
+.bar-end {
+  margin-inline-start: auto;
+}
+
+.bar-identity {
+  align-items: center;
+  display: flex;
+  flex: 1 1 150px;
+  font-size: calc(13px * var(--fs));
+  gap: 6px;
+  min-width: 0;
+}
+
+.bar-identity .types {
+  flex-wrap: wrap;
+  max-width: 40%;
+}
+
+.bar-project,
+.bar-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-project {
+  color: var(--muted);
+  flex: none;
+  max-width: 35%;
+}
+
 .bar-control,
 .bar-control label {
   align-items: center;
@@ -2109,11 +2139,24 @@ hr.turn {
   gap: 6px;
 }
 
-/* the context use, a fact beside the controls: muted, on one line. */
+/* the context use beside the settings: a ring, or text when no window is known. */
 .context-use {
   color: var(--muted);
   font-size: calc(12px * var(--fs));
   white-space: nowrap;
+}
+
+.context-ring {
+  background: conic-gradient(currentColor var(--context-share), var(--line) var(--context-share));
+  border-radius: 50%;
+  flex: none;
+  height: 16px;
+  mask: radial-gradient(circle, transparent 44%, black 49%);
+  width: 16px;
+}
+
+.context-ring.context-high {
+  color: var(--error);
 }
 
 /* a closed control shows a short value; the native select lies over it,

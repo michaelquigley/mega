@@ -63,10 +63,11 @@
 // and nothing to change; a sign-in followed; never attention; nothing with no
 // runtime; for claude and for codex. and the context use, for claude and for
 // codex: one item on the control bar after a turn, before the mode, model
-// and effort and in view, the header keeping the harness and its version
-// alone, its title with
+// and effort and in view, a still ring, empty for zero and red from 80%,
+// with the header keeping the harness and its version alone. its title has
 // the figures, when they were reported and, for claude, where it compacts;
-// the tokens alone where codex names no window; kept on release, saying the
+// the tokens alone where codex names no window, no item without a report;
+// kept on release, saying the
 // runtime has stopped since; and pi's, with nothing of compaction; saved as
 // shots/context-claude.png.
 // it saves the centred conversation, light
@@ -571,6 +572,7 @@ await until('C shown again', async () => (await page.locator('.events .message.a
 const more = page.getByRole('button', { name: 'More', exact: true })
 const mcpItem = page.getByRole('menuitem', { name: /MCP server/ })
 const mcpMark = page.locator('.control-bar .more .more-mark')
+const contextItem = page.locator('form.reply .control-bar .context-use')
 const markText = 'An MCP server failed or needs signing in: the More menu lists the servers'
 const dialog = page.locator('dialog[open]')
 const openMcpItem = async (text) => {
@@ -580,6 +582,7 @@ const openMcpItem = async (text) => {
 check((await page.locator('.conversation-head .mcp-summary').count()) === 0, 'the header no longer carries the MCP servers')
 await openMcpItem('MCP servers: not running')
 check((await mcpMark.count()) === 0, 'a conversation with no runtime: the More menu says its MCP servers are not running, and More carries no mark')
+check((await contextItem.count()) === 0, 'with no usage reported since the service restarted, there is no context item')
 await mcpItem.click()
 await dialog.waitFor()
 await until('the list read', async () => (await dialog.textContent()).includes('This conversation is not running, so there are no servers to ask.'))
@@ -647,26 +650,45 @@ await dialog.getByRole('button', { name: 'Close' }).click()
 await until('the codex list closed', async () => (await dialog.count()) === 0)
 
 // context use: one item on the control bar, which is always in view, before
-// the mode, model and effort, as the share of the whole window and the
-// window's size; its title gives the figures in full, when they were
+// the mode, model and effort, as a ring with the short label as its value;
+// its title gives the label, the figures in full, when they were
 // reported and, for claude, where it compacts. the header keeps the harness
 // and its version alone. the fakes' figures are made up. it outlives the
 // runtime, and is never attention.
-const contextItem = page.locator('form.reply .control-bar .context-use')
-const contextText = async () => ((await contextItem.count()) === 1 ? await contextItem.textContent() : null)
-await until('the codex context item', async () => (await contextText()) === 'context 5% of 400k', 30000)
-check(true, 'a codex conversation shows its context use after its turn: "context 5% of 400k"')
+const meter = page.getByRole('meter', { name: 'Context used' })
+const meterSays = async (percent, label) =>
+  (await meter.count()) === 1 && (await meter.getAttribute('aria-valuenow')) === String(percent) && (await meter.getAttribute('aria-valuetext')) === label
+await until('the codex context meter', () => meterSays(5, 'context 5% of 400k'), 30000)
+check(await meter.isVisible(), 'a codex conversation shows its context ring after its turn, with the accessible value "context 5% of 400k"')
 check((await api('POST', `/api/conversations/${X}/prompt`, { text: 'context 12345 none' })).status === 202, 'the fake codex names no window on its next turn')
-await until('the codex context with no window', async () => (await contextText()) === 'context 12k tokens')
+await until('the codex context with no window', async () => (await contextItem.textContent()) === 'context 12k tokens')
 const codexTitle = await contextItem.getAttribute('title')
-check(codexTitle.startsWith('12,345 tokens in use; Codex named no window. Reported at ') && !codexTitle.includes('compact'), `with no window, the tokens alone, and its title says so and nothing of compaction: "${codexTitle}"`)
+check((await meter.count()) === 0 && (await contextItem.isVisible()) && codexTitle.startsWith('12,345 tokens in use; Codex named no window. Reported at ') && !codexTitle.includes('compact'), `with no window, the tokens alone, and its title says so and nothing of compaction: "${codexTitle}"`)
 await page.evaluate((id) => {
   location.hash = `#/c/${id}`
 }, M)
-await until('the claude context item', async () => (await contextText()) === 'context 11% of 200k', 30000)
-check(true, 'a claude conversation shows its context use after its turns: "context 11% of 200k"')
+await until('the claude context meter', () => meterSays(11, 'context 11% of 200k'), 30000)
+check(await meter.isVisible(), 'a claude conversation shows its context ring after its turns, with the accessible value "context 11% of 200k"')
+for (const [percent, fill] of [[0, '--muted'], [79, '--muted'], [80, '--error'], [79, '--muted']]) {
+  must((await api('POST', `/api/conversations/${M}/prompt`, { text: `context ${percent * 2000}` })).status === 202, `the fake claude reports ${percent}% on its next turn`)
+  await t.idle(M)
+  await until(`the context meter reads ${percent}%`, () => meterSays(percent, `context ${percent}% of 200k`))
+  const ring = await meter.evaluate((el, { percent, fill }) => {
+    const style = getComputedStyle(el)
+    const probe = document.createElement('span')
+    el.parentElement.append(probe)
+    probe.style.color = `var(${fill})`
+    const arc = getComputedStyle(probe).color
+    probe.style.color = 'var(--line)'
+    const track = getComputedStyle(probe).color
+    probe.remove()
+    return style.backgroundImage === `conic-gradient(${arc} ${percent}%, ${track} ${percent}%)` &&
+      style.maskImage.startsWith('radial-gradient(') && style.animationName === 'none' && style.transitionDuration === '0s'
+  }, { percent, fill })
+  check(ring, `at ${percent}% the ring is still and ${percent === 0 ? 'shows only its track' : `fills ${percent}% with the palette's ${fill === '--error' ? 'red' : 'muted tone'}`}`)
+}
 check((await api('POST', `/api/conversations/${M}/prompt`, { text: 'context 82000' })).status === 202, 'the fake claude holds 82000 tokens after its next turn')
-await until('the claude context moved', async () => (await contextText()) === 'context 41% of 200k')
+await until('the claude context moved', () => meterSays(41, 'context 41% of 200k'))
 const claudeLine = await page.locator('.conversation-head .facts').first().textContent()
 check(/^Claude.* · vfake$/.test(claudeLine) && (await page.locator('.conversation-head .context-use').count()) === 0, `it follows the turn's end, and the header keeps the harness and its version alone: "${claudeLine}"`)
 // the history scrolled to its top: the item is still on screen, first of the
@@ -677,8 +699,8 @@ const onBar = await contextItem.evaluate((item) => item.parentElement.classList.
 check(itemBox !== null && itemBox.y >= 0 && itemBox.y + itemBox.height <= page.viewportSize().height && onBar, `on the control bar, in view with the history at its top, before the mode: ${JSON.stringify(itemBox)}`)
 const claudeTitle = await contextItem.getAttribute('title')
 check(
-  claudeTitle.startsWith('82,000 of 200,000 tokens in use. Reported at ') && claudeTitle.endsWith('. Claude compacts at 167,000 tokens.') && !claudeTitle.includes('stopped'),
-  `its title gives the figures, when they were reported and where claude compacts: "${claudeTitle}"`,
+  claudeTitle.startsWith('context 41% of 200k. 82,000 of 200,000 tokens in use. Reported at ') && claudeTitle.endsWith('. Claude compacts at 167,000 tokens.') && !claudeTitle.includes('stopped'),
+  `its title gives the short label, the full figures, when they were reported and where claude compacts: "${claudeTitle}"`,
 )
 await until('the context turn read', async () => !(await convOf(M)).turn_active && (await convOf(M)).attention === 'idle')
 const heldContext = (await convOf(M)).context
@@ -696,7 +718,7 @@ await page.keyboard.press('Escape')
 check((await convOf(M)).mcp === undefined, 'released, the menu item says not running, the mark goes, and the workspace read carries no servers')
 const releasedTitle = await contextItem.getAttribute('title')
 check(
-  (await contextText()) === 'context 41% of 200k' && releasedTitle.includes(', and the runtime has stopped since.') && JSON.stringify((await convOf(M)).context) === JSON.stringify(heldContext),
+  (await meterSays(41, 'context 41% of 200k')) && releasedTitle.includes(', and the runtime has stopped since.') && JSON.stringify((await convOf(M)).context) === JSON.stringify(heldContext),
   `released, the context use stays, with its time, and its title says the runtime has stopped since: "${releasedTitle}"`,
 )
 await page.evaluate((id) => {
@@ -857,9 +879,9 @@ await until('the pi reply', async () => (await page.locator('.events .message.as
 const piNote = await page.locator('.conversation .harness-notice').textContent()
 // pi's context use, from the fake pi's made-up figures: its first turn's
 // three messages put 16500 of 100000 tokens in the session, pi's own 16.5%.
-await until('the pi context item', async () => (await contextText()) === 'context 17% of 100k', 30000)
+await until('the pi context meter', () => meterSays(17, 'context 17% of 100k'), 30000)
 const piTitle = await contextItem.getAttribute('title')
-check(piTitle.startsWith('16,500 of 100,000 tokens in use. Reported at ') && !piTitle.includes('ompact'), `pi's context use is on its control bar, rounded from pi's own percentage, with nothing of compaction: "${piTitle}"`)
+check(piTitle.startsWith('context 17% of 100k. 16,500 of 100,000 tokens in use. Reported at ') && !piTitle.includes('ompact'), `pi's context use is on its control bar, rounded from pi's own percentage, with nothing of compaction: "${piTitle}"`)
 check(piNote.includes('pi asks for nothing unless an extension asks') && piNote.includes('which mega cannot list'), `the conversation says how pi asks, under its header: "${piNote}"`)
 const gated = 'ask 4000'
 const ask = await api('POST', `/api/conversations/${Pi}/prompt`, { text: gated })

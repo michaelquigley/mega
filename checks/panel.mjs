@@ -27,7 +27,8 @@
 // and effort applied, for claude and for codex, shown on the bar at once
 // while the harness still runs the old ones, with the header keeping
 // identity only; the harness's mark leftmost on the bar, for claude, codex
-// and pi; a pi conversation with no mode control and no MCP item, saying how
+// and pi; the recipient on the bar after Ctrl+/ with the side panel folded,
+// still visible beside Send at a narrow width; a pi conversation with no mode control and no MCP item, saying how
 // pi asks, in the launch dialog too, and with no effort control for a model
 // that takes no choice of levels,
 // collapsed and open; the bar on one row; and the dock keeping the newest content in view as its
@@ -63,6 +64,92 @@ import { suite } from './lib/mega.mjs'
 // the checkout for the @ search, in that order.
 const t = await suite('panel', { searchDirs: ['~/Sandbox', '~/Screenshots'] })
 const { url, check, must, until, api, convOf } = t
+
+// Start with just these two conversations so Ctrl+/ can pick the unread one.
+{
+  const design = await t.register('workbench', t.checkout('workbench'))
+  const implementation = await t.register('mega', t.checkout('mega'))
+  const working_contexts = ['operator-panel']
+  const first = await t.launch(design.id, 'claude', 'burst 40', { name: 'design notes', types: ['design'], working_contexts })
+  const next = await t.launch(implementation.id, 'claude', 'burst 40', {
+    name: 'polish the reply controls after switching between long conversations',
+    types: ['implementation'],
+    working_contexts,
+  })
+  for (const id of [first.id, next.id]) await t.idle(id)
+  must((await api('POST', `/api/conversations/${next.id}/prompt`, { text: 'context 160000' })).status === 202, 'the second conversation gets an 80% context report')
+  await t.idle(next.id)
+
+  const reply = await t.page({ width: 1160, height: 640 })
+  const controls = reply.locator('.control-bar')
+  const identity = controls.locator('.bar-identity')
+  const title = identity.locator('.bar-title')
+  const input = reply.getByRole('textbox', { name: 'Reply' })
+  const submit = controls.getByRole('button', { name: 'Send (Ctrl+Enter)' })
+  const fold = reply.getByRole('button', { name: /^Collapse the side panel/ })
+  const expand = reply.getByRole('button', { name: /^Expand the side panel/ })
+  const atFoot = () => reply.locator('.main').evaluate((main) => {
+    const header = main.querySelector('.conversation-head').getBoundingClientRect()
+    return header.bottom <= main.getBoundingClientRect().top && main.scrollHeight - main.scrollTop - main.clientHeight <= 1
+  })
+  const inView = (loc) => loc.evaluate((el) => {
+    const { left, top, right, bottom, width, height } = el.getBoundingClientRect()
+    return width > 0 && height > 0 && left >= 0 && top >= 0 && right <= window.innerWidth && bottom <= window.innerHeight
+  })
+  const namesRecipient = async (project, conversation) =>
+    (await title.textContent()) === conversation.title &&
+    (await reply.locator('.conversation-head h1').textContent()) === conversation.title &&
+    (await identity.locator('.bar-project').textContent()) === project.name &&
+    (await identity.getByRole('img', { name: conversation.types[0], exact: true }).isVisible()) &&
+    (await inView(title))
+
+  await reply.goto(`${url}/#/c/${first.id}`)
+  await until('the foot of the first conversation', atFoot)
+  check(await namesRecipient(design, first), 'with the side panel open and the heading scrolled away, the row shows the recipient’s type, project and header title')
+  await fold.click()
+  await expand.waitFor()
+  await until('only the second conversation waiting', async () => (await t.workspace()).needs_you.join() === next.id)
+  await until('the first conversation still at its foot', atFoot)
+  check(await namesRecipient(design, first), 'folding the side panel leaves the recipient visible in the same place')
+
+  await reply.keyboard.press('Control+Slash')
+  await until('Ctrl+/ opened the second conversation', () => reply.url().endsWith(`#/c/${next.id}`))
+  await until('the foot of the second conversation', atFoot)
+  check((await expand.isVisible()) && (await namesRecipient(implementation, next)), 'Ctrl+/ changes the recipient’s type, project and title, with the side panel still folded and both headings out of view')
+  await controls.getByRole('meter', { name: 'Context used' }).waitFor()
+  await t.shot(reply, 'recipient-light-folded')
+  await expand.click()
+  await fold.waitFor()
+  await t.shot(reply, 'recipient-light-open')
+  await reply.getByRole('button', { name: 'Switch to the dark palette' }).click()
+  await reply.getByRole('button', { name: 'Switch to the light palette' }).waitFor()
+  await t.shot(reply, 'recipient-dark-open')
+  await fold.click()
+  await expand.waitFor()
+  await t.shot(reply, 'recipient-dark-folded')
+
+  await reply.setViewportSize({ width: 420, height: 640 })
+  await input.fill('echo\nreply for the second conversation')
+  await until('the narrow pane at the foot of the second conversation', atFoot)
+  const truncated = await title.evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis')
+  const wrapped = await controls.evaluate((bar) => bar.querySelector('.bar-end').getBoundingClientRect().top > bar.querySelector('.bar-start').getBoundingClientRect().top)
+  check(
+    wrapped && truncated && (await namesRecipient(implementation, next)) && (await identity.getAttribute('title')) === `${implementation.name} / ${next.title}` && (await inView(submit)) && (await submit.isEnabled()),
+    'in a narrow pane the bar wraps, the recipient stays visible with an ellipsis and the full identity in its tooltip, and Send is in view and enabled',
+  )
+  await t.shot(reply, 'recipient-dark-narrow')
+  const sent = reply.waitForRequest((r) => r.method() === 'POST' && /\/api\/conversations\/[^/]+\/prompt$/.test(new URL(r.url()).pathname))
+  await submit.click()
+  check(new URL((await sent).url()).pathname === `/api/conversations/${next.id}/prompt`, 'Send addresses the conversation named on the row after the switch')
+  await reply.locator('.events .message.assistant', { hasText: 'reply for the second conversation' }).waitFor()
+  await t.idle(next.id)
+  await reply.close()
+  for (const [project, conversation] of [[design, first], [implementation, next]]) {
+    await api('POST', `/api/conversations/${conversation.id}/release`)
+    await until('the recipient fixture released', async () => (await convOf(conversation.id)).state === 'none')
+    must((await api('DELETE', `/api/projects/${project.id}`)).status === 204, 'the recipient fixture is removed before the other panel checks')
+  }
+}
 
 const P = await t.register('panel', t.checkout('panel'))
 const C = (await t.launch(P.id, 'claude', 'burst 40')).id
@@ -283,7 +370,7 @@ check(true, 'the checkout back, Start is offered')
 const bar = page.locator('form.reply .control-bar')
 const oneRow = () =>
   page.evaluate(() => {
-    const items = [...document.querySelectorAll('form.reply .control-bar > .bar-start > *, form.reply .control-bar > .bar-end > *')].filter((e) => e.getBoundingClientRect().height > 0)
+    const items = [...document.querySelectorAll('form.reply .control-bar > .bar-start > *, form.reply .control-bar > .bar-identity, form.reply .control-bar > .bar-end > *')].filter((e) => e.getBoundingClientRect().height > 0)
     const middles = items.map((e) => {
       const r = e.getBoundingClientRect()
       return r.top + r.height / 2

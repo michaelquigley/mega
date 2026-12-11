@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type FormEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { contextLabel, contextTitle } from '../context'
 import { archiveConversation, interruptConversation, reactivateConversation, releaseConversation, removeConversation, resumeConversation, sendPrompt, setModel, setPermissionMode, startRuntime, updateConversation } from '../api'
 import { select } from '../selection'
@@ -11,7 +11,7 @@ import { describeActivity } from '../activity'
 import { usePathSearch } from '../mention'
 import { ActivityLine } from './ActivityLine'
 import { ModeControl, ModelControl } from './Controls'
-import { ContextsField, TypeToggles } from './Naming'
+import { ContextsField, Types, TypeToggles } from './Naming'
 import { names, withContext } from '../naming'
 import { PathList } from './PathList'
 import { Dialog } from './Dialog'
@@ -709,14 +709,13 @@ export function InputPanel(props: InputPanelProps) {
                 </span>
               )}
             </div>
+            <div className="bar-identity" title={`${project.name} / ${conversation.title}`}>
+              <Types types={conversation.types} />
+              <span className="bar-project">{project.name}</span>
+              <span className="bar-title">{conversation.title}</span>
+            </div>
             <div className="bar-end">
-              {/* how much of the model's context window the session holds, as
-                  its runtime last reported it, beside what it runs with. */}
-              {conversation.context && (
-                <span className="context-use" title={contextTitle(conversation, conversation.context)}>
-                  {contextLabel(conversation.context)}
-                </span>
-              )}
+              <ContextMeter conversation={conversation} />
               {/* unsupervised, the request shows, disabled, saying to resume
                   first: it is what the next launch uses, and the service
                   refuses a change until then. */}
@@ -833,6 +832,31 @@ export function InputPanel(props: InputPanelProps) {
         </Dialog>
       )}
     </div>
+  )
+}
+
+function ContextMeter({ conversation }: { conversation: Conversation }) {
+  const use = conversation.context
+  if (!use) return null
+
+  const label = contextLabel(use)
+  const title = contextTitle(conversation, use)
+  if (!use.window) {
+    return <span className="context-use" title={title}>{label}</span>
+  }
+  const percent = Math.min(100, Math.max(0, use.percent))
+  return (
+    <span
+      className={`context-use context-ring${use.percent >= 80 ? ' context-high' : ''}`}
+      role="meter"
+      aria-label="Context used"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={label}
+      style={{ '--context-share': `${percent}%` } as CSSProperties}
+      title={title}
+    />
   )
 }
 
