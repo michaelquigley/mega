@@ -1,4 +1,5 @@
 building:
+  - last-pointer-within-contexts.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -9,7 +10,6 @@ horizon:
   - mega-stops-mirroring-claudes-settings.md
   - adoption-does-not-sort-claudes-bookkeeping.md
   - a-request-nobody-answered-has-one-outcome.md
-  - central-application.md
   - a-workspace-that-can-be-rebuilt-elsewhere.md
   - relocate-a-projects-checkout.md
   - moving-conversations-between-hosts.md
@@ -23,16 +23,16 @@ horizon:
   - working-contexts-from-rangers-items.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - last-pointer-within-contexts.md
+  - markdown-links.md
+  - queued-operator-messages.md
+  - codex-approval-policy.md
   - mega-installs-without-its-checkout.md
+  - central-application.md
   - the-incubator.md
   - conversation-summarizer.md
   - dfw-window-mode.md
   - mega-on-macos-and-windows.md
   - mega-on-windows-under-cygwin.md
-  - markdown-links.md
-  - codex-approval-policy.md
-  - queued-operator-messages.md
   - project-mcp-servers-and-hooks-run-without-approval.md
   - the-checks-run-in-a-browser-michael-does-not-use.md
   - reviewing-changes-from-outside.md
