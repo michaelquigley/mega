@@ -10,6 +10,7 @@ import type { Waiting } from '../waiting'
 import { AboutPanel } from './About'
 import { Rail } from './Rail'
 import { Sidebar } from './Sidebar'
+import { SideFooter } from './SideFooter'
 
 interface SidePanelProps {
   projects: Project[]
@@ -21,7 +22,7 @@ interface SidePanelProps {
   loaded: boolean
   knowledge: Knowledge
   // what the page is waiting for while it has no connection or no workspace.
-  waiting: Waiting | null
+  waiting: Waiting[]
   onRegister: () => void
   // the rail's count: the next waiting conversation, as Ctrl+/ opens it.
   onNextWaiting: () => void
@@ -180,17 +181,18 @@ export function SidePanel(props: SidePanelProps) {
     }
   }
 
+  const footer = <SideFooter {...props} collapsed={collapsed} onToggle={() => collapse(!collapsed)} onAbout={() => setShowingAbout(true)} />
   if (collapsed) {
     return (
       <div className="side collapsed">
-        <Rail {...props} onExpand={() => collapse(false)} onAbout={() => setShowingAbout(true)} />
+        <Rail {...props} footer={footer} onExpand={() => collapse(false)} />
         {aboutPanel}
       </div>
     )
   }
   return (
     <div className="side" style={{ width }}>
-      <Sidebar {...props} filterInput={filterInput} tagsOpen={tagsOpen} onTagsOpen={setTagsOpen} onCollapse={() => collapse(true)} onAbout={() => setShowingAbout(true)} />
+      <Sidebar {...props} footer={footer} filterInput={filterInput} tagsOpen={tagsOpen} onTagsOpen={setTagsOpen} />
       {aboutPanel}
       <div
         className="side-handle"

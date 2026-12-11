@@ -1,25 +1,18 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type Ref } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode, type Ref } from 'react'
 import { moveConversation, type Place } from '../api'
-import { folds, isFolded, palette } from '../prefs'
+import { folds, isFolded } from '../prefs'
 import { useReorder } from '../reorder'
 import { oneStop, onRowKey } from '../rows'
 import { select, type Selection } from '../selection'
-import { connectionLabel, connectionOf, failing, liveTitle, serviceAddress, type Knowledge, type StreamState } from '../stream'
-import { useWallNow } from '../clock'
-import { waitingLabel, type Waiting } from '../waiting'
+import { serviceAddress, type Knowledge } from '../stream'
 import { treeGroups } from '../tree'
-import type { About, Conversation, HarnessStatus, Project, ShutdownGate } from '../types'
+import type { Conversation, Project, ShutdownGate } from '../types'
 import { AttentionMark, BackgroundLabel, Elapsed, ProjectMark } from './AttentionMark'
 import { LastInstructed } from './LastInstructed'
 import { lastInstructed } from '../instructed'
 import { FooterGate } from './Gate'
-import { PlanLimits } from './Limits'
-import { KeyboardShortcuts } from './Shortcuts'
 import { Icon, IconButton } from './Icon'
 import { missingReason } from '../checkout'
-import { panelShortcut } from './SidePanel'
-import { aboutTitle, newerLabel } from '../build'
-import { shutDownFooter } from '../gate'
 import { Types } from './Naming'
 import { heldContexts, rowName } from '../naming'
 import { contextsShown, filter, filterOn, matches, named } from '../filter'
@@ -33,28 +26,18 @@ interface SidebarProps {
   conversations: Conversation[]
   needsYou: string[]
   selection: Selection | null
-  streamState: StreamState
   stale: boolean
   // whether the workspace has been read at least once, so a project missing
   // from it is really gone.
   loaded: boolean
   // what the page knows; before the first read, nothing, and it says so.
   knowledge: Knowledge
-  // what the page is waiting for, named in the connection label's title.
-  waiting: Waiting | null
   onRegister: () => void
-  onCollapse: () => void
-  // the harnesses as the workspace last said them, with their plan limits.
-  harnesses: HarnessStatus[] | undefined
+  footer: ReactNode
   gate: ShutdownGate | undefined
   shutDownAt: Date | null
-  shutDownHeard: boolean
   gateBusy: boolean
-  onArm: () => void
   onCancelShutdown: () => void
-  about: About | null
-  newer: boolean
-  onAbout: () => void
   // the config's types, the filter's toggles; and the filter's box, which
   // its key puts the cursor in.
   types: string[]
@@ -84,9 +67,9 @@ interface SidebarProps {
 // narrows those to the conversations that match, each project with a match
 // showing them whatever its fold; the needs-you list is never filtered.
 export function Sidebar(props: SidebarProps) {
-  const { projects, conversations, needsYou, selection, streamState, stale, loaded, knowledge, onRegister, onCollapse } = props
-  const { gate, shutDownAt, shutDownHeard, gateBusy, onArm, onCancelShutdown } = props
-  const { waiting: waitingFor, about, newer, onAbout, types, filterInput, tagsOpen, onTagsOpen } = props
+  const { projects, conversations, needsYou, selection, stale, loaded, knowledge, onRegister, footer } = props
+  const { gate, shutDownAt, gateBusy, onCancelShutdown } = props
+  const { types, filterInput, tagsOpen, onTagsOpen } = props
   // before the first read the page knows nothing, and says so, never "none".
   const unknownText =
     knowledge === 'unreachable'
@@ -99,7 +82,6 @@ export function Sidebar(props: SidebarProps) {
   // a refused move, said above the projects; the tree keeps the confirmed
   // state.
   const [treeError, setTreeError] = useState<string | null>(null)
-  const shownPalette = useSyncExternalStore(palette.subscribe, palette.get)
   const isSelected = (kind: Selection['kind'], id: string) => selection?.kind === kind && selection.id === id
   const byId = new Map(conversations.map((conversation) => [conversation.id, conversation]))
   const projectNames = new Map(projects.map((project) => [project.id, project.name]))
@@ -130,12 +112,6 @@ export function Sidebar(props: SidebarProps) {
     ? tagged.filter((project) => named(project.name, filterState) || conversations.some((c) => c.project_id === project.id && kept.has(c.id)))
     : tagged
   const { starred, rest } = treeGroups(shownProjects)
-  // where the connection status is: a page running an older interface than
-  // the service serves says so while it is connected; it never reloads
-  // itself.
-  const down = shutDownAt !== null && streamState !== 'connected'
-  const showNewer = newer && !down && connectionOf(knowledge, streamState) === 'connected' && !failing(knowledge)
-  const connection = failing(knowledge) || down ? 'disconnected' : showNewer ? 'newer' : connectionOf(knowledge, streamState)
 
   // a pressed type the config no longer names is dropped, once the workspace
   // has said which it names.
@@ -396,74 +372,7 @@ export function Sidebar(props: SidebarProps) {
         </div>
       </section>
       {!shutDownAt && <FooterGate gate={gate} stale={stale} busy={gateBusy} onCancel={onCancelShutdown} />}
-      <footer className="side-foot">
-        {/* three rows, each centred: the controls, the status and the name,
-            and the version. */}
-        <span className="side-foot-actions">
-          <IconButton
-            className="palette-toggle"
-            icon={shownPalette === 'dark' ? 'light_mode' : 'dark_mode'}
-            label={shownPalette === 'dark' ? 'Switch to the light palette' : 'Switch to the dark palette'}
-            onClick={palette.toggle}
-          />
-          <PlanLimits statuses={props.harnesses} side="up" />
-          <KeyboardShortcuts side="up" />
-          {!gate?.armed && !shutDownAt && (
-            <IconButton icon="power_settings_new" label="Shut down when every agent is idle" disabled={gateBusy || !loaded || stale} onClick={onArm} />
-          )}
-          <IconButton icon="keyboard_double_arrow_left" label={`Collapse the side panel (${panelShortcut})`} onClick={onCollapse} />
-        </span>
-        <span className="side-foot-status">
-          <ConnectionStatus
-            className={`stream stream-${connection}`}
-            label={down ? shutDownFooter(shutDownHeard) : showNewer ? newerLabel : connectionLabel(knowledge, streamState)}
-            live={connection === 'connected'}
-            waiting={waitingFor}
-          />
-          {about?.name && (
-            <span className="mega-name" title={`This mega is ${about.name}`}>
-              {about.name}
-            </span>
-          )}
-        </span>
-        {about && (
-          <button type="button" className="version-label" title={aboutTitle(about)} aria-label={aboutTitle(about)} onClick={onAbout}>
-            {about.version}
-          </button>
-        )}
-      </footer>
+      {footer}
     </nav>
-  )
-}
-
-// ConnectionStatus is the footer's connection label. the healthy connection
-// is a glyph, named "Live", and every other state says itself in words. while
-// the page waits on something, its title names it, timed; only then does it
-// read the clock.
-function ConnectionStatus({ className, label, live, waiting }: { className: string; label: string; live: boolean; waiting: Waiting | null }) {
-  if (!waiting) {
-    return <StatusLabel className={className} label={label} live={live} title={live ? liveTitle() : undefined} />
-  }
-  return <TimedStatus className={className} label={label} live={live} waiting={waiting} />
-}
-
-function TimedStatus({ className, label, live, waiting }: { className: string; label: string; live: boolean; waiting: Waiting }) {
-  const now = useWallNow()
-  const waitLine = waitingLabel(waiting, now)
-  return <StatusLabel className={className} label={label} live={live} title={live ? `${liveTitle()}\n${waitLine}` : waitLine} />
-}
-
-function StatusLabel({ className, label, live, title }: { className: string; label: string; live: boolean; title: string | undefined }) {
-  if (live) {
-    return (
-      <span className={`${className} stream-glyph`} role="img" aria-label={label} title={title}>
-        <Icon name="link" />
-      </span>
-    )
-  }
-  return (
-    <span className={className} title={title}>
-      {label}
-    </span>
   )
 }

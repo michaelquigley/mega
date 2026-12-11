@@ -50,6 +50,10 @@ import save from '@material-design-icons/svg/filled/save.svg?raw'
 import info from '@material-design-icons/svg/outlined/info.svg?raw'
 import keyboard from '@material-design-icons/svg/outlined/keyboard.svg?raw'
 import link from '@material-design-icons/svg/outlined/link.svg?raw'
+import linkOff from '@material-design-icons/svg/outlined/link_off.svg?raw'
+import hourglassEmpty from '@material-design-icons/svg/outlined/hourglass_empty.svg?raw'
+import sync from '@material-design-icons/svg/outlined/sync.svg?raw'
+import syncProblem from '@material-design-icons/svg/outlined/sync_problem.svg?raw'
 import dataUsage from '@material-design-icons/svg/outlined/data_usage.svg?raw'
 import darkMode from '@material-design-icons/svg/outlined/dark_mode.svg?raw'
 import lightMode from '@material-design-icons/svg/outlined/light_mode.svg?raw'
@@ -65,6 +69,10 @@ const icons = {
   info,
   keyboard,
   link,
+  link_off: linkOff,
+  hourglass_empty: hourglassEmpty,
+  sync,
+  sync_problem: syncProblem,
   extension,
   warning_amber: warning,
   visibility_off: visibilityOff,

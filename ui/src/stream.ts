@@ -14,35 +14,44 @@ export type StreamState = 'connecting' | 'connected' | 'disconnected'
 // only the last state it read (stale).
 export type Knowledge = 'connecting' | 'unreachable' | 'unreadable' | 'current' | 'stale'
 
-// failing: the page has never read the workspace, and is retrying.
-export const failing = (knowledge: Knowledge) => knowledge === 'unreachable' || knowledge === 'unreadable'
-
 // Connection is the stream as the page can vouch for it. connected, it is
 // live only once the workspace read on that connection has landed: until
 // then it is still connecting on a first load, and, after a reconnect, when
 // the page shows only what it knew before, catching up.
 export type Connection = StreamState | 'catching-up'
 
-export const connectionOf = (knowledge: Knowledge, streamState: StreamState): Connection =>
+const connectionOf = (knowledge: Knowledge, streamState: StreamState): Connection =>
   streamState !== 'connected' || knowledge === 'current' ? streamState : knowledge === 'stale' ? 'catching-up' : 'connecting'
 
-// the connection, as the panel's footer and the rail's dot say it.
+function connectionStatus(knowledge: Knowledge, streamState: StreamState) {
+  return knowledge === 'unreachable' || knowledge === 'unreadable' ? knowledge : connectionOf(knowledge, streamState)
+}
+
+// the connection as the workspace's last-known bar says it.
 export const connectionLabel = (knowledge: Knowledge, streamState: StreamState) =>
-  knowledge === 'unreachable' ? 'Unreachable, retrying' : knowledge === 'unreadable' ? 'Read failed, retrying' : streamLabels[connectionOf(knowledge, streamState)]
+  connectionLabels[connectionStatus(knowledge, streamState)]
+
+// a shutdown this page asked for takes precedence while out of touch. a
+// newer build only shows once this connection's workspace read is current.
+export function footerConnection(knowledge: Knowledge, streamState: StreamState, shutDownAt: Date | null, shutDownHeard: boolean, newer: boolean) {
+  if (shutDownAt !== null && streamState !== 'connected') {
+    return shutDownHeard ? 'shut-down' : 'shutdown-contact-lost'
+  }
+  const status = connectionStatus(knowledge, streamState)
+  return status === 'connected' && newer ? 'newer' : status
+}
 
 // serviceAddress is where the page reaches the service: the address it was
 // served from.
 export const serviceAddress = () => window.location.host
 
-// liveTitle explains the footer's live glyph, which shows the healthy
-// connection in place of the word; the glyph's accessible name stays "Live".
-export const liveTitle = () => `Live: connected to mega at ${serviceAddress()}, showing what it holds now`
-
-export const streamLabels: Record<Connection, string> = {
+export const connectionLabels = {
   connecting: 'Connecting',
   connected: 'Live',
   'catching-up': 'Catching up',
   disconnected: 'Reconnecting',
+  unreachable: 'Unreachable, retrying',
+  unreadable: 'Read failed, retrying',
 }
 
 // useStream keeps one WebSocket to the service. onOpen fires on every connection,

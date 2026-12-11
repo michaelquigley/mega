@@ -73,19 +73,49 @@ export async function until(what, pred, ms = 20000) {
   throw new Error(`timed out waiting for ${what}${last ? ` (last error: ${last.message})` : ''}`)
 }
 
-// footStatus is the side panel footer's connection status as the operator
-// meets it: the healthy connection's glyph by its accessible name, "Live",
-// and every other state by its words. a glyph carrying words, or words in
-// place of the glyph, never reads "Live", so a wait for Live, or for it to
-// go, still tests the connection. null while the panel is collapsed.
+// both footers give the connection glyph its state as an accessible name.
 export async function footStatus(page) {
-  const status = page.locator('.side-foot .stream')
-  if ((await status.count()) === 0) return null
-  return status.evaluate((e) => {
-    const glyph = e.getAttribute('role') === 'img' && e.querySelector('svg') !== null && e.textContent === ''
-    if (glyph) return e.getAttribute('aria-label')
-    return e.textContent === 'Live' ? 'the word Live, not the glyph' : e.textContent
-  })
+  return page.locator('.side-foot .stream[role="img"]').evaluateAll(([status]) =>
+    status?.querySelector('svg') && !status.textContent ? status.getAttribute('aria-label') : null)
+}
+
+// check the Material file itself, the rendered tone and size, and the title
+// in both layouts. leave the page in the layout it started in.
+export async function checkFootStatus(t, page, label, material, tone, { name, wait = [] } = {}) {
+  const svg = readFileSync(join(repo, 'ui/node_modules/@material-design-icons/svg', `${material}.svg`), 'utf8')
+  const host = `mega${name ? ` ${name}` : ''} at ${new URL(t.url).host}`
+  const layouts = await page.locator('nav.rail').count() ? ['collapsed', 'expanded'] : ['expanded', 'collapsed']
+  const footerIn = (layout) => page.locator(`nav.${layout === 'collapsed' ? 'rail' : 'sidebar'} .side-foot`)
+  for (const layout of layouts) {
+    const footer = footerIn(layout)
+    const status = footer.getByRole('img', { name: label, exact: true })
+    await status.waitFor()
+    const actual = await status.evaluate((e, { svg, tone }) => {
+      const pathData = (icon) => [...icon.querySelectorAll('path')].map((path) => path.getAttribute('d')).join('|')
+      const expected = new DOMParser().parseFromString(svg, 'image/svg+xml')
+      const icon = e.querySelector('svg')
+      const color = document.createElement('span')
+      color.style.color = tone
+      e.append(color)
+      const sameColor = getComputedStyle(icon.querySelector('path')).fill === getComputedStyle(color).color
+      color.remove()
+      const { width, height } = icon.getBoundingClientRect()
+      return {
+        matches: pathData(icon) === pathData(expected) && sameColor && width === 16 && height === 16 && !e.textContent,
+        title: e.title,
+        description: e.getAttribute('aria-description'),
+      }
+    }, { svg, tone })
+    const [state, address, ...waits] = actual.title.split('\n')
+    t.check(
+      actual.matches && state === label && address === host
+        && actual.description === [address, ...waits].join('\n')
+        && wait.every((pattern) => waits.some((line) => pattern.test(line))),
+      `${layout} footer: ${label} uses the 16px ${material} glyph, with title "${actual.title.replaceAll('\n', ' / ')}"`,
+    )
+    await page.keyboard.press('Control+Quote')
+  }
+  await footerIn(layouts[0]).waitFor()
 }
 
 // suite sets up a check: its scratch directory, the binary, the fakes, the

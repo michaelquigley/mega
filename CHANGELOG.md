@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+CHANGE: the collapsed rail pins the palette, plan limits, keyboard shortcuts, idle shutdown and expand controls beneath the scrolling project rings. Both footers use the same connection icons, with the state, host and retry details in their tooltips.
+
 FEATURE: the operator panel keeps the reply recipient in view with its type glyphs, project and conversation title, even when the side panel is folded. Context use is a small ring that turns red at 80%, with the full report in its tooltip.
 
 CHANGE: the side panel looks and works more like a desktop application's. Its rows are tighter, its controls are flat until pointed at or pressed, and a type with no glyph shows its letter in a box; its footer is three centred rows, the controls, the connection and the mega's name, and the version; on the rail, the plan limits and the keyboard shortcuts sit at the foot. From a row, the arrow keys, Home and End move through the projects or the needs-you list without opening anything, and Enter opens. The arrow marking where you left off no longer shows in a project with one conversation.

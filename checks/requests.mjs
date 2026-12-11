@@ -650,7 +650,7 @@ const rAllow = rDocked.first().getByRole('button', { name: 'Allow', exact: true 
 const rDeny = rDocked.first().getByRole('button', { name: 'Deny', exact: true })
 await until('the card answerable', async () => !(await rAllow.isDisabled()))
 await stream.drop()
-await until('the page catching up', async () => (await rp.locator('.side-foot .stream').textContent()) === 'Catching up' && stream.held() > 0)
+await until('the page catching up', async () => (await footStatus(rp)) === 'Catching up' && stream.held() > 0)
 const heldNote = rDocked.first().locator('.request-held')
 check(
   (await rAllow.isDisabled()) && (await rDeny.isDisabled()) && (await heldNote.textContent()).startsWith('Held until the page has caught up with mega'),

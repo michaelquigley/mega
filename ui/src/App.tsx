@@ -632,7 +632,7 @@ export function App() {
         stale={stale}
         loaded={workspace !== null}
         knowledge={knowledge}
-        waiting={streamWaiting ?? workspaceWaiting}
+        waiting={[streamWaiting, workspaceWaiting].filter((wait) => wait !== null)}
         onRegister={() => setRegistering(true)}
         onNextWaiting={openNextWaiting}
         gate={gate}

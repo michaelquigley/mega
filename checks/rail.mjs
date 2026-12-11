@@ -21,6 +21,7 @@
 //
 // what it saves, for an eye to judge, in shots/:
 //   rail-{light,dark}.png       the rail at its own size
+//   footer-{light,dark}-{expanded,collapsed}.png the live footer in each layout
 //   rings-{light,dark}-*.png    the rings at three times size, four frames
 //                               of a breath 0.4s apart, still and stale
 //   marks-{light,dark}-*.png    the working mark beside the other marks
@@ -144,6 +145,22 @@ for (const scheme of ['light', 'dark']) {
   const rail = rp.locator('nav.rail')
   const ringOf = (name) => rail.locator(`.rail-mark[aria-label^="${name}:"]`)
   await until('the rings', async () => (await ringOf('ring').locator('.ring-segment').count()) === 6 && (await ringOf('gone').locator('.rail-missing').count()) === 1)
+
+  const footer = rp.locator('.side-foot')
+  await footer.getByRole('button', { name: /show the build/ }).waitFor()
+  const captureFooter = async (layout) => {
+    const panel = await rp.locator('.side').boundingBox()
+    const foot = await footer.boundingBox()
+    await rp.screenshot({
+      path: `${shots}/footer-${scheme}-${layout}.png`,
+      clip: { x: panel.x, y: foot.y - 8, width: panel.width, height: panel.y + panel.height - foot.y + 8 },
+      scale: 'css',
+    })
+  }
+  await captureFooter('collapsed')
+  await footer.getByRole('button', { name: /^Expand the side panel/ }).click()
+  await captureFooter('expanded')
+  await footer.getByRole('button', { name: /^Collapse the side panel/ }).click()
 
   const marks = await rail.locator('.rail-mark').evaluateAll((ms) => ms.map((m) => m.getAttribute('aria-label').split(':')[0]))
   check(JSON.stringify(marks) === '["gone","many","quiet","ring","solo","trio"]', `${scheme}: a ring for each starred project, in tree order, and none for one not starred: ${JSON.stringify(marks)}`)
@@ -334,6 +351,51 @@ for (const scheme of ['light', 'dark']) {
   }
   await rp.close()
 }
+
+// Fill the rail on a short viewport. Scrolling from its first project to
+// its last leaves the same footer controls in reach.
+for (let i = 1; i <= 18; i++) {
+  const project = await reg(`scroll-${String(i).padStart(2, '0')}`)
+  await api('PATCH', `/api/projects/${project.id}`, { starred: true })
+}
+const compact = await t.page({ height: 420, init: collapsed })
+await compact.goto(url)
+const compactRail = compact.locator('nav.rail')
+const projects = compactRail.locator('.rail-projects')
+const compactFoot = compactRail.locator('.side-foot')
+const last = projects.getByRole('button', { name: /^trio:/ })
+await last.waitFor()
+await compactFoot.getByRole('button', { name: /show the build/ }).waitFor()
+const beforeScroll = await compactFoot.boundingBox()
+const panelBox = await compactRail.boundingBox()
+const listBox = await projects.boundingBox()
+const actions = await compactFoot.locator('.side-foot-actions button').evaluateAll((buttons) => buttons.map((button) => {
+  const { x, y, width, height } = button.getBoundingClientRect()
+  return { name: button.getAttribute('aria-label'), center: x + width / 2, top: y, bottom: y + height }
+}))
+const expected = ['Switch to the dark palette', 'Plan limits', 'Keyboard shortcuts', 'Shut down when every agent is idle', "Expand the side panel (Ctrl+')"]
+const statusBox = await compactFoot.getByRole('img', { name: 'Live' }).boundingBox()
+const aboutBox = await compactFoot.getByRole('button', { name: /show the build/ }).boundingBox()
+check(actions.map(({ name }) => name).join('|') === expected.join('|')
+  && actions.every(({ center, top }, i) => Math.abs(center - (panelBox.x + (panelBox.width - 1) / 2)) <= 1 && (i === 0 || top >= actions[i - 1].bottom))
+  && statusBox.y >= actions.at(-1).bottom && aboutBox.y >= statusBox.y + statusBox.height
+  && Math.abs(panelBox.y + panelBox.height - aboutBox.y - aboutBox.height - 10) <= 1,
+'the rail has five centered controls in order, with status and About below them at its foot')
+check(await projects.locator('.rail-mark').count() === 24 && (await last.boundingBox()).y >= listBox.y + listBox.height,
+  '24 starred projects overflow the list above the footer')
+await last.scrollIntoViewIfNeeded()
+const lastBox = await last.boundingBox()
+check(await projects.evaluate((list) => list.scrollTop > 0)
+  && lastBox.y >= listBox.y && lastBox.y + lastBox.height <= listBox.y + listBox.height + 1
+  && JSON.stringify(await compactFoot.boundingBox()) === JSON.stringify(beforeScroll),
+'the last ring scrolls into view and the footer stays in place')
+await compactFoot.getByRole('button', { name: 'Switch to the dark palette' }).click()
+await compactFoot.getByRole('button', { name: 'Switch to the light palette' }).waitFor()
+check((await compact.locator('html').getAttribute('data-palette')) === 'dark', 'the rail palette control switches the page with the rings scrolled')
+await compactFoot.getByRole('button', { name: /^Expand the side panel/ }).click()
+await compact.locator('nav.sidebar .side-foot').getByRole('button', { name: 'Switch to the light palette' }).waitFor()
+check(true, 'the bottom chevron expands the panel and keeps the chosen palette')
+await compact.close()
 
 if (process.env.MEGA_CHECK_GECKODRIVER) {
   const { checkGeckoWorkingMark } = await import('./lib/working-mark-gecko.mjs')

@@ -12,14 +12,15 @@
 // not offered, and refused, before idle; cancelling lifting it on both pages;
 // at idle, Shut down offered, the title saying so and one notification; Shut
 // down ending the service with status 0; the page that asked saying when,
-// its footer's longest status with the name and the version on one row
-// above the controls, at the default width and at 200px; the other showing
+// the confirmed and unconfirmed shutdown glyphs, along with ordinary
+// reconnecting, in both footers; the expanded footer's three rows at the
+// default width and at 200px; the other page showing
 // only what it last knew, and a read refused because the
 // service has closed shown as the shutdown, not a read error; and both
 // recovering when the service returns, the gate lifted. the service runs in
 // one time zone and the pages in another, UTC, as a hardened browser
 // reports; the time the asking page gives is the service's.
-import { footStatus, reconnectable, suite } from './lib/mega.mjs'
+import { checkFootStatus, footStatus, reconnectable, suite } from './lib/mega.mjs'
 
 const serviceZone = 'Asia/Kolkata'
 const t = await suite('shutdown', { tz: serviceZone })
@@ -62,9 +63,16 @@ for (const p of [page, other]) await p.locator('.side-foot .stream-connected').w
 const banner = (p) => p.locator('section.gate-banner[aria-label=Shutdown]')
 const pendingReason = 'Waiting to shut down once every agent is idle; cancel the shutdown to start new work'
 
-// arming from the footer: the banner names what it waits for.
-await page.getByRole('button', { name: 'Shut down when every agent is idle' }).click()
+// Arm from the rail; the same gate is visible there and in the expanded panel.
+const arm = page.getByRole('button', { name: 'Shut down when every agent is idle' })
+await page.keyboard.press('Control+Quote')
+await page.locator('nav.rail .side-foot').getByRole('button', { name: 'Shut down when every agent is idle' }).click()
 await banner(page).waitFor()
+const railGate = page.locator('nav.rail .rail-gate')
+await railGate.waitFor()
+check(await arm.count() === 0, 'arming from the rail shows its gate badge and removes the arm control')
+await railGate.click()
+await page.locator('nav.sidebar .side-gate').waitFor()
 const head = await banner(page).locator('strong').textContent()
 check(head === 'Waiting to shut down: 1 request for you to answer · 1 turn in flight', `armed, the banner counts what it waits for: "${head}"`)
 const items = banner(page).locator('ul.gate-blockers li')
@@ -141,10 +149,8 @@ const clockIn = (ms, zone) => page.evaluate(([ms, zone]) => new Intl.DateTimeFor
 const could = []
 for (let ms = askedFrom - 1000; ms <= askedTo + 1000; ms += 500) could.push(await clockIn(ms, serviceZone))
 check(could.includes(saidAt) && !could.includes(await clockIn(askedFrom, 'UTC')), `the page that asked says when, in the service's zone, not the page's UTC: "${saidAt}"`)
-await until('its footer', async () => (await page.locator('.side-foot .stream').textContent()) === 'Shut down from here, retrying')
-check(true, 'and its footer says it keeps trying')
-// the footer's longest status: the mega's name is the last thing to give
-// way, shown whole, while the status wraps.
+const knownHost = { name: 'mega-check', wait: [/last error: the connection closed/] }
+await checkFootStatus(t, page, 'Shut down from here, retrying', 'filled/power_settings_new', 'var(--muted)', knownHost)
 const footName = page.locator('.side-foot .mega-name')
 const nameFits = await footName.evaluate((e) => ({ text: e.textContent, whole: e.scrollWidth <= e.clientWidth, width: e.clientWidth }))
 check(nameFits.text === 'mega-check' && nameFits.whole && nameFits.width > 0, `beside it, the mega's name is shown whole: ${JSON.stringify(nameFits)}`)
@@ -169,7 +175,7 @@ const footRows = () =>
   })
 const rowsHold = (r) => r.together && r.stacked && r.centred && r.nameWhole
 const atDefault = await footRows()
-check(rowsHold(atDefault), `with the longest status, the footer is three rows, each centred, the controls, the status and the name, and the version: ${JSON.stringify(atDefault)}`)
+check(rowsHold(atDefault), `after confirmed shutdown, the footer is three rows, each centred, the controls, the status and the name, and the version: ${JSON.stringify(atDefault)}`)
 const handle = page.getByRole('separator', { name: 'Resize the side panel' })
 const panelWidth = async () => Math.round((await page.locator('.side').boundingBox()).width)
 const before = await panelWidth()
@@ -181,9 +187,9 @@ check(rowsHold(atNarrowest), `and at 200px: ${JSON.stringify(atNarrowest)}`)
 await page.locator('.side-foot').screenshot({ path: `${t.dir}/shots/foot-shut-down-narrow.png` })
 for (let i = 0; i < 30 && (await panelWidth()) < before; i++) await handle.press('ArrowRight')
 await until('the panel as it was', async () => (await panelWidth()) === before)
-await until('the other page loses it', async () => ![null, 'Live'].includes(await footStatus(other)))
+await checkFootStatus(t, other, 'Reconnecting', 'outlined/link_off', 'var(--error)', knownHost)
 await until('the other page shows the last known gate', async () => (await banner(other).locator('strong').textContent()) === 'Last known: Every agent is idle')
-check((await banner(other).getByRole('button', { name: 'Shut down mega now' }).count()) === 0, `the other page shows only what it last knew, offering nothing: "${await other.locator('.side-foot .stream').textContent()}"`)
+check((await banner(other).getByRole('button', { name: 'Shut down mega now' }).count()) === 0, `the other page shows only what it last knew, offering nothing: "${await footStatus(other)}"`)
 await until('the other page to read during the shutdown', async () => refusedReads > 0)
 check((await other.locator('.main-error').count()) === 0 && (await banner(other).count()) === 1, `its reads refused as the closed service refuses them, it shows the shutdown and no read error: ${refusedReads} refused`)
 await other.unroute('**/api/workspace')
@@ -199,7 +205,7 @@ await t.shot(page, 'shut-down')
 // banner says it is reading.
 await pageStream.hold()
 await t.start()
-await until('the asking page back and catching up', async () => (await page.locator('.side-foot .stream').textContent()) === 'Catching up' && pageStream.held() > 0, 30000)
+await until('the asking page back and catching up', async () => (await footStatus(page)) === 'Catching up' && pageStream.held() > 0, 30000)
 const backSays = (await page.locator('section.gate-banner.shut-down').textContent()) ?? ''
 check(!backSays.includes('Shutting down') && !backSays.includes('being released') && !backSays.includes('was shut down') && backSays.includes('reading the workspace'), `reconnected before its workspace read, the banner claims neither a shutdown under way nor one done: "${backSays}"`)
 // another page arms the new service before that read lands: the read shows a
@@ -231,13 +237,7 @@ check(endedAgain && endedAgain.code === 0, `the second shutdown ends the service
 const lostBanner = page.locator('section.gate-banner.shut-down strong')
 await until('the banner without the last word', async () => /^A shutdown was asked for from this page at \d.*, and contact was lost$/.test(((await lostBanner.textContent().catch(() => '')) ?? '').trim()))
 check(!((await page.locator('section.gate-banner.shut-down').textContent()) ?? '').includes('was shut down'), `having lost contact before mega finished, the banner says a shutdown was asked for, not that mega was shut down: "${await page.locator('section.gate-banner.shut-down').textContent()}"`)
-await until('the footer without the last word', async () => (await page.locator('.side-foot .stream').textContent()) === 'Shutdown asked, contact lost, retrying')
-check(true, 'and the footer says so')
-await page.keyboard.press('Control+Quote')
-const lostDot = page.locator('nav.rail .rail-stream')
-await lostDot.waitFor()
-check((await lostDot.getAttribute('title')) === 'Shutdown asked, contact lost, retrying', `and so does the rail: "${await lostDot.getAttribute('title')}"`)
-await page.keyboard.press('Control+Quote')
+await checkFootStatus(t, page, 'Shutdown asked, contact lost, retrying', 'outlined/link_off', 'var(--error)', knownHost)
 pageStream.dropFrames(null)
 await t.start()
 await until('the asking page recovered again', async () => (await page.locator('section.gate-banner').count()) === 0, 30000)

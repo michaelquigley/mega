@@ -160,7 +160,6 @@ code {
 /* the mono register: text that labels rather than speaks. */
 .facts,
 .state,
-.stream,
 .tag,
 .waiting-project,
 .elapsed,
@@ -390,13 +389,12 @@ pre {
   gap: 4px;
 }
 
-/* the second row holds together whatever its length: the status wraps, and
-   the name gives way last. */
 .side-foot-status {
   align-items: center;
   display: flex;
+  gap: 8px;
   max-width: 100%;
-  text-align: center;
+  min-width: 0;
 }
 
 /* the collapsed panel: a thin rail of what still needs seeing. */
@@ -410,6 +408,10 @@ pre {
   overflow-y: auto;
   padding: 10px 0;
   width: 44px;
+}
+
+.rail > * {
+  flex: none;
 }
 
 .rail-count {
@@ -443,8 +445,15 @@ pre {
 .rail-projects {
   align-items: center;
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin;
+  width: 100%;
 }
 
 .rail-mark {
@@ -540,37 +549,6 @@ pre {
   fill: currentColor;
   height: 12px;
   width: 12px;
-}
-
-.rail-stream {
-  background: var(--muted);
-  border-radius: 50%;
-  height: 7px;
-  width: 7px;
-}
-
-.rail-stream.stream-disconnected {
-  background: var(--error);
-}
-
-/* the rail's foot, apart from the rings: the plan limits, the first of it,
-   then the keyboard shortcuts, the build and the connection dot. */
-.rail > .plan-limits {
-  margin-top: auto;
-}
-
-.rail-stream.stream-newer {
-  background: var(--notice-line);
-}
-
-/* a page running an older interface than the service serves says so where
-   the connection status is. */
-.stream-newer {
-  background: var(--notice-bg);
-  border: 1px solid var(--notice-line);
-  border-radius: 4px;
-  color: var(--text);
-  padding: 0 4px;
 }
 
 /* the control bar's quiet facts: which harness, an environment that needs
@@ -695,14 +673,10 @@ pre {
 }
 
 /* the mega's name, beside the connection status, so two megas open side by
-   side are told apart: plain text, the last thing in the footer to give
-   way. it never shrinks; only a name longer than 12em is cut short. the
-   status wraps instead. */
+   side are told apart. a long name stays whole in its title. */
 .mega-name {
   color: var(--text);
-  flex-shrink: 0;
   font: calc(11px * var(--fs)) var(--mono);
-  margin-left: 8px;
   max-width: 12em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -725,21 +699,22 @@ pre {
   white-space: nowrap;
 }
 
-/* the connection status in the footer wraps before the name gives way. */
-.side-foot .stream {
-  min-width: 0;
-}
-
-/* the healthy connection, as a glyph in place of the word: a link, steady
-   and muted, a shape apart from the round marks that describe harnesses.
-   every other state says itself in words. */
-.side-foot .stream-glyph {
+/* both footers share the connection glyphs and their tones. */
+.stream {
+  color: var(--muted);
   display: inline-flex;
   flex: none;
-  line-height: 0;
 }
 
-.stream-glyph .icon svg {
+.stream-error {
+  color: var(--error);
+}
+
+.stream-amber {
+  color: light-dark(#765715, #d9b75b);
+}
+
+.stream .icon svg {
   height: 16px;
   width: 16px;
 }
@@ -952,15 +927,6 @@ pre {
 
 .muted {
   margin: 4px 0;
-}
-
-.stream {
-  color: var(--muted);
-  font-size: calc(12px * var(--fs));
-}
-
-.stream-disconnected {
-  color: var(--error);
 }
 
 .main {
@@ -2421,15 +2387,6 @@ hr.turn {
   border-style: dashed;
 }
 
-/* the rail's connection dot before the first read, while connecting, and
-   while catching up after a reconnect: an empty ring, never the filled dot
-   that says live. */
-.rail-stream.stream-catching-up,
-.rail-stream.unknown.stream-connecting {
-  background: transparent;
-  border: 1.5px solid var(--muted);
-}
-
 /* the shutdown gate. while armed, a banner across the top of the main column
    says what it waits for, and at idle offers the shutdown; on the page that
    shut the service down it says so until the service is back. */
@@ -2544,6 +2501,10 @@ hr.turn {
   align-items: center;
   display: flex;
   gap: 2px;
+}
+
+.rail .side-foot-actions {
+  flex-direction: column;
 }
 
 /* the armed gate on the collapsed rail: how many hold it, or a check. */

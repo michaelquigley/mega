@@ -48,9 +48,8 @@
 // disconnect, and grey once released. and the palette: a fresh browser in
 // each system palette, the footer's toggle, the choice kept across a reload,
 // the panel's icons in a tone of their own, and every footer control in
-// reach at the panel's 200px. and the healthy
-// connection as the footer's glyph, named Live, with no word, and words for
-// every other state. and archive: a conversation at rest leaving the tree,
+// reach at the panel's 200px. and the connection glyphs in both layouts,
+// with the exact state, mega's name when known, and details of any wait. and archive: a conversation at rest leaving the tree,
 // the needs-you list and the rail in a second browser from the stream alone,
 // listed on its project's page under Archived with when, and Re-activate
 // there bringing it back to its place. and types and working contexts: the
@@ -77,7 +76,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { footStatus, reconnectable, suite, tested } from './lib/mega.mjs'
+import { checkFootStatus, footStatus, reconnectable, suite, tested } from './lib/mega.mjs'
 
 const t = await suite('side', { megaName: 'side-check', types: ['design', 'planning', 'implementation', 'review'] })
 const { url, check, must, until, api, convOf, workspace } = t
@@ -477,13 +476,9 @@ await page.route('**/api/workspace', async (route) => {
 })
 const newer = 'A newer mega is running; reload this page'
 await api('PATCH', `/api/projects/${Alpha.id}`, { starred: true })
-const dot = rail.locator('.rail-stream')
-await until('the rail says so', async () => (await dot.getAttribute('title')) === newer && (await dot.getAttribute('class')).includes('stream-newer'))
-check(true, 'on the rail, the connection dot says a newer mega is running')
+await checkFootStatus(t, page, newer, 'filled/refresh', 'light-dark(#765715, #d9b75b)', { name: 'side-check' })
 await page.getByRole('button', { name: /^Expand the side panel/ }).click()
-const status = page.locator('.side-foot .stream')
-await until('the footer says so', async () => (await status.textContent()) === newer)
-check((await status.getAttribute('class')).includes('stream-newer') && (await page.evaluate(() => window.__stayed)) === true, `the footer says "${newer}" where the connection status is, and the page has not reloaded`)
+check((await page.evaluate(() => window.__stayed)) === true, 'the page showing the newer build has not reloaded')
 await page.unroute('**/api/workspace')
 await api('PATCH', `/api/projects/${Alpha.id}`, { starred: false })
 await until('Live again', async () => (await footStatus(page)) === 'Live')
@@ -740,18 +735,6 @@ const keysWanted = [
 const railKeys = rail.getByRole('button', { name: 'Keyboard shortcuts', exact: true })
 const railItems = await rail.evaluate((r) => [...r.querySelectorAll('.pop-out > button')].map((b) => b.getAttribute('aria-label')))
 check(JSON.stringify(railItems) === '["Plan limits","Keyboard shortcuts"]', `on the rail, the keyboard shortcuts sit beside the plan limits: ${JSON.stringify(railItems)}`)
-// both at the rail's foot, with the build and the connection, apart from the
-// rings: flat, the plan limits' glyph could pass for one.
-const railFoot = await rail.evaluate((r) => {
-  const box = (e) => e.getBoundingClientRect()
-  const rings = [...r.querySelectorAll('.rail-mark')].map((e) => box(e).bottom)
-  const foot = [...r.querySelectorAll('.pop-out > button, .rail-version, .rail-stream')].map(box)
-  return { name: [...r.querySelectorAll('.pop-out > button, .rail-version')].map((b) => b.getAttribute('aria-label').split(/[ ,]/)[0]), ringsEnd: Math.round(Math.max(...rings)), tops: foot.map((b) => Math.round(b.top)), end: Math.round(box(r).bottom - foot.at(-1).bottom) }
-})
-check(
-  railFoot.name[0] === 'Plan' && railFoot.name[1] === 'Keyboard' && railFoot.tops.length === 4 && railFoot.tops[0] - railFoot.ringsEnd > 100 && railFoot.tops.every((top, i) => i === 0 || (top > railFoot.tops[i - 1] && top - railFoot.tops[i - 1] < 50)) && railFoot.end <= 12,
-  `the plan limits and the keyboard shortcuts are at the rail's foot, above the build and the connection, apart from the rings: ${JSON.stringify(railFoot)}`,
-)
 await railKeys.click()
 await keysPop.waitFor()
 const railKeysBox = await keysPop.boundingBox()
@@ -1554,36 +1537,27 @@ await rail.waitFor()
 const railUnnamed = await unnamed()
 check(openUnnamed.length === 0 && railUnnamed.length === 0, `every control has a title and a label${openUnnamed.length + railUnnamed.length ? `: ${JSON.stringify([...openUnnamed, ...railUnnamed])}` : ''}`)
 
-// after a reconnect, until the workspace read on it lands, the footer and the
-// rail say the page is catching up, never live; then live.
-// on a first load, with the stream up and the first workspace read still
-// out, it is connecting, not live, too.
+// While the first workspace read is held, the connected stream still
+// cannot show Live. Check the host and the outstanding read in both layouts.
 const cp = await t.page({ width: 1280, height: 900 })
 const cpStream = await reconnectable(cp)
-const firstReads = []
-await cp.route('**/api/workspace', (route) => firstReads.push(route))
+await cpStream.hold()
 await cp.goto(url)
-const cpStatus = cp.locator('.side-foot .stream')
 const cpBar = cp.locator('.stale-bar')
-await until('the first read held', async () => firstReads.length > 0)
-await cp.waitForTimeout(1100)
-check((await footStatus(cp)) !== 'Live' && (await cpStatus.locator('svg').count()) === 0 && !(await cp.locator('.stream-connected').count()), `on a first load, before the first workspace read lands, nothing says Live and there is no glyph: "${await cpStatus.textContent()}"`)
+const cpStatus = cp.locator('.side-foot .stream')
+const namedHost = { name: 'side-check' }
+await cp.locator('.side-foot .mega-name').waitFor()
+await until('the first read held', async () => cpStream.held() > 0)
+await checkFootStatus(t, cp, 'Connecting', 'outlined/hourglass_empty', 'var(--muted)', { ...namedHost, wait: [/GET \/api\/workspace · \d+s/] })
+const cpArm = cp.getByRole('button', { name: 'Shut down when every agent is idle' })
+const expandedArmDisabled = await cpArm.isDisabled()
+await cp.keyboard.press('Control+Quote')
+await cp.locator('nav.rail .side-foot').waitFor()
+check(expandedArmDisabled && await cpArm.isDisabled(), 'both footers disable shutdown until the first workspace read lands')
+await cp.keyboard.press('Control+Quote')
 check((await cpBar.count()) === 0, 'there is no last-known bar before the first workspace read')
-const firstHeld = firstReads.splice(0)
-await cp.unroute('**/api/workspace')
-for (const route of firstHeld) await route.continue().catch(() => undefined)
-await until('the catching-up page live', async () => (await footStatus(cp)) === 'Live')
-// the healthy connection is a glyph, not the word: named Live, titled with
-// the connection, and no word in the footer.
-const cpGlyph = cp.locator('.side-foot').getByRole('img', { name: 'Live', exact: true })
-check(
-  (await cpGlyph.count()) === 1 &&
-    (await cpGlyph.getAttribute('title')) === `Live: connected to mega at 127.0.0.1:${new URL(url).port}, showing what it holds now` &&
-    (await cpGlyph.locator('svg').isVisible()) &&
-    !(await cp.locator('.side-foot-status').innerText()).includes('Live'),
-  `once the first read lands, the footer shows the connection glyph, named "Live" and titled "${await cpGlyph.getAttribute('title')}", with no word`,
-)
-await cp.locator('.side-foot').screenshot({ path: `${t.dir}/shots/foot-live.png` })
+await cpStream.catchUp()
+await checkFootStatus(t, cp, 'Live', 'outlined/link', 'var(--muted)', namedHost)
 check((await cpBar.count()) === 0, 'there is no last-known bar on a live page')
 // Watch the full interval, including any bar that disappears before Live.
 await cp.evaluate(() => {
@@ -1607,13 +1581,9 @@ await cp.waitForFunction(() => window.shortReconnect.elapsed !== null)
 const brief = await cp.evaluate(() => window.shortReconnect)
 check(brief.elapsed < 1000 && !brief.shown, `a ${brief.elapsed}ms reconnect never shows the bar`)
 await cpStream.drop()
-await until('the footer catching up', async () => (await cpStatus.textContent()) === 'Catching up' && cpStream.held() > 0)
-check((await cpStatus.getAttribute('class')).includes('stream-catching-up') && (await cpStatus.locator('svg').count()) === 0, 'after a reconnect, before the workspace read lands, the footer says "Catching up" in words, with no glyph')
-await cp.locator('.side-foot').screenshot({ path: `${t.dir}/shots/foot-catching-up.png` })
+await until('the reconnect read held', async () => cpStream.held() > 0)
+await checkFootStatus(t, cp, 'Catching up', 'outlined/sync', 'var(--muted)', namedHost)
 await cp.keyboard.press('Control+Quote')
-const cpDot = cp.locator('nav.rail .rail-stream')
-await cpDot.waitFor()
-check((await cpDot.getAttribute('title')) === 'Catching up' && (await cpDot.getAttribute('class')).includes('stream-catching-up'), 'and so does the rail’s dot, an empty ring')
 // a change announced while that read is out queues another: the page is
 // caught up only once a read lands with none queued after it.
 check((await api('PATCH', `/api/projects/${Alpha.id}`, { starred: true })).status === 200, 'a change is announced while the read is held')
@@ -1621,17 +1591,15 @@ await cp.waitForTimeout(500)
 await cpStream.releaseOne()
 await until('the first read landed and the queued one sent', async () => cpStream.held() === 1)
 await cp.waitForTimeout(300)
-check((await cpDot.getAttribute('title')) === 'Catching up', `with a read still queued after the one that landed, the page is not Live: "${await cpDot.getAttribute('title')}"`)
+check((await footStatus(cp)) === 'Catching up', 'the rail still says Catching up while a second read is queued')
 await cpBar.waitFor()
 const barAnnouncement = await cpBar.getByRole('status').ariaSnapshot()
 check(barAnnouncement.includes('Everything shown is last known.') && (await cpBar.locator('span').textContent()) === 'Catching up', `the last-known bar announces the loss in one status region and says Catching up: ${barAnnouncement}`)
 await cpStream.catchUp()
 await api('PATCH', `/api/projects/${Alpha.id}`, { starred: false })
-await until('the rail live', async () => (await cpDot.getAttribute('title')) === 'Live')
+await until('the rail live', async () => (await footStatus(cp)) === 'Live')
 check((await cpBar.count()) === 0, 'the last-known bar disappears once the workspace catches up')
 await cp.keyboard.press('Control+Quote')
-await until('the footer live', async () => (await footStatus(cp)) === 'Live')
-check((await cpStatus.getAttribute('class')).includes('stream-connected') && (await cpGlyph.count()) === 1, 'once the read lands, the rail says Live and the footer shows the glyph again')
 
 // The stream can reconnect while the separate workspace request fails.
 const failedWorkspace = (route) => route.abort('connectionrefused')
@@ -1639,10 +1607,33 @@ await cp.route('**/api/workspace', failedWorkspace)
 await cpStream.drop()
 await cpStream.catchUp()
 await cpBar.getByText('Read failed, retrying', { exact: true }).waitFor()
-check((await cpStatus.getAttribute('class')).includes('stream-catching-up'), 'a failed workspace read on a connected stream says Read failed, retrying')
+check((await footStatus(cp)) === 'Catching up' && (await cpStatus.getAttribute('title')).includes('last error:'), 'the footer keeps Catching up after a failed catch-up read and reports the error in its tooltip')
 await cp.unroute('**/api/workspace', failedWorkspace)
 await until('the failed workspace read retried', async () => (await footStatus(cp)) === 'Live')
 await cp.close()
+
+// Before the first successful read, failure to reach the service and a
+// read the service explicitly refused have distinct glyphs and retry details.
+const unreachable = await t.page()
+await unreachable.route('**/api/version', (route) => route.abort('connectionrefused'))
+await unreachable.route('**/api/workspace', (route) => route.abort('connectionrefused'))
+await unreachable.routeWebSocket('**/api/stream', (ws) => ws.close({ code: 4000, reason: 'dropped by the check' }))
+await unreachable.goto(url)
+await until('unreachable stream retried', async () => (await unreachable.locator('.side-foot .stream').getAttribute('title')).includes('attempt 2'))
+await checkFootStatus(t, unreachable, 'Unreachable, retrying', 'outlined/link_off', 'var(--error)', {
+  wait: [/the stream at ws:\/\//, /attempt [2-9]/, /last error: the connection closed/],
+})
+await unreachable.close()
+
+const unreadable = await t.page()
+await unreadable.route('**/api/workspace', (route) => route.fulfill({ status: 500, json: { code: 'internal', message: 'read refused by the check' } }))
+await unreadable.goto(url)
+await unreadable.locator('.side-foot .mega-name').waitFor()
+await until('unreadable workspace retried', async () => (await unreadable.locator('.side-foot .stream').getAttribute('title')).includes('attempt 2'))
+await checkFootStatus(t, unreadable, 'Read failed, retrying', 'outlined/sync_problem', 'var(--error)', {
+  ...namedHost, wait: [/GET \/api\/workspace · \d+s/, /attempt [2-9]/, /last error: read refused by the check/],
+})
+await unreadable.close()
 
 // archive: a conversation at rest leaves the tree, the needs-you list and
 // the rail, in a second browser from the stream alone, and its project's
