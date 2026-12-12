@@ -1,5 +1,5 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
-import { select } from '../selection'
+import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react'
+import { select, type Selection } from '../selection'
 import type { Knowledge } from '../stream'
 import { treeGroups } from '../tree'
 import type { Conversation, Project, ShutdownGate } from '../types'
@@ -9,11 +9,16 @@ import { ringTitle } from '../attention'
 import { missingReason } from '../checkout'
 import { Icon } from './Icon'
 import { holds, narrowing, tags, waitingShown } from '../tags'
+import { contextGroups, rowName } from '../naming'
+import { oneStop, onRowKey } from '../rows'
+import { PopOut } from './PopOut'
+import { RowFace } from './Sidebar'
 
 interface RailProps {
   projects: Project[]
   conversations: Conversation[]
   needsYou: string[]
+  selection: Selection | null
   stale: boolean
   loaded: boolean
   knowledge: Knowledge
@@ -34,10 +39,14 @@ interface RailProps {
 // as the panel's are. the count is what the needs-you list shows, with how
 // many more wait elsewhere beneath it while its line is closed, which counts
 // only what waits there; while it counts something, pressing it opens the
-// next waiting conversation, as Ctrl+/ does. pressing a ring opens its
-// project's page. neither expands the panel. the rings scroll between the
-// count and the pinned footer.
-export function Rail({ projects, conversations, needsYou, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, footer }: RailProps) {
+// next waiting conversation, as Ctrl+/ does. pressing a ring opens a pop-out
+// beside it of its project's active conversations, as the unfolded tree
+// shows them with no filter, those at rest too, and no left-off arrow; a row
+// pressed closes it and opens its conversation, and the heading, the
+// project's name, is a link to the project's page. one is open at a time.
+// none of them expands the panel. the rings scroll between the count and
+// the pinned footer.
+export function Rail({ projects, conversations, needsYou, selection, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, footer }: RailProps) {
   const tagState = useSyncExternalStore(tags.subscribe, tags.get)
   const narrow = narrowing(tagState.pressed, projects)
   // the starred projects, or every project while the workspace stars none.
@@ -64,6 +73,45 @@ export function Rail({ projects, conversations, needsYou, stale, loaded, knowled
   // what the count says, title and accessible name alike: only last known
   // while the page has lost mega.
   const said = loaded && stale ? `Last known: ${count.charAt(0).toLowerCase()}${count.slice(1)}` : count
+
+  // the project whose pop-out is open, while its ring is on the rail.
+  const [openRing, setOpenRing] = useState<string | null>(null)
+  if (openRing !== null && !ringed.some((project) => project.id === openRing)) {
+    setOpenRing(null)
+  }
+  // the open pop-out's rows are one stop for Tab, and the arrow keys move
+  // between them, as in the tree (rows.ts).
+  const rowsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (rowsRef.current) {
+      oneStop(rowsRef.current)
+    }
+  })
+  const rowKeys = {
+    onKeyDown: onRowKey,
+    onFocus: (event: FocusEvent<HTMLElement>) => oneStop(event.currentTarget),
+    onBlur: (event: FocusEvent<HTMLElement>) => oneStop(event.currentTarget),
+  }
+  const row = (conversation: Conversation) => {
+    const current = selection?.kind === 'conversation' && selection.id === conversation.id
+    return (
+      <li key={conversation.id} data-conversation={conversation.id}>
+        <button
+          type="button"
+          className={current ? 'tree-item selected' : 'tree-item'}
+          aria-current={current ? 'true' : undefined}
+          // a row with no words says its types in its title, as in the tree.
+          title={rowName(conversation) === null ? conversation.types.join(' · ') : undefined}
+          onClick={() => {
+            setOpenRing(null)
+            select({ kind: 'conversation', id: conversation.id })
+          }}
+        >
+          <RowFace conversation={conversation} stale={stale} />
+        </button>
+      </li>
+    )
+  }
   return (
     <nav className="rail" aria-label="Side panel, collapsed">
       {loaded && waiting > 0 ? (
@@ -96,22 +144,68 @@ export function Rail({ projects, conversations, needsYou, stale, loaded, knowled
           const inProject = conversations.filter((c) => c.project_id === project.id)
           const missing = missingReason(project)
           const title = missing ? `${ringTitle(project.name, inProject, stale)}. ${missing}` : ringTitle(project.name, inProject, stale)
+          // its rows as the tree's, unfolded and unfiltered (contextGroups).
+          const { unheaded, headings } = contextGroups(inProject)
           return (
             <li key={project.id}>
-              <button
-                type="button"
-                className={`rail-mark${project.checkout_missing ? ' checkout-missing' : ''}`}
-                title={title}
-                aria-label={title}
-                onClick={() => select({ kind: 'project', id: project.id })}
+              <PopOut
+                face={{
+                  className: `rail-mark${project.checkout_missing ? ' checkout-missing' : ''}`,
+                  content: (
+                    <>
+                      <ProjectRing conversations={inProject} stale={stale} />
+                      {missing && (
+                        <span className="rail-missing">
+                          <Icon name="error_outline" />
+                        </span>
+                      )}
+                    </>
+                  ),
+                }}
+                label={title}
+                title={`Conversations in ${project.name}`}
+                heading={
+                  // the hash is set here, in the press, as a row's is, so no
+                  // read of the conversation left is posted in between.
+                  <a
+                    className="head-project"
+                    href={`#/p/${encodeURIComponent(project.id)}`}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      setOpenRing(null)
+                      select({ kind: 'project', id: project.id })
+                    }}
+                  >
+                    {project.name}
+                  </a>
+                }
+                side="beside"
+                className="ring-pop-out"
+                open={openRing === project.id}
+                onOpenChange={(open) => setOpenRing(open ? project.id : null)}
               >
-                <ProjectRing conversations={inProject} stale={stale} />
-                {missing && (
-                  <span className="rail-missing">
-                    <Icon name="error_outline" />
-                  </span>
+                {inProject.length === 0 ? (
+                  <p className="muted ring-none">No active conversations</p>
+                ) : (
+                  <div className="ring-rows" ref={rowsRef} {...rowKeys}>
+                    {unheaded.length > 0 && <ul className="tree-children">{unheaded.map(row)}</ul>}
+                    {headings.length > 0 && (
+                      <ul className="tree-contexts">
+                        {headings.map(({ context, held }) => (
+                          <li key={context}>
+                            <div className="context-heading" title={context}>
+                              {context}
+                            </div>
+                            <ul className="tree-children" aria-label={context}>
+                              {held.map(row)}
+                            </ul>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
-              </button>
+              </PopOut>
             </li>
           )
         })}

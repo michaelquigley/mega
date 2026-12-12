@@ -48,6 +48,24 @@ interface SidebarProps {
   onTagsOpen: (open: boolean) => void
 }
 
+// RowFace is what a conversation's row in the tree shows, one line: its
+// mark, its types and its name, then where the operator left off in the
+// row's group, when given, a turn's time and its background work. the
+// rail's pop-outs show the same rows, with no left-off arrow.
+export function RowFace({ conversation, stale, leftOff }: { conversation: Conversation; stale: boolean; leftOff?: ReactNode }) {
+  const name = rowName(conversation)
+  return (
+    <>
+      <AttentionMark conversation={conversation} stale={stale} />
+      <Types types={conversation.types} />
+      {name !== null && <span className="tree-label">{name}</span>}
+      {leftOff}
+      <Elapsed conversation={conversation} />
+      <BackgroundLabel conversation={conversation} stale={stale} />
+    </>
+  )
+}
+
 // Sidebar is the expanded side panel: the needs-you list, then the projects,
 // starred first, each group by name, each project folding to its row and its
 // rollup mark, then the armed gate and the footer. under a project are its
@@ -208,9 +226,8 @@ export function Sidebar(props: SidebarProps) {
     reorder.dragging?.list !== list
       ? undefined
       : [reorder.dragging.id === id && 'dragging', reorder.landing?.target === id && `drop-${reorder.landing.place}`].filter(Boolean).join(' ') || undefined
-  // conversationRow is a conversation's row, one line, the same in whichever
-  // list it sits: its mark, its types and its name, then where the operator
-  // left off in that list's group, a turn's time and its background work.
+  // conversationRow is a conversation's row, the same in whichever list it
+  // sits (RowFace), with where the operator left off in that list's group.
   // context is the heading the row is under, or null for the rows with none.
   const conversationRow = (project: Project, context: string | null, conversation: Conversation) => {
     const list = context === null ? project.id : `${project.id}/${context}`
@@ -233,12 +250,11 @@ export function Sidebar(props: SidebarProps) {
             }
           }}
         >
-          <AttentionMark conversation={conversation} stale={stale} />
-          <Types types={conversation.types} />
-          {name !== null && <span className="tree-label">{name}</span>}
-          {leftOff.has(project.id, context, conversation.id) && <LastInstructed conversation={conversation} project={project.name} context={context} />}
-          <Elapsed conversation={conversation} />
-          <BackgroundLabel conversation={conversation} stale={stale} />
+          <RowFace
+            conversation={conversation}
+            stale={stale}
+            leftOff={leftOff.has(project.id, context, conversation.id) && <LastInstructed conversation={conversation} project={project.name} context={context} />}
+          />
         </button>
       </li>
     )

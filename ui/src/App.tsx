@@ -21,7 +21,7 @@ import { claudeCannotRun, environmentReason, missingReason } from './checkout'
 import { showTab, tabState } from './favicon'
 import { productName } from './brand'
 import { waitingLabel, type Waiting } from './waiting'
-import { dialogOpen, useDialogOpen } from './modal'
+import { dialogOpen, popOutOpen, useDialogOpen, usePopOutOpen } from './modal'
 import { defaultTypes, heldContexts } from './naming'
 import { heldTags, narrowing, tags, waitingShown } from './tags'
 
@@ -531,6 +531,7 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
   const covered = useDialogOpen()
+  const popped = usePopOutOpen()
   const [followed, setFollowed] = useState<{ id: string; following: boolean } | null>(null)
   const following = followed !== null && followed.id === selectedConversationId && followed.following
   const [readAgain, setReadAgain] = useState(0)
@@ -550,8 +551,17 @@ export function App() {
     const id = selectedConversationId
     // covered is the render's view; a dialog a child opened in this same
     // commit has called showModal before this effect runs, so the page is
-    // asked again at the moment of posting.
-    if (!id || !visible || covered || dialogOpen() || !following || stale || loggedSeq <= openReadSeq) {
+    // asked again at the moment of posting. a pop-out holds the read as a
+    // dialog does, and the same way.
+    if (!id || !visible || covered || dialogOpen() || popped || popOutOpen() || !following || stale || loggedSeq <= openReadSeq) {
+      return
+    }
+    // and the address is asked too: a row in a pop-out that opens another
+    // conversation closes the pop-out and sets the hash in one press, and the
+    // page hears the hash only later, so for a moment the conversation left
+    // would look open, uncovered, to a read never seen.
+    const addressed = parseHash()
+    if (addressed?.kind !== 'conversation' || addressed.id !== id) {
       return
     }
     if (posted.current && posted.current.id === id && posted.current.seq >= loggedSeq) {
@@ -570,7 +580,7 @@ export function App() {
         readTimer.current = window.setTimeout(() => setReadAgain((n) => n + 1), wait)
       },
     )
-  }, [selectedConversationId, loggedSeq, openReadSeq, visible, covered, following, stale, workspace, readAgain])
+  }, [selectedConversationId, loggedSeq, openReadSeq, visible, covered, popped, following, stale, workspace, readAgain])
   // a selected conversation that leaves the workspace, removed here or from
   // another browser, hands the selection to its project. the project is taken
   // from the last workspace that listed the conversation.

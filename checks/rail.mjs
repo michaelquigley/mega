@@ -18,8 +18,10 @@
 // always turning the same way, so where its line crosses itself travels
 // from left to right in both halves of its turn. it fits beside other marks
 // and holds as an infinity while still. a ring
-// pressed opens its project's page and leaves the rail; the count pressed
-// opens the next waiting conversation, as Ctrl+/ does, and leaves the rail.
+// pressed opens its pop-out, whose heading opens its project's page, and
+// leaves the rail (the switcher suite checks the rest of it); the count
+// pressed opens the next waiting conversation, as Ctrl+/ does, and leaves
+// the rail.
 //
 // what it saves, for an eye to judge, in shots/:
 //   rail-{light,dark}.png       the rail at its own size
@@ -364,10 +366,12 @@ for (const scheme of ['light', 'dark']) {
   for (const p of [zp, pp, sheet]) await p.close()
 
   if (scheme === 'dark') {
-    // a ring pressed: its project's page, and the rail still there.
+    // a ring pressed: its pop-out, whose heading opens its project's page,
+    // and the rail still there.
     await ringOf('quiet').click()
+    await rp.getByRole('dialog', { name: 'Conversations in quiet' }).getByRole('link', { name: 'quiet' }).click()
     await until('quiet page', async () => rp.url().endsWith(`#/p/${quietP.id}`))
-    check((await rail.count()) === 1, 'a ring pressed opens its project’s page and leaves the panel collapsed')
+    check((await rail.count()) === 1, 'a ring pressed opens its pop-out, whose heading opens the project’s page, leaving the panel collapsed')
     // the count pressed: the next waiting conversation, as Ctrl+/ opens it,
     // and the rail still there. the first opened is read, so the second
     // press opens what was second.

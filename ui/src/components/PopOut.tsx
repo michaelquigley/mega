@@ -6,17 +6,21 @@ import { IconButton, type IconName } from './Icon'
 // covers nothing, holds nothing back, and the page goes on behind it (the
 // page's test for a modal dialog, modal.ts, never counts it). it opens
 // upward from the side panel's foot, downward from the panel's head, or to
-// the right of the rail, placed on the page so no column clips it, and
+// the right of the rail, level with its item's foot or, beside a ring, its
+// heading level with the ring, placed on the page so no column clips it, and
 // closes on its own button, Escape, its close control or a press outside it.
 // it takes focus as it opens, and gives it back to its button as it closes
 // by the keyboard. it keeps whether it is open itself, unless given open and
 // onOpenChange, as the tags' control is so that its key can open it; closed
 // that way with the focus inside it, it gives the focus back to its button
-// too.
+// too. its item is a glyph, or a face of its own, as a project's ring is;
+// its heading is its title, or what heading gives in its place, as a link.
 export function PopOut({
   icon,
+  face,
   label,
   title,
+  heading,
   side,
   word,
   pressed,
@@ -25,12 +29,19 @@ export function PopOut({
   onOpenChange,
   children,
 }: {
-  icon: IconName
-  // label names the item; title heads the panel.
+  // the item's glyph, or, given face, what the item shows in its place, and
+  // the item's class.
+  icon?: IconName
+  face?: { content: ReactNode; className: string }
+  // label names the item; title names the panel, and heads it unless
+  // heading is given.
   label: string
   title: string
-  // up from the side panel's foot, down from its head, or right of the rail.
-  side: 'up' | 'down' | 'right'
+  heading?: ReactNode
+  // up from the side panel's foot, down from its head, or right of the rail:
+  // right, level with the item's foot; beside, with the heading level with
+  // the item.
+  side: 'up' | 'down' | 'right' | 'beside'
   // a word beside the item's glyph, and whether the item shows as pressed.
   word?: ReactNode
   pressed?: boolean
@@ -69,7 +80,7 @@ export function PopOut({
 
   // placed against the item's button, inside the window: above it, from its
   // left edge; below it, to its right edge; or beside the column it sits in,
-  // level with its foot.
+  // level with its foot, or with the heading level with the item.
   useLayoutEffect(() => {
     if (!open) {
       if (focusInside.current) {
@@ -90,9 +101,11 @@ export function PopOut({
       const column = wrapRef.current?.closest('nav')?.getBoundingClientRect().right ?? at.right
       const left = side === 'up' ? at.left : side === 'down' ? at.right - width : Math.max(at.right, column) + 6
       const inside = Math.max(6, Math.min(left, window.innerWidth - width - 6))
-      if (side === 'down') {
+      if (side === 'down' || side === 'beside') {
+        const head = panel.querySelector<HTMLElement>('.pop-out-head')
+        const top = side === 'down' ? at.bottom + 6 : at.top + at.height / 2 - (head ? head.offsetTop + head.offsetHeight / 2 : 0)
         // never past the window's foot: it rises only as far as the top.
-        setPlace({ left: inside, top: Math.max(6, Math.min(at.bottom + 6, window.innerHeight - panel.offsetHeight - 6)) })
+        setPlace({ left: inside, top: Math.max(6, Math.min(top, window.innerHeight - panel.offsetHeight - 6)) })
         return
       }
       const bottom = side === 'up' ? window.innerHeight - at.top + 6 : window.innerHeight - at.bottom
@@ -142,17 +155,20 @@ export function PopOut({
     return () => document.removeEventListener('pointerdown', onPointer)
   }, [open])
 
+  const item = {
+    'aria-expanded': open,
+    'aria-controls': open ? id : undefined,
+    onClick: () => (open ? close(false) : setOpen(true)),
+  }
   return (
     <span className={`pop-out${className ? ` ${className}` : ''}`} ref={wrapRef}>
-      <IconButton
-        icon={icon}
-        label={label}
-        word={word}
-        className={pressed ? 'pressed' : undefined}
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={() => (open ? close(false) : setOpen(true))}
-      />
+      {face !== undefined ? (
+        <button type="button" title={label} aria-label={label} className={face.className} {...item}>
+          {face.content}
+        </button>
+      ) : (
+        icon && <IconButton icon={icon} label={label} word={word} className={pressed ? 'pressed' : undefined} {...item} />
+      )}
       {open && (
         <div
           id={id}
@@ -177,8 +193,8 @@ export function PopOut({
           }}
         >
           <div className="pop-out-head">
-            <h2>{title}</h2>
-            <IconButton icon="close" label={`Close ${title.toLowerCase()}`} onClick={() => close(true)} />
+            <h2>{heading ?? title}</h2>
+            <IconButton icon="close" label={`Close ${title.charAt(0).toLowerCase()}${title.slice(1)}`} onClick={() => close(true)} />
           </div>
           {children}
         </div>

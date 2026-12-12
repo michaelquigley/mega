@@ -3398,6 +3398,75 @@ dialog.adopt-dialog .actions {
   margin: 0;
 }
 
+/* a ring's pop-out (Rail.tsx): the project's name, a link to its page, over
+   its active conversations as the tree's rows, 24px, spanning the panel. a
+   long list scrolls under the heading. the ring whose pop-out is open has
+   the selection's fill. */
+.rail .rail-mark[aria-expanded='true'],
+.rail .rail-mark[aria-expanded='true']:hover {
+  background: var(--selected);
+}
+
+.ring-pop-out .pop-out-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 8px 0;
+}
+
+.ring-pop-out .pop-out-head {
+  padding: 0 8px 0 12px;
+}
+
+/* the heading is the project's name as the tree writes it, not a section's
+   capitals: Alpha and alpha are two projects. */
+.ring-pop-out .pop-out-head h2 {
+  color: var(--text);
+  font-size: inherit;
+  letter-spacing: normal;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.ring-rows {
+  margin-top: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  user-select: none;
+}
+
+.ring-rows .tree-item {
+  line-height: 20px;
+  min-height: 24px;
+  padding-bottom: 2px;
+  padding-top: 2px;
+}
+
+.ring-rows .tree-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ring-rows .tree-children .tree-item,
+.ring-rows .context-heading {
+  padding-left: 12px;
+}
+
+.ring-rows .tree-contexts .tree-item {
+  padding-left: 24px;
+}
+
+.ring-rows .tree-contexts .tree-children::before {
+  left: 16px;
+}
+
+.ring-none {
+  margin: 6px 12px 0;
+}
+
 /* project tags (Tags.tsx): the control on the needs-you heading's line,
    which never wraps the heading; the control's name gives way with an
    ellipsis where the line is short, and its glyph and "+1" always show. */

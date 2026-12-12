@@ -17,3 +17,12 @@ function watch(changed: () => void): () => void {
 
 // useDialogOpen is dialogOpen followed as the page changes.
 export const useDialogOpen = (): boolean => useSyncExternalStore(watch, dialogOpen)
+
+// popOutOpen is whether a pop-out is open anywhere on the page. a pop-out is
+// no dialog, and nothing that waits on a dialog waits on it, but it sits over
+// the page, so the open conversation's read is held while one is open (App).
+export const popOutOpen = () => document.querySelector('.pop-out-panel') !== null
+
+// usePopOutOpen is popOutOpen followed as the page changes: a pop-out's panel
+// comes and goes from the page, which watch sees.
+export const usePopOutOpen = (): boolean => useSyncExternalStore(watch, popOutOpen)

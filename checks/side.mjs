@@ -13,7 +13,8 @@
 // bounds and kept; a removed project's fold forgotten; the rail: the count,
 // a ring for each starred project in tree order, or for every project while
 // none is starred, the working segment, its width, kept across a reload, and
-// a ring opening its project's page with the panel left collapsed; a missing
+// a ring's pop-out opening its project's page from its heading with the
+// panel left collapsed; a missing
 // checkout's mark in the tree and on the rail, lifting when it is back; project removal refused while a runtime
 // lives and naming it, then deleting the project's logs; the shortcuts,
 // Ctrl+/ for the next waiting conversation and Ctrl+' for the panel, from
@@ -323,8 +324,8 @@ await until('its choice forgotten', async () => !(alpha.id in (await choices()))
 check(true, "a removed project's choice is forgotten")
 
 // the rail: the count, a ring for each starred project in tree order, the
-// working segment, and a ring pressed opening its project's page with the
-// panel left collapsed.
+// working segment, and a ring pressed opening its pop-out, whose heading
+// opens its project's page with the panel left collapsed.
 await page.getByRole('button', { name: /^Collapse the side panel/ }).click()
 await rail.waitFor()
 const count = rail.locator('.rail-count')
@@ -338,8 +339,9 @@ await page.reload()
 await rail.waitFor()
 check(true, 'the collapse is kept across a reload')
 await rail.locator('.rail-mark[aria-label^="beta:"]').click()
+await page.getByRole('dialog', { name: 'Conversations in beta' }).getByRole('link', { name: 'beta' }).click()
 await until("beta's page", async () => page.url().endsWith(`#/p/${beta.id}`))
-check((await rail.count()) === 1 && (await page.locator('nav.sidebar').count()) === 0, 'a ring pressed opens its project’s page and leaves the panel collapsed')
+check((await rail.count()) === 1 && (await page.locator('nav.sidebar').count()) === 0, 'a ring pressed opens its pop-out, whose heading opens the project’s page, leaving the panel collapsed')
 await page.getByRole('button', { name: /^Expand the side panel/ }).click()
 await until('the panel open on beta', async () => (await row('beta').getAttribute('class')).includes('selected'))
 
@@ -742,7 +744,7 @@ const keysWanted = [
   },
 ]
 const railKeys = rail.getByRole('button', { name: 'Keyboard shortcuts', exact: true })
-const railItems = await rail.evaluate((r) => [...r.querySelectorAll('.pop-out > button')].map((b) => b.getAttribute('aria-label')))
+const railItems = await rail.evaluate((r) => [...r.querySelectorAll('.side-foot .pop-out > button')].map((b) => b.getAttribute('aria-label')))
 check(JSON.stringify(railItems) === '["Plan limits","Keyboard shortcuts"]', `on the rail, the keyboard shortcuts sit beside the plan limits: ${JSON.stringify(railItems)}`)
 await railKeys.click()
 await keysPop.waitFor()

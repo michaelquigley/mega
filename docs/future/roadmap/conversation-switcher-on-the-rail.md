@@ -1,6 +1,6 @@
 ---
 title: conversation switcher on the rail
-state: building
+state: evaluating
 created: 2026-12-12
 tags: [enhancement]
 ---
@@ -24,3 +24,16 @@ One UI batch. In `Rail.tsx`, use the active conversations already behind each ri
 Replace the direct ring-to-page expectations in `checks/rail.mjs` and `checks/side.mjs`. Start in a conversation with a draft. Check that inspecting another project and dismissing leaves the selection and draft intact. Switch directly to an idle conversation hidden by the expanded panel's filter. Check both rows of a shared conversation, the project link, keyboard use, switching rings, an empty project and a long list on a short screen. Show a typical five-conversation project in both palettes.
 
 Update the current design and guide, checks guide and changelog in the build. Run `make test`, `make checks` and the batch Terminus review.
+
+## Built, 2026-12-12
+
+Built as one UI batch, left uncommitted. Nothing in the service, registry, logs or adapters changed, and nothing is stored in the browser. Michael approved the pop-out in both palettes and ruled on three visual decisions.
+
+- **Heading.** The project's name as the tree writes it: text colour, 600, the body size, cut short when long. Not the muted capitals of the other pop-outs, which would make Alpha and alpha one name.
+- **Placement.** The heading sits level with the ring, the list hanging below it, clamped to the window's foot. This is PopOut's new `beside` placement. The footer's pop-outs keep `right`, level with their item's foot.
+- **Open ring.** The ring whose pop-out is open has the selection's fill.
+- **Pieces.** `PopOut` takes an item `face`, here the ring with its missing-checkout glyph and the ring's own title and accessible name, and a `heading` in place of its title. Its close control lowercases only the title's first letter. `Rail.tsx` holds which ring is open, groups with `contextGroups`, opens with `select`, and reuses the tree's row keys (`rows.ts`). The tree's row body is now `RowFace` in `Sidebar.tsx`, shared by both.
+- **Focus.** A row for another conversation opens it with the cursor in its reply box, as any opening does. The current conversation's row only closes the pop-out, with the focus back on the ring. Michael kept this and had the guide say so.
+- **The read.** Terminus found that output arriving behind the pop-out was marked read. That was a defect shared by every pop-out, and a row's switch could also read the conversation being left before the page heard the new address. Michael ruled to hold the read while any pop-out is open, and the defect and its resolution are on [pop-outs hold the read](pop-outs-hold-the-read.md). The heading's link sets the hash in the press, as a row does.
+- **Checks.** A new suite, `checks/switcher.mjs`, covers what the card asked for. The rail and side suites now reach the project's page through the heading. The side suite's footer-order step now reads the footer alone, since the rings are pop-outs too.
+- **Gates.** `make test` passed. `make checks` passed all 13 suites: switcher has 37 steps, and rail passed 74 of 74 twice when rerun on its own after a timing flake. There were three Terminus passes. The advisories, the read hold and the veto are in the [journal](../../journal/2026-12-12.md).

@@ -1,0 +1,341 @@
+// browser check: the conversation switcher on the rail, against the fakes.
+//
+//   make checks SUITE=switcher
+//
+// what it checks: a ring pressed on the rail opens a pop-out beside it, its
+// heading the project's name, a link to the project's page, over the
+// project's active conversations as the unfolded tree shows them with no
+// filter: those with no working context, then each context's under its
+// heading with the Guide, those at rest too, and no left-off arrow. the
+// selected conversation is highlighted. the panel stays collapsed and the
+// selection and a draft stay as they were until a row is pressed; a row
+// pressed closes the pop-out and opens its conversation, one the expanded
+// panel's filter hides included. a conversation on two contexts has a row
+// under each, opening the same conversation. another ring pressed switches
+// projects in one press; the same ring, Escape, the close button and a press
+// outside each close it, and Escape gives the focus back to the ring. the
+// keys reach it and move through its rows, and a row opened by them puts
+// the cursor in its reply box, as opening a conversation does. output that
+// arrives behind it is not read while it is open: closed, the read is
+// posted; left for another conversation, the one left keeps it unread. an empty project's pop-out has
+// its link and says so. a long list on a short window scrolls under the
+// heading.
+//
+// what it saves, for an eye to judge, in shots/:
+//   switcher-{light,dark}.png        a project of five, beside the rail
+//   switcher-busy-{light,dark}.png   a busier project
+//   switcher-empty-{light,dark}.png  a project with none
+//   switcher-short.png               the busier one on a short window
+import { suite } from './lib/mega.mjs'
+
+const t = await suite('switcher', { types: ['design', 'planning', 'implementation', 'review'] })
+const { url, check, until, api, convOf } = t
+
+const D = 'design'
+const P = 'planning'
+const I = 'implementation'
+const R = 'review'
+const rand = () => Math.random().toString(16).slice(2, 6)
+const reg = async (name) => {
+  const p = await t.register(name, t.checkout(`${name}-${rand()}`))
+  await api('PATCH', `/api/projects/${p.id}`, { starred: true })
+  return p
+}
+const grimoire = await reg('grimoire')
+const mega = await reg('mega')
+const quiet = await reg('quiet')
+const ranger = await reg('ranger')
+
+const launch = async (p, name, types, working_contexts, prompt = 'echo\nhello') => (await t.launch(p.id, 'claude', prompt, { name, types, working_contexts })).id
+const readOf = async (id) => {
+  const c = await convOf(id)
+  await api('POST', `/api/conversations/${id}/read`, { seq: c.last_seq })
+}
+
+// mega, a project of five: one with no context, a working context of two,
+// one on two contexts, and one at rest.
+const mTriage = await launch(mega, 'triage', [D, P], [])
+const mBuild = await launch(mega, 'rail switcher', [I], ['rail-switcher'], 'tool 600000')
+const mPlan = await launch(mega, 'switcher plan', [D, P], ['rail-switcher', 'polish'])
+const mReview = await launch(mega, 'terminus pass', [I, R], ['polish'], 'ask')
+const mSpike = await launch(mega, 'old spike', [I], [])
+// ranger, busier: twelve across three contexts and none, a background job,
+// an error, one at rest and a row of glyphs alone.
+const rNotes = await launch(ranger, 'field notes', [D], [])
+const rCards = await launch(ranger, 'card schema', [D, P], ['cards'], 'tool 600000')
+await launch(ranger, 'card import', [I], ['cards'], 'background 1 600000')
+const rLint = await launch(ranger, '', [I], ['cards'])
+const rStudy = await launch(ranger, 'study protocol', [D, P, I], ['study', 'cards'], 'ask')
+const rExport = await launch(ranger, 'export to the grimoire', [I], ['study'])
+const rCrash = await launch(ranger, 'crash on resume', [I], ['study'], 'die\nbye')
+const rSync = await launch(ranger, 'sync design', [D], ['sync'])
+const rSyncImpl = await launch(ranger, 'sync implementation with a name long enough to be cut short', [I], ['sync'], 'tool 600000')
+const rSyncTest = await launch(ranger, 'sync tests', [I, R], ['sync'])
+const rOld = await launch(ranger, 'old benchmark', [I], ['sync'])
+const rTodo = await launch(ranger, 'todo sweep', [P], [])
+// grimoire, two.
+const gWrite = await launch(grimoire, 'voice guide', [D], [])
+await launch(grimoire, 'steward pass', [I], [], 'tool 600000')
+
+for (const id of [mTriage, mPlan, mSpike, rNotes, rLint, rExport, rSync, rSyncTest, rOld, rTodo, gWrite]) await t.idle(id)
+// read: triage and the lint row idle with their harness running, the rest
+// at rest once released; the plan, sync design and the notes left unread.
+for (const id of [mTriage, mSpike, rLint, rExport, rSyncTest, rOld, rTodo, gWrite]) await readOf(id)
+for (const id of [mSpike, rOld, rTodo]) await api('POST', `/api/conversations/${id}/release`)
+await until(
+  'each state',
+  async () => {
+    const [b, pl, rv, sp, cr, st] = await Promise.all([mBuild, mPlan, mReview, mSpike, rCrash, rStudy].map(convOf))
+    return b.attention === 'running' && pl.attention === 'unread' && rv.attention === 'request' && sp.state === 'none' && cr.attention === 'error' && st.attention === 'request'
+  },
+  60000,
+)
+
+const collapsed = () => localStorage.setItem('mega.panelCollapsed', 'true')
+const shots = `${t.dir}/shots`
+
+for (const scheme of ['light', 'dark']) {
+  const p = await t.page({ colorScheme: scheme, width: 1280, height: 800, init: collapsed })
+  await p.goto(`${url}/#/c/${mBuild}`)
+  const rail = p.locator('nav.rail')
+  const ring = (name) => rail.locator(`.rail-mark[aria-label^="${name}:"]`)
+  const popOut = p.getByRole('dialog')
+  await ring('mega').waitFor()
+  await p.locator('.conversation-head h1').waitFor()
+  const clip = async () => {
+    const box = await popOut.boundingBox()
+    return { x: 0, y: 0, width: Math.ceil(box.x + box.width + 16), height: Math.max(360, Math.ceil(box.y + box.height + 16)) }
+  }
+
+  await ring('mega').click()
+  await popOut.waitFor()
+  await p.waitForTimeout(200)
+  await p.screenshot({ path: `${shots}/switcher-${scheme}.png`, clip: await clip() })
+  await ring('ranger').click()
+  await popOut.getByRole('link', { name: 'ranger' }).waitFor()
+  await p.waitForTimeout(200)
+  await p.screenshot({ path: `${shots}/switcher-busy-${scheme}.png`, clip: await clip() })
+  await ring('quiet').click()
+  await popOut.getByRole('link', { name: 'quiet' }).waitFor()
+  await p.waitForTimeout(200)
+  await p.screenshot({ path: `${shots}/switcher-empty-${scheme}.png`, clip: await clip() })
+  await p.close()
+}
+
+// the grouping the pop-out should show, worked out here from the workspace
+// read: those with no working context, then each context in the order the
+// project's conversations first name it, with those that hold it.
+const groupsOf = async (project) => {
+  const active = (await t.workspace()).conversations.filter((c) => c.project_id === project.id && !c.archived_at)
+  const headings = []
+  for (const c of active) for (const context of c.working_contexts) if (!headings.includes(context)) headings.push(context)
+  return [[null, active.filter((c) => c.working_contexts.length === 0).map((c) => c.id)], ...headings.map((h) => [h, active.filter((c) => c.working_contexts.includes(h)).map((c) => c.id)])].filter(
+    ([, ids]) => ids.length > 0,
+  )
+}
+
+const page = await t.page({ width: 1280, height: 800, init: collapsed })
+await page.goto(`${url}/#/c/${mBuild}`)
+const rail = page.locator('nav.rail')
+const ring = (name) => rail.locator(`.rail-mark[aria-label^="${name}:"]`)
+const popOut = page.locator('.ring-pop-out [role="dialog"]')
+const shown = async () => (await popOut.count()) === 1
+const rowsOf = (id) => popOut.locator(`[data-conversation="${id}"] .tree-item`)
+const shownGroups = () =>
+  popOut.locator('.ring-rows').evaluate((rows) => {
+    const out = []
+    const unheaded = rows.querySelector(':scope > .tree-children')
+    if (unheaded) out.push([null, [...unheaded.children].map((li) => li.dataset.conversation)])
+    for (const li of rows.querySelectorAll(':scope > .tree-contexts > li')) {
+      out.push([li.querySelector('.context-heading').textContent, [...li.querySelectorAll('.tree-children > li')].map((row) => row.dataset.conversation)])
+    }
+    return out
+  })
+const box = page.getByRole('textbox', { name: 'Reply' })
+await box.waitFor()
+await box.fill('half a thought')
+const intact = async () => page.url().endsWith(`#/c/${mBuild}`) && (await box.inputValue()) === 'half a thought' && (await rail.count()) === 1
+
+// hover does nothing; a press opens the pop-out beside the ring, its
+// heading level with it, and leaves the selection, the draft and the rail.
+await ring('ranger').hover()
+await page.waitForTimeout(300)
+check(!(await shown()), 'hovering a ring opens nothing')
+await ring('ranger').click()
+await popOut.waitFor()
+const named = await popOut.getAttribute('aria-label')
+check(named === 'Conversations in ranger' && (await ring('ranger').getAttribute('aria-expanded')) === 'true' && (await intact()), `a ring pressed opens its pop-out, "${named}", and leaves the selection, the draft and the collapsed panel`)
+const ringBox = await ring('ranger').boundingBox()
+const headBox = await popOut.locator('.pop-out-head').boundingBox()
+const railBox = await rail.boundingBox()
+const panelBox = await popOut.boundingBox()
+check(
+  Math.abs(ringBox.y + ringBox.height / 2 - (headBox.y + headBox.height / 2)) <= 1 && panelBox.x >= railBox.x + railBox.width,
+  `it opens beside the rail, its heading level with the ring: ring middle ${ringBox.y + ringBox.height / 2}, heading middle ${headBox.y + headBox.height / 2}`,
+)
+check((await ring('ranger').getAttribute('title')) === (await ring('ranger').getAttribute('aria-label')) && (await ring('ranger').getAttribute('aria-label')).startsWith('ranger: '), "the ring keeps its title and accessible name")
+const want = await groupsOf(ranger)
+const got = await shownGroups()
+check(JSON.stringify(got) === JSON.stringify(want), `its rows are the tree's, unfolded and unfiltered, those at rest included: ${JSON.stringify(got.map(([h, ids]) => [h, ids.length]))}`)
+const atRest = async (id) => (await convOf(id)).state === 'none' && (await rowsOf(id).count()) === 1 && (await rowsOf(id).locator('.mark.mark-idle:not(.mark-live)').count()) === 1
+check((await atRest(rOld)) && (await atRest(rTodo)), 'each conversation at rest has its row, marked idle with no harness running')
+check((await popOut.locator('.last-instructed').count()) === 0, 'no left-off arrow in the pop-out')
+check((await popOut.locator('.tree-contexts .tree-children').first().evaluate((ul) => getComputedStyle(ul, '::before').width)) === '1px', 'the Guide is drawn beside a context’s rows')
+check((await rowsOf(rLint).getAttribute('title')) === 'implementation', 'a row of glyphs alone says its types in its title')
+const link = popOut.getByRole('link', { name: 'ranger' })
+check((await link.getAttribute('href')) === `#/p/${ranger.id}`, 'the heading is the project’s name, a link to its page')
+
+// a press outside closes it, and nothing else has moved.
+await page.locator('.conversation-head h1').click()
+await until('closed by a press outside', async () => !(await shown()))
+check((await intact()) && (await ring('ranger').getAttribute('aria-expanded')) === 'false', 'a press outside closes it, the selection, the draft and the collapsed panel as they were')
+
+// the same ring, the close button and Escape close it, and another ring
+// switches in one press.
+await ring('ranger').click()
+await popOut.waitFor()
+await ring('ranger').click()
+await until('closed by its ring', async () => !(await shown()))
+check(await intact(), 'the same ring pressed again closes it')
+await ring('ranger').click()
+await popOut.getByRole('button', { name: 'Close conversations in ranger' }).click()
+await until('closed by its button', async () => !(await shown()))
+check(await intact(), 'its close button closes it')
+await ring('ranger').click()
+await popOut.waitFor()
+await page.keyboard.press('Escape')
+await until('closed by Escape', async () => !(await shown()))
+check((await ring('ranger').evaluate((r) => r === document.activeElement)) && (await intact()), 'Escape closes it and gives the focus back to the ring')
+await ring('ranger').click()
+await popOut.waitFor()
+await ring('mega').click()
+await until('mega open', async () => (await popOut.getAttribute('aria-label').catch(() => null)) === 'Conversations in mega')
+check((await popOut.count()) === 1 && (await ring('ranger').getAttribute('aria-expanded')) === 'false' && (await intact()), 'another ring pressed switches to its project in one press, one pop-out open')
+
+// the current conversation is highlighted; a conversation on two contexts
+// has a row under each, and either opens it.
+check((await rowsOf(mBuild).getAttribute('aria-current')) === 'true' && (await rowsOf(mBuild).getAttribute('class')).includes('selected'), 'the current conversation is highlighted')
+check(JSON.stringify(await shownGroups()) === JSON.stringify(await groupsOf(mega)), 'mega’s rows are its tree’s')
+const shared = rowsOf(mPlan)
+check((await shared.count()) === 2, 'a conversation on two contexts has a row under each')
+await shared.nth(1).click()
+await until('the shared conversation from its second row', async () => page.url().endsWith(`#/c/${mPlan}`) && !(await shown()))
+check((await rail.count()) === 1, 'a row pressed closes the pop-out and opens its conversation, the panel left collapsed')
+await page.goto(`${url}/#/c/${mBuild}`)
+await ring('mega').click()
+await shared.first().click()
+await until('the shared conversation from its first row', async () => page.url().endsWith(`#/c/${mPlan}`) && !(await shown()))
+check(true, 'and its other row opens the same conversation')
+
+// the heading opens the project's page.
+await ring('mega').click()
+await popOut.getByRole('link', { name: 'mega' }).click()
+await until("mega's page", async () => page.url().endsWith(`#/p/${mega.id}`) && !(await shown()))
+check((await rail.count()) === 1 && (await page.locator('.project-page h1').textContent()) === 'mega', 'the heading opens the project’s page and leaves the panel collapsed')
+
+// an empty project has its link, and says so.
+await ring('quiet').click()
+await popOut.waitFor()
+check((await popOut.locator('.ring-none').textContent()) === 'No active conversations' && (await popOut.getByRole('link', { name: 'quiet' }).count()) === 1, 'an empty project’s pop-out has its link and says “No active conversations”')
+await page.keyboard.press('Escape')
+
+// the keys: Enter on a ring opens it, Tab reaches the link, the close
+// button and the rows, one stop, at the current conversation; the arrows
+// move between rows, and Enter opens one, the cursor in its reply box.
+await page.goto(`${url}/#/c/${rCards}`)
+await page.locator('.conversation-head h1').waitFor()
+await ring('ranger').focus()
+await page.keyboard.press('Enter')
+await popOut.waitFor()
+await until('the focus in the pop-out', () => popOut.evaluate((p) => p === document.activeElement))
+const focused = () => page.evaluate(() => document.activeElement?.closest('[data-conversation]')?.dataset.conversation ?? document.activeElement?.textContent ?? null)
+await page.keyboard.press('Tab')
+check((await focused()) === 'ranger', 'Tab reaches the heading’s link first')
+await page.keyboard.press('Tab')
+await page.keyboard.press('Tab')
+check((await focused()) === rCards, 'then, past the close button, the rows, at the current conversation')
+await page.keyboard.press('ArrowDown')
+const next = (await groupsOf(ranger)).flatMap(([, ids]) => ids)
+check((await focused()) === next[next.indexOf(rCards) + 1], 'Down moves to the next row')
+await page.keyboard.press('End')
+check((await focused()) === next.at(-1), 'End moves to the last row')
+const stops = await popOut.locator('.tree-item').evaluateAll((rows) => rows.filter((row) => row.tabIndex === 0).length)
+check(stops === 1, `the rows are one stop for Tab: ${stops}`)
+await page.keyboard.press('Enter')
+await until('the last row opened', async () => page.url().endsWith(`#/c/${next.at(-1)}`) && !(await shown()))
+await until('the cursor in its reply box', () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Reply'))
+check(true, 'Enter on a row opens it, as opening a conversation does, with the cursor in its reply box')
+
+// the filter, in the expanded panel, hides a conversation; the pop-out
+// still offers it, and opens it with the panel collapsed.
+await page.getByRole('button', { name: /^Expand the side panel/ }).click()
+const filterBox = page.getByRole('textbox', { name: 'Filter the conversations' })
+await filterBox.fill('sync')
+await until('the filter on', async () => (await page.locator(`.projects [data-conversation="${rTodo}"]`).count()) === 0)
+await page.getByRole('button', { name: /^Collapse the side panel/ }).click()
+await ring('ranger').click()
+await rowsOf(rTodo).click()
+await until('the hidden conversation opened', async () => page.url().endsWith(`#/c/${rTodo}`) && !(await shown()))
+check((await rail.count()) === 1, 'a conversation the expanded panel’s filter hides opens from the pop-out, the panel left collapsed')
+
+// output that arrives behind a pop-out is not read while it is open. closed
+// with the conversation still open and following its newest output, the
+// read held is posted; left for another conversation by a row, the
+// conversation left keeps it unread, though the pop-out closes before the
+// page hears the new address.
+const prompt = async (id, text) => {
+  const r = await api('POST', `/api/conversations/${id}/prompt`, { text })
+  if (r.status !== 202) throw new Error(`prompting: ${r.status} ${JSON.stringify(r.body)}`)
+}
+const unreadBehind = async (text) => {
+  await prompt(mTriage, `echo\n${text}`)
+  await page.locator('.events').getByText(text, { exact: true }).waitFor()
+  await t.idle(mTriage)
+  await page.waitForTimeout(1500)
+  const c = await convOf(mTriage)
+  return c.attention === 'unread' && c.read_seq < c.last_seq
+}
+await page.goto(`${url}/#/c/${mTriage}`)
+await until('triage read', async () => (await convOf(mTriage)).attention === 'idle')
+await ring('ranger').click()
+await popOut.waitFor()
+check(await unreadBehind('held behind the pop-out'), 'output that arrives behind an open pop-out is not read while it is open')
+await page.keyboard.press('Escape')
+await until('read once closed', async () => {
+  const c = await convOf(mTriage)
+  return c.attention === 'idle' && c.read_seq === c.last_seq
+})
+check(page.url().endsWith(`#/c/${mTriage}`), 'closed with the conversation still open, the read it held is posted')
+await ring('grimoire').click()
+await popOut.waitFor()
+check(await unreadBehind('never seen behind the pop-out'), 'and again, held while a pop-out is open')
+await rowsOf(gWrite).click()
+await until('voice guide opened', async () => page.url().endsWith(`#/c/${gWrite}`) && (await page.locator('.conversation-head h1').textContent()).includes('voice guide'))
+await page.waitForTimeout(1500)
+const left = await convOf(mTriage)
+check(left.attention === 'unread' && left.read_seq < left.last_seq, `left for another conversation by a row, the conversation left keeps its output unread: ${left.attention}, read ${left.read_seq} of ${left.last_seq}`)
+await page.close()
+
+const sp = await t.page({ width: 1280, height: 420, init: collapsed })
+await sp.goto(`${url}/#/c/${rCards}`)
+await sp.locator('nav.rail .rail-mark[aria-label^="ranger:"]').click()
+const short = sp.locator('.ring-pop-out [role="dialog"]')
+await short.waitFor()
+await sp.waitForTimeout(200)
+await sp.screenshot({ path: `${t.dir}/shots/switcher-short.png` })
+// a long list on a short window: the pop-out stays inside the window, and
+// its rows scroll under the heading, the last reachable.
+const list = short.locator('.ring-rows')
+const shortBox = await short.boundingBox()
+check(shortBox.y >= 0 && shortBox.y + shortBox.height <= 420 && (await list.evaluate((l) => l.scrollHeight > l.clientHeight)), `on a short window the pop-out stays inside it and its rows scroll: ${JSON.stringify(shortBox)}`)
+const headTop = (await short.locator('.pop-out-head').boundingBox()).y
+await short.locator('.tree-item').last().scrollIntoViewIfNeeded()
+const lastRow = await short.locator('.tree-item').last().boundingBox()
+const listBox = await list.boundingBox()
+check(
+  (await list.evaluate((l) => l.scrollTop > 0)) && (await short.locator('.pop-out-head').boundingBox()).y === headTop && lastRow.y + lastRow.height <= listBox.y + listBox.height + 1,
+  'the last row scrolls into view with the heading in place',
+)
+await sp.close()
+
+await t.done()
