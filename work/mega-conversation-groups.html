@@ -1,0 +1,197 @@
+<div id="mega-group-study">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600&display=swap');
+#mega-group-study {
+  --sheet:light-dark(#faf9f7,#1b1c1e);--side:light-dark(#efeee9,#232427);
+  --ink:light-dark(#24231f,#e6e4de);--dim:light-dark(#615f58,#9b998f);
+  --edge:light-dark(#d1cec5,#38393d);--tone:light-dark(#42413c,#c0beb6);
+  --accent-ink:light-dark(#1f5f8b,#7ab3d9);--green-ink:light-dark(#0f6d30,#46d97a);
+  --pick:light-dark(#c3d2db,#2e3a42);--wash:color-mix(in srgb,var(--ink) 4%,transparent);
+  --guide:color-mix(in srgb,var(--ink) 24%,transparent);
+  --typewriter:'Nordwand Mono',ui-monospace,'Cascadia Code',monospace;
+  font:15px/1.4 'Source Serif 4',Georgia,serif;
+  color:var(--ink);background:var(--sheet);container-type:inline-size
+}
+#mega-group-study * {box-sizing:border-box}
+#mega-group-study [hidden] {display:none}
+#mega-group-study .desk {display:grid;grid-template-columns:var(--panel-size,262px) minmax(0,1fr);border:1px solid var(--edge);border-radius:5px;overflow:hidden}
+#mega-group-study .tree {background:var(--side);border-right:1px solid var(--edge);padding:12px 0;min-width:0}
+#mega-group-study .page {padding:16px 20px;min-width:0;container-type:inline-size}
+#mega-group-study :is(h1,h2,button) {color:inherit;font:inherit;padding:0;margin:0;border:none;background:none}
+#mega-group-study h2 {font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);font-weight:600}
+#mega-group-study .label {display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--edge);padding-bottom:5px;margin-bottom:5px}
+#mega-group-study .tree .label {margin-inline:10px}
+#mega-group-study .project {display:flex;align-items:center;gap:6px;height:24px;padding:0 9px;font-weight:600}
+#mega-group-study .project.active {background:var(--pick)}
+#mega-group-study .group {position:relative;margin:0 0 4px}
+#mega-group-study .tree .group {--indent:45px}
+#mega-group-study .page .group {--indent:0px;margin-block:9px}
+#mega-group-study .caption {height:24px;display:flex;align-items:center;padding:0 8px 0 var(--indent);font:12px/1.4 var(--typewriter)}
+#mega-group-study .group:after {content:'';position:absolute;pointer-events:none;left:calc(var(--indent) + 4px);top:24px;bottom:3px;border-left:1px solid var(--guide)}
+#mega-group-study .boxed .group:after {top:0;bottom:0;left:calc(var(--indent) - 5px);right:5px;border:1px solid var(--guide);border-radius:4px}
+#mega-group-study .boxed .page .group:after {right:-5px}
+#mega-group-study .boxed .caption {background:linear-gradient(to right,transparent calc(var(--indent) - 4px),var(--wash) 0);margin-right:6px}
+#mega-group-study .boxed .page .caption {margin:0 -4px}
+#mega-group-study .plain .group:after {display:none}
+#mega-group-study .row {display:flex;gap:6px;align-items:center;min-height:24px;padding:0 8px 0 45px}
+#mega-group-study .group .row {padding-left:calc(var(--indent) + 12px)}
+#mega-group-study .page .row {min-height:29px;gap:9px;padding-left:0}
+#mega-group-study .page .group .row {padding-left:12px}
+#mega-group-study .kind {display:inline-flex;align-items:center;gap:2px;color:var(--tone);flex:none}
+#mega-group-study .kind svg {width:14px;height:14px;stroke-width:2.35}
+#mega-group-study .mark {width:11px;height:11px;color:var(--dim);flex:none;display:inline-grid;place-items:center}
+#mega-group-study .mark:empty:before {content:'';width:6px;height:6px;background:currentColor;opacity:.55;border-radius:50%}
+#mega-group-study .mark.live {color:var(--green-ink)}
+#mega-group-study .mark.live:before {opacity:1}
+#mega-group-study .mark.busy {color:var(--accent-ink)}
+#mega-group-study .mark.busy svg {width:12px;height:12px;stroke-width:2.7}
+#mega-group-study .name {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#mega-group-study .page .name {white-space:normal;overflow-wrap:anywhere}
+#mega-group-study .detail {font:12px/1.5 var(--typewriter);color:var(--dim);margin-left:auto;white-space:nowrap}
+#mega-group-study .topline {display:flex;gap:5px 10px;align-items:center;flex-wrap:wrap}
+#mega-group-study h1 {font-size:22px;font-weight:600;display:flex;align-items:center;gap:7px}
+#mega-group-study h1 svg {width:18px;height:18px;fill:var(--tone);color:var(--tone)}
+#mega-group-study .path {margin:2px 0 18px;font:13px/1.5 var(--typewriter);color:var(--dim);overflow-wrap:anywhere}
+#mega-group-study .actions {display:flex;gap:10px;align-items:center;margin-left:auto;font-size:14px}
+#mega-group-study .action {display:flex;align-items:center;gap:5px}
+#mega-group-study .action svg {width:15px;height:15px}
+#mega-group-study .create {border:1px solid var(--edge);border-radius:4px;background:var(--side);padding:4px 7px}
+#mega-group-study .bottom {border-top:1px solid var(--edge);margin-top:14px;padding-top:9px;display:flex;align-items:center;gap:6px}
+#mega-group-study .bottom svg {width:15px;height:15px}
+#mega-group-study .switcher {display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;padding:10px 12px;border-bottom:1px solid var(--edge);font:12px/1.4 var(--typewriter)}
+#mega-group-study .switcher button {cursor:pointer;padding:5px 8px;color:var(--dim);border-radius:3px}
+#mega-group-study .switcher button[aria-pressed=true] {color:var(--ink);background:var(--pick)}
+#mega-group-study .switcher button:hover {outline:1px solid var(--edge)}
+#mega-group-study .switcher label {display:flex;align-items:center;gap:5px;cursor:pointer}
+#mega-group-study .switcher input {margin:0;accent-color:var(--accent-ink)}
+#mega-group-study .switcher label:first-of-type {margin-left:auto}
+@container(max-width:640px) {
+  #mega-group-study .desk {grid-template-columns:minmax(0,1fr)}
+  #mega-group-study .tree {border-right:none;border-bottom:1px solid var(--edge)}
+  #mega-group-study .switcher label:first-of-type {margin-left:0}
+}
+@container(max-width:365px) {
+  #mega-group-study .actions {margin-left:0}
+  #mega-group-study .page .row {font-size:14px;gap:5px}
+}
+@media(pointer:coarse) {#mega-group-study .switcher :is(label,button) {min-height:44px}}
+</style>
+<div class="switcher" role="group" aria-label="Compare working context treatments">
+  <button type="button" data-look="plain" aria-pressed="false">Indent</button>
+  <button type="button" data-look="guide" aria-pressed="true">Guide</button>
+  <button type="button" data-look="boxed" aria-pressed="false">Outline</button>
+  <label><input type="checkbox" id="mg-repeat" checked>Group project page</label>
+  <label><input type="checkbox" id="mg-brain" checked>Brain</label>
+</div>
+<div class="desk guide" aria-label="Working contexts">
+  <div class="tree">
+    <div class="label"><h2>Projects</h2></div>
+    <div class="project active"><span class="kind"><i data-lucide="chevron-down"></i></span><span class="mark busy"><i data-lucide="infinity"></i></span>relay</div>
+    <div id="mg-tree"></div>
+    <div class="project"><span class="kind"><i data-lucide="chevron-right"></i></span><span class="mark live"></span>atlas</div>
+    <div class="project"><span class="kind"><i data-lucide="chevron-right"></i></span><span class="mark"></span>beacon</div>
+  </div>
+  <div class="page">
+    <div class="topline"><h1>relay <i data-lucide="star"></i></h1>
+      <div class="actions"><span class="action"><i data-lucide="download"></i>Adopt</span><span class="action create"><i data-lucide="message-square-plus"></i>New conversation</span></div>
+    </div>
+    <div class="path">/work/projects/relay</div>
+    <div class="label"><h2>Conversations</h2><span class="detail" style="margin-left:0">6</span></div>
+    <div id="mg-project"></div>
+    <div class="bottom"><i data-lucide="chevron-right"></i>Archived <span class="detail" style="margin-left:0">2</span></div>
+  </div>
+</div>
+<script>
+(()=>{
+  const root=document.getElementById('mega-group-study')
+  const el=s=>root.querySelector(s)
+  const desk=el('.desk'), choices=Array.from(root.querySelectorAll('[data-look]'))
+  const brain=el('#mg-brain'), repeat=el('#mg-repeat')
+  const rows=[
+    ['Release notes','list','','Codex',[]],
+    ['Retry policy','pair','live','Codex',['sync','storage']],
+    ['Resume uploads','wrench','busy','Claude Code',['sync']],
+    ['Cache limits','lightbulb','','pi',['storage']],
+    ['Eviction tests','wrench','','Codex',['storage']],
+    ['First launch','pair','live','Claude Code',['onboarding']]
+  ]
+  const attrs={list:'Planning',pair:'Design and planning',wrench:'Implementation',lightbulb:'Design'}
+  function icon(parent,name) {
+    const i=document.createElement('i')
+    i.setAttribute('data-lucide',name)
+    i.setAttribute('aria-hidden','true')
+    parent.append(i)
+  }
+  function add(parent,cls,text=''){
+    const node=document.createElement('div')
+    node.className=cls
+    node.textContent=text
+    parent.append(node)
+    return node
+  }
+  function list(parent,grouped,page){
+    function item(container,[name,type,mark,harness,contexts]){
+      const row=add(container,'row')
+      const dot=add(row,'mark '+mark)
+      if(mark==='busy')icon(dot,'infinity')
+      const glyph=add(row,'kind')
+      glyph.setAttribute('role','img')
+      glyph.setAttribute('aria-label',attrs[type])
+      glyph.setAttribute('data-tooltip',attrs[type])
+      if(type==='pair'){
+        const single=add(glyph,'kind single')
+        icon(single,'brain')
+        const pair=add(glyph,'kind duo')
+        icon(pair,'lightbulb')
+        icon(pair,'list')
+      }else icon(glyph,type)
+      const label=add(row,'name',!grouped&&contexts.length?contexts[0]+' · '+name:name)
+      if(!grouped&&contexts.length>1)add(label,'detail',contexts[1])
+      if(page)add(row,'detail',harness)
+    }
+    rows.filter(r=>!grouped||!r[4].length).forEach(r=>item(parent,r))
+    if(!grouped)return
+    for(const ctx of new Set(rows.flatMap(r=>r[4]))){
+      const group=add(parent,'group')
+      add(group,'caption',ctx)
+      rows.filter(r=>r[4].includes(ctx)).forEach(r=>item(group,r))
+    }
+  }
+  list(el('#mg-tree'),true,false)
+  const grouped=add(el('#mg-project'),'grouped'),flat=add(el('#mg-project'),'flat')
+  list(grouped,true,true)
+  list(flat,false,true)
+  globalThis.lucide?.createIcons({attrs:{width:16,height:16}})
+  let look='guide'
+  function paint(){
+    desk.className='desk '+look
+    for(const b of choices)b.setAttribute('aria-pressed',String(b.dataset.look===look))
+    grouped.hidden=!repeat.checked
+    flat.hidden=repeat.checked
+    root.querySelectorAll('.single').forEach(n=>n.hidden=!brain.checked)
+    root.querySelectorAll('.duo').forEach(n=>n.hidden=brain.checked)
+  }
+  function restore(saved){
+    const s=saved?.modelContent
+    if(choices.some(b=>b.dataset.look===s?.look))look=s.look
+    if(typeof s?.groupProject==='boolean')repeat.checked=s.groupProject
+    if(typeof s?.combineRoles==='boolean')brain.checked=s.combineRoles
+    paint()
+  }
+  function update(){
+    paint()
+    window.openai?.setWidgetState?.({modelContent:{look,groupProject:repeat.checked,combineRoles:brain.checked},privateContent:null})?.catch(()=>{})
+  }
+  restore(window.openai?.widgetState)
+  window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState))
+  for(const b of choices)b.addEventListener('click',()=>{look=b.dataset.look;update()})
+  repeat.addEventListener('change',update)
+  brain.addEventListener('change',update)
+  const state={width:262}
+  if(globalThis.Tweak){
+    const tweak=new Tweak({container:desk,onChange:()=>desk.style.setProperty('--panel-size',state.width+'px')})
+    tweak.addSlider(state,'width',{label:'Side panel width',min:200,max:320,step:2,unit:'px'})
+  }
+})()
+</script>
+</div>

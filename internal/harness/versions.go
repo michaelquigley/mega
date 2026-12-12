@@ -35,9 +35,9 @@ func (r Range) String() string { return fmt.Sprintf("%s to %s", r.Low, r.High) }
 // line in the day's journal. claude code is with the shim's pinned agent
 // sdk; codex is installed whole, with its helper programs.
 var Tested = map[string]Range{
-	model.HarnessClaude: {Low: "2.1.318", High: "2.1.339"},
-	model.HarnessCodex:  {Low: "0.163.0", High: "0.175.0"},
-	model.HarnessPi:     {Low: "1.5.2", High: "1.8.0"},
+	model.HarnessClaude: {Low: "2.1.318", High: "2.1.346"},
+	model.HarnessCodex:  {Low: "0.163.0", High: "0.177.3"},
+	model.HarnessPi:     {Low: "1.5.2", High: "1.10.0"},
 }
 
 // labels are the harnesses' names in a sentence.

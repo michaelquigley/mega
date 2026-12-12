@@ -44,7 +44,7 @@ FEATURE: a conversation can hold types, such as design, planning or implementati
 
 CHANGE: in the side panel, the needs-you list stays at the top and the footer at the bottom, and the projects scroll between them. The needs-you list takes up to a third of the panel and scrolls within itself past that, its heading counts what waits, and a conversation opened by a click or Ctrl+/ is brought into view in each list.
 
-CHANGE: the tested ranges now reach Claude Code 2.1.339, Codex 0.175.0 and pi 1.8.0, so mega no longer calls those builds newer than it was tested with.
+CHANGE: the tested ranges now reach Claude Code 2.1.346, Codex 0.177.3 and pi 1.10.0, so mega no longer calls those builds newer than it was tested with.
 
 ## v0.1.1
 

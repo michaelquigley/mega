@@ -19,7 +19,9 @@
 //	                         .claude/settings.json that asks before Bash(sleep *)
 //	MEGA_E2E_CODEX_FIXTURE   a git checkout whose AGENTS.md names the same
 //	                         marker token, with fixture.txt and the fixture MCP
-//	                         server in .codex/config.toml
+//	                         server in .codex/config.toml. Codex loads that
+//	                         file only when the operator has trusted the
+//	                         checkout in Codex. mega never trusts it.
 //	MEGA_E2E_PI_FIXTURE      a git checkout whose AGENTS.md names the same
 //	                         marker token, with fixture.txt and an extension in
 //	                         .pi/extensions that asks before any bash command
