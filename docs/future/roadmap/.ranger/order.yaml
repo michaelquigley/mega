@@ -1,5 +1,5 @@
 building:
-  - last-pointer-within-contexts.md
+  - conversation-switcher-on-the-rail.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -40,6 +40,8 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
+  - conversation-and-project-polish.md
+  - last-pointer-within-contexts.md
   - shutdown-confirmation-needs-to-match-the-request.md
   - the-footer-on-the-collapsed-rail.md
   - operator-panel-visual-context.md

@@ -1,6 +1,6 @@
 ---
 title: conversation and project polish
-state: inbox
+state: evaluating
 created: 2026-12-11
 tags: [enhancement]
 ---
