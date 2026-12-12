@@ -5,8 +5,9 @@ import type { ConversationLog } from '../log'
 import type { Conversation, Project } from '../types'
 import { waitingLabel, type Waiting } from '../waiting'
 import { EventList } from './EventList'
-import { IconButton } from './Icon'
+import { Icon, IconButton } from './Icon'
 import { Types, WorkingContexts } from './Naming'
+import { unsaid } from '../naming'
 import { InputPanel } from './InputPanel'
 import { harnessLabel, harnessOf } from '../harnesses'
 import { fullTime, shortTime } from '../zone'
@@ -109,10 +110,25 @@ export function ConversationView(props: ConversationViewProps) {
   return (
     <article className="conversation" ref={articleRef}>
       <header className="conversation-head">
+        {/* where it is and what runs it: the project, which opens its page,
+            and the harness and the version it reported, in words. what the
+            operator acts on or needs to notice (the model, effort and
+            permission mode, the context use, the MCP servers, an
+            environment that needs attention) is on the control bar, which
+            is always in view. */}
+        <div className="head-strip">
+          <a className="head-project" href={`#/p/${encodeURIComponent(project.id)}`}>
+            {project.name}
+          </a>
+          <span className="facts">{[harnessLabel(conversation.harness), conversation.version && `v${conversation.version}`].filter(Boolean).join(' · ')}</span>
+        </div>
         <div className="title-row">
-          <h1>{conversation.title}</h1>
-          <Types types={conversation.types} />
-          <WorkingContexts conversation={conversation} />
+          {/* the title and its types wrap together; the state keeps to the
+              right of the first line. */}
+          <div className="head-title">
+            <h1>{conversation.title}</h1>
+            <Types types={conversation.types} />
+          </div>
           {conversation.archived_at ? (
             // archived: at rest, so its runtime state says nothing; when it
             // was archived does.
@@ -126,27 +142,45 @@ export function ConversationView(props: ConversationViewProps) {
             </span>
           )}
         </div>
-        {/* identity, rarely consulted: the harness and its version in words.
-            what the operator acts on or needs to notice (the model, effort and
-            permission mode, the context use, what the next send will do, the
-            MCP servers, an environment that needs attention) is on the
-            control bar, which is always in view. */}
-        <p className="facts">{[harnessLabel(conversation.harness), conversation.version && `v${conversation.version}`].filter(Boolean).join(' · ')}</p>
-        {conversation.environment && (
-          <p className="facts">
-            environment {conversation.environment.fingerprint}
-            {conversation.environment.changed.length > 0 && ` · ${conversation.environment.changed.join(', ')}`}
+        {unsaid(conversation).length > 0 && (
+          <p className="also-on">
+            <span className="also-on-label">also on</span>
+            <WorkingContexts conversation={conversation} />
           </p>
         )}
-        <p className="facts">
-          <code>{project.checkout}</code>
-          {conversation.native_id && (
-            <>
-              {' · '}
-              <code>{conversation.native_id}</code>
-            </>
-          )}
-        </p>
+        {/* identity, rarely consulted, closed at first: the checkout, the
+            native session's id, which selects whole for pasting into Adopt,
+            and, while a runtime runs, the environment it started in, names
+            and a fingerprint, never values. */}
+        <details className="session-details">
+          <summary>
+            <Icon name="chevron_right" />
+            Session details
+          </summary>
+          <dl>
+            <dt>Checkout</dt>
+            <dd>
+              <code>{project.checkout}</code>
+            </dd>
+            {conversation.native_id && (
+              <>
+                <dt>Session ID</dt>
+                <dd>
+                  <code className="native-id">{conversation.native_id}</code>
+                </dd>
+              </>
+            )}
+            {conversation.environment && (
+              <>
+                <dt>Environment</dt>
+                <dd className="session-environment">
+                  {conversation.environment.fingerprint}
+                  {conversation.environment.changed.length > 0 && ` · ${conversation.environment.changed.join(', ')}`}
+                </dd>
+              </>
+            )}
+          </dl>
+        </details>
       </header>
 
       {state === 'unsupervised' && (

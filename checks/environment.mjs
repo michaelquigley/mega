@@ -9,9 +9,11 @@
 // it runs are the ones it writes and approves through the service, in its
 // own scratch workspace.
 //
-// what it checks: the unapproved state and its refusal on New conversation
-// and Adopt; approval; a launch whose header shows the environment's
-// fingerprint and changed names; a changed file shown beside the approved
+// what it checks: the environment's disclosure, closed, saying where it
+// comes from and whether it is approved; the unapproved state and its
+// refusal on New conversation and Adopt; approval; a launch whose header's
+// session details show the environment's fingerprint and changed names; a
+// changed file shown beside the approved
 // version (from git), its refusal on Send and Start, and the runtime started
 // in an older environment, marked on the control bar in view at the foot of a
 // long conversation (the header keeping the fingerprint), then the refusal on
@@ -46,10 +48,25 @@ const B = await t.register('beta', beta, { override: false })
 const page = await t.page()
 const shot = (name) => t.shot(page, name)
 const env = page.locator('section.environment')
+// the environment is a disclosure on the project's page, closed when the
+// page opens: the summary says where it comes from, and it opens to the
+// section. closed, its summary says the file waits on approval.
+const openEnv = async () => {
+  const part = page.locator('details.environment-disclosure')
+  await part.waitFor()
+  if (!(await part.evaluate((d) => d.open))) await part.locator(':scope > summary').click()
+  await env.waitFor()
+}
 
 // the unapproved state: shown, never run, and refused on the controls.
 await page.goto(`${url}/#/p/${A.id}`)
-await env.waitFor()
+await page.locator('details.environment-disclosure').waitFor()
+check(
+  !(await page.locator('details.environment-disclosure').evaluate((d) => d.open)) &&
+    (await page.locator('.environment-disclosure .disclosure-summary').textContent()) === '.mega/environment.yaml · not approved',
+  'closed, the environment says where it comes from and that it is not approved',
+)
+await openEnv()
 await until('the unapproved notice', async () => (await env.textContent()).includes('not approved'))
 check((await env.locator('pre.env-file').first().textContent()).includes('MEGA_MARKER=alpha-check-marker'), 'the unapproved file is shown with its content')
 const refusal = (await projectOf(A.id)).environment.refusal.message
@@ -75,9 +92,10 @@ await until('running', async () => {
 const started = (await convOf(conv.id)).environment
 check(started.source === 'file' && started.changed.includes('MEGA_MARKER') && started.fingerprint.startsWith('sha256:'), `the runtime's environment: ${JSON.stringify(started)}`)
 await page.goto(`${url}/#/c/${conv.id}`)
-const facts = page.locator('.conversation-head .facts', { hasText: /^environment sha256:/ })
-await facts.waitFor()
-check((await facts.textContent()).includes(started.fingerprint) && (await facts.textContent()).includes('MEGA_MARKER'), 'the header shows the fingerprint and the changed names')
+// read without opening the details, which would bring the header into view.
+const facts = page.locator('.conversation-head .session-environment')
+await facts.waitFor({ state: 'attached' })
+check((await facts.textContent()).startsWith(started.fingerprint) && (await facts.textContent()).includes('MEGA_MARKER'), "the header's session details show the fingerprint and the changed names")
 const envMark = page.locator('form.reply .control-bar .env-mark')
 check((await envMark.count()) === 0, 'while nothing needs attention, the control bar shows nothing for the environment')
 const resolved = (await projectOf(A.id)).environment.resolved
@@ -108,6 +126,7 @@ const start = page.locator(`.panel-cluster button[aria-label="${changedRefusal}"
 await until('Start shows the refusal', async () => (await start.count()) >= 2)
 check(await start.last().isDisabled(), 'Start carries the refusal and is disabled')
 await page.goto(`${url}/#/p/${A.id}`)
+await openEnv()
 const compare = env.locator('.env-compare')
 await compare.waitFor()
 await until('the approved version from git', async () => (await compare.locator('pre.env-file').count()) === 2)
@@ -157,7 +176,7 @@ writeFileSync(join(alpha, 'envrc-check'), 'export MEGA_MARKER=alpha-check-marker
 envFile('activate: . ./envrc-check\n')
 await until('the new file waits', async () => (await projectOf(A.id)).environment.status === 'changed')
 await page.reload()
-await env.waitFor()
+await openEnv()
 await env.locator('.env-compare').waitFor()
 await env.getByRole('button', { name: 'Approve the changed version, so mega runs it' }).click()
 await until('ready with its names', async () => {
@@ -202,7 +221,8 @@ check((await projectOf(A.id)).environment.status === 'changed', 'clearing the ov
 
 // a project with no file.
 await page.goto(`${url}/#/p/${B.id}`)
-await env.waitFor()
+check((await page.locator('.environment-disclosure .disclosure-summary').textContent()) === 'your shell’s own environment', 'closed, a project with no file says it runs in the shell’s own environment')
+await openEnv()
 check((await env.textContent()).includes('No .mega/environment.yaml'), 'a project with no file says so')
 
 await t.done()

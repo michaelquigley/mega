@@ -1,13 +1,15 @@
 import { useId } from 'react'
-import { typeGlyphs, unsaid, withContext } from '../naming'
+import { combinedGlyph, spoken, typeGlyphs, unsaid, withContext } from '../naming'
 import type { Conversation } from '../types'
 import { Icon, IconButton } from './Icon'
+import { Brain, Godzilla } from './TypeDrawings'
 
 // the one representation of a conversation's types and working contexts,
 // wherever a conversation shows them (types-and-working-contexts): a type is
 // its glyph, or its first letter for a type of the operator's own, named in
-// its title; a working context is its name, in the mono face, muted but as a
-// heading in the side tree (Sidebar).
+// its title, and design with planning, or all three, one glyph of its own; a
+// working context is its name, in the mono face, muted but as a heading in
+// the side tree (Sidebar) and on the project's page (ProjectDetail).
 
 // TypeGlyph is one type as a glyph, or its first letter. named is whether it
 // carries the type's name itself, as on a row; a toggle beside the word does
@@ -23,10 +25,23 @@ export function TypeGlyph({ type, named = true }: { type: string; named?: boolea
   )
 }
 
-// Types is a conversation's types, in order; nothing when it holds none.
+// Types is a conversation's types, in order; nothing when it holds none. a
+// set one glyph stands for (combinedGlyph) is that glyph alone, in the same
+// tone, its title and accessible name saying every type in it.
 export function Types({ types }: { types: string[] }) {
   if (types.length === 0) {
     return null
+  }
+  const combined = combinedGlyph(types)
+  if (combined) {
+    const name = spoken(types)
+    return (
+      <span className="types">
+        <span className="type-glyph" role="img" title={name} aria-label={name}>
+          {combined === 'brain' ? <Brain /> : <Godzilla />}
+        </span>
+      </span>
+    )
   }
   return (
     <span className="types">

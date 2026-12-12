@@ -96,26 +96,45 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
   }
 
   return (
-    <dialog ref={dialogRef} onClose={onClose}>
+    <dialog ref={dialogRef} className="wide" onClose={onClose}>
       <form onSubmit={(event) => void onSubmit(event)}>
         <div className="dialog-head">
           <h2>New conversation</h2>
           <IconButton icon="close" label="Cancel" onClick={onClose} />
         </div>
         <DialogStaleNotice />
-        <label>
-          Harness
-          <select
-            value={harness}
-            onChange={(event) => setHarness(event.target.value)}
-          >
-            {harnesses.map((h) => (
-              <option key={h.value} value={h.value} disabled={!!missing[h.value]} title={missing[h.value]}>
-                {missing[h.value] ? `${h.label} (cannot run)` : h.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        {/* the harness and its permission mode share a row, and the model
+            and its effort another, the model the wider; each pair stacks
+            in a narrow window, and one with a control left out is the
+            other alone, at the row's width. */}
+        <div className="field-row harness-row">
+          <label>
+            Harness
+            <select
+              value={harness}
+              onChange={(event) => setHarness(event.target.value)}
+            >
+              {harnesses.map((h) => (
+                <option key={h.value} value={h.value} disabled={!!missing[h.value]} title={missing[h.value]}>
+                  {missing[h.value] ? `${h.label} (cannot run)` : h.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {harnessOf(harness)?.permissionModes && (
+            <label>
+              Permission mode
+              <select value={chosenMode ?? ''} onChange={(event) => setPicked({ ...own, mode: event.target.value })}>
+                {chosenMode === undefined && <option value="">As your settings name it</option>}
+                {permissionModes.map((mode) => (
+                  <option key={mode.value} value={mode.value}>
+                    {mode.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
         {Object.entries(missing).map(([name, reason]) => (
           <p key={name} className="notice harness-missing" role="note">
             {reason}.{' '}
@@ -133,28 +152,17 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
             {harnessOf(harness)?.notice}
           </p>
         )}
-        {harnessOf(harness)?.permissionModes && (
-          <label>
-            Permission mode
-            <select value={chosenMode ?? ''} onChange={(event) => setPicked({ ...own, mode: event.target.value })}>
-              {chosenMode === undefined && <option value="">As your settings name it</option>}
-              {permissionModes.map((mode) => (
-                <option key={mode.value} value={mode.value}>
-                  {mode.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <ModelPicker
-          models={models}
-          model={model}
-          effort={effort}
-          disabled={models === null}
-          unavailable={modelsError !== null}
-          loneEffort={harnessOf(harness)?.loneEffort}
-          onChange={(nextModel, nextEffort) => setPicked({ ...own, model: nextModel, effort: nextEffort })}
-        />
+        <div className="field-row model-row">
+          <ModelPicker
+            models={models}
+            model={model}
+            effort={effort}
+            disabled={models === null}
+            unavailable={modelsError !== null}
+            loneEffort={harnessOf(harness)?.loneEffort}
+            onChange={(nextModel, nextEffort) => setPicked({ ...own, model: nextModel, effort: nextEffort })}
+          />
+        </div>
         {models === null && !modelsError && !cannotRun && <p className="muted">Asking the harness for its models…</p>}
         {modelsError && !cannotRun && (
           <p className="muted">

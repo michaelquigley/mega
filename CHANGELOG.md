@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+CHANGE: a project's page groups its conversations as the side panel does, under each working context with a fine line beside them, a conversation on several contexts under each and counted once. Rows line up down the page with the harness at the right, Adopt and New conversation sit by the project's name, and the archive, the environment and the project's settings are disclosures, closed at first, with anything keeping work from starting said above the list.
+
+CHANGE: the side panel draws a fine line beside each working context's conversations. A conversation that is exactly design and planning shows one brain glyph, and one on all three shows Godzilla.
+
+CHANGE: a conversation's header puts the project, which opens its page, and the harness on a line above the title, the contexts the title does not say below it, and the checkout, session id and environment under Session details, closed at first.
+
+CHANGE: New conversation and This mega are wider, 720px, so paths and long labels fit; New conversation pairs the harness with its permission mode and the model with its effort.
+
 CHANGE: the arrow marking where you left off is now kept per working context. In the side panel, each context heading has its own, and so do a project's conversations with no context, so you can see which conversation you last instructed on each piece of work; a conversation on two contexts can carry it under both. The project's page no longer shows the arrow.
 
 FIX: the page that shut mega down no longer says it finished too early. Send and Start say the shutdown is under way until mega confirms it. If the page lost contact before that, a mega started afterwards and shut down from elsewhere no longer counts as confirmation.

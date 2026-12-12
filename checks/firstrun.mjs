@@ -255,7 +255,10 @@ await page.keyboard.press('Escape')
 await until('the dialog closed', async () => (await page.locator('dialog[open]').count()) === 0)
 const trustResolved = (await trustNotice.count()) > 0 ? await text(trustNotice.first()) : ''
 shown('the trust notice once the project has a resolution', trustResolved)
-check(trustResolved.includes('the environment section below says what is missing'), 'once the project has a resolution, the trust notice points to the environment section')
+check(trustResolved.includes('the environment, below, says what is missing'), 'once the project has a resolution, the trust notice points to the environment')
+const notice = await text(page.locator('article.detail .env-notice'))
+shown('what the environment keeps from starting, above the list', notice)
+check(notice.includes("'claude' was not found") && (await page.locator('article.detail .env-notice p').count()) === 3, 'above the list, each harness that cannot run is said once, with a way to the environment')
 
 // the API: each refusal coded, with its reason; never a 500.
 const models = await api('GET', `/api/projects/${P.id}/models?harness=claude`)

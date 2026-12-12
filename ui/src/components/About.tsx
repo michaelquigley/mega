@@ -33,7 +33,7 @@ export function AboutPanel({
   }, [])
   const snapshots = about.snapshots
   return (
-    <Dialog title="This mega" onClose={onClose}>
+    <Dialog title="This mega" wide onClose={onClose}>
       <dl className="about">
         {about.name && (
           <>

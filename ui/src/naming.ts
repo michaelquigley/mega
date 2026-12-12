@@ -13,6 +13,29 @@ export const typeGlyphs: Record<string, IconName> = {
   implementation: 'build',
 }
 
+// the sets of mega's own types one glyph stands for, held exactly, in any
+// order: design with planning is a brain, and all three are Godzilla. any
+// other set, one with a type of the operator's own among them, shows each
+// type's glyph.
+export const combinedGlyphs: { types: string[]; glyph: 'brain' | 'godzilla' }[] = [
+  { types: ['design', 'planning'], glyph: 'brain' },
+  { types: ['design', 'planning', 'implementation'], glyph: 'godzilla' },
+]
+
+// combinedGlyph is the one glyph a conversation's types show together, or
+// null when they show one each.
+export function combinedGlyph(types: string[]): 'brain' | 'godzilla' | null {
+  const held = new Set(types)
+  const found = combinedGlyphs.find((set) => set.types.length === held.size && set.types.every((type) => held.has(type)))
+  return found?.glyph ?? null
+}
+
+// spoken is a list of names in words: "design and planning", "design,
+// planning and implementation".
+export function spoken(list: string[]): string {
+  return list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`
+}
+
 // the types the launch dialog offers when the service has not said its own.
 export const defaultTypes = ['design', 'planning', 'implementation']
 
@@ -33,6 +56,36 @@ export function names(given: string[]): string[] {
 // contexts field offers.
 export const heldContexts = (conversations: Conversation[], projectId: string): string[] =>
   names(conversations.filter((c) => c.project_id === projectId).flatMap((c) => c.working_contexts))
+
+// ContextGroups is a project's conversations as the side tree and the
+// project's page show them: those that hold no working context, then a
+// heading for each context, with the conversations that hold it beneath.
+export interface ContextGroups {
+  unheaded: Conversation[]
+  headings: { context: string; held: Conversation[] }[]
+}
+
+// contextGroups puts each of shown, in its order, straight into its groups:
+// with no working context into the unheaded, else under each context under()
+// says it is shown under, which is all it holds unless the side panel's filter
+// says fewer. the headings are in the order the project's conversations, all,
+// first name them, and a heading with nothing under it is left out. a
+// conversation on two contexts is under both, so it is counted once by
+// counting the conversations, never the rows.
+export function contextGroups(all: Conversation[], shown: Conversation[] = all, under: (conversation: Conversation) => string[] = (c) => c.working_contexts): ContextGroups {
+  const groups = new Map<string, Conversation[]>(names(all.flatMap((c) => c.working_contexts)).map((context) => [context, []]))
+  const unheaded: Conversation[] = []
+  for (const conversation of shown) {
+    if (conversation.working_contexts.length === 0) {
+      unheaded.push(conversation)
+      continue
+    }
+    for (const context of new Set(under(conversation))) {
+      groups.get(context)?.push(conversation)
+    }
+  }
+  return { unheaded, headings: [...groups].filter(([, held]) => held.length > 0).map(([context, held]) => ({ context, held })) }
+}
 
 // unsaid is the working contexts a conversation's title does not say: those
 // after the first, which the title leads with.

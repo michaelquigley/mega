@@ -23,7 +23,12 @@
 // heading's group and for the conversations with none, a conversation on two
 // contexts leading in both and then in one, none on a group of one or an
 // untouched group, each titled with its group and when, and a filter hiding
-// an arrow without passing it on. what a
+// an arrow without passing it on. and the combined glyphs: design with
+// planning one brain and all three one Godzilla, in any order, named by every
+// type in them; any other set, a type of the operator's own among them, a
+// glyph each; the filter's toggles and the dialog's still each type alone, a
+// pressed type matching whatever the glyph, and a type added in the dialog
+// turning the brain into Godzilla. the Guide is the project suite's. what a
 // conversation is called in its header and on its project's page, and the
 // dialogs' contexts, are the side suite's.
 //
@@ -307,7 +312,7 @@ const needs = () =>
     }),
   )
 const waiting = (await needs()).filter((r) => r.title === editor).map((r) => r.types)
-check(same(waiting, ['design,planning', 'implementation']), `two unnamed conversations waiting on one context are told apart by their glyphs: ${JSON.stringify(waiting)}`)
+check(same(waiting, ['design and planning', 'implementation']), `two unnamed conversations waiting on one context are told apart by their glyphs, design with planning one glyph: ${JSON.stringify(waiting)}`)
 await widen(page, 200)
 const narrow = await needs()
 check(
@@ -603,5 +608,65 @@ check(
 )
 await page.getByRole('button', { name: 'Clear the filter' }).click()
 await arrowsAre(looseMoved, 'the filter cleared, every arrow is where it was')
+
+// the combined glyphs: design with planning one brain and all three one
+// Godzilla, in any order, each named by every type in it; any other set, a
+// type of the operator's own among them, a glyph each. the filter and the
+// dialogs still offer each type on its own, and a pressed type still matches
+// a conversation on it.
+const glyphsProject = await t.register('glyphs', t.checkout('glyphs'))
+await api('PATCH', `/api/projects/${glyphsProject.id}`, { starred: true })
+const gl = {
+  dp: await launch(glyphsProject, 'brain one way', ['design', 'planning'], []),
+  pd: await launch(glyphsProject, 'brain the other', ['planning', 'design'], []),
+  dpi: await launch(glyphsProject, 'godzilla one way', ['design', 'planning', 'implementation'], []),
+  idp: await launch(glyphsProject, 'godzilla another', ['implementation', 'design', 'planning'], []),
+  dpr: await launch(glyphsProject, 'with a type of my own', ['design', 'planning', 'review'], []),
+  di: await launch(glyphsProject, 'two that are not a set', ['design', 'implementation'], []),
+}
+for (const id of Object.values(gl)) await t.idle(id)
+await page.goto(`${url}/#/p/${glyphsProject.id}`)
+await page.locator('.project-row', { hasText: 'glyphs' }).waitFor()
+const shownAs = async (id) =>
+  rowsOf(page, id).first().evaluate((r) => ({
+    names: [...r.querySelectorAll('.types [role="img"]')].map((e) => e.getAttribute('aria-label')),
+    titles: [...r.querySelectorAll('.types [role="img"]')].map((e) => e.getAttribute('title')),
+    drawn: [...r.querySelectorAll('.types [role="img"] svg')].map((svg) => svg.getAttribute('viewBox')),
+  }))
+const glyphRows = Object.fromEntries(await Promise.all(Object.entries(gl).map(async ([k, id]) => [k, await shownAs(id)])))
+check(
+  same(glyphRows.dp.names, ['design and planning']) && same(glyphRows.pd.names, ['planning and design']) && same(glyphRows.dp.titles, glyphRows.dp.names) && same(glyphRows.dp.drawn, glyphRows.pd.drawn) && glyphRows.dp.drawn.length === 1,
+  `design with planning, either way round, is one glyph, its title and name saying both: ${JSON.stringify([glyphRows.dp, glyphRows.pd])}`,
+)
+check(
+  same(glyphRows.dpi.names, ['design, planning and implementation']) && same(glyphRows.idp.names, ['implementation, design and planning']) && same(glyphRows.dpi.drawn, ['0 0 14 14']) && same(glyphRows.idp.drawn, ['0 0 14 14']),
+  `all three, in any order, are one glyph, Godzilla, on its 14-pixel grid: ${JSON.stringify([glyphRows.dpi, glyphRows.idp])}`,
+)
+check(
+  same(glyphRows.dpr.names, ['design', 'planning', 'review']) && same(glyphRows.di.names, ['design', 'implementation']),
+  `any other set is a glyph each, a type of the operator's own among them: ${JSON.stringify([glyphRows.dpr, glyphRows.di])}`,
+)
+const toggles = await page.locator('.filter-types button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))
+check(same(toggles, ['design', 'planning', 'implementation', 'review']), `the filter offers each type on its own: ${JSON.stringify(toggles)}`)
+await page.locator('.filter-types button[aria-label="planning"]').click()
+await until('filtered to planning', async () => same(await treeOf(page, 'glyphs'), [[null, [gl.dp, gl.pd, gl.dpi, gl.idp, gl.dpr]]]))
+check(true, 'a pressed type keeps every conversation holding it, whatever its glyph')
+await page.locator('.filter-types button[aria-label="planning"]').click()
+await until('the filter off', async () => (await treeOf(page, 'glyphs'))[0][1].length === 6)
+await page.goto(`${url}/#/c/${gl.dp}`)
+await page.locator('.conversation-head h1', { hasText: 'brain one way' }).waitFor()
+await page.getByRole('button', { name: 'More', exact: true }).click()
+await page.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
+const edit = page.locator('dialog[open]')
+await edit.waitFor()
+const offered = await edit.locator('.type-toggle').evaluateAll((all) => all.map((b) => [b.lastElementChild.textContent, b.getAttribute('aria-pressed')]))
+check(
+  same(offered, [['design', 'true'], ['planning', 'true'], ['implementation', 'false'], ['review', 'false']]),
+  `the dialog offers each type on its own, design and planning pressed: ${JSON.stringify(offered)}`,
+)
+await edit.getByRole('button', { name: 'implementation' }).click()
+await edit.getByRole('button', { name: 'Save' }).click()
+await until('saved as all three', async () => (await convOf(gl.dp)).types.length === 3)
+check(same((await shownAs(gl.dp)).names, ['design, planning and implementation']), 'a type added in the dialog turns the brain into Godzilla')
 
 await t.done()

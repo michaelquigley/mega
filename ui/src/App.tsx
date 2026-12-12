@@ -624,7 +624,7 @@ export function App() {
   } else if (selectedProject) {
     main = (
       <ProjectDetail
-        key={`${selectedProject.id}:${selectedProject.name}`}
+        key={selectedProject.id}
         project={selectedProject}
         projects={projects}
         conversations={conversations.filter((c) => c.project_id === selectedProject.id)}
@@ -632,7 +632,6 @@ export function App() {
         onLaunch={() => setLaunching(selectedProject.id)}
         onAdopt={() => setAdopting(selectedProject.id)}
         heldBy={heldBy ?? missingReason(selectedProject) ?? environmentReason(selectedProject)}
-        firstConversation={conversations.length === 0}
         claudeCannotRun={claudeCannotRun(selectedProject, workspace?.harnesses)}
       />
     )

@@ -14,7 +14,7 @@ import { FooterGate } from './Gate'
 import { Icon, IconButton } from './Icon'
 import { missingReason } from '../checkout'
 import { Types } from './Naming'
-import { heldContexts, rowName } from '../naming'
+import { contextGroups, rowName } from '../naming'
 import { contextsShown, filter, filterOn, matches, named } from '../filter'
 import { FilterBox } from './Filter'
 import { heldTags, holds, narrowing, tags, waitingShown } from '../tags'
@@ -251,11 +251,9 @@ export function Sidebar(props: SidebarProps) {
     const rows = filtering ? inProject.filter((conversation) => kept.has(conversation.id)) : inProject
     // those that hold no working context, then each context's, the contexts
     // in the order the project's conversations first name them; while the
-    // filter is on, only those each is shown under (contextsShown).
-    const unheaded = rows.filter((conversation) => conversation.working_contexts.length === 0)
-    const headings = heldContexts(conversations, project.id)
-      .map((context) => ({ context, held: rows.filter((conversation) => contextsShown(conversation, filterState).includes(context)) }))
-      .filter(({ held }) => held.length > 0)
+    // filter is on, only those each is shown under (contextsShown). the
+    // project's page groups them by the same rule (contextGroups).
+    const { unheaded, headings } = contextGroups(inProject, rows, (conversation) => contextsShown(conversation, filterState))
     const folded = !filtering && isFolded(foldState, project)
     return (
       <li key={project.id}>

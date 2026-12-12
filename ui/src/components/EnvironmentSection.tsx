@@ -60,9 +60,9 @@ export function EnvironmentSection({ project }: { project: Project }) {
 
   return (
     <section className="environment" aria-label="Environment">
-      <div className="section-head">
-        <h2>Environment</h2>
-        <span className="section-actions">
+      <div className="environment-head">
+        <Summary env={env} />
+        <span className="environment-actions">
           <IconButton icon="refresh" label="Resolve the environment now" disabled={busy || (!!env.refusal && env.status !== 'names_changed')} onClick={() => void attempt(() => resolveEnvironment(project.id, false))} />
           {shown ? (
             <IconButton icon="visibility_off" label="Hide the values" onClick={() => setValues(null)} />
@@ -71,12 +71,6 @@ export function EnvironmentSection({ project }: { project: Project }) {
           )}
         </span>
       </div>
-      <Summary env={env} />
-      {env.refusal && (
-        <p className="notice env-refusal" role="alert">
-          {env.refusal.message}
-        </p>
-      )}
       {env.status === 'names_changed' && <NamesChanged env={env} />}
       {env.status === 'changed' ? (
         <Compare projectId={project.id} env={env} busy={busy} onApprove={(digest) => void attempt(() => approveEnvironment(project.id, digest))} />
@@ -132,6 +126,37 @@ export function EnvironmentSection({ project }: { project: Project }) {
       </details>
       {error && <p className="error">{error}</p>}
     </section>
+  )
+}
+
+// EnvironmentNotice says, above the project's list, what the environment
+// keeps from starting: a refusal, a failed resolution, a harness that cannot
+// run, each said once, with a way straight to the details. nothing when all
+// is well.
+export function EnvironmentNotice({ project, onShow }: { project: Project; onShow: () => void }) {
+  const env = project.environment
+  if (!env || project.checkout_missing) {
+    return null
+  }
+  const lines = [
+    env.refusal?.message,
+    env.resolved?.error && `The last resolution, ${when(env.resolved.at)}, failed: ${env.resolved.error}`,
+    ...env.missing.map((m) => m.reason),
+  ].filter((line): line is string => !!line)
+  if (lines.length === 0) {
+    return null
+  }
+  return (
+    <div className="notice env-notice" role={env.refusal ? 'alert' : 'note'}>
+      <div className="env-notice-lines">
+        {lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </div>
+      <button type="button" className="env-notice-show" onClick={onShow}>
+        Environment details
+      </button>
+    </div>
   )
 }
 

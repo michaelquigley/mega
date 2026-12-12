@@ -53,18 +53,18 @@
 // reach at the panel's 200px. and the connection glyphs in both layouts,
 // with the exact state, mega's name when known, and details of any wait. and archive: a conversation at rest leaving the tree,
 // the needs-you list and the rail in a second browser from the stream alone,
-// listed on its project's page under Archived with when, and Re-activate
+// listed on its project's page under Archived, closed and counted, with when, and Re-activate
 // there bringing it back to its place. and types and working contexts: the
 // launch dialog's toggles and contexts field, the rows at 200px, the header
-// and the project's page with its archived list, the change dialog seen in a
+// and the project's page, grouped as the tree is, with its archived list, the change dialog seen in a
 // second browser, and a registry's label read as its one type. and the
 // filter: what is typed, a project's name among what it matches, and the
 // types pressed narrowing the projects, never
 // the needs-you list, a folded project's match shown without its fold
 // recorded, no drag while it is on, kept for the tab, a hidden selection not
 // scrolled back to, Ctrl+` from the reply box and the rail, Escape, nothing
-// in a dialog, and the box in reach at 200px. and project tags: the project
-// page's Tags field, saved at once and followed by a second browser, a
+// in a dialog, and the box in reach at 200px. and project tags: the Tags
+// field in the project page's settings, saved at once and followed by a second browser, a
 // refusal shown; the control on the needs-you heading's line, absent until a
 // project holds a tag; the tags pressed narrowing the projects, each fold as
 // it was, a row dragged, the filter within them and blind to tags; the
@@ -368,6 +368,7 @@ await api('PATCH', `/api/projects/${roamer.id}`, { starred: false })
 // project removal: refused while a runtime lives, naming it; then the
 // project and its logs go.
 await row('Delta').locator('.project-item').click()
+await page.locator('.detail .disclosure.settings > summary').click()
 await page.getByRole('button', { name: 'Remove from workspace' }).click()
 const removeIt = page.getByRole('button', { name: 'Remove the project from the workspace' })
 check((await removeIt.isDisabled()) && (await page.locator('.danger').textContent()).includes('Release or resume first: unread') && (await page.locator('.danger').textContent()).includes('The checkout and the native sessions stay untouched'), 'removal waits for the runtime, names it, and says what is kept')
@@ -1693,19 +1694,22 @@ check((await convOf(parked)).attention === 'idle' && (await workspace()).needs_y
 
 // the project's page: the active ones, and under them "Archived", with when.
 await ap.goto(`${url}/#/p/${parking.id}`)
-const archivedSection = ap.locator('.detail section.archived')
+const archivedSection = ap.locator('.detail .disclosure.archived')
 await archivedSection.waitFor()
-const activeNames = await ap.locator('.detail section:not(.archived) .conversation-list .tree-label').allTextContents()
+const archivedClosed = (await archivedSection.getAttribute('open')) === null && (await archivedSection.locator('summary .count').textContent()) === '1'
+await archivedSection.locator('summary').click()
+const activeNames = await ap.locator('.detail .project-conversations .tree-label').allTextContents()
 const archivedRow = archivedSection.locator('li', { hasText: 'parked' })
 const when = archivedRow.locator('.archived-at')
 const archivedAt = new Date((await convOf(parked)).archived_at)
 check(
   JSON.stringify(activeNames) === '["keep-one","keep-two"]' &&
-    (await archivedSection.locator('h2').textContent()) === 'Archived' &&
+    archivedClosed &&
+    (await archivedSection.locator('summary .disclosure-label').textContent()) === 'Archived' &&
     /^archived \d{1,2}:\d\d( [AP]M)?$/.test(await when.textContent()) &&
     ((await when.getAttribute('title')) ?? '').startsWith('Archived ') &&
-    (await archivedRow.getByRole('img', { name: 'Claude Code' }).count()) === 1,
-  `the project's page lists parked under "Archived", with the harness's mark and when: "${await when.textContent()}", titled "${await when.getAttribute('title')}"`,
+    (await archivedRow.locator('.row-harness').textContent()).startsWith('Claude Code · archived '),
+  `the project's page lists parked under "Archived", closed and counted until opened, with its harness and when: "${await when.textContent()}", titled "${await when.getAttribute('title')}"`,
 )
 check(Math.abs(Date.now() - archivedAt.getTime()) < 120000, 'archived_at is the time of the archive')
 await ap.screenshot({ path: `${t.dir}/shots/archived-project.png` })
@@ -1881,39 +1885,49 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
     `two implementers on different contexts are told apart by the headings over them, each a row of its glyph: ${JSON.stringify([rowsFor(implOne.id), rowsFor(implTwo.id)])}`,
   )
   check(
-    JSON.stringify(rowsFor(designer)) === '[["archive-a-conversation","mega design","design,planning"],["conversation-metadata","mega design","design,planning"]]',
+    JSON.stringify(rowsFor(designer)) === '[["archive-a-conversation","mega design","design and planning"],["conversation-metadata","mega design","design and planning"]]',
     `a conversation holding two contexts and a name is under both, by its name: ${JSON.stringify(rowsFor(designer))}`,
   )
   check(JSON.stringify(rowsFor(ideas)) === '[["search","what would search index?","design"]]', 'and one on one context under that, by its name')
   check(rowFacts.find((r) => r.name === 'reviewer')?.letter === 'r' && JSON.stringify(rowFacts.find((r) => r.name === 'reviewer').types) === '["review"]', 'a type of the operator’s own shows its first letter, named for the type')
-  check(JSON.stringify(rowsFor(wordy)) === '[[null,null,"design,planning"]]', 'the row with types and no context or name is its glyphs, under no heading')
+  check(JSON.stringify(rowsFor(wordy)) === '[[null,null,"design and planning"]]', 'the row with types and no context or name is its glyphs, under no heading')
   check(
     rowFacts.every((r) => r.inside && (r.name === null || r.shown >= 30)),
     'at 200px every row keeps its mark, its types inside the panel, and some of its name',
   )
   await nRow.locator('xpath=..').screenshot({ path: `${t.dir}/shots/types-rows-200.png` })
 
-  // the header and the project's page: the same glyphs and names.
+  // the header and the project's page: the same glyphs and names. the page
+  // groups as the tree does, so its rows are read as the tree's are: the
+  // heading over each, its name, and its glyphs.
+  const pageRows = (p, id) =>
+    p
+      .locator(`.detail .project-conversations [data-conversation="${id}"]`)
+      .evaluateAll((lis) =>
+        lis
+          .map((li) => [li.closest('ul').getAttribute('aria-label'), li.querySelector('.tree-label')?.textContent ?? null, [...li.querySelectorAll('.types [role="img"]')].map((e) => e.getAttribute('aria-label')).join()])
+          .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+      )
   await np.goto(`${url}/#/c/${designer}`)
   await np.locator('.conversation-head h1', { hasText: 'mega design' }).waitFor()
   const head = np.locator('.conversation-head')
   check(
-    JSON.stringify(await glyphs(head)) === '["design","planning"]' && (await head.locator('h1').textContent()) === 'conversation-metadata · mega design' && JSON.stringify(await head.locator('.working-context').allTextContents()) === '["archive-a-conversation"]',
+    JSON.stringify(await glyphs(head)) === '["design and planning"]' && (await head.locator('h1').textContent()) === 'conversation-metadata · mega design' && JSON.stringify(await head.locator('.working-context').allTextContents()) === '["archive-a-conversation"]',
     'the header calls it by its first context and then its name, and shows its types and the context after the first',
   )
   await np.goto(`${url}/#/p/${naming.id}`)
-  const pageRow = np.locator('.detail .conversation-list li', { hasText: 'mega design' })
-  await pageRow.waitFor()
+  await until("the designer on the project's page", async () => (await pageRows(np, designer)).length === 2)
   check(
-    JSON.stringify(await glyphs(pageRow)) === '["design","planning"]' && (await pageRow.locator('.tree-label').textContent()) === 'conversation-metadata · mega design' && JSON.stringify(await pageRow.locator('.working-context').allTextContents()) === '["archive-a-conversation"]',
-    "the project's page shows the same on the active row",
+    JSON.stringify(await pageRows(np, designer)) === '[["archive-a-conversation","mega design","design and planning"],["conversation-metadata","mega design","design and planning"]]',
+    `the project's page shows it as the tree does, under both its contexts by its name: ${JSON.stringify(await pageRows(np, designer))}`,
   )
   await api('POST', `/api/conversations/${ideas}/release`)
   await until('ideas released', async () => (await convOf(ideas)).state === 'none')
   const parkedIdeas = await api('POST', `/api/conversations/${ideas}/archive`)
   must(parkedIdeas.status === 204, `archiving ideas: ${parkedIdeas.status}`)
-  const archivedIdeas = np.locator('.detail section.archived li', { hasText: 'what would search index?' })
-  await archivedIdeas.waitFor()
+  const archivedIdeas = np.locator('.detail .disclosure.archived li', { hasText: 'what would search index?' })
+  await archivedIdeas.waitFor({ state: 'attached' })
+  await np.locator('.detail .disclosure.archived > summary').click()
   check(JSON.stringify(await glyphs(archivedIdeas)) === '["design"]' && (await archivedIdeas.locator('.tree-label').textContent()) === 'search · what would search index?' && (await archivedIdeas.locator('.working-context').count()) === 0, 'and its archived list the same, its one context in what it is called and not again after it')
   await np.screenshot({ path: `${t.dir}/shots/types-project.png` })
 
@@ -1922,8 +1936,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   const sp = await t.page({ width: 1280, height: 900 })
   await sp.goto(`${url}/#/p/${naming.id}`)
   await sp.locator('.side-foot .stream-connected').waitFor()
-  const spRow = sp.locator('.detail .conversation-list li', { hasText: 'mega design' })
-  await spRow.waitFor()
+  await until("the designer on the second browser's page", async () => (await pageRows(sp, designer)).length === 2)
   await np.goto(`${url}/#/c/${designer}`)
   await np.locator('.conversation-head h1', { hasText: 'mega design' }).waitFor()
   await np.getByRole('button', { name: 'More', exact: true }).click()
@@ -1937,10 +1950,10 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await cdInput.press('Enter')
   check((await cd.count()) === 1, 'Enter in the change dialog adds and saves nothing')
   await cd.getByRole('button', { name: 'Save' }).click()
-  await until('the second browser', async () => JSON.stringify(await glyphs(spRow)) === '["design"]')
+  await until('the second browser', async () => (await pageRows(sp, designer)).length === 3)
   check(
-    (await spRow.locator('.tree-label').textContent()) === 'filter · mega design' && JSON.stringify(await spRow.locator('.working-context').allTextContents()) === '["conversation-metadata","archive-a-conversation"]' && (await convOf(designer)).name === 'mega design',
-    'the second browser, from the stream alone, shows planning taken off and filter, added, gone first: the conversation is called by it, and the name is unchanged',
+    JSON.stringify(await pageRows(sp, designer)) === '[["archive-a-conversation","mega design","design"],["conversation-metadata","mega design","design"],["filter","mega design","design"]]' && (await convOf(designer)).title === 'filter · mega design' && (await convOf(designer)).name === 'mega design',
+    'the second browser, from the stream alone, shows planning taken off and filter added, under which the page now lists it too: it is called by filter, and the name is unchanged',
   )
 
   // a named conversation's name emptied: it is called by its first context
@@ -1949,15 +1962,13 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
     sp.locator(`.tree-children [data-conversation="${id}"]`).evaluateAll((lis) => lis.map((li) => [li.closest('ul').getAttribute('aria-label'), li.querySelector('.tree-label')?.textContent ?? null]))
   const spProject = sp.locator('.projects .project-row', { has: sp.locator('.tree-label', { hasText: /^naming$/ }) })
   if ((await spProject.locator('.fold').getAttribute('aria-expanded')) === 'false') await spProject.locator('.fold').click()
-  // the project page's row for it, found by a context only it holds.
-  const spPageRow = sp.locator('.detail .conversation-list li', { has: sp.locator('.working-context', { hasText: /^conversation-metadata$/ }) })
   await np.getByRole('button', { name: 'More', exact: true }).click()
   await np.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
   await cd.waitFor()
   await cd.getByRole('textbox', { name: 'Name' }).fill('')
   await cd.getByRole('button', { name: 'Save' }).click()
   await until('the header falling to its context', async () => (await np.locator('.conversation-head h1').textContent()) === 'filter')
-  await until('the second browser following', async () => (await spPageRow.locator('.tree-label').textContent()) === 'filter')
+  await until('the second browser following', async () => (await pageRows(sp, designer)).every(([, name]) => name === null))
   const emptied = await convOf(designer)
   await until('its rows in the second browser', async () => (await spRows(designer)).every(([, name]) => name === null))
   const designerRows = (await spRows(designer)).map(([under]) => under).sort()
@@ -1966,10 +1977,10 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
     `a name emptied leaves its first context, in its header and in a second browser, whose tree has it under each of its three, the new one among them: ${JSON.stringify(designerRows)}`,
   )
   const headContexts = await np.locator('.conversation-head .working-context').allTextContents()
-  const pageContexts = await spPageRow.locator('.working-context').allTextContents()
+  const pageUnder = (await pageRows(sp, designer)).map(([under]) => under)
   check(
-    JSON.stringify(headContexts) === '["conversation-metadata","archive-a-conversation"]' && JSON.stringify(pageContexts) === '["conversation-metadata","archive-a-conversation"]',
-    `its header, and the project's page in the second browser, show every context after the title and not the one the title says: ${JSON.stringify([headContexts, pageContexts])}`,
+    JSON.stringify(headContexts) === '["conversation-metadata","archive-a-conversation"]' && JSON.stringify(pageUnder) === JSON.stringify(designerRows),
+    `its header shows every context after the title and not the one the title says, and the project's page in the second browser lists it as its tree does, as its glyphs under each: ${JSON.stringify([headContexts, pageUnder])}`,
   )
 
   // a second context added to the unnamed implementer goes first, and the
@@ -2036,7 +2047,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   check(JSON.stringify((await convOf(old)).types) === '["combined"]', `a registry holding a label is read as that one type: ${JSON.stringify((await convOf(old)).types)}`)
   await np.goto(`${url}/#/p/${naming.id}`)
   await np.locator('.side-foot .stream-connected').waitFor()
-  const oldRow = np.locator('.detail .conversation-list li', { hasText: 'old-labelled' })
+  const oldRow = np.locator(`.detail .project-conversations [data-conversation="${old}"]`)
   await oldRow.waitFor()
   check(JSON.stringify(await glyphs(oldRow)) === '["combined"]' && (await oldRow.locator('.type-letter').textContent()) === 'c', 'and shown as that type, by its first letter')
   await newConv.click()
@@ -2450,14 +2461,20 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await api('PATCH', `/api/projects/${tBoth.id}`, { starred: true })
   const tagIds = new Set([tMusic.id, tBoth.id, tHq.id, tQuiet.id])
 
-  // the Tags field on the project's page, followed by a second browser from
-  // the stream alone.
+  // the Tags field in the project page's settings, followed by a second
+  // browser from the stream alone. the settings start closed on each page.
+  const openSettings = async () => {
+    const settings = tp.locator('.detail .disclosure.settings')
+    await settings.waitFor({ state: 'attached' })
+    if ((await settings.getAttribute('open')) === null) await settings.locator('> summary').click()
+  }
   const watcher = await t.page({ width: 1280, height: 900 })
   await watcher.goto(`${url}/#/p/${tMusic.id}`)
   await watcher.locator('.side-foot .stream-connected').waitFor()
   const chips = (p) => p.locator('.tags-field .context-chip .working-context').allTextContents()
   const tagsOf = async (id) => (await workspace()).projects.find((p) => p.id === id).tags
   await tp.goto(`${url}/#/p/${tMusic.id}`)
+  await openSettings()
   const field = tp.getByRole('textbox', { name: 'Tags' })
   await field.waitFor()
   check((await chips(tp)).length === 0 && (await tp.locator('.tags-field .held-context').count()) === 0, 'a project with no tags, among projects with none, has an empty Tags field and nothing offered')
@@ -2482,6 +2499,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await until('the watcher drops it', async () => JSON.stringify(await chips(watcher)) === '["music"]')
   check(true, 'a tag taken off by its chip is saved at once, and the second browser follows')
   await tp.goto(`${url}/#/p/${tBoth.id}`)
+  await openSettings()
   await tp.locator('.tags-field').waitFor()
   check(JSON.stringify(await tp.locator('.tags-field .held-context').allTextContents()) === '["music"]', 'another project is offered the tags other projects hold')
   await tp.locator('.tags-field .held-context', { hasText: /^music$/ }).click()
@@ -2495,6 +2513,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   // two offered tags pressed one straight after the other, in one tick,
   // before the stream brings the first: each sends its own tag, so both land.
   await tp.goto(`${url}/#/p/${tQuiet.id}`)
+  await openSettings()
   await until('two offered', async () => JSON.stringify(await tp.locator('.tags-field .held-context').allTextContents()) === '["hq","music"]')
   await tp.evaluate(() => document.querySelectorAll('.tags-field .held-context').forEach((b) => b.click()))
   await until('both on tag-quiet', async () => JSON.stringify(await tagsOf(tQuiet.id)) === '["hq","music"]')
@@ -2503,6 +2522,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await api('PATCH', `/api/projects/${tQuiet.id}`, { remove_tags: ['hq', 'music'], add_tags: ['quiet'] })
   await until('tag-quiet holds quiet', async () => JSON.stringify(await tagsOf(tQuiet.id)) === '["quiet"]')
   await tp.goto(`${url}/#/p/${tBoth.id}`)
+  await openSettings()
   await field.waitFor()
   // a refused change, shown in the page's error line; the chips stay as
   // the project is.

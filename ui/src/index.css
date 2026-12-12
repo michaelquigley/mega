@@ -112,6 +112,10 @@
      conversation's type glyphs and the left-off arrow. between the muted
      grey, which was too faint for them, and the text, too heavy. */
   --icon: light-dark(#42413c, #c0beb6);
+  /* the Guide: the fine line beside a working context's conversations, in
+     the side tree and on the project's page. firmer than the hairlines, so
+     it reads as the group's edge, and well short of the text. */
+  --guide: light-dark(#bdbbb4, #515255);
   /* serif for what speaks; mono for what labels. */
   --serif: 'Source Serif 4 Variable', Georgia, 'Times New Roman', serif;
   --mono: 'Nordwand Mono', ui-monospace, 'SF Mono', 'Cascadia Code', monospace;
@@ -735,6 +739,19 @@ pre {
   color: var(--muted);
 }
 
+/* in a narrow window each value goes under its name, so a path or a
+   sentence has the dialog's width rather than what the names leave. */
+@media (max-width: 560px) {
+  .about {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .about dd + dt {
+    margin-top: 10px;
+  }
+}
+
 .about dd {
   display: flex;
   flex-direction: column;
@@ -994,7 +1011,7 @@ pre {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 720px;
+  max-width: 960px;
 }
 
 .detail code {
@@ -1084,6 +1101,43 @@ dialog {
   width: min(480px, calc(100vw - 32px));
 }
 
+/* the dialogs that hold paths and long lines, New conversation and This
+   mega, take up to 720px; the window's margins and the inner scrolling are
+   the same. */
+dialog.wide {
+  width: min(720px, calc(100vw - 32px));
+}
+
+/* two fields on one row, each taking a share of what is left, wrapping to
+   one above the other where they do not both fit at their least. the
+   launch dialog's harness and permission mode, the mode the wider, and its
+   model and effort, the model the wider. */
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.field-row > label {
+  min-width: 0;
+}
+
+.harness-row > label:first-child {
+  flex: 1 1 160px;
+}
+
+.harness-row > label + label {
+  flex: 2 1 260px;
+}
+
+.model-row > label:first-child {
+  flex: 3 1 280px;
+}
+
+.model-row > label + label {
+  flex: 1 1 140px;
+}
+
 dialog::backdrop {
   background: rgb(0 0 0 / 35%);
 }
@@ -1155,6 +1209,25 @@ dialog .actions {
 
 .tree-contexts .tree-item {
   padding-left: 57px;
+}
+
+/* the Guide: a fine line in the indent under a working context's heading,
+   beside its conversations, from the first row to the last, a group of one
+   included. it is drawn over the rows, so it runs on through a selected or
+   hovered one, and it takes no clicks. */
+.tree-contexts .tree-children {
+  position: relative;
+}
+
+.tree-contexts .tree-children::before {
+  background: var(--guide);
+  bottom: 0;
+  content: '';
+  left: 49px;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  width: 1px;
 }
 
 /* a conversation dragged within its list: the row moving is faded, and a
@@ -1298,10 +1371,202 @@ dialog .actions {
   text-overflow: ellipsis;
 }
 
-.conversation-list .tree-item {
+/* a project's page: its head, with the name and star at the left, Adopt and
+   New conversation at the right, the checkout under them and, by the
+   actions, why work waits when no notice says it; then the list, and three
+   disclosures under it. */
+.project-head {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  justify-content: space-between;
+}
+
+.project-head .project-title {
+  margin: 0;
+  min-width: 0;
+}
+
+.project-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.project-checkout {
+  color: var(--muted);
+  flex-basis: 100%;
+}
+
+.held-reason {
+  color: var(--muted);
+  flex-basis: 100%;
+  font: calc(12px * var(--fs)) var(--mono);
+  margin: 4px 0 0;
+  text-align: right;
+}
+
+/* the conversations' heading, with how many there are: each conversation
+   once, however many working contexts it is listed under. */
+.project-conversations h2 {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+  padding-bottom: 6px;
+}
+
+.count {
+  font: calc(12px * var(--fs)) var(--mono);
+  letter-spacing: 0;
+  margin-left: 8px;
+}
+
+/* a row on the project's page: its mark, its types and its name, aligned
+   down the page whatever group it is in, and its harness at the right. a
+   long name wraps, its next line under the name. the row spans the list, so
+   its hover and focus do. */
+.page-row {
+  align-items: start;
+  column-gap: 8px;
+  display: grid;
+  grid-template-columns: 11px minmax(30px, max-content) minmax(0, 1fr) auto;
+  line-height: 20px;
+  padding: 3px 8px 3px 20px;
+  white-space: normal;
+}
+
+.page-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.row-mark,
+.row-types {
+  align-items: center;
+  display: flex;
+  height: 20px;
+}
+
+.row-name {
+  overflow-wrap: anywhere;
+}
+
+.page-row .tree-label {
+  overflow: visible;
+  white-space: normal;
+}
+
+.row-name .working-contexts {
+  margin-left: 10px;
+}
+
+.row-harness {
+  color: var(--muted);
+  font: calc(12px * var(--fs))/20px var(--mono);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* a working context's heading on the page: the tree's, with a little more
+   room above than below, so it reads with the rows it introduces; and the
+   Guide in the indent beside its rows, from the first to the last. */
+.page-contexts .context-heading {
+  padding: 10px 8px 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.page-group {
+  position: relative;
+}
+
+.page-group::before {
+  background: var(--guide);
+  bottom: 0;
+  content: '';
+  left: 12px;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  width: 1px;
+}
+
+/* the page's parts below the list: each a line with its name, as the list's
+   heading, and what it holds, opening to its body, stacked between
+   hairlines. */
+.project-parts {
+  border-bottom: 1px solid var(--line);
+  margin-top: 8px;
+}
+
+.disclosure {
+  border-top: 1px solid var(--line);
+}
+
+.disclosure > summary {
+  align-items: center;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  gap: 6px;
+  list-style: none;
+  padding: 8px 4px 8px 0;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure > summary:hover .disclosure-label {
+  color: var(--text);
+}
+
+.disclosure > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.disclosure > summary .icon {
+  color: var(--icon);
+  transition: transform 0.12s;
+}
+
+.disclosure > summary .icon svg {
+  height: 16px;
+  width: 16px;
+}
+
+.disclosure[open] > summary .icon {
+  transform: rotate(90deg);
+}
+
+.disclosure-label {
+  color: var(--muted);
+  font-size: calc(12px * var(--fs));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.disclosure-summary {
+  color: var(--muted);
+  font: calc(12px * var(--fs)) var(--mono);
+  margin-left: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.disclosure-summary .count {
+  margin-left: 0;
+}
+
+.disclosure-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 0 16px 22px;
 }
 
 /* an archived row: the row opens the conversation, Re-activate beside it. */
@@ -1311,15 +1576,47 @@ dialog .actions {
   gap: 8px;
 }
 
-.archived-list .tree-item {
+/* it has no mark, so its types start where the list's do. */
+.archived-list .page-row {
   flex: 1;
+  grid-template-columns: minmax(30px, max-content) minmax(0, 1fr) auto;
   min-width: 0;
+  padding-left: 17px;
 }
 
-.archived-at {
-  font-size: 12px;
-  margin-left: auto;
+/* what keeps work from starting, said above the list, with the way to the
+   environment's details. */
+.env-notice {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.env-notice-lines p {
+  margin: 0;
+}
+
+.env-notice-lines p + p {
+  margin-top: 4px;
+}
+
+.env-notice-show {
+  flex: none;
   white-space: nowrap;
+}
+
+.environment-head {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.environment-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
 }
 
 /* the conversation pane's type is 10% larger than the rest of the ui. */
@@ -1336,21 +1633,149 @@ dialog .actions {
   min-height: 100%;
 }
 
+/* a conversation's header: the project and the harness on a line of their
+   own, the title with its types, wrapping, and the state at the right of its
+   first line, the working contexts the title does not say, and the session's
+   details, closed at first. */
 .conversation-head {
   border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   padding-bottom: 10px;
+}
+
+.head-strip {
+  align-items: baseline;
+  color: var(--muted);
+  display: flex;
+  font: calc(12px * var(--fs)) var(--mono);
+  gap: 4px 16px;
+  justify-content: space-between;
+}
+
+.head-strip .facts {
+  margin: 0;
+  text-align: right;
+}
+
+.head-project {
+  color: inherit;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.head-project:hover,
+.head-project:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
 }
 
 .title-row {
   align-items: baseline;
   display: flex;
-  gap: 10px;
+  gap: 16px;
+}
+
+.head-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.head-title h1 {
+  display: inline;
+  margin: 0 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.head-title .types {
+  vertical-align: -1px;
 }
 
 .state {
   color: var(--muted);
   font-size: calc(12px * var(--fs));
   margin-left: auto;
+}
+
+.title-row .state {
+  flex: none;
+  white-space: nowrap;
+}
+
+.also-on {
+  align-items: baseline;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  font: calc(12px * var(--fs)) var(--mono);
+  gap: 2px 10px;
+  margin: 0;
+}
+
+.also-on .working-contexts {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.session-details > summary {
+  align-items: center;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  font: calc(12px * var(--fs)) var(--mono);
+  gap: 2px;
+  list-style: none;
+  width: fit-content;
+}
+
+.session-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.session-details > summary .icon {
+  color: var(--icon);
+  margin-left: -3px;
+  transition: transform 0.12s;
+}
+
+.session-details > summary .icon svg {
+  height: 14px;
+  width: 14px;
+}
+
+.session-details[open] > summary .icon {
+  transform: rotate(90deg);
+}
+
+.session-details > summary:hover {
+  color: var(--text);
+}
+
+.session-details dl {
+  color: var(--muted);
+  display: grid;
+  font: calc(12px * var(--fs)) var(--mono);
+  gap: 2px 16px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 6px 0 2px 14px;
+}
+
+.session-details dd {
+  color: var(--text);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* in the details' own face and size, and the session's id selects whole
+   with one click, to paste into Adopt. */
+.session-details code {
+  font: inherit;
+}
+
+.native-id {
+  user-select: all;
 }
 
 .state-running {
