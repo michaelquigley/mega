@@ -1251,8 +1251,9 @@ dialog .actions {
   width: 0.8em;
 }
 
-/* where the operator left off in a project: a small glyph after the name of
-   the conversation he last instructed, at the row's text size, in the
+/* where the operator left off in a group of the side tree, a working context
+   or a project's conversations with none: a small glyph after the name of
+   the conversation he last instructed there, at the row's text size, in the
    icons' tone. it is not attention, so it takes nothing from the attention
    marks. */
 .last-instructed {

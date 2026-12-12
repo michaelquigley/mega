@@ -23,11 +23,13 @@
 // range and the version found, and when the newest configuration snapshot
 // was taken and where, and a page older than the
 // service saying so without reloading; and every control named. and where
-// the operator left off: the glyph on the conversation last instructed in
-// each project, moved by a prompt and by an answered question and by nothing
-// an agent does, titled with
-// when, on the project page too, never on the rail, and passed on when its
-// conversation is removed; saved as shots/last-instructed.png. and the
+// the operator left off: the glyph on the conversation last instructed among
+// each project's conversations with no working context, moved by a prompt
+// and by an answered question and by nothing an agent does, titled with its
+// group and when, never on the project page, whose list has no headings to
+// say what it compares, nor on the rail, and passed on when its conversation
+// is removed; saved as shots/last-instructed.png. the arrow within working
+// contexts is the tree suite's. and the
 // mega's name: in the tab title, the footer beside the connection status,
 // the rail's title and the version panel, first as the config names it,
 // side-check, then by default, the machine's hostname, which the steps
@@ -485,11 +487,12 @@ await until('Live again', async () => (await footStatus(page)) === 'Live')
 check(true, 'a read with the same interface as the page says Live again')
 
 // where the operator left off: in each project, the conversation he last
-// instructed carries a small muted glyph after its title. a prompt moves it;
-// an agent's own reply and a denied approval do not. its tooltip says when,
-// in the service's zone. it is not on the rail, which is attention only.
-// when the marked conversation is removed, the next most recently
-// instructed one in its project takes it.
+// instructed among those with no working context, which all of these are,
+// carries a small muted glyph after its title. a prompt moves it; an agent's
+// own reply and a denied approval do not. its tooltip names the group and
+// says when, in the service's zone. it is not on the project page, nor on the
+// rail, which is attention only. when the marked conversation is removed,
+// the next most recently instructed one in its group takes it.
 if ((await rail.count()) === 1) await page.getByRole('button', { name: /^Expand the side panel/ }).click()
 const one = await reg('left-off-one')
 const two = await reg('left-off-two')
@@ -540,17 +543,22 @@ const ws = await workspace()
 const helperAt = (await convOf(helper)).instructed_at
 const want = await page.evaluate(([at, zone]) => new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date(at)), [helperAt, ws.time_zone])
 check(
-  (await glyph.getAttribute('title')) === `You last instructed this conversation in its project, at ${want}` && (await glyph.getAttribute('aria-label')) === (await glyph.getAttribute('title')),
-  `its title says when, in the service's zone: "${await glyph.getAttribute('title')}"`,
+  (await glyph.getAttribute('title')) === `Of the conversations in left-off-one with no working context, you last instructed this one, at ${want}` &&
+    (await glyph.getAttribute('aria-label')) === (await glyph.getAttribute('title')),
+  `its title names its group and says when, in the service's zone: "${await glyph.getAttribute('title')}"`,
 )
 await row('left-off-one').locator('xpath=..').screenshot({ path: `${t.dir}/shots/last-instructed.png` })
-// the project's page lists the same marker.
+// the project's page has no marker: its flat list has no headings to say
+// which conversations one would compare. the tree keeps its own meanwhile.
 await page.evaluate((id) => {
   location.hash = `#/p/${id}`
 }, one.id)
-const listed = page.locator('.conversation-list .tree-item', { has: page.locator('.last-instructed') })
-await until('the project page', async () => (await listed.count()) === 1)
-check((await listed.locator('.tree-label').textContent()) === 'helper', 'the project page marks the same conversation')
+const listed = page.locator('.conversation-list .tree-item')
+await until('the project page', async () => (await listed.locator('.tree-label').allTextContents()).sort().join() === 'helper,implementer,planner')
+check(
+  (await page.locator('.conversation-list .last-instructed').count()) === 0 && (await marked('left-off-one')).join() === 'helper',
+  "the project page's list has no marker, while the project's tree row has one",
+)
 // not on the rail.
 await page.getByRole('button', { name: /^Collapse the side panel/ }).click()
 await rail.waitFor()

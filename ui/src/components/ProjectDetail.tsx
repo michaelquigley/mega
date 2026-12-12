@@ -4,8 +4,6 @@ import { addProjectTag, reactivateConversation, removeProject, removeProjectTag,
 import type { Conversation, Project } from '../types'
 import { AttentionMark } from './AttentionMark'
 import { EnvironmentSection } from './EnvironmentSection'
-import { LastInstructed } from './LastInstructed'
-import { lastInstructed } from '../instructed'
 import { IconButton } from './Icon'
 import { HarnessIcon } from './HarnessIcon'
 import { fullTime, shortTime } from '../zone'
@@ -42,8 +40,6 @@ export function ProjectDetail({ project, projects, conversations, stale, onLaunc
   const archived = conversations
     .filter((conversation) => conversation.archived_at)
     .sort((a, b) => (Date.parse(b.archived_at ?? '') || 0) - (Date.parse(a.archived_at ?? '') || 0))
-  // where the operator left off here, among the active; not attention.
-  const leftOff = lastInstructed(active)
 
   const attempt = async (action: () => Promise<unknown>) => {
     setError(null)
@@ -130,7 +126,6 @@ export function ProjectDetail({ project, projects, conversations, stale, onLaunc
                   <span className="tree-label">{conversation.title}</span>
                   <Types types={conversation.types} />
                   <WorkingContexts conversation={conversation} />
-                  {leftOff.has(conversation.id) && <LastInstructed conversation={conversation} />}
                   <span className="muted">{conversation.harness}</span>
                 </button>
               </li>

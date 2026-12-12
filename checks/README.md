@@ -380,17 +380,17 @@ Where things go:
   - the exact 16px glyph, tone, accessible name and tooltip in both footers for Connecting, Live, Catching up, Unreachable, Read failed and a newer build. A held first read and a held reconnect read keep their own state until the workspace is current. The tooltip includes the mega's name when known, the service address and available waits and retry details;
   - the last-known bar absent before the first read, while live and through a quick reconnect. During a held reconnect the bar announces one statement and says “Catching up”, then disappears once the workspace read lands. With the stream connected and the workspace read failing, the bar says “Read failed, retrying”;
   - after a reconnect, a change announced while the read is held: once that read lands with another queued behind it, still "Catching up", not Live;
-  - where the operator left off, in two new projects:
+  - where the operator left off among a project's conversations with no working context, in two new projects (within working contexts it is `tree.mjs`'s):
     - none on a project's only conversation, though it was instructed; with a second, the glyph on the conversation last instructed in each, one per project, after its name;
     - moved by a prompt to another conversation in the same project, and not by that project's agent waking on its own, nor by an approval denied;
     - moved by a question answered, to the conversation that asked, at the time of the answer's line;
-    - its title saying when, in the service's zone;
-    - the same marker on the project's page, and none on the rail;
+    - its title and accessible name naming its group and saying when, in the service's zone;
+    - none on the project's page, its list rendered, while the project's tree row has one; and none on the rail;
     - passed to the next most recently instructed conversation when its own is removed;
     - the project's rows with the marker saved as `shots/last-instructed.png`;
   - the mega's name, `side-check`, as the config sets it: on `GET /api/version` with where it came from, in the tab title, in the footer beside the connection status, in the version panel, and in the rail's title;
   - then, restarted with no name in the config, the machine's hostname in the same places. These steps compare it without printing it, and nothing is saved after them.
-- **`tree.mjs`** (51 steps): the side tree, project, working context and conversation, for an eye to judge as well as to check. Its own suite, so its screenshots can be made again in seconds. Three projects, two of them starred. It checks the following:
+- **`tree.mjs`** (71 steps): the side tree, project, working context and conversation, for an eye to judge as well as to check. Its own suite, so its screenshots can be made again in seconds. Three projects, two of them starred, and a fourth for where the operator left off. It checks the following:
   - under a project, its conversations with no working context first, then a heading for each context in the order the project's conversations first name them, with those that hold it beneath, all in the project's order;
   - a row with a type and a name, one with types alone, its title saying them, and one with neither, saying its harness;
   - every row 24px tall, whatever it holds, and a heading no taller;
@@ -400,10 +400,15 @@ Where things go:
   - the filter: a conversation on two contexts found by either, shown under that one alone; found by its name, a type typed or pressed, or its project, shown under both; and found by a context and its name together, or by a context with a type pressed, shown under that context alone;
   - two unnamed conversations waiting on one context told apart by their glyphs in the needs-you list; at 200px, a title there cut short only once its project's name has given way, the row's own title saying both, and at 280px both whole where there is room;
   - at 200px, every heading and row inside the panel;
+  - where the operator left off, within working contexts, in a project with two contexts sharing a conversation, two conversations with none, a context held by one, and a context held by two adopted conversations that have instructed nothing:
+    - the shared conversation prompted, carrying the arrow under both its headings, the unheaded pair its own, and the group of one and the untouched group none;
+    - then a conversation on one of the two contexts prompted, the arrow moving under that heading alone; then one with no context, moving the unheaded pair's alone;
+    - each arrow's title and accessible name naming its group and saying when, in the service's zone;
+    - a filter hiding the row with the arrow passing it to no other; one keeping the unheaded winner as the only row shown in its group, where an arrow reckoned from the rows shown would be gone, keeping its arrow; and every arrow back where it was once the filter is cleared;
   - the keys: Tab stopping at the needs-you list once and at the tree once, on the selected row, and leaving from any row; Down over every row across three projects and back with Up, a heading never a stop; Home and End; Right and Left going into a project and out of it, unfolding and folding; nothing with a modifier held; under the filter, over what it shows, folding nothing; the needs-you list the same way; none of it opening anything or posting a read; and Enter and Space opening the row, typing nothing into the reply box;
   - a row dragged into another list, from a heading's or from the rows with none, landing nowhere and sending nothing; one dragged within a heading's list drawn there alone, moving the conversation in its project, and the headings following the order it leaves.
 
-  It saves the panel as `shots/tree-{light,dark}-{280,200}.png` and filtered by a working context as `shots/tree-filter-{light,dark}.png`. `shots/tree-keys-{light,dark}.png` has the keys on a row that is not the selected one, `shots/tree-controls-{light,dark}-{280,200}.png` a type and a tag pressed and the pointer over Register, `shots/tree-tags-{light,dark}.png` the tags open, `shots/tree-rail-{light,dark}.png` the rail, and `shots/tree-empty-{light,dark}.png` the panel with no project yet.
+  It saves the panel as `shots/tree-{light,dark}-{280,200}.png` and filtered by a working context as `shots/tree-filter-{light,dark}.png`. `shots/tree-keys-{light,dark}.png` has the keys on a row that is not the selected one, `shots/tree-controls-{light,dark}-{280,200}.png` a type and a tag pressed and the pointer over Register, `shots/tree-tags-{light,dark}.png` the tags open, `shots/tree-rail-{light,dark}.png` the rail, `shots/tree-empty-{light,dark}.png` the panel with no project yet, and `shots/tree-left-off.png` the fourth project's arrows.
 
 Each suite also checks that the page raised no errors and fetched nothing off 127.0.0.1.
 

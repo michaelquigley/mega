@@ -198,7 +198,9 @@ export function Sidebar(props: SidebarProps) {
   }
   const reorder = useReorder((id: string, place: Place) => void attempt(() => moveConversation(id, place)))
 
-  // where the operator left off in each project; not attention.
+  // where the operator left off in each group of each project, a working
+  // context or those with none, reckoned from every active conversation
+  // before the tags or the filter hide any; not attention.
   const leftOff = lastInstructed(conversations)
   // a row while one is dragged in its list: the one moving, and where it
   // would land.
@@ -208,8 +210,10 @@ export function Sidebar(props: SidebarProps) {
       : [reorder.dragging.id === id && 'dragging', reorder.landing?.target === id && `drop-${reorder.landing.place}`].filter(Boolean).join(' ') || undefined
   // conversationRow is a conversation's row, one line, the same in whichever
   // list it sits: its mark, its types and its name, then where the operator
-  // left off, a turn's time and its background work.
-  const conversationRow = (list: string, conversation: Conversation) => {
+  // left off in that list's group, a turn's time and its background work.
+  // context is the heading the row is under, or null for the rows with none.
+  const conversationRow = (project: Project, context: string | null, conversation: Conversation) => {
+    const list = context === null ? project.id : `${project.id}/${context}`
     const selected = isSelected('conversation', conversation.id)
     const name = rowName(conversation)
     return (
@@ -232,7 +236,7 @@ export function Sidebar(props: SidebarProps) {
           <AttentionMark conversation={conversation} stale={stale} />
           <Types types={conversation.types} />
           {name !== null && <span className="tree-label">{name}</span>}
-          {leftOff.has(conversation.id) && <LastInstructed conversation={conversation} />}
+          {leftOff.has(project.id, context, conversation.id) && <LastInstructed conversation={conversation} project={project.name} context={context} />}
           <Elapsed conversation={conversation} />
           <BackgroundLabel conversation={conversation} stale={stale} />
         </button>
@@ -287,7 +291,7 @@ export function Sidebar(props: SidebarProps) {
             )}
           </button>
         </div>
-        {!folded && unheaded.length > 0 && <ul className="tree-children">{unheaded.map((conversation) => conversationRow(project.id, conversation))}</ul>}
+        {!folded && unheaded.length > 0 && <ul className="tree-children">{unheaded.map((conversation) => conversationRow(project, null, conversation))}</ul>}
         {!folded && headings.length > 0 && (
           <ul className="tree-contexts">
             {headings.map(({ context, held }) => (
@@ -296,7 +300,7 @@ export function Sidebar(props: SidebarProps) {
                   {context}
                 </div>
                 <ul className="tree-children" aria-label={context}>
-                  {held.map((conversation) => conversationRow(`${project.id}/${context}`, conversation))}
+                  {held.map((conversation) => conversationRow(project, context, conversation))}
                 </ul>
               </li>
             ))}

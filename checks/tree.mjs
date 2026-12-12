@@ -18,7 +18,12 @@
 // project's name gives way before the title, and the row's own title says it;
 // a type's letter in a thin box; every row 24px; the tree at 200px; and the keys: the tree and the needs-you list each
 // one stop for Tab, the arrow keys, Home and End moving over the rows and
-// never a heading, moving opening nothing, and Enter and Space opening. what a
+// never a heading, moving opening nothing, and Enter and Space opening. and
+// where the operator left off within working contexts: an arrow for each
+// heading's group and for the conversations with none, a conversation on two
+// contexts leading in both and then in one, none on a group of one or an
+// untouched group, each titled with its group and when, and a filter hiding
+// an arrow without passing it on. what a
 // conversation is called in its header and on its project's page, and the
 // dialogs' contexts, are the side suite's.
 //
@@ -31,6 +36,7 @@
 //   tree-tags-{light,dark}.png        the tags open
 //   tree-rail-{light,dark}.png        the rail
 //   tree-empty-{light,dark}.png       no project yet
+//   tree-left-off.png                 a project's arrows, one per group
 import { suite } from './lib/mega.mjs'
 
 const t = await suite('tree', { types: ['design', 'planning', 'implementation', 'review'] })
@@ -474,5 +480,128 @@ const after = [
 ]
 await until('the headings follow', async () => same(await treeOf(page, 'mega'), after))
 check(true, 'the headings are in the order the project now first names them')
+
+// where the operator left off, within working contexts: each heading's
+// conversations, and the project's with none, are a group of their own, and
+// the one he last instructed in a group of two or more carries the arrow
+// there. one on two contexts competes in each. a group of one has none, nor
+// has a group where nothing was instructed: two adopted conversations, whose
+// imported prompts instruct nothing.
+const relay = await t.register('relay', t.checkout('relay'))
+const [north, south, solo, quiet] = ['north-wing', 'south-wing', 'solo-wing', 'quiet-wing']
+const adopted = []
+for (const name of ['quiet-a', 'quiet-b']) {
+  const gone = await launch(relay, '', [], [])
+  await t.idle(gone)
+  const nativeId = (await convOf(gone)).native_id
+  await api('POST', `/api/conversations/${gone}/release`)
+  await until('released', async () => (await convOf(gone)).state === 'none')
+  must((await api('DELETE', `/api/conversations/${gone}`)).status === 204, 'a session left for adopting')
+  const r = await api('POST', `/api/projects/${relay.id}/adopt`, { harness: 'claude', native_id: nativeId, name })
+  must(r.status === 201, `adopting ${name}: ${r.status} ${JSON.stringify(r.body)}`)
+  must((await api('PATCH', `/api/conversations/${r.body.id}`, { name, types: [], working_contexts: [quiet] })).status === 200, `${name} on ${quiet}`)
+  adopted.push(r.body.id)
+}
+const northern = await launch(relay, 'northern', [], [north])
+const southern = await launch(relay, 'southern', [], [south])
+const looseA = await launch(relay, 'loose-a', [], [])
+const looseB = await launch(relay, 'loose-b', [], [])
+const lone = await launch(relay, 'lone', [], [solo])
+const shared = await launch(relay, 'shared', [], [north, south])
+for (const id of [northern, southern, looseA, looseB, lone, shared]) await t.idle(id)
+for (const id of adopted) must((await convOf(id)).instructed_at === undefined, 'an adopted conversation has instructed nothing')
+await open(page, `/#/p/${relay.id}`)
+const relayFold = page.locator('.project-row', { hasText: 'relay' }).locator('.fold')
+await relayFold.waitFor()
+if ((await relayFold.getAttribute('aria-expanded')) === 'false') await relayFold.click()
+// the arrows in one project, as drawn: for each group, the heading or null,
+// and the rows carrying one, by id.
+const arrowsOf = (name) =>
+  page.evaluate((project) => {
+    const item = [...document.querySelectorAll('.projects .project-row')].find((r) => r.querySelector('.tree-label').textContent === project).parentElement
+    const marked = (list) => (list ? [...list.querySelectorAll(':scope > li')].filter((li) => li.querySelector('.last-instructed')).map((li) => li.dataset.conversation) : [])
+    return [
+      [null, marked(item.querySelector(':scope > .tree-children'))],
+      ...[...item.querySelectorAll(':scope > .tree-contexts > li')].map((li) => [li.querySelector('.context-heading').textContent, marked(li.querySelector('.tree-children'))]),
+    ]
+  }, name)
+const relayTree = [
+  [null, [looseA, looseB]],
+  [quiet, adopted],
+  [north, [northern, shared]],
+  [south, [southern, shared]],
+  [solo, [lone]],
+]
+await until('the relay tree', async () => same(await treeOf(page, 'relay'), relayTree))
+check(true, `the relay tree: the unheaded pair, two adopted on ${quiet}, ${north} and ${south} sharing one, and ${solo} alone`)
+const arrowsAre = async (want, what) => {
+  await until(what, async () => same(await arrowsOf('relay'), want)).catch(() => undefined)
+  check(same(await arrowsOf('relay'), want), `${what}: ${JSON.stringify(await arrowsOf('relay'))}`)
+}
+// the shared conversation prompted: it leads in both its contexts.
+await prompt(shared, 'echo\nboth')
+await t.idle(shared)
+const bothShared = [
+  [null, [looseB]],
+  [quiet, []],
+  [north, [shared]],
+  [south, [shared]],
+  [solo, []],
+]
+await arrowsAre(bothShared, 'the shared conversation, prompted last, carries the arrow under both its headings; the unheaded pair has its own; a group of one and an untouched group have none')
+// then one on a single context: the arrow moves under that heading alone.
+await prompt(northern, 'echo\nnorth')
+await t.idle(northern)
+const northMoved = [
+  [null, [looseB]],
+  [quiet, []],
+  [north, [northern]],
+  [south, [shared]],
+  [solo, []],
+]
+await arrowsAre(northMoved, `a conversation on ${north} alone prompted: the arrow moves under ${north} and stays under ${south}`)
+// and one with no context: the unheaded pair's arrow moves, and no heading's.
+await prompt(looseA, 'echo\nloose')
+await t.idle(looseA)
+const looseMoved = [
+  [null, [looseA]],
+  [quiet, []],
+  [north, [northern]],
+  [south, [shared]],
+  [solo, []],
+]
+await arrowsAre(looseMoved, 'one with no context prompted: the unheaded pair keeps its own arrow, moved to it, and no heading’s moves')
+// each arrow's title names its group and says when, in the service's zone.
+const zone = (await workspace()).time_zone
+const when = async (id) =>
+  page.evaluate(([at, z]) => new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', timeZone: z }).format(new Date(at)), [(await convOf(id)).instructed_at, zone])
+const said = async (loc) => [await loc.locator('.last-instructed').getAttribute('title'), await loc.locator('.last-instructed').getAttribute('aria-label')]
+const looseSaid = await said(rowsOf(page, looseA))
+const northSaid = await said(rowUnder(page, north, northern))
+const southSaid = await said(rowUnder(page, south, shared))
+check(
+  same(looseSaid, Array(2).fill(`Of the conversations in relay with no working context, you last instructed this one, at ${await when(looseA)}`)) &&
+    same(northSaid, Array(2).fill(`Of the conversations on ${north} in relay, you last instructed this one, at ${await when(northern)}`)) &&
+    same(southSaid, Array(2).fill(`Of the conversations on ${south} in relay, you last instructed this one, at ${await when(shared)}`)),
+  `each arrow's title and accessible name name its group and say when, in the service's zone: ${JSON.stringify([looseSaid[0], northSaid[0], southSaid[0]])}`,
+)
+await page.locator('.project-row', { hasText: 'relay' }).locator('xpath=..').screenshot({ path: `${t.dir}/shots/tree-left-off.png` })
+// the filter can hide an arrow, never pass it on: the shared conversation,
+// leading under south, hidden by a filter that keeps the other row there.
+must(same((await arrowsOf('relay'))[0], [null, [looseA]]), 'loose-a carries the unheaded arrow before the filter')
+await box.fill('southern')
+await until('filtered to southern', async () => same(await treeOf(page, 'relay'), [[null, []], [south, [southern]]]))
+check(same(await arrowsOf('relay'), [[null, []], [south, []]]), `a filter hiding the arrow's row gives the arrow to no other: ${JSON.stringify(await arrowsOf('relay'))}`)
+// and the unheaded pair's winner, loose-a, kept alone: reckoned from the
+// rows shown it would be a group of one, with no arrow; reckoned before the
+// filter it keeps the arrow it earned.
+await box.fill('loose-a')
+await until('filtered to loose-a', async () => same(await treeOf(page, 'relay'), [[null, [looseA]]]))
+check(
+  same(await arrowsOf('relay'), [[null, [looseA]]]),
+  `the winner kept alone in its group by a filter keeps its arrow, reckoned before the filter: ${JSON.stringify([await treeOf(page, 'relay'), await arrowsOf('relay')])}`,
+)
+await page.getByRole('button', { name: 'Clear the filter' }).click()
+await arrowsAre(looseMoved, 'the filter cleared, every arrow is where it was')
 
 await t.done()

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+CHANGE: the arrow marking where you left off is now kept per working context. In the side panel, each context heading has its own, and so do a project's conversations with no context, so you can see which conversation you last instructed on each piece of work; a conversation on two contexts can carry it under both. The project's page no longer shows the arrow.
+
 FIX: the page that shut mega down no longer says it finished too early. Send and Start say the shutdown is under way until mega confirms it. If the page lost contact before that, a mega started afterwards and shut down from elsewhere no longer counts as confirmation.
 
 CHANGE: the collapsed rail pins the palette, plan limits, keyboard shortcuts, idle shutdown and expand controls beneath the scrolling project rings. Both footers use the same connection icons, with the state, host and retry details in their tooltips.
