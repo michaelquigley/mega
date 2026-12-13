@@ -1,4 +1,5 @@
 building:
+  - reshape-global-tags-into-workspaces.md
 horizon:
   - t3-code.md
   - strange-streaming-in-claude.md
@@ -23,7 +24,6 @@ horizon:
   - working-contexts-from-rangers-items.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - reshape-global-tags-into-workspaces.md
   - copy-with-citation.md
   - queued-operator-messages.md
   - codex-approval-policy.md
