@@ -13,7 +13,9 @@ Open a small pop-out beside the ring, including when it shows only the idle dot.
 
 Show the project's conversations as in the unfolded, unfiltered [side tree](group-the-side-panel-by-working-context.md). Include those at rest, even though they have no ring segment. Leave archived conversations on the project page. Start with the unheaded rows, then the working context groups with their Guide. A shared conversation appears under every context it holds and opens the same conversation from either row.
 
-Keep the compact rows, attention marks, type glyphs, names, elapsed time and background labels. Highlight the current conversation. Keep the [left-off arrow](last-pointer-within-contexts.md) in the side tree alone under the existing ruling. Let a long list scroll within the window.
+Keep the compact rows, attention marks, type glyphs, names, elapsed time and background labels. Highlight the current conversation. Let a long list scroll within the window.
+
+**Last instructed, 2026-12-12.** Michael wants the [left-off arrow](last-pointer-within-contexts.md) in the pop-out too. The first build took the tree-only rule to exclude the switcher. The switcher shows the same groups as the tree, so each group keeps its arrow when the panel collapses. The project page stays as it was.
 
 Choosing a row closes the pop-out and opens the conversation as usual. Press another ring to switch projects in one click. The same ring, Escape, the close button or a press outside dismisses it. Escape returns focus to the ring. Hover does nothing. Leave the rail's stars, tags and Needs you count alone.
 

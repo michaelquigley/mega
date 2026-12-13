@@ -1,7 +1,6 @@
 building:
-  - markdown-links.md
-  - path-searching-in-new-conversation.md
 horizon:
+  - t3-code.md
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
   - request-and-what-ran-follow-ups.md
@@ -24,7 +23,7 @@ horizon:
   - working-contexts-from-rangers-items.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - t3-code.md
+  - copy-with-citation.md
   - queued-operator-messages.md
   - codex-approval-policy.md
   - mega-installs-without-its-checkout.md
@@ -41,6 +40,8 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
+  - path-searching-in-new-conversation.md
+  - markdown-links.md
   - conversation-and-project-polish.md
   - last-pointer-within-contexts.md
   - shutdown-confirmation-needs-to-match-the-request.md

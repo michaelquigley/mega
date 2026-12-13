@@ -1,6 +1,6 @@
 ---
 title: "@ path searching in new conversation"
-state: building
+state: evaluating
 created: 2026-12-12
 ---
 

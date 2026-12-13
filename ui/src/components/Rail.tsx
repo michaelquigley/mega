@@ -10,6 +10,7 @@ import { missingReason } from '../checkout'
 import { Icon } from './Icon'
 import { holds, narrowing, tags, waitingShown } from '../tags'
 import { contextGroups, rowName } from '../naming'
+import { lastInstructed } from '../instructed'
 import { oneStop, onRowKey } from '../rows'
 import { PopOut } from './PopOut'
 import { RowFace } from './Sidebar'
@@ -41,8 +42,8 @@ interface RailProps {
 // only what waits there; while it counts something, pressing it opens the
 // next waiting conversation, as Ctrl+/ does. pressing a ring opens a pop-out
 // beside it of its project's active conversations, as the unfolded tree
-// shows them with no filter, those at rest too, and no left-off arrow; a row
-// pressed closes it and opens its conversation, and the heading, the
+// shows them with no filter, those at rest too. a row pressed closes it
+// and opens its conversation, and the heading, the
 // project's name, is a link to the project's page. one is open at a time.
 // none of them expands the panel. the rings scroll between the count and
 // the pinned footer.
@@ -92,7 +93,8 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
     onFocus: (event: FocusEvent<HTMLElement>) => oneStop(event.currentTarget),
     onBlur: (event: FocusEvent<HTMLElement>) => oneStop(event.currentTarget),
   }
-  const row = (conversation: Conversation) => {
+  const leftOff = lastInstructed(conversations)
+  const row = (project: Project, context: string | null, conversation: Conversation) => {
     const current = selection?.kind === 'conversation' && selection.id === conversation.id
     return (
       <li key={conversation.id} data-conversation={conversation.id}>
@@ -107,7 +109,7 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
             select({ kind: 'conversation', id: conversation.id })
           }}
         >
-          <RowFace conversation={conversation} stale={stale} />
+          <RowFace project={project} context={context} conversation={conversation} stale={stale} leftOff={leftOff} />
         </button>
       </li>
     )
@@ -188,7 +190,7 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
                   <p className="muted ring-none">No active conversations</p>
                 ) : (
                   <div className="ring-rows" ref={rowsRef} {...rowKeys}>
-                    {unheaded.length > 0 && <ul className="tree-children">{unheaded.map(row)}</ul>}
+                    {unheaded.length > 0 && <ul className="tree-children">{unheaded.map((conversation) => row(project, null, conversation))}</ul>}
                     {headings.length > 0 && (
                       <ul className="tree-contexts">
                         {headings.map(({ context, held }) => (
@@ -197,7 +199,7 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
                               {context}
                             </div>
                             <ul className="tree-children" aria-label={context}>
-                              {held.map(row)}
+                              {held.map((conversation) => row(project, context, conversation))}
                             </ul>
                           </li>
                         ))}

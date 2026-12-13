@@ -9,7 +9,7 @@ import { treeGroups } from '../tree'
 import type { Conversation, Project, ShutdownGate } from '../types'
 import { AttentionMark, BackgroundLabel, Elapsed, ProjectMark } from './AttentionMark'
 import { LastInstructed } from './LastInstructed'
-import { lastInstructed } from '../instructed'
+import { lastInstructed, type LeftOff } from '../instructed'
 import { FooterGate } from './Gate'
 import { Icon, IconButton } from './Icon'
 import { missingReason } from '../checkout'
@@ -48,18 +48,24 @@ interface SidebarProps {
   onTagsOpen: (open: boolean) => void
 }
 
-// RowFace is what a conversation's row in the tree shows, one line: its
-// mark, its types and its name, then where the operator left off in the
-// row's group, when given, a turn's time and its background work. the
-// rail's pop-outs show the same rows, with no left-off arrow.
-export function RowFace({ conversation, stale, leftOff }: { conversation: Conversation; stale: boolean; leftOff?: ReactNode }) {
+interface RowFaceProps {
+  project: Project
+  context: string | null
+  conversation: Conversation
+  stale: boolean
+  leftOff: LeftOff
+}
+
+// The tree and the rail's pop-outs show the same row. A conversation on
+// two contexts can carry the arrow under one heading and not the other.
+export function RowFace({ project, context, conversation, stale, leftOff }: RowFaceProps) {
   const name = rowName(conversation)
   return (
     <>
       <AttentionMark conversation={conversation} stale={stale} />
       <Types types={conversation.types} />
       {name !== null && <span className="tree-label">{name}</span>}
-      {leftOff}
+      {leftOff.has(project.id, context, conversation.id) && <LastInstructed conversation={conversation} project={project.name} context={context} />}
       <Elapsed conversation={conversation} />
       <BackgroundLabel conversation={conversation} stale={stale} />
     </>
@@ -250,11 +256,7 @@ export function Sidebar(props: SidebarProps) {
             }
           }}
         >
-          <RowFace
-            conversation={conversation}
-            stale={stale}
-            leftOff={leftOff.has(project.id, context, conversation.id) && <LastInstructed conversation={conversation} project={project.name} context={context} />}
-          />
+          <RowFace project={project} context={context} conversation={conversation} stale={stale} leftOff={leftOff} />
         </button>
       </li>
     )

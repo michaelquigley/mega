@@ -1,6 +1,6 @@
 ---
 title: T3 Code
-state: researching
+state: horizon
 created: 2026-12-12
 ---
 

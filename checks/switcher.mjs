@@ -6,7 +6,7 @@
 // heading the project's name, a link to the project's page, over the
 // project's active conversations as the unfolded tree shows them with no
 // filter: those with no working context, then each context's under its
-// heading with the Guide, those at rest too, and no left-off arrow. the
+// heading with the Guide, those at rest too, and the tree's left-off arrows. the
 // selected conversation is highlighted. the panel stays collapsed and the
 // selection and a draft stay as they were until a row is pressed; a row
 // pressed closes the pop-out and opens its conversation, one the expanded
@@ -179,7 +179,6 @@ const got = await shownGroups()
 check(JSON.stringify(got) === JSON.stringify(want), `its rows are the tree's, unfolded and unfiltered, those at rest included: ${JSON.stringify(got.map(([h, ids]) => [h, ids.length]))}`)
 const atRest = async (id) => (await convOf(id)).state === 'none' && (await rowsOf(id).count()) === 1 && (await rowsOf(id).locator('.mark.mark-idle:not(.mark-live)').count()) === 1
 check((await atRest(rOld)) && (await atRest(rTodo)), 'each conversation at rest has its row, marked idle with no harness running')
-check((await popOut.locator('.last-instructed').count()) === 0, 'no left-off arrow in the pop-out')
 check((await popOut.locator('.tree-contexts .tree-children').first().evaluate((ul) => getComputedStyle(ul, '::before').width)) === '1px', 'the Guide is drawn beside a context’s rows')
 check((await rowsOf(rLint).getAttribute('title')) === 'implementation', 'a row of glyphs alone says its types in its title')
 const link = popOut.getByRole('link', { name: 'ranger' })
@@ -218,6 +217,20 @@ check((await rowsOf(mBuild).getAttribute('aria-current')) === 'true' && (await r
 check(JSON.stringify(await shownGroups()) === JSON.stringify(await groupsOf(mega)), 'mega’s rows are its tree’s')
 const shared = rowsOf(mPlan)
 check((await shared.count()) === 2, 'a conversation on two contexts has a row under each')
+// The plan was launched after the build but before the review, so it
+// carries the arrow under rail-switcher alone. The spike came after triage.
+const under = (heading, id) => popOut.getByRole('list', { name: heading, exact: true }).locator(`[data-conversation="${id}"] .tree-item`)
+const marked = (row, group) =>
+  row.getByRole('img', { name: new RegExp(`^Of the conversations ${group}, you last instructed this one, at `) }).isVisible()
+check(
+  (await popOut.locator('.last-instructed').count()) === 3 &&
+    (await marked(rowsOf(mSpike), 'in mega with no working context')) &&
+    (await marked(under('rail-switcher', mPlan), 'on rail-switcher in mega')) &&
+    (await under('polish', mPlan).isVisible()) &&
+    (await under('polish', mPlan).locator('.last-instructed').count()) === 0 &&
+    (await marked(under('polish', mReview), 'on polish in mega')),
+  'the unheaded pair and each context have their own arrow, the plan marked only under rail-switcher',
+)
 await shared.nth(1).click()
 await until('the shared conversation from its second row', async () => page.url().endsWith(`#/c/${mPlan}`) && !(await shown()))
 check((await rail.count()) === 1, 'a row pressed closes the pop-out and opens its conversation, the panel left collapsed')
@@ -274,6 +287,8 @@ await filterBox.fill('sync')
 await until('the filter on', async () => (await page.locator(`.projects [data-conversation="${rTodo}"]`).count()) === 0)
 await page.getByRole('button', { name: /^Collapse the side panel/ }).click()
 await ring('ranger').click()
+await rowsOf(rTodo).waitFor()
+check(await marked(rowsOf(rTodo), 'in ranger with no working context'), 'a row hidden by the tree filter keeps its arrow in the pop-out')
 await rowsOf(rTodo).click()
 await until('the hidden conversation opened', async () => page.url().endsWith(`#/c/${rTodo}`) && !(await shown()))
 check((await rail.count()) === 1, 'a conversation the expanded panel’s filter hides opens from the pop-out, the panel left collapsed')

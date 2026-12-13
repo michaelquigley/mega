@@ -12,7 +12,7 @@ FEATURE: copy a link or image destination directly from a message with the butto
 
 FIX: output that arrives while a pop-out is open (plan limits, keyboard shortcuts, tags or a project's conversations on the rail) is no longer marked read behind it. It is read when the pop-out closes, and stays unread if you move to another conversation from it.
 
-FEATURE: on the collapsed rail, pressing a project's ring opens its active conversations beside it, grouped as the side panel groups them. Press one to open it, with the panel still collapsed. The project's name at the top opens its page.
+FEATURE: on the collapsed rail, pressing a project's ring opens its active conversations beside it, grouped as the side panel groups them, with the same arrow marking where you left off in each group. Press a conversation to open it with the panel still collapsed. The project's name at the top opens its page.
 
 CHANGE: a project's page groups its conversations as the side panel does, under each working context with a fine line beside them, a conversation on several contexts under each and counted once. Rows line up down the page with the harness at the right, Adopt and New conversation sit by the project's name, and the archive, the environment and the project's settings are disclosures, closed at first, with anything keeping work from starting said above the list.
 

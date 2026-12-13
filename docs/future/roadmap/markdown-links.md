@@ -1,6 +1,6 @@
 ---
 title: markdown links
-state: building
+state: evaluating
 created: 2026-12-01
 tags: [enhancement]
 ---
