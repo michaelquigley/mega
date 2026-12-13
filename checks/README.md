@@ -23,7 +23,7 @@ Where things go:
 
 ## What each suite covers
 
-- **`conversation.mjs`** (168 steps): the conversation view, on long conversations and in its layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
+- **`conversation.mjs`** (183 steps) covers the conversation view, including long conversations and layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
   - opening reads only the tail: ten turns, at the newest reply, saying how much is earlier;
   - Show earlier and Show all, each holding the view;
   - the native events toggle refetching what is shown;
@@ -86,6 +86,7 @@ Where things go:
     - an action from the generated history, with nothing its adapter reads, showing the one line it has;
     - a web search the fake Codex reports for a turn after that turn's end (its `late-search` verb): it opens no turn, and shows no working mark, only "no result recorded"; and text it streams for the turn before while the next streams (`late-stream`), which is not part of that reply, with "Writing" shown.
   - a question's row in the history, once answered, copying the question as its card did while pending, as markdown and as plain text, with no answer in it, and the same after a reload.
+  - Markdown destinations in a prompt and its reply, saved as `shots/links.png`. The suite checks the visible paths and reads the clipboard after copying each destination, including a line number, a space, a relative path, an encoded file URL, web and mail links and both addresses of a linked image. It checks the whole message in both formats, that only web and mail addresses open, that scripts and data URLs have no copy button and that the browser makes no attempt to load an image.
 
   It saves the centred conversation as `shots/centred-{light,dark}-{panel,rail}.png`, the answered question's row with its copy controls as `shots/question-row-copy.png`, the MCP list as `shots/mcp-claude.png`, the control bar with its context use as `shots/context-claude.png`, a turn at rest, hovered and mismatched as `shots/turn-{rest,hover,mismatch}.png`, the start lines as `shots/start-{tested,newer,older}.png`, and each harness's expanded command and input as `shots/action-{claude,codex,pi}{,-input}.png`.
 - **`firstrun.mjs`** (64 steps): the first run on a machine that has never had mega, with no harness installed, then with Claude Code and Codex. It is a bare suite: no fakes, no Claude settings, a config naming no harness path, and no harness on any `PATH` it gives. Claude Code's default, the bare name `claude`, is on no `PATH`, and the scratch `HOME` has no build in the installer's versions folder; Codex's and pi's, bare names, are on no `PATH`. It checks the following:
@@ -105,7 +106,7 @@ Where things go:
     - **an update behind the same path, with mega running:** Claude Code found through `bin/claude`, a link the check moves to a new build, and Codex and pi as packages whose programs the check replaces in place with the modification time npm's tarballs carry. The open version panel follows all three within seconds, with no restart and no reload, and so does the first page.
 
   It prints the words each step showed, so its output is a record of what a newcomer reads. It saves `shots/{empty,empty-dark,register,register-refused,project,launch-missing,restarted,versions-newer,versions-older}.png`.
-- **`dialogs.mjs`** (70 steps): the project page's two dialogs. Its config names `~/Repos`, in its scratch `HOME`, as the projects root. It checks the following:
+- **`dialogs.mjs`** (80 steps) covers Register, New conversation and Adopt. Its config names `~/Repos`, in its scratch `HOME`, as the projects root and `~/Screenshots` for path search. It checks the following:
   - the register dialog's folder picker:
     - the field starting at the root;
     - folders only, a git checkout marked, and no dot-folder, file or link leading out;
@@ -118,6 +119,7 @@ Where things go:
     - the keyboard: Down into the list, arrows, Enter in, Left up;
     - a name changed by hand kept;
     - a picked folder registered with its name, and a path outside the root typed in full registered too.
+  - the opening prompt's `@` list, saved as `shots/opening-paths.png`. With twenty paths, it checks that Ctrl+Enter sends no request while Launch waits for models and the list stays above the prompt when the models arrive. Up wraps to the last choice in view, Enter inserts Claude's quoted mention and Escape closes the list before the dialog. In a narrow window it checks a click, a switch to Codex that keeps the earlier pick, a bare absolute path from the named directory, and the actual prompt launched with Ctrl+Enter while the list is open.
   - the adopt dialog, over sessions of each harness's fake, made by launching and removing conversations, with one still held. At 700, 1280 and 1920 pixels:
     - the dialog wide and most of the window's height;
     - each harness's control with its mark and count;

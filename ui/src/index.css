@@ -290,6 +290,12 @@ pre {
   position: relative;
 }
 
+/* Give the row highlight the same room on both sides in either view. */
+.sidebar,
+.ring-rows {
+  padding-inline: 10px;
+}
+
 /* the panel is a column that does not scroll as a whole: the needs-you list
    at the top, the projects taking what is left, and the armed gate and the
    footer at the foot. only in a window too short for the parts that stay
@@ -303,7 +309,7 @@ pre {
   gap: 12px;
   min-width: 0;
   overflow-y: auto;
-  padding: 10px;
+  padding-block: 10px;
 }
 
 .sidebar > * {
@@ -1925,6 +1931,31 @@ dialog .actions {
   color: var(--accent);
 }
 
+.link-path {
+  color: var(--muted);
+  font: calc(12px * var(--fs)) var(--mono);
+  white-space: pre-wrap;
+}
+
+/* A link's own copy sits on the line, beside the words it goes with. */
+.markdown .link-copy {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  padding: 3px;
+  vertical-align: middle;
+}
+
+.link-copy .icon svg {
+  height: 14px;
+  width: 14px;
+}
+
+.link-copy:is(:hover, :focus-visible) {
+  background: var(--selected);
+  color: var(--text);
+}
+
 .markdown :not(pre) > code {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -2373,9 +2404,19 @@ hr.turn {
   overflow-y: auto;
 }
 
-/* the @ list: paths in the checkout, above the caret in the reply box. */
+/* Anchor the @ list to the prompt. The opening prompt moves as the
+   harness reports its models. */
+.opening-prompt,
 .reply {
   --path-list-width: min(440px, 100%);
+}
+
+.opening-prompt {
+  position: relative;
+}
+
+.opening-prompt .path-list {
+  max-height: min(180px, 40vh);
 }
 
 .path-list {
@@ -2693,6 +2734,14 @@ hr.turn {
   position: absolute;
   right: 6px;
   top: 6px;
+}
+
+/* A long first line can put a link's copy button directly under these.
+   Let that line wrap around the controls, even before hover. */
+.message:has(.link-copy) > .block-copy {
+  float: right;
+  margin: -2px -6px 0 6px;
+  position: static;
 }
 
 .message:hover .block-copy,
@@ -3399,7 +3448,7 @@ dialog.adopt-dialog .actions {
 }
 
 /* a ring's pop-out (Rail.tsx): the project's name, a link to its page, over
-   its active conversations as the tree's rows, 24px, spanning the panel. a
+   its active conversations as the tree's 24px rows. a
    long list scrolls under the heading. the ring whose pop-out is open has
    the selection's fill. */
 .rail .rail-mark[aria-expanded='true'],

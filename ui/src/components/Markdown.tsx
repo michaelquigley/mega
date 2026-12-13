@@ -7,13 +7,13 @@ import { IconButton } from './Icon'
 // Markdown renders message text: assistant replies, the streaming delta, and
 // the operator's prompts, all through this one path so a reply looks the same
 // while it arrives and after it lands. the text is untrusted model output, so
-// raw html is dropped, links keep only http, https and mailto, and images
-// become links: nothing in a message makes the browser load a resource.
+// raw html is dropped, only http, https and mailto are navigable, and images
+// become links. paths stay text to copy. nothing loads a resource.
 // partial input is fine: an unclosed fence runs to the end as code.
 export const Markdown = memo(function Markdown({ text }: { text: string }) {
   return (
     <div className="markdown">
-      <ReactMarkdown remarkPlugins={plugins} skipHtml urlTransform={safeUrl} components={components}>
+      <ReactMarkdown remarkPlugins={plugins} skipHtml urlTransform={address} components={components}>
         {text}
       </ReactMarkdown>
     </div>
@@ -22,11 +22,25 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
 
 const plugins = [remarkGfm]
 
-// safeUrl keeps absolute http, https and mailto urls and drops everything
-// else, relative and fragment urls included, which would only point back into
-// mega.
-function safeUrl(url: string): string {
-  return /^(https?:|mailto:)/i.test(url.trim()) ? url : ''
+const navigable = /^(https?:|mailto:)/i
+const scheme = /^[a-z][a-z0-9+.-]*:/i
+
+// Keep URLs encoded. For paths, undo the markdown renderer's escaping
+// of spaces and non-ASCII names so the copy is usable on disk.
+function address(url: string): string {
+  if (/^(javascript|vbscript|data):/i.test(url)) {
+    return ''
+  }
+  if (scheme.test(url)) {
+    return url
+  }
+  try {
+    const path = decodeURI(url)
+    // Decoding a path must never turn it into a navigable URL.
+    return scheme.test(path) || /\p{Cc}/u.test(path) ? url : path
+  } catch {
+    return url
+  }
 }
 
 // headings step down so an agent's # is a heading inside the message, below
@@ -38,7 +52,7 @@ const components: Components = {
   h4: ({ children }) => <h6>{children}</h6>,
   h5: ({ children }) => <h6>{children}</h6>,
   h6: ({ children }) => <h6>{children}</h6>,
-  a: ({ href, children }) => <Link href={href}>{children}</Link>,
+  a: ({ href, children, node }) => <Link href={href} node={node}>{children}</Link>,
   img: ({ src, alt }) => (
     <Link href={typeof src === 'string' ? src : undefined}>{alt ? `image: ${alt}` : 'image'}</Link>
   ),
@@ -50,14 +64,30 @@ const components: Components = {
   pre: CodeBlock,
 }
 
-function Link({ href, children }: { href?: string; children: ReactNode }) {
+function Link({ href, children, node }: { href?: string; children: ReactNode } & ExtraProps) {
   if (!href) {
     return <span className="dead-link">{children}</span>
   }
+  // A linked image has two destinations. Keep its own link and copy
+  // control outside the enclosing anchor so copying never follows a link.
+  if (node && hasImage(node)) {
+    return <>{children} (<Link href={href}>{href}</Link>)</>
+  }
+  const label = node ? textOf(node) : children
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
+    <>
+      {navigable.test(href) ? (
+        <a href={href} title={href} target="_blank" rel="noopener noreferrer">
+          {children || href}
+        </a>
+      ) : (
+        <span title={href}>
+          {children}
+          {label !== href && <span className="link-path">{label ? ` (${href})` : href}</span>}
+        </span>
+      )}
+      <CopyButton className="link-copy" text={href} label={`Copy ${href}`} />
+    </>
   )
 }
 
@@ -67,6 +97,10 @@ interface HastNode {
   tagName?: string
   properties?: { className?: unknown }
   children?: HastNode[]
+}
+
+function hasImage(node: HastNode): boolean {
+  return node.tagName === 'img' || !!node.children?.some(hasImage)
 }
 
 function textOf(node: HastNode): string {

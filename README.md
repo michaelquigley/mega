@@ -53,16 +53,18 @@ Then open <http://127.0.0.1:6342>.
 The first page says what mega found: each harness with its version, or why it cannot run.
 
 1. **Register the project.** Press **Register a project**, the folder button at the top of the side panel, and give the checkout's absolute path.
-2. **Launch.** On the project's page, press **New conversation**, choose the harness, write the opening prompt, and launch. The model and effort start as the harness's own settings name them.
+2. **Launch.** On the project's page, press **New conversation**, choose the harness, write the opening prompt, and launch. Type `@` in the opening prompt or a reply to find a path in the checkout. Enter picks a path. Ctrl+Enter sends the prompt. The model and effort start as the harness's own settings name them.
 3. **Answer.** An approval or a question docks above the reply box until you answer it. A question Codex asks in its message docks only while the turn that asked is running; once that turn ends, answer it in the reply box. Ctrl+Enter sends a reply. With the reply box empty, it allows the oldest docked approval. A question has two copy controls at its top right, as a message does, which copy it as it was asked, as markdown or as plain text, to give to another agent; its row in the history keeps them once it is answered.
 4. **Keys.** Opening a conversation puts the cursor in its reply box, which opens as you type.
    - **Ctrl+Space** puts the cursor back in the reply box from anywhere on the page, except while a dialog is open.
-   - **Escape** leaves the box for the history, whose keys then scroll it.
+   - **Escape** closes the `@` list first. With the list closed it leaves the reply box for the history, whose keys then scroll it.
    - **Page Up and Page Down** scroll the history from an empty reply box.
    - **Ctrl+/** opens the next conversation waiting on you that the side panel shows, except while a dialog is open.
    - **Ctrl+'** shows and hides the side panel.
    - **Ctrl+\`** puts the cursor in the side panel's filter, which narrows the projects by what a conversation is called, its types, its working contexts or its project's name; Escape there clears it.
    - **Ctrl+|** opens the side panel's tags, given on each project's page; a pressed tag narrows the panel, the needs-you list included, to the projects holding it.
+
+To copy a path or URL from a message, press the copy icon beside the link or image label. Local paths appear in the message with any line number the agent gave.
 
 ### pi, if you want it
 
@@ -115,7 +117,7 @@ Configuration is optional, in `~/.config/mega/mega.yaml`. This example is safe t
 ```yaml
 listen: 127.0.0.1:6342    # loopback only; anything else is refused
 name: my-laptop           # what the tab and side panel call this mega; the hostname by default
-path_search:              # directories @~/ in the reply box reaches beyond the checkout; none by default
+path_search:              # directories @~/ searches beyond the checkout in any prompt, none by default
   directories:
     - ~/Screenshots
 ```

@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { startConversation } from '../api'
 import { harnessOf, harnesses } from '../harnesses'
+import { usePathSearch } from '../mention'
 import { effortsFor, useModels } from '../models'
 import { names, withContext } from '../naming'
 import { permissionModes } from '../permissions'
 import type { Conversation } from '../types'
 import { ModelPicker } from './ModelPicker'
 import { ContextsField, TypeToggles } from './Naming'
+import { PathList } from './PathList'
 import { IconButton } from './Icon'
 import { DialogStaleNotice } from './DialogStaleNotice'
 
@@ -56,8 +58,11 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
   const [contexts, setContexts] = useState<string[]>([])
   const [draft, setDraft] = useState('')
   const [prompt, setPrompt] = useState('')
+  const search = usePathSearch(projectId, harnessOf(harness)?.attachesMentions ?? false, promptRef, setPrompt)
+  const listId = useId()
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const launchDisabled = submitting || prompt.trim() === '' || !!cannotRun || (models === null && !modelsError) || needsEffort
 
   // showModal moves the focus to the dialog's first control, its close
   // button, so the prompt is focused after it.
@@ -68,6 +73,10 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
+    // Ctrl+Enter requests a form submission even when the button is disabled.
+    if (launchDisabled) {
+      return
+    }
     setSubmitting(true)
     setError(null)
     try {
@@ -176,21 +185,38 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
             Your settings name no effort level for this model, so choose one.
           </p>
         )}
-        <label>
-          Opening prompt
-          <textarea
-            ref={promptRef}
-            required
-            rows={6}
-            value={prompt}
-            onChange={(event) => setPrompt(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-                event.currentTarget.form?.requestSubmit()
-              }
-            }}
-          />
-        </label>
+        <div className="opening-prompt">
+          <label>
+            Opening prompt
+            <textarea
+              ref={promptRef}
+              required
+              rows={6}
+              value={prompt}
+              aria-autocomplete="list"
+              aria-controls={search.mention && search.paths.length > 0 ? listId : undefined}
+              aria-activedescendant={search.mention && search.paths.length > 0 ? `${listId}-${search.selected}` : undefined}
+              onChange={(event) => {
+                setPrompt(event.target.value)
+                search.track()
+              }}
+              onSelect={search.track}
+              onScroll={search.track}
+              onBlur={search.close}
+              onKeyDown={(event) => {
+                if (search.onKeyDown(event)) {
+                  // Escape dismisses the list before it can cancel the dialog.
+                  event.preventDefault()
+                  event.stopPropagation()
+                } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                  event.preventDefault()
+                  event.currentTarget.form?.requestSubmit()
+                }
+              }}
+            />
+          </label>
+          <PathList search={search} id={listId} inDialog />
+        </div>
         <TypeToggles offered={types} chosen={chosenTypes} onChange={setChosenTypes} />
         <ContextsField contexts={contexts} draft={draft} held={held} onChange={setContexts} onDraft={setDraft} />
         <label>
@@ -212,7 +238,7 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
             type="submit"
             icon="rocket_launch"
             label={launchLabel}
-            disabled={submitting || prompt.trim() === '' || !!cannotRun || (models === null && !modelsError) || needsEffort}
+            disabled={launchDisabled}
           />
         </div>
       </form>

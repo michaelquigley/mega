@@ -1,7 +1,6 @@
 // browser check: the conversation view on long conversations, against the
-// fakes. it is the start of the conversation view suite (the recent tail);
-// the rest of that surface (structure, markdown, copy) is rebuilt when a batch
-// next changes it.
+// fakes. includes copying the destinations of markdown links and images
+// from a prompt and the reply, saved as shots/links.png.
 //
 //   make checks SUITE=conversation
 //
@@ -1278,5 +1277,61 @@ await page.reload()
 await until('the row after a reload', async () => (await questionRow.count()) === 1)
 const afterReload = await copyFrom(questionRow)
 check(afterReload.markdown === fromCard.markdown && afterReload.plain === fromCard.plain, 'after a reload, the row copies the same, from the log')
+
+// A link's destination can be copied on its own. The prompt and the
+// fake's echo go through the same renderer. Block a stray image fetch
+// before it can leave the browser and count even the attempt.
+const card = '/work/mega/docs/future/roadmap/usage.md:126'
+// The second copy button would sit under the message's own at this width
+// if the first line did not wrap around them. It must take a real click.
+const mockup = '/tmp/workspace/draft page.html'
+const file = 'file:///tmp/first%20look.png'
+const web = 'https://example.invalid/one%20two?q=a%26b'
+const image = 'https://example.invalid/cover.png'
+const gallery = 'https://example.invalid/gallery'
+const mail = 'mailto:hello@example.invalid'
+const sources = [
+  `Read [Usage card](${card}) and [the mock-up](<${mockup}>).`,
+  `![Preview](${file}) and [**notes.md**](notes.md) and [part](src/main.go:7:3).`,
+  `[Site](${web}), [email](${mail}), [![Cover](${image})](${gallery}).`,
+  '[script](javascript:alert(1)) and ![inline](data:image/png;base64,AAAA).',
+]
+const addresses = [card, mockup, file, 'notes.md', 'src/main.go:7:3', web, mail, image, gallery]
+const source = sources.join('\n\n')
+const attempts = []
+await page.route('https://example.invalid/**', (route) => {
+  attempts.push(route.request().url())
+  return route.abort()
+})
+const links = await t.launch(P.id, 'claude', 'echo\n' + source)
+await t.idle(links.id)
+await page.goto(`${url}/#/c/${links.id}`)
+const answer = page.locator('.events .message.assistant')
+await answer.filter({ hasText: 'Usage card' }).waitFor()
+const linkBody = answer.locator('.markdown')
+const words = await linkBody.textContent()
+check(words.includes(card) && words.includes(mockup) && words.includes(file) && words.split('notes.md').length === 2,
+  'local paths, line numbers and file URLs remain visible, a label that is the path only once')
+const anchors = await linkBody.locator('a').evaluateAll((all) => all.map((a) => [a.getAttribute('href'), a.target, a.rel]))
+check(JSON.stringify(anchors) === JSON.stringify([web, mail, image, gallery].map((url) => [url, '_blank', 'noopener noreferrer']))
+  && !(await linkBody.locator('a button, a a').count()),
+  'only web and mail links open, a linked image has two separate addresses and the copy buttons are outside the links')
+check(!(await page.locator('.markdown img').count()) && attempts.length === 0 && (await linkBody.getByRole('button').count()) === addresses.length,
+  'no image loads and no copy controls for script and data URLs')
+await answer.screenshot({ path: join(t.dir, 'shots', 'links.png') })
+for (const target of addresses) {
+  const button = linkBody.getByRole('button', { name: `Copy ${target}`, exact: true })
+  const title = await button.getAttribute('title')
+  await button.click()
+  check(title === `Copy ${target}` && (await page.evaluate(() => navigator.clipboard.readText())) === target,
+    `one press copies exactly the address the title names: ${target}`)
+}
+const copied = await copyFrom(answer)
+check(copied.markdown === source, 'copy as markdown preserves the original link and image syntax')
+check(copied.plain.startsWith(`Read Usage card (${card}) and the mock-up (${mockup}).`) && addresses.every((value) => copied.plain.split(value).length === 2),
+  `copy as plain text includes each destination once: ${JSON.stringify(copied.plain)}`)
+const promptCopy = page.locator('.message.user .markdown').getByRole('button', { name: `Copy ${card}`, exact: true })
+await promptCopy.press('Enter')
+check((await page.evaluate(() => navigator.clipboard.readText())) === card, 'the keyboard copies a path from the prompt too')
 
 await t.done()

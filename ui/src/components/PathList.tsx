@@ -1,17 +1,34 @@
+import { useLayoutEffect, useRef } from 'react'
 import type { PathSearch } from '../mention'
 
-// PathList is the reply box's @ list, above the caret: the checkout's paths
-// matching what follows the @, or, for ~/ or /, the paths under the
-// directories the operator named beyond it, newest first, the picked one
-// marked. a press on an entry picks
-// it without taking focus from the box.
-export function PathList({ search, id }: { search: PathSearch; id: string }) {
+// PathList shows @ matches above the caret in the order the service
+// returns them, with the current selection highlighted. Picking a path
+// keeps focus in the prompt.
+export function PathList({ search, id, inDialog }: { search: PathSearch; id: string; inDialog?: boolean }) {
   const { mention, paths, error, selected, outside, stopped } = search
+  const list = useRef<HTMLDivElement>(null)
+  // The dialog itself may be scrolled. Keep the list in view while typing,
+  // and the selected path in view inside it when using the arrow keys.
+  useLayoutEffect(() => {
+    if (inDialog) {
+      list.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [inDialog, mention, paths.length, error])
+  useLayoutEffect(() => {
+    list.current?.querySelector('.selected')?.scrollIntoView({ block: 'nearest' })
+  }, [selected, mention, paths.length])
   if (!mention || !search.ready) {
     return null
   }
   return (
-    <div className="path-list" style={{ left: `max(0px, min(${mention.left}px, calc(100% - var(--path-list-width))))`, bottom: `calc(100% - ${mention.top}px + 12px)` }}>
+    <div
+      className="path-list"
+      ref={list}
+      style={{
+        left: `max(0px, min(${mention.left}px, calc(100% - var(--path-list-width))))`,
+        bottom: `calc(100% - ${mention.top}px + 12px)`,
+      }}
+    >
       {error ? (
         <p className="path-note">Could not search {outside ? 'the named directories' : 'the checkout'}: {error}</p>
       ) : paths.length === 0 ? (

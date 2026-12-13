@@ -1,4 +1,4 @@
-// browser check: the project page's two dialogs, against the fakes.
+// browser check: register, new conversation and adopt, against the fakes.
 //
 //   make checks SUITE=dialogs
 //
@@ -11,6 +11,9 @@
 // refused when named; the name following the folder until it is changed; the
 // keyboard; a folder picked and registered; and a path outside the root typed
 // in full still registered.
+//
+// the opening prompt's @ list, from the checkout and a named directory:
+// picking by key and by press, Escape, a change of harness and a launch.
 //
 // the adopt dialog: sessions for each harness's fake, made by launching
 // conversations and removing them, which leaves their native sessions for
@@ -31,7 +34,7 @@ import { seedThreads } from '../internal/harness/codex/fake/threads.mjs'
 import { seedSessions } from '../internal/harness/pi/fake/sessions.mjs'
 import { suite } from './lib/mega.mjs'
 
-const t = await suite('dialogs', { projectsRoot: '~/Repos' })
+const t = await suite('dialogs', { projectsRoot: '~/Repos', searchDirs: ['~/Screenshots'] })
 const { url, check, until, api, convOf, workspace } = t
 const home = join(t.dir, 'home')
 const text = async (loc) => ((await loc.textContent()) ?? '').replace(/\s+/g, ' ').trim()
@@ -143,6 +146,93 @@ await dialog.getByRole('button', { name: 'Register' }).click()
 await until('secret registered', async () => (await workspace()).projects.some((p) => p.checkout === join(home, 'Private', 'secret')))
 check(true, 'a path outside the root typed in full is registered')
 await page.close()
+
+// ---- the opening prompt ----
+const checkout = t.checkout('paths', { git: true })
+for (let i = 10; i < 30; i++) writeFileSync(join(checkout, `notes ${i}.md`), '')
+mkdirSync(join(home, 'Screenshots'))
+const shot = join(home, 'Screenshots', 'first look.png')
+writeFileSync(shot, '')
+const paths = await t.register('paths', checkout)
+const launch = await t.page({ width: 1280, height: 900 })
+await launch.goto(`${url}/#/p/${paths.id}`)
+const open = launch.getByRole('button', { name: 'New conversation' })
+const d = launch.locator('dialog[open]')
+const box = d.getByRole('textbox', { name: 'Opening prompt', exact: true })
+const list = d.getByRole('listbox', { name: 'Paths in the checkout' })
+const focus = () => box.evaluate((b) => b === document.activeElement)
+// Make the model list land while the path list is open. The line saying
+// the harness was asked goes away, moving the prompt up under the list.
+let models
+await launch.route((u) => u.pathname === `/api/projects/${paths.id}/models`, (route) => { models = route }, { times: 1 })
+await open.click()
+await box.fill('Read @notes')
+await until('twenty paths in the checkout', async () => (await list.getByRole('option').count()) === 20)
+await until('the held model request', () => models)
+// Keep any premature launch from closing the dialog under the test.
+const launches = `**/api/projects/${paths.id}/conversations`
+let earlyLaunch = false
+await launch.route(launches, (route) => {
+  earlyLaunch = true
+  return route.abort()
+})
+const waiting = await d.getByRole('button', { name: 'Waiting for the harness to list its models' }).isDisabled()
+await box.press('Control+Enter')
+await models.continue()
+await until('the model list arrived', async () => (await d.getByRole('combobox', { name: 'Model' }).isEnabled()))
+await launch.unroute(launches)
+check(waiting && !earlyLaunch && await list.isVisible() && (await box.inputValue()) === 'Read @notes',
+  'while Launch waits for models, Ctrl+Enter sends no request and leaves the list and prompt alone')
+const fits = () => d.evaluate((dialog) => {
+  const panel = dialog.querySelector('.path-list').getBoundingClientRect()
+  const inside = dialog.getBoundingClientRect()
+  const pick = dialog.querySelector('[aria-selected=true]').getBoundingClientRect()
+  const prompt = dialog.querySelector('textarea').getBoundingClientRect()
+  return panel.top >= inside.top && panel.bottom <= prompt.top && panel.left >= inside.left && panel.right <= inside.right
+    && pick.top >= panel.top && pick.bottom <= panel.bottom
+})
+check(await fits(), 'when the model list arrives the path list stays above the prompt, with the first pick in view')
+await d.screenshot({ path: join(t.dir, 'shots', 'opening-paths.png') })
+await box.press('ArrowUp')
+const last = list.getByRole('option', { selected: true })
+check((await text(last)) === 'notes 29.md' && (await box.getAttribute('aria-activedescendant')) === (await last.getAttribute('id')) && await fits(),
+  'Up wraps to the last path, in view and named by the prompt')
+await box.press('Enter')
+const first = 'Read @"notes 29.md" '
+check((await box.inputValue()) === first && await focus() && !(await list.isVisible()), 'Enter picks for Claude, quoting whitespace and keeping focus')
+await launch.keyboard.type('and @notes')
+await list.waitFor()
+await box.press('Escape')
+check(!(await list.isVisible()) && await focus() && (await box.inputValue()) === first + 'and @notes', 'Escape leaves the dialog open and the prompt alone')
+await box.press('Escape')
+await d.waitFor({ state: 'detached' })
+check(true, 'a second Escape closes the dialog')
+
+await launch.setViewportSize({ width: 360, height: 540 })
+await open.click()
+await box.fill('Read @notes')
+await list.waitFor()
+check(await fits(), 'the list fits in a narrow, scrolling dialog')
+await list.getByRole('option', { name: 'notes 10.md' }).click()
+const kept = 'Read @"notes 10.md" '
+await d.getByRole('combobox', { name: 'Harness' }).selectOption('codex')
+check((await box.inputValue()) === kept, 'switching harness leaves the earlier pick alone')
+await box.press('End')
+await launch.keyboard.type('and @~/Screenshots/')
+await d.getByRole('option', { name: '~/Screenshots/first look.png' }).click()
+check((await box.inputValue()) === kept + 'and ' + shot + ' ' && await focus(), 'pressing a named path inserts its bare absolute path for Codex')
+await launch.keyboard.type('then @notes')
+await list.waitFor()
+const sent = kept + 'and ' + shot + ' then @notes'
+await d.getByRole('button', { name: 'Launch', exact: true }).waitFor()
+await box.press('Control+Enter')
+await launch.waitForURL(/#\/c\//)
+const launched = launch.url().split('/').at(-1)
+await t.idle(launched)
+const events = (await api('GET', `/api/conversations/${launched}/events?turns=1`)).body.events
+check((await convOf(launched)).harness === 'codex' && events.find((ev) => ev.kind === 'user')?.text === sent,
+  'Ctrl+Enter launches with the prompt as typed even with the list open')
+await launch.close()
 
 // ---- the adopt dialog ----
 const P = await t.register('sessions', t.checkout('sessions', { git: true }))

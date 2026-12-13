@@ -114,7 +114,7 @@ export interface PathSearch {
   hover: (index: number) => void
 }
 
-// usePathSearch is the reply box's @ list: open while the caret is in an
+// usePathSearch serves the opening prompt and the reply box: open while the caret is in an
 // @-word, filtered by what follows the @, from the service's search of the
 // checkout. Escape closes it for that word; a space ends the word.
 export function usePathSearch(

@@ -7,6 +7,14 @@ tags: [epic, spike]
 
 Mega presents a change as a story: what was asked, what was decided along the way, what was done and why, and what was checked, with the code as the evidence and not the whole account. The story leads with the parts of the change that matter most and gives the noisy parts less weight. It hides nothing: the raw diff is always there to check.
 
+## Narratus, 2026-12-12
+
+Michael clarified that narratus already does the change digestion. The work ahead for mega is integration. The November discussion below records the original intent.
+
+Narratus takes a working tree or a commit, checks the narrator's passages against the code and serves the narration as a page. Michael can already copy a passage reference into a mega conversation to ask about it. The reference names the narration, repository, revision or working tree, and lines.
+
+See `docs/current/narratus.md` and `docs/future/roadmap/a-narration-as-a-job-in-mega.md` in `~/Repos/q/research/narratus/`. That card proposes showing the job on the project and conversation that asked for it, with a way to reach the page and ask about a passage. How to identify the requesting conversation and reach the page from another machine remains open.
+
 ## why
 
 From Michael's presentation of mega, 2026-11-18, the fourth of seven future directions: "first class change digestion model in mega. today we 'digest' change by looking at diffs and reading code with only the input design as context. mega will gain first-class change context tooling... changes presented as a 'story'."

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+CHANGE: **The HTTP API replaces a conversation's `label` with `types` and `working_contexts` and renames a shutdown blocker's `name` to `title`.** Send each list in full and use `title` for display because a conversation's `name` can now be empty.
+
+FEATURE: type `@` in the opening prompt of New conversation to pick a path, just as in a reply. Enter picks, Escape dismisses the list and Ctrl+Enter launches.
+
+FIX: Ctrl+Enter in New conversation now waits until the Launch button is enabled.
+
+FEATURE: copy a link or image destination directly from a message with the button beside it. Local paths now appear with their labels, including any line number.
+
 FIX: output that arrives while a pop-out is open (plan limits, keyboard shortcuts, tags or a project's conversations on the rail) is no longer marked read behind it. It is read when the pop-out closes, and stays unread if you move to another conversation from it.
 
 FEATURE: on the collapsed rail, pressing a project's ring opens its active conversations beside it, grouped as the side panel groups them. Press one to open it, with the panel still collapsed. The project's name at the top opens its page.
@@ -48,7 +56,7 @@ CHANGE: a conversation's More menu offers Start beside Release, enabled when the
 
 FEATURE: the side panel has a filter above the projects. Type into it, or press a type beside it, to narrow the projects to the conversations whose title, types, working contexts or project's name match; the needs-you list is never filtered. Ctrl+\` puts the cursor in it from anywhere, Escape clears it, and it is kept for the tab across a reload.
 
-CHANGE: types replace a conversation's free-text label. A conversation that had a label holds it as its one type, and the More menu's "Name and label" is now "Name, types and contexts". In the HTTP API, `label` is replaced by `types` and `working_contexts`, each sent whole; a conversation's `name` may be empty, with `title` beside it saying what it is called, and a shutdown blocker's `name` is now its `title`.
+CHANGE: types replace a conversation's free-text label. A conversation that had a label holds it as its one type, and the More menu's "Name and label" is now "Name, types and contexts".
 
 FEATURE: archive a conversation from its More menu to take it off the side panel and out of needs-you without losing anything: its history and its session are kept. Its project's page lists it under "Archived", where it can be opened to read or re-activated in its place in the project's order.
 

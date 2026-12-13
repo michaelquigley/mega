@@ -1,5 +1,6 @@
 building:
-  - conversation-switcher-on-the-rail.md
+  - markdown-links.md
+  - path-searching-in-new-conversation.md
 horizon:
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -23,7 +24,7 @@ horizon:
   - working-contexts-from-rangers-items.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - markdown-links.md
+  - t3-code.md
   - queued-operator-messages.md
   - codex-approval-policy.md
   - mega-installs-without-its-checkout.md

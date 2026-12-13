@@ -5,15 +5,49 @@ created: 2026-11-11
 tags: [epic]
 ---
 
-Grow mega from a workspace for conversations into the hub of the whole development workflow: the roadmap, the review brokers and the practice itself reachable from where the operator's attention already is. Michael set this direction on 2026-11-11.
+Bring the tools of orienteering together in mega so one operator can direct more work, understand the changes and decide what to accept. Make it possible to follow a piece of work from the idea that started it to the code that realizes it, even when the agents, conversations and machines change along the way.
 
-## why
+## Built around orienteering, 2026-12-12
+
+Michael set the direction on 2026-11-11 and clarified it in the [T3 Code discussion](t3-code.md). Mega is built first for his own daily work and for other operators who want to adopt his orienteering practice. Supporting several harnesses gives us a choice of collaborators. Orienteering tells us which parts of working with them are worth building into mega.
+
+> i'm literally working with these tools every day and figuring out how to improve my working experience and scale my productivity.
+
+The tools help build one another. Working on mega exposed gaps in how ranger tracked a batch and its follow-ups. Those observations went into ranger's field notes. Now ranger v2 gives the people and agents building ranger a way to see which stage needs a decision. A small improvement to how Michael works with an implementer in mega pays off again on every project he visits.
+
+**How much more work can one operator direct and still understand well enough to judge?** Two implementers can finish while Michael is elsewhere. When he comes back, he has to recover what he asked each to do, what changed, what the reviewers challenged and which decisions are still his. How much of the time he gained by running them in parallel does he spend rereading those conversations?
+
+An operator should be able to adopt as much of the practice as suits them. Someone might use mega for conversations and terminus for review while keeping their existing issue tracker. Someone else might start with narratus alone. Each integration should make the tools more useful together while leaving each useful on its own.
+
+## One piece of work across the tools
+
+Michael described the tools as “slowly converging into one unified experience.” Here's a way to picture that experience as the integrations take shape.
+
+An idea starts in a design conversation in mega, perhaps before it even has a name. Zodiac supplies the guidance the agent starts from. Once the work takes shape, a ranger item gives it a home in the repository. The design conversation can outlive several items. One item can occupy several implementers.
+
+Mercurius challenges the design and work order. An implementer takes a stage and brings back the findings from terminus. [Narratus explains the change](change-digestion.md#narratus-2026-12-12) so Michael can read the code himself. Mega keeps the conversations within reach and shows who needs him. Michael works through the findings with the agents, decides what to accept and commits. The repository keeps the decisions a future collaborator will need.
+
+Suppose the implementer reports that a race remains. Can Michael get from the report to the finding, the passage of code it concerns and the reason he chose to live with it? Can a fresh planner recover that reason next week? The [rail switcher](pop-outs-hold-the-read.md#known-limitation-2026-12-12) gives us a real case to try.
+
+Sometimes the improvement is as small as [copy with citation](copy-with-citation.md). Michael already knows which planner should see a report. Giving him the report with its source attached saves him typing `implementer return:` and working out which implementer to name, while leaving him free to add a question or send only the passage that matters.
+
+Two larger changes serve different parts of this experience. [Separating the UI from the backends](central-application.md) lets Michael make one circuit of the work across environments. [Worktrees](agents-roles-and-lifecycles-in-a-project.md) give parallel implementers separate checkouts, even on one machine. Neither settles who should direct the next step. The question of automatic coordination remains open below.
+
+## Where ranger v2 and mega meet
+
+Ranger is trying v2 on its own repository and refining it in use. Mega's own roadmap still uses v1. The [v2 convention](https://github.com/michaelquigley/ranger/blob/main/docs/current/v2-convention.md) gives each item room for a design, a plan and individual stage files. The roadmap and the queue can show different selections of the same work. An item can say what it includes, what it requires and what is holding it up.
+
+The files let the agents collaborate even when their conversations have different lifetimes. A planner can leave the Mercurius verdict and session with the plan. Each implementer can post progress, the Terminus verdict and run, and anything Michael needs to decide in the file for that stage. The design agent records acceptance after Michael gives it. A replacement agent can see where the work stands.
+
+Both tools have a **Needs you** list. Suppose a stage is built, Terminus is clean, and Michael has read the implementer's return. Mega can clear the unread mark while ranger still shows the stage awaiting acceptance. The distinction matters even if the implementation conversation has been archived.
+
+The first connection I'd explore is already on [working contexts from ranger's items](working-contexts-from-rangers-items.md). From a stage awaiting acceptance, find the implementer's return. From the return, reach the stage and its review record. Whether to identify the stage separately from the item is open. Ad hoc working contexts still have a place before there's an item at all.
+
+## Where this started
 
 Two days of building mega through mega showed the tax plainly. Michael carried some forty implementer reports to the planning conversation by hand and carried prompts back; roadmap cards were written in one place and rewritten as prompts in another; terminus verdicts arrived as prose inside a report; ranger sat in a separate window from the conversations it steered. All of it is transport, the same tax mercurius was built to remove between a design agent and a reviewer.
 
-This is consolidation, not invention. Mega is new, but the practice it gathers is more than a year old and maintains on the order of a million lines of code: the roadmap convention is practice-wide, mercurius has about a hundred converged sessions behind it, terminus gates every stage of every project, and the roles and pipeline have been refined in daily use. Mega's part is to be the surface those proven pieces meet on.
-
-The practice has a name, orienteering (the grimoire's `agents/orienteering`): a solo operator keeping a map honest against the ground, with the roadmap, the pipeline, the brokers and the repo disciplines as its parts. Mega is the wedge that refines and streamlines that whole practice into what it can be for a solo operator. The hub is where orienteering is run, and every piece below is one of its named parts arriving on one surface.
+The practice predates mega by more than a year. By November it supported on the order of a million lines of code, with a shared roadmap convention, about a hundred converged mercurius sessions and terminus gating implementation stages. The grimoire's `agents/orienteering` describes how those pieces fit together.
 
 ## the seven directions, from the presentation of 2026-11-18
 
@@ -42,7 +76,8 @@ A second rule follows from it: each tool keeps working without mega. Ranger's tr
 - **Ranger inside mega, and ranger gaining issue management.** A project page shows its board from the files in its checkout. A conversation can be launched from a card, with the card as its opening prompt, which is what the convention already calls a card. Issues from the forge reach the roadmap with their `source`.
   - Michael, 2026-11-14, a week into daily use: "i suspect the velocity we're developing with mega will result in a substantial overhaul of ranger, and possibly integrating ranger's new functionality directly into mega. or at least making them work together very well." The evidence for what that overhaul needs is being kept as it happens, in ranger's own roadmap, on the card `field-notes-from-megas-roadmap`.
 - **Terminus and mercurius as first-class citizens.** Mega understands a review as an object: running or finished, its verdict, its findings one at a time, its log, shown on the conversation and the project instead of scrolling past as tool calls. The brokers stay standalone and are observed, not absorbed. Their restartability, which per-turn mode already waits on, belongs to the same work.
-- **A modular grimoire, v2, as the operating system for agents in the mega ecosystem.** The roles, conventions and pipeline in a form a project can adopt and a stranger can read. This is what makes a public mega more than an interface for two harnesses, and it wants its own spec and likely its own project.
+- **Zodiac.** The modular successor to the grimoire now has its own project, `~/Repos/q/products/zodiac/`. Its reading core can bootstrap an agent from a chosen entry point and follow links within that agent's scope. See `docs/current/overview.md` there. How an operator chooses an entry point in mega is open. A conversation's types describe its work and can change during its lifetime.
+- **Narratus.** Its roadmap proposes showing a narration as a job on the conversation and project that asked for it. Michael can already copy a passage reference into a conversation to ask a question about the code.
 - **Terminus referencing complete architectural examples.** A quality points at a running reference such as the console project, whose own instructions call it the standard. To design for: the reviewer's context budget, and pinning the reference so it cannot drift from the rule.
 
 ## a first step
