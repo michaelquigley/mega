@@ -23,6 +23,7 @@ horizon:
   - working-contexts-from-rangers-items.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
+  - reshape-global-tags-into-workspaces.md
   - copy-with-citation.md
   - queued-operator-messages.md
   - codex-approval-policy.md
@@ -66,3 +67,4 @@ evaluating:
   - a-name-is-optional.md
   - types-and-working-contexts.md
   - conversation-metadata.md
+inbox:
