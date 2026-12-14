@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { quoted } from '../citation'
 import { plainText } from '../plain'
 import { questionText } from '../question'
 import type { RequestPayload } from '../types'
@@ -40,9 +41,11 @@ export function CopyButton({
   )
 }
 
-// BlockCopy is a message block's two copy controls, at its top right: the
-// recorded source, exactly, as markdown; and what is rendered, as plain text.
-export function BlockCopy({ source }: { source: string }) {
+// BlockCopy is a message block's copy controls, at its top right: the
+// recorded source, exactly, as markdown; what is rendered, as plain text;
+// and, given the message's credit (citation.ts), the recorded source quoted
+// under it.
+export function BlockCopy({ source, credit }: { source: string; credit?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const rendered = () => {
     const markdown = ref.current?.closest('.message')?.querySelector('.markdown')
@@ -52,6 +55,7 @@ export function BlockCopy({ source }: { source: string }) {
     <div className="block-copy" ref={ref}>
       <CopyButton text={source} icon="code" label="Copy as markdown" />
       <CopyButton getText={rendered} icon="notes" label="Copy as plain text" />
+      {credit !== undefined && <CopyButton getText={() => quoted(credit, source)} icon="format_quote" label="Copy with citation" />}
     </div>
   )
 }

@@ -91,6 +91,17 @@ export function contextGroups(all: Conversation[], shown: Conversation[] = all, 
 // after the first, which the title leads with.
 export const unsaid = (conversation: Conversation): string[] => conversation.working_contexts.slice(1)
 
+// unsaidTypes is the types a conversation's title does not say: all of them,
+// unless the title is its types, which it is with no working context and no
+// name, as the service works the title out.
+export const unsaidTypes = (conversation: Conversation): string[] =>
+  conversation.working_contexts.length === 0 && conversation.name === '' ? [] : conversation.types
+
+// identity is a conversation as it is named among others: its project's
+// name and its title, "mega / copy-with-citation". the control bar's title
+// and a citation's credit (citation.ts) both say it.
+export const identity = (project: string, title: string): string => `${project} / ${title}`
+
 // withContext is the working contexts with one more, which goes first: the
 // work the conversation is on now. an empty one, or one already held, changes
 // nothing.

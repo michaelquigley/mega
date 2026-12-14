@@ -1,6 +1,7 @@
-import { memo, useState, type ReactNode } from 'react'
+import { memo, useContext, useState, type ReactNode } from 'react'
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { Citing, fenced, quoted } from '../citation'
 import { CopyButton } from './Copy'
 import { IconButton } from './Icon'
 
@@ -114,10 +115,14 @@ function textOf(node: HastNode): string {
 // reader asks for all of it.
 const collapsedLines = 40
 
-// CodeBlock is a fenced block: the language, if the fence named one, a copy
-// control, and the code in a monospace block. no highlighting. a long block is
-// collapsed to its first lines by height alone, so the whole block stays in
-// the page, and copy always takes the whole source.
+// CodeBlock is a code block, fenced or indented: the language, if a fence
+// named one, a copy control, and the code in a monospace block. no
+// highlighting. a long block is collapsed to its first lines by height alone,
+// so the whole block stays in the page, and copy always takes the whole
+// source. in a landed message (Citing), a second control copies the block in
+// a fence it writes itself (fenced), quoted under the message's credit,
+// unchanged: the quote does not claim to be all that was said. an indented
+// block is cited the same way, in a fence with no language.
 // expanded holds the code blocks the reader expanded, for the page's life, so
 // a block expanded while its reply streams is still expanded once the reply
 // lands and is rendered afresh. a block is known by its language and its first
@@ -137,6 +142,7 @@ function CodeBlock({ children, node }: { children?: ReactNode } & ExtraProps) {
   const long = lines > collapsedLines
   const key = `${language ?? ''}\n${source.split('\n').slice(0, collapsedLines).join('\n')}`
   const [open, setOpen] = useState(() => expanded.has(key))
+  const credit = useContext(Citing)
   const toggle = () => {
     if (open) {
       expanded.delete(key)
@@ -149,7 +155,10 @@ function CodeBlock({ children, node }: { children?: ReactNode } & ExtraProps) {
     <div className="code-block">
       <div className="code-head">
         <span className="code-language">{language ?? ''}</span>
-        <CopyButton text={source} />
+        <span className="code-copy">
+          <CopyButton text={source} />
+          {credit !== null && <CopyButton text={quoted(credit, fenced(source, language))} icon="format_quote" label="Copy with citation" />}
+        </span>
       </div>
       <pre className={long && !open ? 'collapsed' : undefined}>{children}</pre>
       {long && (

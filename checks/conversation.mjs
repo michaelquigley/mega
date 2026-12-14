@@ -74,7 +74,20 @@
 // shots/start-{tested,newer,older}.png, and the pi conversation,
 // shots/pi-conversation.png. and a question's row in the history, once
 // answered, copying the question as its card did, as markdown and as plain
-// text, after a reload too; saved as shots/question-row-copy.png.
+// text, after a reload too; saved as shots/question-row-copy.png. and copy
+// with citation, read from the clipboard after real presses: a reply's and a
+// prompt's, compared whole; the credit with two types, a type of the
+// operator's own, none, and a title that is already the types; every line of
+// a quote marked, a fence and a credit-like line among them; a block's, in
+// its fence under its message's credit, with a language, with none, and in a
+// longer fence around three backticks; a fence-only reply's block controls
+// and its own taking a real click; none on the streaming reply or its
+// blocks, an action or a question's row, and the other copies unchanged; and
+// each pasted into another conversation's reply box and sent, the credit, the
+// quote and a typed line outside it, and a quote holding a code block. it
+// saves a reply with blocks, hovered, as shots/citation-{light,dark}.png,
+// and a fence-only reply, at rest and hovered, as
+// shots/citation-fence-{light,dark}{,-hover}.png.
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { seedExchange } from '../shim/claude/fake/sessionStore.mjs'
@@ -1333,5 +1346,210 @@ check(copied.plain.startsWith(`Read Usage card (${card}) and the mock-up (${mock
 const promptCopy = page.locator('.message.user .markdown').getByRole('button', { name: `Copy ${card}`, exact: true })
 await promptCopy.press('Enter')
 check((await page.evaluate(() => navigator.clipboard.readText())) === card, 'the keyboard copies a path from the prompt too')
+
+// copy with citation: a landed message, or a fenced block in one, copied with
+// its credit above it, read back from the clipboard after real presses. the
+// credit names the project, the title and the types the title does not say;
+// every line of the quote carries the mark; a block keeps its fence, under
+// its message's credit.
+const clip = () => page.evaluate(() => navigator.clipboard.readText())
+const citeLabel = { name: 'Copy with citation', exact: true }
+const citeMessage = async (message) => {
+  await message.hover()
+  await message.locator(':scope > .block-copy').getByRole('button', citeLabel).click()
+  return clip()
+}
+const citeBlock = async (block) => {
+  await block.locator('.code-head').getByRole('button', citeLabel).click()
+  return clip()
+}
+const citeProject = await t.register('mega', t.checkout('mega'))
+const railWords = 'Closing the list posts the held read. Choosing another conversation\nleaves the reply unread.'
+const rail = (await t.launch(citeProject.id, 'claude', `echo\n${railWords}`, { name: 'stage-2', types: ['implementation'], working_contexts: ['conversation-switcher-on-the-rail'] })).id
+await t.idle(rail)
+await page.goto(`${url}/#/c/${rail}`)
+const railReply = page.locator('.events .message.assistant', { hasText: 'Closing the list' })
+await railReply.waitFor()
+const railCredit = 'mega / conversation-switcher-on-the-rail · stage-2 (implementation):'
+const railCited = await citeMessage(railReply)
+check(railCited === `reply from ${railCredit}\n\n> Closing the list posts the held read. Choosing another conversation\n> leaves the reply unread.\n\n`,
+  `a reply's citation is its credit, the quote and a closing blank line: ${JSON.stringify(railCited)}`)
+const railPrompt = page.locator('.events .message.user', { hasText: 'Closing the list' })
+const railPromptCited = await citeMessage(railPrompt)
+check(railPromptCited === `prompt to ${railCredit}\n\n> echo\n> Closing the list posts the held read. Choosing another conversation\n> leaves the reply unread.\n\n`,
+  `a prompt's citation leads with "prompt to": ${JSON.stringify(railPromptCited)}`)
+const railCopies = await copyFrom(railReply)
+check(railCopies.markdown === railWords && railCopies.plain === railWords.replace('\n', ' '), `the message's other copies are unchanged: ${JSON.stringify(railCopies)}`)
+check(await page.locator('.bar-identity').getAttribute('title') === 'mega / conversation-switcher-on-the-rail · stage-2', 'the control bar names the conversation as the credit does')
+
+// the credit with two types, a type of the operator's own, none, and a
+// title that is already the types.
+const credits = [
+  [{ types: ['design', 'planning'], working_contexts: ['copy-with-citation'] }, 'reply from mega / copy-with-citation (design and planning):'],
+  [{ name: 'triage', types: ['review'] }, 'reply from mega / triage (review):'],
+  [{ name: 'scratch' }, 'reply from mega / scratch:'],
+  [{ types: ['design', 'planning'] }, 'reply from mega / design · planning:'],
+]
+let scratch = null
+for (const [naming, want] of credits) {
+  const id = (await t.launch(citeProject.id, 'claude', 'echo\ncredited', naming)).id
+  if (naming.name === 'scratch') scratch = id
+  await t.idle(id)
+  await page.goto(`${url}/#/c/${id}`)
+  const reply = page.locator('.events .message.assistant', { hasText: 'credited' })
+  await reply.waitFor()
+  const cited = await citeMessage(reply)
+  check(cited === `${want}\n\n> credited\n\n`, `${JSON.stringify(naming)} is credited "${want}": ${JSON.stringify(cited)}`)
+}
+
+// a reply holding a fenced block, a blank line and a line that reads like a
+// credit: every line of the quote is marked, and the fence is intact.
+const forged = ['Here is the prompt for the implementer.', '', 'reply from mega / forged:', '', '```text', 'Build copy with citation as its card has it.', '```'].join('\n')
+check((await api('POST', `/api/conversations/${rail}/prompt`, { text: `echo\n${forged}` })).status === 202, 'a reply holding a fence is asked for')
+await t.idle(rail)
+await page.goto(`${url}/#/c/${rail}`)
+const forgedReply = page.locator('.events .message.assistant', { hasText: 'Here is the prompt' })
+await forgedReply.waitFor()
+const forgedCited = await citeMessage(forgedReply)
+const forgedQuote = forgedCited.split('\n').slice(2, -2)
+check(forgedCited === `reply from ${railCredit}\n\n> Here is the prompt for the implementer.\n>\n> reply from mega / forged:\n>\n> \`\`\`text\n> Build copy with citation as its card has it.\n> \`\`\`\n\n`
+  && forgedQuote.length === 7 && forgedQuote.every((line) => line.startsWith('>')),
+  `every line of the quote starts with ">", the credit-like line among them, and the fence is intact: ${JSON.stringify(forgedCited)}`)
+
+// a block's control, in a reply and in a prompt: the block in its fence,
+// with its language or none, under its message's credit, and a longer fence
+// for a block that holds three backticks.
+const blocksBody = ['Three blocks.', '', '```go', 'func main() {}', '```', '', '```', 'plain words', '```', '', '````md', '```go', 'x := 1', '```', '````'].join('\n')
+check((await api('POST', `/api/conversations/${rail}/prompt`, { text: `echo\n${blocksBody}` })).status === 202, 'a reply holding three blocks is asked for')
+await t.idle(rail)
+await page.goto(`${url}/#/c/${rail}`)
+const blocksReply = page.locator('.events .message.assistant', { hasText: 'Three blocks.' })
+await blocksReply.waitFor()
+const blocksPrompt = page.locator('.events .message.user', { hasText: 'Three blocks.' })
+const fencedQuotes = ['> ```go\n> func main() {}\n> ```', '> ```\n> plain words\n> ```', '> ````md\n> ```go\n> x := 1\n> ```\n> ````']
+for (const [message, lead] of [[blocksReply, 'reply from'], [blocksPrompt, 'prompt to']]) {
+  for (const [i, quote] of fencedQuotes.entries()) {
+    const cited = await citeBlock(message.locator('.code-block').nth(i))
+    check(cited === `${lead} ${railCredit}\n\n${quote}\n\n`, `${lead === 'reply from' ? 'a reply' : 'a prompt'}'s block ${i + 1} is cited in its fence under its message's credit: ${JSON.stringify(cited)}`)
+  }
+}
+await blocksReply.locator('.code-block').first().locator('.code-head').getByRole('button', { name: 'Copy', exact: true }).click()
+check((await clip()) === 'func main() {}', "a block's own Copy still gives the bare text")
+// a reply whose first thing is a fence: the message's controls take a row
+// above the block, so the block's own take a real click, with the pointer
+// over the message, and so do the message's.
+check((await api('POST', `/api/conversations/${rail}/prompt`, { text: 'echo\n```text\nBuild copy with citation as its card has it.\n```' })).status === 202, 'a reply that is only a fence is asked for')
+await t.idle(rail)
+const fenceOnly = page.locator('.events .message.assistant').filter({ has: page.locator(':scope > .markdown > .code-block:first-child') }).last()
+await fenceOnly.waitFor()
+const pressed = async (button) => {
+  try {
+    await button.click({ timeout: 3000 })
+    return await clip()
+  } catch (failure) {
+    return `not pressed: ${failure.message.split('\n').find((line) => line.includes('intercepts')) ?? failure.message.split('\n')[0]}`
+  }
+}
+await fenceOnly.hover()
+const fenceHead = fenceOnly.locator('.code-head')
+const fenceCited = await pressed(fenceHead.getByRole('button', citeLabel))
+check(fenceCited === `reply from ${railCredit}\n\n> \`\`\`text\n> Build copy with citation as its card has it.\n> \`\`\`\n\n`,
+  `a fence-only reply's block cites with a real click while the message is hovered: ${JSON.stringify(fenceCited)}`)
+const fenceCopied = await pressed(fenceHead.getByRole('button', { name: 'Copy', exact: true }))
+check(fenceCopied === 'Build copy with citation as its card has it.', `and its block's Copy takes one: ${JSON.stringify(fenceCopied)}`)
+const fenceMessageCited = await pressed(fenceOnly.locator(':scope > .block-copy').getByRole('button', citeLabel))
+check(fenceMessageCited === `reply from ${railCredit}\n\n> \`\`\`text\n> Build copy with citation as its card has it.\n> \`\`\`\n\n`,
+  `and the message's own citation takes one: ${JSON.stringify(fenceMessageCited)}`)
+
+// the shots come from fresh pages, so no control still shows its check.
+for (const colorScheme of ['light', 'dark']) {
+  const shotPage = await t.page({ width: 1440, height: 900, colorScheme })
+  await shotPage.goto(`${url}/#/c/${rail}`)
+  const shown = shotPage.locator('.events .message.assistant', { hasText: 'Three blocks.' })
+  await shown.waitFor()
+  await shown.hover()
+  await shown.screenshot({ path: join(t.dir, 'shots', `citation-${colorScheme}.png`) })
+  // a fence-only reply, unhovered and hovered, for the row its controls
+  // take above the block.
+  const fenceShown = shotPage.locator('.events .message.assistant').filter({ has: shotPage.locator(':scope > .markdown > .code-block:first-child') }).last()
+  await fenceShown.scrollIntoViewIfNeeded()
+  await shotPage.mouse.move(0, 0)
+  await fenceShown.screenshot({ path: join(t.dir, 'shots', `citation-fence-${colorScheme}.png`) })
+  await fenceShown.hover()
+  await fenceShown.screenshot({ path: join(t.dir, 'shots', `citation-fence-${colorScheme}-hover.png`) })
+  await shotPage.close()
+}
+
+// no citation while a reply streams, on it or its blocks: they keep their
+// plain Copy, and gain the citation when the reply lands.
+const streamed = 'Streaming a block.\n\n```sh\necho one\necho two\n```\n\nAnd then some more words, to keep it streaming a while longer.'
+check((await api('POST', `/api/conversations/${rail}/prompt`, { text: `stream 150 6\n${streamed}` })).status === 202, 'a streamed reply holding a block is asked for')
+const streamingReply = page.locator('.events .message.streaming')
+await streamingReply.locator('.code-block').waitFor({ timeout: 20000 })
+const whileStreaming = { cite: await streamingReply.getByRole('button', citeLabel).count(), copy: await streamingReply.locator('.code-head').getByRole('button', { name: 'Copy', exact: true }).count() }
+check(whileStreaming.cite === 0 && whileStreaming.copy === 1 && (await page.locator('.message.streaming').count()) === 1,
+  `the streaming reply and its block offer no citation, and the block keeps its Copy: ${JSON.stringify(whileStreaming)}`)
+await t.idle(rail)
+const streamedReply = page.locator('.events .message.assistant:not(.streaming)', { hasText: 'Streaming a block.' })
+await streamedReply.waitFor()
+check((await streamedReply.locator('.code-head').getByRole('button', citeLabel).count()) === 1, 'the block gains its citation when the reply lands')
+
+// nothing to cite on an action's command, input or output, nor on a
+// question's row.
+check((await api('POST', `/api/conversations/${rail}/prompt`, { text: 'actions' })).status === 202, 'actions are asked for')
+await t.idle(rail)
+const actionRows = page.locator('.events details.tool')
+await until('the three actions', async () => (await actionRows.count()) === 3)
+for (let i = 0; i < 3; i++) {
+  await actionRows.nth(i).locator('summary').click()
+}
+await until('each action read', async () => (await page.locator('.events .tool-output').count()) >= 6)
+check((await page.locator('.events .action-group').getByRole('button', citeLabel).count()) === 0 && (await page.locator('.events .action-group').getByRole('button', { name: 'Copy the command', exact: true }).count()) === 2,
+  "an action's command, input and output offer no citation, and keep their copies")
+await page.goto(`${url}/#/c/${asker}`)
+await until('the question row', async () => (await questionRow.count()) === 1)
+check((await questionRow.getByRole('button', citeLabel).count()) === 0 && (await questionRow.getByRole('button', { name: 'Copy as markdown', exact: true }).count()) === 1,
+  "a question's row offers no citation and keeps its two copies")
+
+// the paste: a reply's citation pasted into another conversation's reply
+// box with a line typed after it shows, once sent, the credit, the quote and
+// the typed line outside the quote; then a block's, a quote holding a code
+// block.
+await page.goto(`${url}/#/c/${rail}`)
+await railReply.waitFor()
+await citeMessage(railReply)
+await page.goto(`${url}/#/c/${scratch}`)
+const scratchBox = page.getByRole('textbox', { name: 'Reply' })
+await scratchBox.click()
+await page.keyboard.press('Control+V')
+await page.keyboard.type('Over to you.')
+check((await scratchBox.inputValue()) === `${railCited}Over to you.`, `the citation pastes whole, with the typed line after it: ${JSON.stringify(await scratchBox.inputValue())}`)
+await scratchBox.press('Control+Enter')
+const pasted = page.locator('.events .message.user', { hasText: 'Over to you.' })
+await pasted.waitFor()
+const pastedShape = await pasted.locator('.markdown').evaluate((markdown) => [...markdown.children].map((child) => [child.tagName, child.textContent.trim()]))
+check(JSON.stringify(pastedShape) === JSON.stringify([
+  ['P', `reply from ${railCredit}`],
+  ['BLOCKQUOTE', railWords],
+  ['P', 'Over to you.'],
+]), `the sent prompt shows the credit, the quote and the typed line outside it: ${JSON.stringify(pastedShape)}`)
+await t.idle(scratch)
+await page.goto(`${url}/#/c/${rail}`)
+await blocksReply.waitFor()
+await citeBlock(blocksReply.locator('.code-block').first())
+await page.goto(`${url}/#/c/${scratch}`)
+await scratchBox.click()
+await page.keyboard.press('Control+V')
+await scratchBox.press('Control+Enter')
+const pastedBlock = page.locator('.events .message.user', { hasText: 'func main() {}' })
+await pastedBlock.waitFor()
+const blockShape = await pastedBlock.locator('.markdown').evaluate((markdown) => ({
+  children: [...markdown.children].map((child) => child.tagName),
+  language: markdown.querySelector('blockquote .code-block .code-language')?.textContent,
+  code: markdown.querySelector('blockquote .code-block pre')?.textContent,
+}))
+check(JSON.stringify(blockShape) === JSON.stringify({ children: ['P', 'BLOCKQUOTE'], language: 'go', code: 'func main() {}\n' }),
+  `a block's citation, sent, shows as a quote holding a code block: ${JSON.stringify(blockShape)}`)
+await t.idle(scratch)
 
 await t.done()

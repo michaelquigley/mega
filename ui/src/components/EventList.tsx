@@ -6,6 +6,7 @@ import { fullTime, parse, shortTime } from '../zone'
 import { shortModel, useModels } from '../models'
 import { shortMode } from '../permissions'
 import type { ConversationEvent, Invocation, Models, PendingRequest, TurnRecord } from '../types'
+import { Citing, credit } from '../citation'
 import { Spinner } from './AttentionMark'
 import { BlockCopy, CopyButton, QuestionCopy } from './Copy'
 import { Markdown } from './Markdown'
@@ -22,6 +23,11 @@ interface EventListProps {
   projectId: string
   conversationId: string
   harness: string
+  // what a citation credits (citation.ts): the project's name, the
+  // conversation's title, and the types its title does not say.
+  projectName: string
+  title: string
+  types: string[]
   // what the turn in flight asked for and ran with, once it has run.
   inFlight?: TurnRecord
 }
@@ -59,8 +65,11 @@ function historyBoundary(event: ConversationEvent): boolean {
 // EventList renders recorded history. requests appear here only as history;
 // whether one is answerable comes from the service's pending set, never from
 // the log.
-export function EventList({ events, pending, turnActive, stale, showNative, delta, projectId, conversationId, harness, inFlight }: EventListProps) {
+export function EventList({ events, pending, turnActive, stale, showNative, delta, projectId, conversationId, harness, projectName, title, types, inFlight }: EventListProps) {
   const { models } = useModels(projectId, harness)
+  // a landed message's credit, for its own citation and its blocks'. the
+  // operator's words are never credited to the agent.
+  const credits = { user: credit('prompt', projectName, title, types), assistant: credit('reply', projectName, title, types) }
   const results = new Map<string, ConversationEvent>()
   const outcomes = new Map<string, string>()
   for (const event of events) {
@@ -127,19 +136,23 @@ export function EventList({ events, pending, turnActive, stale, showNative, delt
       case 'user':
         return (
           <div key={event.seq} data-seq={event.seq} className="message user" title={promptTitle(event)}>
-            <BlockCopy source={event.text ?? ''} />
+            <BlockCopy source={event.text ?? ''} credit={credits.user} />
             {/* the operator's own prompts carry no label: the block's tint says
                 whose they are. one sent from outside mega says so. */}
             {event.origin === 'native' && <span className="who">outside mega</span>}
-            <Markdown text={event.text ?? ''} />
+            <Citing value={credits.user}>
+              <Markdown text={event.text ?? ''} />
+            </Citing>
           </div>
         )
       case 'assistant':
         return (
           <div key={event.seq} data-seq={event.seq} className="message assistant">
-            <BlockCopy source={event.text ?? ''} />
+            <BlockCopy source={event.text ?? ''} credit={credits.assistant} />
             {event.origin === 'native' && <span className="who">From outside mega</span>}
-            <Markdown text={event.text ?? ''} />
+            <Citing value={credits.assistant}>
+              <Markdown text={event.text ?? ''} />
+            </Citing>
           </div>
         )
       case 'tool_use': {
@@ -376,6 +389,8 @@ export function EventList({ events, pending, turnActive, stale, showNative, delt
     }
   })
   flush()
+  // the streaming reply has no citation, nor its blocks: no credit is
+  // provided around it.
   if (delta) {
     blocks.push(
       <div key="streaming" className="message assistant streaming">

@@ -12,7 +12,7 @@ import { usePathSearch } from '../mention'
 import { ActivityLine } from './ActivityLine'
 import { ModeControl, ModelControl } from './Controls'
 import { ContextsField, Types, TypeToggles } from './Naming'
-import { names, withContext } from '../naming'
+import { identity, names, withContext } from '../naming'
 import { PathList } from './PathList'
 import { Dialog } from './Dialog'
 import { Icon, IconButton } from './Icon'
@@ -709,7 +709,7 @@ export function InputPanel(props: InputPanelProps) {
                 </span>
               )}
             </div>
-            <div className="bar-identity" title={`${project.name} / ${conversation.title}`}>
+            <div className="bar-identity" title={identity(project.name, conversation.title)}>
               <Types types={conversation.types} />
               <span className="bar-project">{project.name}</span>
               <span className="bar-title">{conversation.title}</span>

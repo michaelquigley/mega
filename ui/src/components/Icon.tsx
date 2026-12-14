@@ -23,6 +23,7 @@ import download from '@material-design-icons/svg/filled/download.svg?raw'
 import edit from '@material-design-icons/svg/filled/edit.svg?raw'
 import errorOutline from '@material-design-icons/svg/filled/error_outline.svg?raw'
 import expandMore from '@material-design-icons/svg/filled/expand_more.svg?raw'
+import formatQuote from '@material-design-icons/svg/filled/format_quote.svg?raw'
 import formatListBulleted from '@material-design-icons/svg/filled/format_list_bulleted.svg?raw'
 import doubleLeft from '@material-design-icons/svg/filled/keyboard_double_arrow_left.svg?raw'
 import doubleRight from '@material-design-icons/svg/filled/keyboard_double_arrow_right.svg?raw'
@@ -103,6 +104,7 @@ const icons = {
   error_outline: errorOutline,
   expand_more: expandMore,
   format_list_bulleted: formatListBulleted,
+  format_quote: formatQuote,
   keyboard_double_arrow_left: doubleLeft,
   keyboard_double_arrow_right: doubleRight,
   lightbulb,

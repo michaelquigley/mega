@@ -16,6 +16,8 @@ FIX: Ctrl+Enter in New conversation now waits until the Launch button is enabled
 
 FEATURE: copy a link or image destination directly from a message with the button beside it. Local paths now appear with their labels, including any line number.
 
+FEATURE: Copy with citation, on a message and on a fenced block in one, copies it with one line above saying where it came from, such as `reply from mega / copy-with-citation (implementation):`, and the text quoted below, so a reply pasted into another conversation says whose it is. Your own prompts say `prompt to`.
+
 FIX: output that arrives while a pop-out is open (plan limits, keyboard shortcuts, the workspace switcher or a project's conversations on the rail) is no longer marked read behind it. It is read when the pop-out closes, and stays unread if you move to another conversation from it.
 
 FEATURE: on the collapsed rail, pressing a project's ring opens its active conversations beside it, grouped as the side panel groups them, with the same arrow marking where you left off in each group. Press a conversation to open it with the panel still collapsed. The project's name at the top opens its page.

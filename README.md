@@ -54,7 +54,7 @@ The first page says what mega found: each harness with its version, or why it ca
 
 1. **Register the project.** Press **Register a project**, the folder button at the top of the side panel, and give the checkout's absolute path.
 2. **Launch.** On the project's page, press **New conversation**, choose the harness, write the opening prompt, and launch. Type `@` in the opening prompt or a reply to find a path in the checkout. Enter picks a path. Ctrl+Enter sends the prompt. The model and effort start as the harness's own settings name them.
-3. **Answer.** An approval or a question docks above the reply box until you answer it. A question Codex asks in its message docks only while the turn that asked is running; once that turn ends, answer it in the reply box. Ctrl+Enter sends a reply. With the reply box empty, it allows the oldest docked approval. A question has two copy controls at its top right, as a message does, which copy it as it was asked, as markdown or as plain text, to give to another agent; its row in the history keeps them once it is answered.
+3. **Answer.** An approval or a question docks above the reply box until you answer it. A question Codex asks in its message docks only while the turn that asked is running; once that turn ends, answer it in the reply box. Ctrl+Enter sends a reply. With the reply box empty, it allows the oldest docked approval. A question has the two copy controls a message has for markdown and plain text, at its top right, which copy it as it was asked, to give to another agent; its row in the history keeps them once it is answered.
 4. **Keys.** Opening a conversation puts the cursor in its reply box, which opens as you type.
    - **Ctrl+Space** puts the cursor back in the reply box from anywhere on the page, except while a dialog is open.
    - **Escape** closes the `@` list first. With the list closed it leaves the reply box for the history, whose keys then scroll it.
@@ -65,6 +65,8 @@ The first page says what mega found: each harness with its version, or why it ca
    - **Ctrl+|** opens the workspace switcher at the top of the side panel. A workspace is a set of projects you name, such as `music` or `hq`, which a tab shows alone, the needs-you list included; all projects shows them all. New workspace and Manage workspace are in the switcher, and each project's settings say which workspaces it is in. The open switcher marks every workspace with something waiting on you, whatever its "Show activity outside this workspace" setting says.
 
 To copy a path or URL from a message, press the copy icon beside the link or image label. Local paths appear in the message with any line number the agent gave.
+
+To carry a reply to another conversation, press **Copy with citation**, the quote icon at the reply's top right, and paste. The paste starts with one line saying where it came from, such as `reply from mega / copy-with-citation (implementation):`, with the reply quoted below it; on your own prompt it says `prompt to`. A fenced block has the same control beside its Copy, and quotes the block in its fence under its message's line.
 
 ### pi, if you want it
 

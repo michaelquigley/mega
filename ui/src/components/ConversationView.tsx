@@ -7,7 +7,7 @@ import { waitingLabel, type Waiting } from '../waiting'
 import { EventList } from './EventList'
 import { Icon, IconButton } from './Icon'
 import { Types, WorkingContexts } from './Naming'
-import { unsaid } from '../naming'
+import { unsaid, unsaidTypes } from '../naming'
 import { InputPanel } from './InputPanel'
 import { harnessLabel, harnessOf } from '../harnesses'
 import { fullTime, shortTime } from '../zone'
@@ -215,6 +215,9 @@ export function ConversationView(props: ConversationViewProps) {
         projectId={project.id}
         conversationId={conversation.id}
         harness={conversation.harness}
+        projectName={project.name}
+        title={conversation.title}
+        types={unsaidTypes(conversation)}
         inFlight={
           conversation.turn_asked && conversation.turn_ran
             ? { asked: conversation.turn_asked, ran: conversation.turn_ran, differs: conversation.turn_differs }

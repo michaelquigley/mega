@@ -2015,8 +2015,13 @@ dialog .actions {
   font-size: calc(12px * var(--fs));
 }
 
-/* the code block's copy is sized to its header line, smaller than the
-   message block's own copy controls, with room around its icon. */
+/* the code block's copy controls are sized to its header line, smaller than
+   the message block's own, with room around each icon. */
+.code-copy {
+  display: flex;
+  gap: 2px;
+}
+
 .code-head .copy {
   padding: 3px;
 }
@@ -2751,6 +2756,15 @@ hr.turn {
 .message:has(.link-copy) > .block-copy {
   float: right;
   margin: -2px -6px 0 6px;
+  position: static;
+}
+
+/* A message whose first thing is a code block would put these over the
+   block's own controls. They take a row of their own above it instead. */
+.message:has(> .markdown > .code-block:first-child) > .block-copy {
+  float: none;
+  justify-content: flex-end;
+  margin: -2px -6px 4px 0;
   position: static;
 }
 
