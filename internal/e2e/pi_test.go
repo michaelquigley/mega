@@ -151,7 +151,7 @@ func TestPiRoundTrip(t *testing.T) {
 	}
 	t.Logf("pi's own default: %s, thinking %q", settings.Model, settings.Effort)
 	svc := newE2EService(t, h)
-	project, err := svc.RegisterProject("pi-rt1", fixture)
+	project, err := svc.RegisterProject("pi-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestPiInterruptWaitsOnADialog(t *testing.T) {
 	_ = os.Remove(check)
 	t.Cleanup(func() { _ = os.Remove(check) })
 	svc := newE2EService(t, newPiHarness())
-	project, err := svc.RegisterProject("pi-rt1", fixture)
+	project, err := svc.RegisterProject("pi-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +327,7 @@ func TestPiReleaseWithADialogPending(t *testing.T) {
 	_ = os.Remove(check)
 	t.Cleanup(func() { _ = os.Remove(check) })
 	svc := newE2EService(t, newPiHarness())
-	project, err := svc.RegisterProject("pi-rt1", fixture)
+	project, err := svc.RegisterProject("pi-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -454,7 +454,7 @@ func TestPiDiscoveryAndAdoption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	project, err := svc.RegisterProject("pi-rt1", fixture)
+	project, err := svc.RegisterProject("pi-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}

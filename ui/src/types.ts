@@ -321,6 +321,20 @@ export interface Workspace {
   time_zone?: string
   // the types the launch dialog offers, as mega's config names them.
   types: string[]
+  // the named workspaces, in the order they were created; [] for none. All
+  // projects is not among them: its members are every project, and its
+  // stars are each project's own.
+  workspaces: NamedWorkspace[]
+}
+
+// NamedWorkspace is a grouping of projects a page can show alone: its
+// members in the order they joined, each with its star there, and whether
+// the page counts what waits outside it.
+export interface NamedWorkspace {
+  id: string
+  name: string
+  show_outside: boolean
+  members: { project_id: string; starred: boolean }[]
 }
 
 // HarnessStatus is one harness: where its programs were found (where names

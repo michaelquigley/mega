@@ -82,7 +82,7 @@ func trayService(t *testing.T) (*service.Service, *harnesstest.Harness, model.Pr
 		t.Fatal(err)
 	}
 	t.Cleanup(svc.Close)
-	project, err := svc.RegisterProject("p", t.TempDir())
+	project, err := svc.RegisterProject("p", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

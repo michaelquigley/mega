@@ -134,7 +134,7 @@ func ranOn(t *testing.T, svc *service.Service, s *session, chosen, runsAs string
 func TestClaudeModelSwitchWhileIdle(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CLAUDE_FIXTURE")
 	svc := newE2EService(t, mustNewClaudeHarness(t))
-	project, err := svc.RegisterProject("claude-rt1", fixture)
+	project, err := svc.RegisterProject("claude-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ const switchPrompt = "Reply with the word BETA-SWITCH-4c2d. Nothing else."
 func TestCodexModelSwitchWhileIdle(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CODEX_FIXTURE")
 	svc := newE2EService(t, codex.New(codex.Config{Binary: env("MEGA_E2E_CODEX", "codex")}))
-	project, err := svc.RegisterProject("codex-rt1", fixture)
+	project, err := svc.RegisterProject("codex-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestCodexModelSwitchWhileIdle(t *testing.T) {
 func TestPiModelSwitchWhileIdle(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_PI_FIXTURE")
 	svc := newE2EService(t, newPiHarness())
-	project, err := svc.RegisterProject("pi-rt1", fixture)
+	project, err := svc.RegisterProject("pi-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}

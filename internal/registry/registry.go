@@ -23,11 +23,16 @@ type Document struct {
 	Version       int
 	Projects      []model.Project
 	Conversations []model.Conversation
+	// Workspaces are the named workspaces, in the order they were created.
+	// All projects is not among them: its members are Projects. a registry
+	// written before workspaces reads as none, and none writes no field.
+	Workspaces []model.Workspace `dd:",+omitempty"`
 }
 
 // clone copies the document deeply enough that nothing in the copy is shared
 // with it: a project's approval and override are pointers, so each project is
-// cloned, and a conversation's types and working contexts are lists.
+// cloned, a conversation's types and working contexts are lists, and so is
+// each workspace's members.
 func (d *Document) clone() *Document {
 	projects := make([]model.Project, len(d.Projects))
 	for i, p := range d.Projects {
@@ -38,10 +43,15 @@ func (d *Document) clone() *Document {
 		c := &conversations[i]
 		c.Types, c.WorkingContexts = slices.Clone(c.Types), slices.Clone(c.WorkingContexts)
 	}
+	var workspaces []model.Workspace
+	for _, w := range d.Workspaces {
+		workspaces = append(workspaces, w.Clone())
+	}
 	return &Document{
 		Version:       d.Version,
 		Projects:      projects,
 		Conversations: conversations,
+		Workspaces:    workspaces,
 	}
 }
 

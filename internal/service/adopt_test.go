@@ -130,7 +130,7 @@ func TestAdoptionRechecksTheOriginalProjectAfterReading(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantCode(t, adoptErr, CodeNotFound)
-	project, err := r.svc.RegisterProject("registered again", r.project.Checkout)
+	project, err := r.svc.RegisterProject("registered again", r.project.Checkout, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,7 +17,7 @@ func star(starred bool) ProjectChange { return ProjectChange{Starred: &starred} 
 func TestProjectStarIsPersistedAcrossRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.yaml")
 	svc := newService(t, path, allTrusted)
-	project, err := svc.RegisterProject("fixture", t.TempDir())
+	project, err := svc.RegisterProject("fixture", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestOldRegistryReadsAsUnstarred(t *testing.T) {
 
 func TestUpdateProjectRules(t *testing.T) {
 	svc := tempService(t)
-	project, err := svc.RegisterProject("a", t.TempDir())
+	project, err := svc.RegisterProject("a", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func removeTags(given ...string) ProjectChange { return ProjectChange{RemoveTags
 // name and the star alone, and they leave the tags.
 func TestProjectTagsRules(t *testing.T) {
 	svc := tempService(t)
-	project, err := svc.RegisterProject("a", t.TempDir())
+	project, err := svc.RegisterProject("a", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,11 +224,11 @@ func conversationOrder(t *testing.T, svc *Service) string {
 func TestMoveConversationIsPersistedAcrossRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.yaml")
 	svc := newService(t, path, allTrusted)
-	p, err := svc.RegisterProject("p", t.TempDir())
+	p, err := svc.RegisterProject("p", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	q, err := svc.RegisterProject("q", t.TempDir())
+	q, err := svc.RegisterProject("q", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,11 +283,11 @@ func TestMoveConversationIsPersistedAcrossRestart(t *testing.T) {
 func TestMoveConversationRefusals(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.yaml")
 	svc := newService(t, path, allTrusted)
-	p, err := svc.RegisterProject("p", t.TempDir())
+	p, err := svc.RegisterProject("p", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	q, err := svc.RegisterProject("q", t.TempDir())
+	q, err := svc.RegisterProject("q", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

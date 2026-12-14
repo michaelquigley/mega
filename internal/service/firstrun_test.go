@@ -72,15 +72,15 @@ func TestNothingResolvesAProjectUntilSomethingNeedsIt(t *testing.T) {
 	plain, approved, unapproved := t.TempDir(), t.TempDir(), t.TempDir()
 	writeEnvFile(t, approved, "export MEGA_APPROVED=1")
 	writeEnvFile(t, unapproved, "export MEGA_NEVER=1")
-	p, err := svc.RegisterProject("plain", plain)
+	p, err := svc.RegisterProject("plain", plain, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := svc.RegisterProject("approved", approved)
+	a, err := svc.RegisterProject("approved", approved, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	u, err := svc.RegisterProject("unapproved", unapproved)
+	u, err := svc.RegisterProject("unapproved", unapproved, "")
 	if err != nil {
 		t.Fatal(err)
 	}

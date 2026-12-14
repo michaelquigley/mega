@@ -30,7 +30,7 @@ func TestTheFolderPicker(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := r.svc.RegisterProject("Beta", "~/Repos/beta"); err != nil {
+	if _, err := r.svc.RegisterProject("Beta", "~/Repos/beta", ""); err != nil {
 		t.Fatalf("registering with ~: %v", err)
 	}
 	r.svc.projectsRoot = root
@@ -59,7 +59,7 @@ func TestTheFolderPicker(t *testing.T) {
 		}
 	}
 	// a path typed in full is registered wherever it is.
-	if _, err := r.svc.RegisterProject("", outside); err != nil {
+	if _, err := r.svc.RegisterProject("", outside, ""); err != nil {
 		t.Errorf("a path outside the root, typed in full: %v", err)
 	}
 	// with no root configured, the home directory is the root.

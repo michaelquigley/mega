@@ -62,7 +62,7 @@ func TestTheServiceSnapshotsTheConfiguration(t *testing.T) {
 	}
 
 	// a launch whose version read meets a new version takes one.
-	project, err := svc.RegisterProject("fixture", t.TempDir())
+	project, err := svc.RegisterProject("fixture", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

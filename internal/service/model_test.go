@@ -48,7 +48,7 @@ func modelRig(t *testing.T) (*rig, *harnesstest.Harness) {
 	codex.SetSettings(model.TurnSettings{})
 	codex.DeferModelChanges(true)
 	r.svc = newService(t, r.path, allTrusted, r.fake, codex)
-	project, err := r.svc.RegisterProject("fixture", t.TempDir())
+	project, err := r.svc.RegisterProject("fixture", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

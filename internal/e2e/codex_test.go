@@ -49,7 +49,7 @@ func TestCodexRoundTrip(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CODEX_FIXTURE")
 	h := codex.New(codex.Config{Binary: env("MEGA_E2E_CODEX", "codex")})
 	svc := newE2EService(t, h)
-	project, err := svc.RegisterProject("codex-rt1", fixture)
+	project, err := svc.RegisterProject("codex-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestCodexReleaseDuringCommand(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CODEX_FIXTURE")
 	h := codex.New(codex.Config{Binary: env("MEGA_E2E_CODEX", "codex")})
 	svc := newE2EService(t, h)
-	project, err := svc.RegisterProject("codex-rt1", fixture)
+	project, err := svc.RegisterProject("codex-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestCodexMCPApproval(t *testing.T) {
 	t.Cleanup(func() { _ = os.Remove(calls) })
 	h := codex.New(codex.Config{Binary: env("MEGA_E2E_CODEX", "codex")})
 	svc := newE2EService(t, h)
-	project, err := svc.RegisterProject("codex-rt1", fixture)
+	project, err := svc.RegisterProject("codex-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +377,7 @@ func TestCodexModelAndEffort(t *testing.T) {
 	h := codex.New(codex.Config{Binary: env("MEGA_E2E_CODEX", "codex")})
 	readsSettings(t, h, fixture)
 	svc := newE2EService(t, h)
-	project, err := svc.RegisterProject("codex-rt1", fixture)
+	project, err := svc.RegisterProject("codex-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +431,7 @@ func TestCodexStartWithoutPrompt(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CODEX_FIXTURE")
 	h := codex.New(codex.Config{Binary: env("MEGA_E2E_CODEX", "codex")})
 	svc := newE2EService(t, h)
-	project, err := svc.RegisterProject("codex-rt1", fixture)
+	project, err := svc.RegisterProject("codex-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -64,7 +64,7 @@ func pathsCheckout(t *testing.T) string {
 func TestPathListingIsTrackedAndUntrackedNotIgnoredNorOutside(t *testing.T) {
 	svc := tempService(t)
 	root := pathsCheckout(t)
-	project, err := svc.RegisterProject("paths", root)
+	project, err := svc.RegisterProject("paths", root, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestPathListingIsTrackedAndUntrackedNotIgnoredNorOutside(t *testing.T) {
 func TestPathMatching(t *testing.T) {
 	svc := tempService(t)
 	root := pathsCheckout(t)
-	project, err := svc.RegisterProject("paths", root)
+	project, err := svc.RegisterProject("paths", root, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestPathSearchIsCapped(t *testing.T) {
 		write(t, root, fmt.Sprintf("f%02d.txt", i), "")
 	}
 	svc := tempService(t)
-	project, err := svc.RegisterProject("many", root)
+	project, err := svc.RegisterProject("many", root, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestDeletedTrackedFilesAreNotOffered(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, "gone")); err != nil {
 		t.Fatal(err)
 	}
-	project, err := svc.RegisterProject("paths", root)
+	project, err := svc.RegisterProject("paths", root, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestEmptyQueryRanksHiddenEntriesLast(t *testing.T) {
 	svc := tempService(t)
 	root := pathsCheckout(t)
 	write(t, root, ".claude/settings.json", "{}")
-	project, err := svc.RegisterProject("paths", root)
+	project, err := svc.RegisterProject("paths", root, "")
 	if err != nil {
 		t.Fatal(err)
 	}

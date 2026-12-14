@@ -139,7 +139,7 @@ func TestAStartAfterTheActivationChangedIsNotRefusedOnTheOldResult(t *testing.T)
 	fake := missingInOldShell{harnesstest.New(model.HarnessClaude)}
 	svc := countingService(t, filepath.Join(t.TempDir(), "registry.yaml"), resolver, fake)
 	checkout := t.TempDir()
-	project, err := svc.RegisterProject("fixture", checkout)
+	project, err := svc.RegisterProject("fixture", checkout, "")
 	if err != nil {
 		t.Fatal(err)
 	}

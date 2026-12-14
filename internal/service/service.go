@@ -73,6 +73,10 @@ type Workspace struct {
 	// Types are the types the launch dialog offers, as the config names
 	// them (Options.Types).
 	Types []string
+
+	// Workspaces are the named workspaces with their members and stars, in
+	// the order they were created. which one a page shows is the page's.
+	Workspaces []model.Workspace
 }
 
 // Service owns the registry, the event logs, the runtimes and their pending
@@ -214,12 +218,14 @@ func (s *Service) Workspace() (Workspace, error) {
 	}
 	harnesses := s.harnessStatusLocked()
 	s.mu.Unlock()
-	return Workspace{Projects: doc.Projects, Conversations: conversations, NeedsYou: needsYou(conversations), Gate: gate, Environments: states, Harnesses: harnesses, Types: s.types}, nil
+	return Workspace{Projects: doc.Projects, Conversations: conversations, NeedsYou: needsYou(conversations), Gate: gate, Environments: states, Harnesses: harnesses, Types: s.types, Workspaces: doc.Workspaces}, nil
 }
 
 // RegisterProject adds an existing checkout to the workspace. an empty name
-// falls back to the checkout's directory name.
-func (s *Service) RegisterProject(name, checkout string) (model.Project, error) {
+// falls back to the checkout's directory name. workspaceID, when given, names
+// the workspace it joins in the same write, unstarred there; one that no
+// longer exists refuses the registration, and the checkout is not registered.
+func (s *Service) RegisterProject(name, checkout, workspaceID string) (model.Project, error) {
 	checkout, err := validateCheckout(checkout)
 	if err != nil {
 		return model.Project{}, err
@@ -237,6 +243,13 @@ func (s *Service) RegisterProject(name, checkout string) (model.Project, error) 
 			if existing.Checkout == checkout {
 				return newError(CodeConflict, fmt.Sprintf("checkout '%s' is already registered as '%s'", checkout, existing.Name))
 			}
+		}
+		if workspaceID != "" {
+			w, err := workspaceIn(doc, workspaceID)
+			if err != nil {
+				return err
+			}
+			w.Members = append(w.Members, model.Member{ProjectID: project.ID})
 		}
 		doc.Projects = append(doc.Projects, project)
 		return nil
@@ -325,7 +338,8 @@ func changeTags(held, add, remove []string) []string {
 }
 
 // RemoveProject takes a project and its conversations out of the workspace,
-// and deletes those conversations' event logs. it never touches the checkout
+// with its memberships of the named workspaces, and deletes those
+// conversations' event logs. it never touches the checkout
 // or the native sessions, which discovery lists again if the checkout is
 // registered again. it refuses while any of its conversations has a runtime in
 // any state, as removing that conversation alone would. the project and its
@@ -357,6 +371,11 @@ func (s *Service) RemoveProject(id string) error {
 		doc.Conversations = slices.DeleteFunc(doc.Conversations, func(c model.Conversation) bool {
 			return c.ProjectID == id
 		})
+		for w := range doc.Workspaces {
+			doc.Workspaces[w].Members = slices.DeleteFunc(doc.Workspaces[w].Members, func(m model.Member) bool {
+				return m.ProjectID == id
+			})
+		}
 		return nil
 	})
 	if err != nil {

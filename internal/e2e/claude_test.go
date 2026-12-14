@@ -268,7 +268,7 @@ func TestClaudeRoundTrip(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CLAUDE_FIXTURE")
 	h := mustNewClaudeHarness(t)
 	svc := newE2EService(t, h)
-	project, err := svc.RegisterProject("claude-rt1", fixture)
+	project, err := svc.RegisterProject("claude-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +392,7 @@ func TestClaudeInterruptedTurnStaysOutOfSpeechOnAdoption(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CLAUDE_FIXTURE")
 	h := mustNewClaudeHarness(t)
 	svc := newE2EService(t, h)
-	project, err := svc.RegisterProject("claude-rt1", fixture)
+	project, err := svc.RegisterProject("claude-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -523,7 +523,7 @@ func newClaudeHarness() (*claude.Harness, error) {
 func TestClaudeAutoMode(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CLAUDE_FIXTURE")
 	svc := newE2EService(t, mustNewClaudeHarness(t))
-	project, err := svc.RegisterProject("claude-rt1", fixture)
+	project, err := svc.RegisterProject("claude-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -560,7 +560,7 @@ func TestClaudeAutoMode(t *testing.T) {
 func TestClaudeModeSwitch(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CLAUDE_FIXTURE")
 	svc := newE2EService(t, mustNewClaudeHarness(t))
-	project, err := svc.RegisterProject("claude-rt1", fixture)
+	project, err := svc.RegisterProject("claude-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -938,7 +938,7 @@ func TestClaudeModelAndEffort(t *testing.T) {
 	h := mustNewClaudeHarness(t)
 	readsSettings(t, h, fixture)
 	svc := newE2EService(t, h)
-	project, err := svc.RegisterProject("claude-rt1", fixture)
+	project, err := svc.RegisterProject("claude-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1043,7 +1043,7 @@ func startedSession(t *testing.T, svc *service.Service, s *session) service.Conv
 func TestClaudeStartWithoutPrompt(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CLAUDE_FIXTURE")
 	svc := newE2EService(t, mustNewClaudeHarness(t))
-	project, err := svc.RegisterProject("claude-rt1", fixture)
+	project, err := svc.RegisterProject("claude-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}

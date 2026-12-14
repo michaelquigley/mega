@@ -31,7 +31,7 @@ func newRig(t *testing.T) *rig {
 	t.Helper()
 	r := &rig{t: t, path: filepath.Join(t.TempDir(), "registry.yaml"), fake: harnesstest.New(model.HarnessClaude)}
 	r.svc = newService(t, r.path, allTrusted, r.fake)
-	project, err := r.svc.RegisterProject("fixture", t.TempDir())
+	project, err := r.svc.RegisterProject("fixture", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1132,7 +1132,7 @@ func TestRemoveProjectRefusedWhileAnyConversationHasARuntime(t *testing.T) {
 
 func TestRemoveProjectDeletesItsConversationsLogs(t *testing.T) {
 	r := newRig(t)
-	other, err := r.svc.RegisterProject("other", t.TempDir())
+	other, err := r.svc.RegisterProject("other", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

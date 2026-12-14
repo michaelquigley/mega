@@ -138,7 +138,7 @@ func TestAnUnreadableCheckoutIsReported(t *testing.T) {
 	wantMissing(t, err, checkout)
 
 	gone := filepath.Join(t.TempDir(), "gone")
-	other, err := r.svc.RegisterProject("other", t.TempDir())
+	other, err := r.svc.RegisterProject("other", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

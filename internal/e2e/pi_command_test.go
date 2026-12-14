@@ -70,7 +70,7 @@ func TestPiInterruptsARunningCommand(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_PI_FIXTURE")
 	name := heldFile(t, fixture, "r1")
 	svc := newE2EService(t, newPiHarness())
-	project, err := svc.RegisterProject("pi-rt1", fixture)
+	project, err := svc.RegisterProject("pi-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestPiResumesAfterPiIsKilled(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_PI_FIXTURE")
 	name := heldFile(t, fixture, "r4")
 	svc := newE2EService(t, newPiHarness())
-	project, err := svc.RegisterProject("pi-rt1", fixture)
+	project, err := svc.RegisterProject("pi-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}

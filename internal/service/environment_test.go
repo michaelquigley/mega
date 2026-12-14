@@ -80,7 +80,7 @@ func TestEachProjectLaunchesInItsOwnEnvironment(t *testing.T) {
 	t.Setenv("MEGA_ENV_LEAK", "mega's own")
 	r := newRig(t)
 	one := r.project
-	two, err := r.svc.RegisterProject("two", t.TempDir())
+	two, err := r.svc.RegisterProject("two", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

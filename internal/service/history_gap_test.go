@@ -151,7 +151,7 @@ func TestPiRecordsBothLiveRepliesWithoutFileEntryIDs(t *testing.T) {
 	svc := newService(t, filepath.Join(t.TempDir(), "registry.yaml"), allTrusted, pi.New(pi.Config{Binary: binary}))
 	resolver := svc.resolver.(*environ.Resolver)
 	resolver.Base = append(resolver.Base, "PATH="+filepath.Dir(node)+":/usr/bin:/bin")
-	project, err := svc.RegisterProject("pi fixture", t.TempDir())
+	project, err := svc.RegisterProject("pi fixture", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

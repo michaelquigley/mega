@@ -136,7 +136,7 @@ func TestEachProjectRunsInItsOwnEnvironment(t *testing.T) {
 	svc := newE2EServiceWith(t, nil, mustNewClaudeHarness(t), codex.New(codex.Config{Binary: env("MEGA_E2E_CODEX", "codex")}))
 	register := func(name, checkout string) model.Project {
 		t.Helper()
-		p, err := svc.RegisterProject(name, checkout)
+		p, err := svc.RegisterProject(name, checkout, "")
 		if err != nil {
 			t.Fatal(err)
 		}

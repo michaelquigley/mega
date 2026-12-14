@@ -110,7 +110,7 @@ func TestRegisterValidatesCheckout(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, checkout := range []string{"", "   ", "relative/path", filepath.Join(dir, "absent"), file} {
-		_, err := svc.RegisterProject("x", checkout)
+		_, err := svc.RegisterProject("x", checkout, "")
 		wantCode(t, err, CodeInvalid)
 	}
 	if got := workspaceOf(t, svc).Projects; len(got) != 0 {
@@ -124,7 +124,7 @@ func TestRegisterDefaultsNameAndCleansPath(t *testing.T) {
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	project, err := svc.RegisterProject(" ", dir+"/./")
+	project, err := svc.RegisterProject(" ", dir+"/./", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,10 +136,10 @@ func TestRegisterDefaultsNameAndCleansPath(t *testing.T) {
 func TestDuplicateCheckoutConflicts(t *testing.T) {
 	svc := tempService(t)
 	dir := t.TempDir()
-	if _, err := svc.RegisterProject("first", dir); err != nil {
+	if _, err := svc.RegisterProject("first", dir, ""); err != nil {
 		t.Fatal(err)
 	}
-	_, err := svc.RegisterProject("second", dir+"/")
+	_, err := svc.RegisterProject("second", dir+"/", "")
 	wantCode(t, err, CodeConflict)
 	if got := workspaceOf(t, svc).Projects; len(got) != 1 || got[0].Name != "first" {
 		t.Errorf("projects = %+v", got)
@@ -150,7 +150,7 @@ func TestRegistrationSurvivesRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "registry.yaml")
 	dir := t.TempDir()
 	first := newService(t, path, allTrusted)
-	project, err := first.RegisterProject("fixture", dir)
+	project, err := first.RegisterProject("fixture", dir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestRegistrationSurvivesRestart(t *testing.T) {
 
 func TestRenameRules(t *testing.T) {
 	svc := tempService(t)
-	project, err := svc.RegisterProject("a", t.TempDir())
+	project, err := svc.RegisterProject("a", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,11 +204,11 @@ func TestRemoveLeavesCheckoutAndOtherProjectsAlone(t *testing.T) {
 	if err := os.WriteFile(marker, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	keep, err := svc.RegisterProject("keep", keepDir)
+	keep, err := svc.RegisterProject("keep", keepDir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	drop, err := svc.RegisterProject("drop", dropDir)
+	drop, err := svc.RegisterProject("drop", dropDir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestRemoveLeavesCheckoutAndOtherProjectsAlone(t *testing.T) {
 func TestTrustNoticeIsRecomputedOnRead(t *testing.T) {
 	untrusted := true
 	svc := newService(t, filepath.Join(t.TempDir(), "registry.yaml"), func(string) bool { return untrusted })
-	project, err := svc.RegisterProject("a", t.TempDir())
+	project, err := svc.RegisterProject("a", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestSubscribersSeeConfirmedChangesOnly(t *testing.T) {
 	sub := svc.Subscribe()
 	defer sub.Close()
 
-	if _, err := svc.RegisterProject("bad", "relative"); err == nil {
+	if _, err := svc.RegisterProject("bad", "relative", ""); err == nil {
 		t.Fatal("expected a validation error")
 	}
 	select {
@@ -277,7 +277,7 @@ func TestSubscribersSeeConfirmedChangesOnly(t *testing.T) {
 	default:
 	}
 
-	if _, err := svc.RegisterProject("good", t.TempDir()); err != nil {
+	if _, err := svc.RegisterProject("good", t.TempDir(), ""); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -295,7 +295,7 @@ func TestSlowSubscriberIsDroppedWithoutBlockingOthers(t *testing.T) {
 	slow := svc.Subscribe()
 	defer slow.Close()
 
-	project, err := svc.RegisterProject("a", t.TempDir())
+	project, err := svc.RegisterProject("a", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

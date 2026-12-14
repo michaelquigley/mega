@@ -378,3 +378,73 @@ func TestAnOlderRegistrysLabelIsItsOneType(t *testing.T) {
 		t.Errorf("after the write: %q", got)
 	}
 }
+
+// a snapshot shares no workspace list or member list with the registry:
+// changing a copy's members, stars or workspaces changes nothing it holds.
+func TestASnapshotSharesNoWorkspaceOrMembers(t *testing.T) {
+	reg, err := Load(filepath.Join(t.TempDir(), "registry.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = reg.Update(func(doc *Document) error {
+		doc.Workspaces = append(doc.Workspaces, model.Workspace{ID: "w", Name: "music", ShowOutside: true, Members: []model.Member{{ProjectID: "p", Starred: true}}})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied := reg.Snapshot()
+	copied.Workspaces[0].Members[0].Starred = false
+	copied.Workspaces[0].Members = append(copied.Workspaces[0].Members, model.Member{ProjectID: "q"})
+	copied.Workspaces[0].Name = "hq"
+	copied.Workspaces = append(copied.Workspaces, model.Workspace{ID: "x"})
+	held := reg.Snapshot().Workspaces
+	if len(held) != 1 || held[0].Name != "music" || len(held[0].Members) != 1 || !held[0].Members[0].Starred {
+		t.Errorf("changing a snapshot changed the registry: %+v", held)
+	}
+}
+
+// named workspaces survive a restart, an empty one and a populated one alike:
+// an empty one writes no members, a member unstarred there writes no star,
+// and a workspace that counts nothing outside it keeps saying so. a registry
+// with none writes no field.
+func TestWorkspacesRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.yaml")
+	reg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Update(func(d *Document) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); strings.Contains(string(data), "workspaces") {
+		t.Errorf("a registry with no workspaces wrote the field:\n%s", data)
+	}
+	workspaces := []model.Workspace{
+		{ID: "w1", Name: "blank", ShowOutside: true},
+		{ID: "w2", Name: "music", Members: []model.Member{{ProjectID: "p1", Starred: true}, {ProjectID: "p2"}}},
+	}
+	err = reg.Update(func(d *Document) error {
+		d.Projects = append(d.Projects, model.Project{ID: "p1", Name: "one", Checkout: "/tmp/one", Starred: false}, model.Project{ID: "p2", Name: "two", Checkout: "/tmp/two", Starred: true})
+		d.Workspaces = workspaces
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	if strings.Count(string(data), "members:") != 1 || strings.Count(string(data), "starred: true") != 2 || !strings.Contains(string(data), "\nversion: 1\n") {
+		t.Errorf("the registry as written:\n%s", data)
+	}
+	again, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := again.Snapshot()
+	if !reflect.DeepEqual(doc.Workspaces, workspaces) {
+		t.Errorf("workspaces = %+v", doc.Workspaces)
+	}
+	if doc.Projects[0].Starred || !doc.Projects[1].Starred {
+		t.Errorf("the stars of All projects moved: %+v", doc.Projects)
+	}
+}

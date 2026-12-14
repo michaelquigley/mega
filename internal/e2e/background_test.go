@@ -52,7 +52,7 @@ func TestClaudeBackgroundJob(t *testing.T) {
 	placeFile(t, filepath.Join(fixture, "bgprobe.sh"), bgProbe, 0o755)
 	placeFile(t, filepath.Join(fixture, ".claude", "settings.local.json"), "{\"permissions\": {\"allow\": [\"Bash(./bgprobe.sh)\"]}}\n", 0o644)
 	svc := newE2EService(t, mustNewClaudeHarness(t))
-	project, err := svc.RegisterProject("claude-rt1", fixture)
+	project, err := svc.RegisterProject("claude-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestClaudeBackgroundJob(t *testing.T) {
 func TestCodexBackgroundJob(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_CODEX_FIXTURE")
 	svc := newE2EService(t, codex.New(codex.Config{Binary: env("MEGA_E2E_CODEX", "codex")}))
-	project, err := svc.RegisterProject("codex-rt1", fixture)
+	project, err := svc.RegisterProject("codex-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}

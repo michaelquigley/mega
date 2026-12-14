@@ -156,7 +156,7 @@ func TestAFailedSnapshotStopsNothing(t *testing.T) {
 	}
 	defer svc.Close()
 	svc.background.Wait()
-	project, err := svc.RegisterProject("fixture", t.TempDir())
+	project, err := svc.RegisterProject("fixture", t.TempDir(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

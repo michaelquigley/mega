@@ -52,6 +52,9 @@ type workspaceView struct {
 	// Types are the types the launch dialog offers, as the config names
 	// them.
 	Types []string
+	// Workspaces are the named workspaces, in the order they were created;
+	// [] for none.
+	Workspaces []*namedWorkspaceView
 }
 
 // harnessStatusView is one harness, found where or missing and why, with its
@@ -152,9 +155,12 @@ func (s *Server) folders(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, http.StatusOK, view)
 }
 
+// createProjectRequest registers a checkout, and when WorkspaceID is given
+// admits it to that named workspace in the same write.
 type createProjectRequest struct {
-	Name     string
-	Checkout string
+	Name        string
+	Checkout    string
+	WorkspaceID string `dd:",+omitempty"`
 }
 
 // updateProjectRequest changes a project's name, its star, its tags, or any
@@ -180,6 +186,7 @@ func (s *Server) getWorkspace(w http.ResponseWriter, r *http.Request) {
 		NeedsYou:      workspace.NeedsYou,
 		TimeZone:      s.zone,
 		Types:         names(workspace.Types),
+		Workspaces:    make([]*namedWorkspaceView, 0, len(workspace.Workspaces)),
 		Shutdown: &shutdownView{
 			Armed:    workspace.Gate.Armed,
 			ArmedAt:  workspace.Gate.ArmedAt,
@@ -203,6 +210,9 @@ func (s *Server) getWorkspace(w http.ResponseWriter, r *http.Request) {
 	for _, conv := range workspace.Conversations {
 		view.Conversations = append(view.Conversations, newConversationView(conv))
 	}
+	for _, named := range workspace.Workspaces {
+		view.Workspaces = append(view.Workspaces, newNamedWorkspaceView(named))
+	}
 	writeJSON(w, r, http.StatusOK, view)
 }
 
@@ -211,7 +221,7 @@ func (s *Server) createProject(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	project, err := s.svc.RegisterProject(req.Name, req.Checkout)
+	project, err := s.svc.RegisterProject(req.Name, req.Checkout, req.WorkspaceID)
 	if err != nil {
 		writeError(w, r, err)
 		return

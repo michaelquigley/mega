@@ -51,7 +51,7 @@ func TestClaudeDeny(t *testing.T) {
 	_ = os.Remove(check)
 	t.Cleanup(func() { _ = os.Remove(check) })
 	svc := newE2EService(t, mustNewClaudeHarness(t))
-	project, err := svc.RegisterProject("claude-rt1", fixture)
+	project, err := svc.RegisterProject("claude-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestCodexDeny(t *testing.T) {
 	_ = os.Remove(check)
 	t.Cleanup(func() { _ = os.Remove(check) })
 	svc := newE2EService(t, codex.New(codex.Config{Binary: env("MEGA_E2E_CODEX", "codex")}))
-	project, err := svc.RegisterProject("codex-rt1", fixture)
+	project, err := svc.RegisterProject("codex-rt1", fixture, "")
 	if err != nil {
 		t.Fatal(err)
 	}

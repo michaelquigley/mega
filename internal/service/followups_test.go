@@ -76,7 +76,7 @@ func TestAnActivationCannotChooseMegasPrograms(t *testing.T) {
 	// the base has real node and git; the activation puts the planted ones
 	// first.
 	svc.resolver = &environ.Resolver{Shell: "/bin/bash", Base: []string{"HOME=" + t.TempDir(), "PATH=" + filepath.Dir(node) + ":/usr/local/bin:/usr/bin:/bin"}, Timeout: 5 * time.Second, SkipProfile: true}
-	project, err := svc.RegisterProject("planted", checkout)
+	project, err := svc.RegisterProject("planted", checkout, "")
 	if err != nil {
 		t.Fatal(err)
 	}

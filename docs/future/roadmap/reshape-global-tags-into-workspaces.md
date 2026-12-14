@@ -82,6 +82,10 @@ The launcher can meet an older mega still running. In `cmd/mega/startup.go`, hav
 - Leave a draft in hq. Open demo in another tab, reload it and check the original draft. Switch the original tab to demo too. Check first paint as well as settled state, a shared conversation staying open, an excluded conversation leaving the pane, and new output there remaining unread. Try the bookmark after a rename and after deletion. Give an outside project the only pending request. Check both option settings, Ctrl+/, rail, tab title and mark, and shutdown waiting on that project.
 - Each stage gets `make test`, `make checks` on a disposable build and Terminus review under the repository's finding rules. Compile the tagged e2e package if renaming its service calls. No harness behavior changes. The sketch check in `checks/design/workspaces.mjs` exercises only the sketch.
 
+## Built
+
+**Stage 1, 2026-12-13.** Storage, membership, workspace stars and the service commands are built as planned above. The page is unchanged. The [journal](../../journal/2026-12-13.md) has the details and the Terminus record.
+
 ## Deferred and why
 
 Multiple simultaneous selections would require rules for conflicting stars and attention settings. Saved layouts and separate histories would add state to manage for little gain today. Workspace names can be visible during demos, so omit a presentation mode. Cross-environment membership belongs with the [central application](central-application.md) when a tab can reach more than one environment.
