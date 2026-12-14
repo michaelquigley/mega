@@ -18,9 +18,9 @@
 // checkout's mark in the tree and on the rail, lifting when it is back; project removal refused while a runtime
 // lives and naming it, then deleting the project's logs; the shortcuts,
 // Ctrl+/ for the next waiting conversation and Ctrl+' for the panel, from
-// anywhere, and no bare n; folds, by default from the star, by choice kept in
-// the browser, and by navigation recording nothing, with the old folded list
-// carried over; the build's label and panel, with each harness's tested
+// anywhere, and no bare n; folds, by default from the star, by choice kept
+// for the tab, and by navigation recording nothing, with the choices kept in
+// localStorage before workspaces not read; the build's label and panel, with each harness's tested
 // range and the version found, and when the newest configuration snapshot
 // was taken and where, and a page older than the
 // service saying so without reloading; and every control named. and where
@@ -125,7 +125,10 @@ check(JSON.stringify(await names()) === JSON.stringify([first, second, 'beta', '
 
 // folding, by default: with nothing starred and no choice made, every
 // project is folded, each showing its rollup mark.
-const choices = (p = page) => p.evaluate(() => JSON.parse(sessionStorage.getItem('mega.projectFolds') ?? '{}'))
+// the tab's record holds the choices by workspace, all projects under '';
+// this suite works in all projects.
+const foldRecord = (p = page) => p.evaluate(() => JSON.parse(sessionStorage.getItem('mega.projectFolds') ?? '{}'))
+const choices = async (p = page) => (await foldRecord(p))[''] ?? {}
 const folded = async (name) => (await row(name).locator('.fold').getAttribute('aria-expanded')) === 'false' && (await children(name).count()) === 0
 const allFolded = async () => (await Promise.all(['beta', 'Delta', 'gamma', 'roamer'].map(folded))).every(Boolean)
 check(await allFolded(), 'an unstarred project with no choice is folded')
@@ -278,7 +281,7 @@ await carried.goto(`${url}/#/p/${roamer.id}`)
 await carried.locator('.side-foot .stream-connected').waitFor()
 const carriedRow = (name) => carried.locator('.projects .project-row', { has: carried.locator('.tree-label', { hasText: new RegExp(`^${name}$`) }) })
 await until('the carried tree', async () => (await carried.locator('.projects .project-item').count()) === 6)
-const carriedChoices = await choices(carried)
+const carriedChoices = await foldRecord(carried)
 check(
   (await carriedRow('gamma').locator('.fold').getAttribute('aria-expanded')) === 'true' && JSON.stringify(carriedChoices) === '{}',
   `fold choices kept in localStorage before workspaces are not read, and the tab starts with none: ${JSON.stringify(carriedChoices)}`,
@@ -2147,7 +2150,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   const clearControl = fp.getByRole('button', { name: 'Clear the filter' })
   const needsNow = async () => ({ head: await fp.locator('.needs-you h2').textContent(), names: await fp.locator('.needs-you .tree-label').allTextContents() })
   const twoMark = () => pRow('filter-two').locator('.mark').getAttribute('title')
-  const storedFolds = () => fp.evaluate(() => localStorage.getItem('mega.projectFolds'))
+  const storedFolds = () => fp.evaluate(() => sessionStorage.getItem('mega.projectFolds'))
   const active = () => fp.evaluate(() => {
     const e = document.activeElement
     return { label: e?.getAttribute('aria-label') ?? null, start: e?.selectionStart ?? null, end: e?.selectionEnd ?? null, inDialog: !!e?.closest('dialog[open]') }

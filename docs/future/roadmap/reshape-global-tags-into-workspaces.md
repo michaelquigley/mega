@@ -27,7 +27,7 @@ we need a workspace as the structure above a project. projects can be admitted t
 
 ## Switching and showing the work
 
-Keep the open project or conversation if it belongs to the destination workspace. Otherwise clear the main pane and keep the reply draft. A conversation kept off screen stays unread. Keep expansion choices and filters in the tab. Michael favors one set of fold choices per tab over saving and restoring layouts by workspace. Today explicit folds are saved across tabs.
+Keep the open project or conversation if it belongs to the destination workspace. Otherwise clear the main pane and keep the reply draft. A conversation kept off screen stays unread. Keep one filter per tab. Within the tab, each workspace remembers its own project folds, as ruled after trying stage 2 (below).
 
 **Show activity outside this workspace** starts on. Needs you, Ctrl+/ and the rail's count always work within the selected workspace. Preserve the service's order. With the option on, show a muted count of what waits elsewhere in the navigator and on the rail. The browser tab's count and gold mark cover all projects. With it off, omit the outside count and let the tab reflect this workspace alone. The tray follows the whole instance either way. Retire the expandable list from [project tags](project-tags.md). Switch to All projects to visit the others.
 
@@ -87,6 +87,18 @@ The launcher can meet an older mega still running. In `cmd/mega/startup.go`, hav
 **Stage 1, 2026-12-13.** Storage, membership, workspace stars and the service commands are built as planned above. The page is unchanged. The [journal](../../journal/2026-12-13.md) has the details and the Terminus record.
 
 **Stage 2, 2026-12-13.** The interface, the retirement of tags, the vocabulary and the API transition are built as planned above, with the look Michael approved from screenshots. Folds are kept per tab and no longer forget a removed project's choice, since a stale ID in a tab's storage harms nothing. The same journal has the details.
+
+**Follow-up, 2026-12-14.** Folds are kept by workspace within the tab, and a conversation carried over a switch leaves the destination's tree alone, as ruled below. The [journal](../../journal/2026-12-14.md) has the details.
+
+## Follow-up, 2026-12-14. Project folds within a tab
+
+Trying stage 2, Michael found that expanding a project in one workspace expanded it everywhere it appeared. He wants to come back to each tree as he left it. Within a tab, remember project folds separately for each workspace, including `all projects`. A reload keeps those choices. A fresh tab starts with the defaults from each workspace's stars.
+
+Opening a conversation from Needs you, Ctrl+/ or a link still reveals its project in that workspace without saving a fold choice. Switching workspaces with the same conversation already open leaves the destination tree alone. If atlas is folded in hq, switching from music to hq with maps open keeps maps in the main pane and atlas folded in hq. The same applies when switching from the rail and then expanding the panel.
+
+In `ui/src/prefs.ts` use the workspace ID and project ID together for both the explicit choices in `sessionStorage` and the temporary expansions in memory. `SidePanel` already has `view.id`. It stays mounted when the rail replaces `Sidebar`, so it can distinguish a new selection from the same conversation carried over a switch. Leave the filter, panel width and panel collapse alone. No service change.
+
+In `checks/workspaces.mjs`, fold atlas in music and unfold it in hq, the reverse of its star defaults. Check both on return and after reload with no conversation selected. Check that `all projects` and a fresh tab are independent. Exercise the maps switch above from both the panel and rail, and check that following a link still reveals atlas only where opened.
 
 ## Deferred and why
 

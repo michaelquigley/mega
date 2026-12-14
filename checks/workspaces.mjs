@@ -10,7 +10,9 @@
 // it covers the switcher on the panel and beside the rail, its order, its
 // check and its links, an ordinary press switching in place and a modified
 // one opening the workspace in a new tab with nothing selected, Back
-// following the address; Ctrl+| from the page, the reply box and the rail,
+// following the address; folds kept by workspace, all projects and a fresh
+// tab apart, a link revealing its project only where it opens and a
+// carried conversation leaving the destination's tree alone; Ctrl+| from the page, the reply box and the rail,
 // again to close, and nothing in a dialog; the panel and the rail showing
 // the workspace's projects with their stars there, the rail falling back to
 // every project while none is starred; what waits, inside and outside, with
@@ -227,6 +229,92 @@ check(page.url() === at(hq.id, `#/c/${maps}`), 'Back returns to hq, maps open')
 await page.goForward()
 await until('forward to music', async () => (await faceName(page)) === 'music')
 check(true, 'and Forward to music')
+
+// folds, by workspace, in a tab of their own: atlas folded in music, where
+// its star unfolds it, and unfolded in hq, where it is folded, each kept on
+// return and after a reload; all projects and a fresh tab apart from both.
+const fp = await t.page({ width: 1280, height: 900 })
+const foldRecord = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem('mega.projectFolds') ?? '{}'))
+const atlasRow = (p) => p.locator('.projects .project-row', { has: p.locator('.tree-label', { hasText: /^atlas$/ }) })
+const atlasNow = async (p) => ((await atlasRow(p).locator('.fold').getAttribute('aria-expanded')) === 'true' ? 'open' : 'folded')
+const switchTo = async (p, name) => {
+  await face(p).click()
+  await choice(p, name).click()
+  await until(`${name} in the tab`, async () => (await faceName(p)) === name && (await atlasRow(p).count()) === 1)
+}
+await open(fp, at(music.id))
+await until('atlas in music', async () => (await atlasRow(fp).count()) === 1)
+must((await atlasNow(fp)) === 'open', 'atlas, starred in music, starts unfolded there')
+await atlasRow(fp).locator('.fold').click()
+await until('atlas folded in music', async () => (await atlasNow(fp)) === 'folded')
+await switchTo(fp, 'hq')
+check((await atlasNow(fp)) === 'folded', 'a fold in music leaves atlas in hq at its own default, folded')
+await atlasRow(fp).locator('.fold').click()
+await until('atlas unfolded in hq', async () => (await atlasNow(fp)) === 'open')
+const both = await foldRecord(fp)
+check(both[music.id]?.[atlas.id] === 'folded' && both[hq.id]?.[atlas.id] === 'unfolded', `each choice is recorded for its workspace: ${JSON.stringify(both)}`)
+await switchTo(fp, 'music')
+check((await atlasNow(fp)) === 'folded', 'back in music, atlas is folded as it was left')
+await switchTo(fp, 'hq')
+check((await atlasNow(fp)) === 'open', 'back in hq, atlas is unfolded as it was left')
+await fp.reload()
+await fp.locator('.side-foot .stream-connected').waitFor()
+await until('hq after the reload', async () => (await atlasRow(fp).count()) === 1)
+check(!new URL(fp.url()).hash && (await atlasNow(fp)) === 'open', 'after a reload, with nothing selected, atlas is unfolded in hq')
+await switchTo(fp, 'music')
+check((await atlasNow(fp)) === 'folded', 'and folded in music')
+await switchTo(fp, 'all projects')
+check((await atlasNow(fp)) === 'folded', 'all projects shows atlas at its own default, folded, apart from both')
+await atlasRow(fp).locator('.fold').click()
+await until('atlas unfolded in all projects', async () => (await atlasNow(fp)) === 'open')
+await switchTo(fp, 'music')
+check((await atlasNow(fp)) === 'folded' && (await foldRecord(fp))['']?.[atlas.id] === 'unfolded', 'a choice in all projects is its own: music keeps atlas folded')
+const fresh = await t.page({ width: 1280, height: 900 })
+await open(fresh, at(music.id))
+await until('atlas in a fresh tab', async () => (await atlasRow(fresh).count()) === 1)
+await settle(fresh)
+check((await atlasNow(fresh)) === 'open' && JSON.stringify(await foldRecord(fresh)) === '{}', 'a fresh tab starts from the stars: atlas unfolded in music, and no choice')
+await switchTo(fresh, 'hq')
+check((await atlasNow(fresh)) === 'folded', 'and folded in hq')
+await fresh.close()
+
+// a link reveals atlas only where it is opened, recording nothing; a
+// conversation carried over a switch leaves the destination's tree as it
+// was, from the panel and from the rail.
+await switchTo(fp, 'hq')
+await atlasRow(fp).locator('.fold').click()
+await until('atlas folded in hq', async () => (await atlasNow(fp)) === 'folded')
+await open(fp, at(music.id, `#/c/${maps}`))
+await until('maps by a link in music', async () => (await head(fp).textContent()) === 'maps' && (await atlasNow(fp)) === 'open')
+check((await foldRecord(fp))[music.id]?.[atlas.id] === 'folded', 'a link to maps in music reveals atlas there, and its choice stays folded')
+await switchTo(fp, 'hq')
+await settle(fp)
+check(
+  (await head(fp).textContent()) === 'maps' && (await atlasNow(fp)) === 'folded' && (await foldRecord(fp))[hq.id]?.[atlas.id] === 'folded',
+  'switched to hq from the panel, maps stays in the pane and atlas stays folded in hq',
+)
+await switchTo(fp, 'music')
+await settle(fp)
+check((await atlasNow(fp)) === 'open', 'back in music, atlas is as the link left it')
+await fp.locator('.projects .tree-item', { has: fp.locator('.tree-label', { hasText: /^legend$/ }) }).click()
+await until('legend in music', async () => (await head(fp).textContent()) === 'legend')
+await collapse(fp)
+await rail(fp).locator('.rail-switch').click()
+await pop(fp).waitFor()
+await choice(fp, 'hq').click()
+await until('hq from the rail', async () => new URL(fp.url()).search === `?workspace=${hq.id}`)
+await expand(fp)
+await until('the tree on hq', async () => (await atlasRow(fp).count()) === 1)
+await settle(fp)
+check((await head(fp).textContent()) === 'legend' && (await atlasNow(fp)) === 'folded', 'switched to hq from the rail and then expanded, legend stays in the pane and atlas stays folded in hq')
+// a link is a page of its own: from hq's address, only the hash would change.
+await fp.goto('about:blank')
+await open(fp, at(hq.id, `#/c/${maps}`))
+await until('maps by a link in hq', async () => (await head(fp).textContent()) === 'maps' && (await atlasNow(fp)) === 'open')
+await switchTo(fp, 'music')
+await settle(fp)
+check((await atlasNow(fp)) === 'folded', 'a link to maps in hq reveals atlas in hq alone: in music it stays folded by its choice')
+await fp.close()
 
 // Ctrl+|: from the page, again to close, from the reply box with a draft,
 // and from the rail; nothing in a dialog.

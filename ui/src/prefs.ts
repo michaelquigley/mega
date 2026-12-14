@@ -7,8 +7,9 @@
 const keys = {
   width: 'mega.panelWidth',
   collapsed: 'mega.panelCollapsed',
-  // folds: each project's fold choice, for the tab. the browser-wide choices
-  // kept before workspaces, under the same name in localStorage, are not read.
+  // folds: the fold choices, for the tab, by workspace and project. the
+  // browser-wide choices kept before workspaces, under the same name in
+  // localStorage, are not read.
   folds: 'mega.projectFolds',
   // palette: 'light' or 'dark' once the operator has chosen; none follows the
   // system. index.html reads the same key before the first paint.
@@ -47,20 +48,37 @@ export const readCollapsed = () => read(keys.collapsed) === 'true'
 export const saveCollapsed = (collapsed: boolean) => write(keys.collapsed, String(collapsed))
 
 // a project's fold is the operator's choice when he has made one, kept for
-// the tab: folded or unfolded, one choice per project whichever workspace
-// shows it. with no choice, a project starred in the tab's workspace is
-// unfolded and any other folded. a reload keeps the choices, and a new tab
-// starts with none.
+// the tab: folded or unfolded, one choice for each workspace and project, all
+// projects among the workspaces, so each tree is as he left it. with no
+// choice, a project starred in the workspace is unfolded and any other
+// folded. a reload keeps the choices, and a new tab starts with none.
 export type FoldChoice = 'folded' | 'unfolded'
 
-function readChoices(): Record<string, FoldChoice> {
-  const choices: Record<string, FoldChoice> = {}
+// a workspace's key in the folds: its id, or '' for all projects, which no
+// workspace's id is.
+const workspaceKey = (workspace: string | null) => workspace ?? ''
+
+// Choices are the operator's fold choices by workspace key, then project id.
+type Choices = Record<string, Record<string, FoldChoice>>
+
+// the record is read as one object of workspaces, each an object of choices;
+// anything else in it, such as a record from a build that kept one choice
+// per project, is not a choice.
+function readChoices(): Choices {
+  const choices: Choices = {}
+  const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
   try {
     const parsed: unknown = JSON.parse(window.sessionStorage.getItem(keys.folds) ?? 'null')
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      for (const [id, choice] of Object.entries(parsed)) {
-        if (choice === 'folded' || choice === 'unfolded') {
-          choices[id] = choice
+    if (isRecord(parsed)) {
+      for (const [workspace, projects] of Object.entries(parsed)) {
+        if (!isRecord(projects)) {
+          continue
+        }
+        choices[workspace] = {}
+        for (const [id, choice] of Object.entries(projects)) {
+          if (choice === 'folded' || choice === 'unfolded') {
+            choices[workspace][id] = choice
+          }
         }
       }
     }
@@ -70,7 +88,7 @@ function readChoices(): Record<string, FoldChoice> {
   return choices
 }
 
-function writeChoices(choices: Record<string, FoldChoice>) {
+function writeChoices(choices: Choices) {
   try {
     window.sessionStorage.setItem(keys.folds, JSON.stringify(choices))
   } catch {
@@ -80,11 +98,15 @@ function writeChoices(choices: Record<string, FoldChoice>) {
 
 // Folds is what the tree needs to fold a project: the operator's choices,
 // and the projects shown unfolded only because a conversation in them was
-// opened, which is viewing, not a choice, and is never kept.
+// opened, which is viewing, not a choice, and is never kept. both are by
+// workspace: viewing holds the workspace's key and the project's id
+// together.
 export interface Folds {
-  choices: Record<string, FoldChoice>
+  choices: Choices
   viewing: ReadonlySet<string>
 }
+
+const viewingKey = (workspace: string | null, id: string) => JSON.stringify([workspaceKey(workspace), id])
 
 let current: Folds = { choices: readChoices(), viewing: new Set() }
 const foldListeners = new Set<() => void>()
@@ -99,36 +121,40 @@ function setFolds(next: Folds, store: boolean) {
   }
 }
 
-// isFolded is whether the tree folds a project: unfolded while viewed, else
-// the operator's choice, else the default from its star.
-export function isFolded(state: Folds, project: { id: string; starred: boolean }): boolean {
-  if (state.viewing.has(project.id)) {
+// isFolded is whether the tree of the workspace (null for all projects)
+// folds a project: unfolded while viewed there, else the operator's choice
+// there, else the default from its star there.
+export function isFolded(state: Folds, workspace: string | null, project: { id: string; starred: boolean }): boolean {
+  if (state.viewing.has(viewingKey(workspace, project.id))) {
     return false
   }
-  const choice = state.choices[project.id]
+  const choice = state.choices[workspaceKey(workspace)]?.[project.id]
   return choice ? choice === 'folded' : !project.starred
 }
 
 // the folds: one record for the tab, kept in its sessionStorage, which the tree
 // reads, the fold control writes, and navigation that must not land on
-// something hidden marks as viewed.
+// something hidden marks as viewed, each in the workspace the tree shows.
 export const folds = {
   subscribe(listener: () => void) {
     foldListeners.add(listener)
     return () => foldListeners.delete(listener)
   },
   get: () => current,
-  // toggle records the operator's choice: the opposite of what the tree shows.
-  toggle(project: { id: string; starred: boolean }) {
-    const choice: FoldChoice = isFolded(current, project) ? 'unfolded' : 'folded'
+  // toggle records the operator's choice in the workspace: the opposite of
+  // what its tree shows.
+  toggle(workspace: string | null, project: { id: string; starred: boolean }) {
+    const choice: FoldChoice = isFolded(current, workspace, project) ? 'unfolded' : 'folded'
     const viewing = new Set(current.viewing)
-    viewing.delete(project.id)
-    setFolds({ choices: { ...current.choices, [project.id]: choice }, viewing }, true)
+    viewing.delete(viewingKey(workspace, project.id))
+    const key = workspaceKey(workspace)
+    setFolds({ choices: { ...current.choices, [key]: { ...current.choices[key], [project.id]: choice } }, viewing }, true)
   },
-  // view unfolds a project for now, recording nothing.
-  view(id: string) {
-    if (!current.viewing.has(id)) {
-      setFolds({ choices: current.choices, viewing: new Set([...current.viewing, id]) }, false)
+  // view unfolds a project in the workspace for now, recording nothing.
+  view(workspace: string | null, id: string) {
+    const key = viewingKey(workspace, id)
+    if (!current.viewing.has(key)) {
+      setFolds({ choices: current.choices, viewing: new Set([...current.viewing, key]) }, false)
     }
   },
 }
