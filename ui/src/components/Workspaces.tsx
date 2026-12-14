@@ -30,12 +30,23 @@ interface SwitcherProps {
 // them, all projects first and the named workspaces by name, each that needs
 // the operator marked with the square for waiting at its left, the current
 // one checked at its right, then Manage workspace and New workspace as two
-// glyphs side by side. the marks are only in the open list: closed, the
-// switcher says nothing of other workspaces. each choice is a link
+// glyphs side by side. the marks are only in the open list. closed, the
+// switcher says of other workspaces only what waits outside this one, while
+// it shows activity outside it (view.outside): a small square at the layers
+// glyph's upper right, and the count in its title and accessible name. each
+// choice is a link
 // to the workspace's address, so a middle or modified press opens it in a
 // new tab with nothing selected, and an ordinary press switches in place.
 export function WorkspaceSwitcher({ workspaces, view, needs, stale, rail, open, onOpenChange, onSwitch, onManage, onNew }: SwitcherProps) {
-  const label = `${view.name}. Switch workspace (${switcherShortcut})`
+  const outside = view.outside > 0
+  const outsideText = `${stale ? 'Last known: ' : ''}${view.outside} waiting outside this workspace`
+  const label = `${view.name}. Switch workspace (${switcherShortcut})${outside ? `. ${outsideText}` : ''}`
+  const glyph = (
+    <span className="workspace-glyph">
+      <Icon name="layers" />
+      {outside && <span className={`workspace-outside-mark${stale ? ' mark-stale' : ''}`} aria-hidden="true" />}
+    </span>
+  )
   const choice = (id: string | null, name: string) => {
     const current = id === view.id
     // the square, said as the choice's description; a quiet row keeps its
@@ -67,10 +78,10 @@ export function WorkspaceSwitcher({ workspaces, view, needs, stale, rail, open, 
       face={{
         className: rail ? 'workspace-switch rail-switch' : 'workspace-switch',
         content: rail ? (
-          <Icon name="layers" />
+          glyph
         ) : (
           <>
-            <Icon name="layers" />
+            {glyph}
             <span className="workspace-switch-name">{view.name}</span>
             <Icon name="expand_more" />
           </>
@@ -242,7 +253,7 @@ export function ManageWorkspace({ state, view, onDeleted }: { state: State; view
           <input type="checkbox" checked={workspace.show_outside} onChange={(event) => void attempt(() => showOutside(workspace.id, event.target.checked))} />
           <span>
             Show activity outside this workspace
-            <span className="muted workspace-note">Count conversations waiting elsewhere in the side panel and the browser tab.</span>
+            <span className="muted workspace-note">Mark the switcher when something waits elsewhere and include it in the tab count.</span>
           </span>
         </label>
       ) : (

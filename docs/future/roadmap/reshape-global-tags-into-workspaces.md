@@ -29,7 +29,7 @@ we need a workspace as the structure above a project. projects can be admitted t
 
 Keep the open project or conversation if it belongs to the destination workspace. Otherwise clear the main pane and keep the reply draft. A conversation kept off screen stays unread. Keep one filter per tab. Within the tab, each workspace remembers its own project folds, as ruled after trying stage 2 (below).
 
-**Show activity outside this workspace** starts on. Needs you, Ctrl+/ and the rail's count always work within the selected workspace. Preserve the service's order. With the option on, show a muted count of what waits elsewhere in the navigator and on the rail. The browser tab's count and gold mark cover all projects. With it off, omit the outside count and let the tab reflect this workspace alone. The tray follows the whole instance either way. Retire the expandable list from [project tags](project-tags.md). Switch to All projects to visit the others.
+**Show activity outside this workspace** starts on. Needs you, Ctrl+/ and the rail's count always work within the selected workspace. Preserve the service's order. With the option on, a small square on the switcher signals that something waits elsewhere. The switcher's tooltip gives the outside count. The browser tab's count and gold mark cover all projects. With the option off, hide the square and outside count and let the tab reflect this workspace alone. The open list still marks every workspace that needs you. The tray follows the whole instance either way.
 
 During a demo Michael wants unrelated projects out of sight. The other workspace names can show in the selector. Management deliberately lists all registered projects, and registration browses folders. A shared project brings all its conversations with it. A workspace controls what the page shows. Anyone with access to mega can switch workspaces.
 
@@ -92,6 +92,8 @@ The launcher can meet an older mega still running. In `cmd/mega/startup.go`, hav
 
 **Follow-up, 2026-12-14, pop-out menus.** The shared row margins, the switcher's two glyphs and its squares for the workspaces that need the operator are built as ruled below. The same journal has the details.
 
+**Follow-up, 2026-12-14, outside activity on the switcher.** The square at the layers glyph, with the outside count in the switcher's title and accessible name, replaces the muted line and the rail's “+N” as ruled below. The same journal has the details.
+
 ## Follow-up, 2026-12-14. Project folds within a tab
 
 Trying stage 2, Michael found that expanding a project in one workspace expanded it everywhere it appeared. He wants to come back to each tree as he left it. Within a tab, remember project folds separately for each workspace, including `all projects`. A reload keeps those choices. A fresh tab starts with the defaults from each workspace's stars.
@@ -114,6 +116,14 @@ In `checks/workspaces.mjs`, fold atlas in music and unfold it in hq, the reverse
 Use the complete state already in the browser. In `ui/src/workspaces.ts` map `state.needs_you` to the set of projects that need attention. This includes both pending requests and unread output. A named workspace qualifies if any member is in that set. A shared project can light up several rows. Mark `all projects` whenever anything waits, including a project in no named workspace. Pass the result to `WorkspaceSwitcher` without broadening the conversations shown in the panel. No new read or service change.
 
 In `checks/workspaces.mjs` check both placements and palettes, aligned names and marks, the current check, and both glyphs' titles, accessible names and actions. Replace the old assertion on the two visible labels. With outside activity off, open the menu and check that a shared project's unread output marks both workspaces and `all projects`. Clear it from another tab and watch the marks update without closing the menu. Check a pending request in a project with no named workspace, and that the closed switcher gives nothing away. Measure both sides of the row highlights in the affected suites, including a scrolling list.
+
+## Follow-up, 2026-12-14. Outside activity on the switcher
+
+Michael chose **Square only** in the [sketch](../../../work/mega-workspaces.html). On the panel and the rail, place a 7px square with 1px corners in the menu's waiting colour at the upper right of the layers glyph. Replace “2 more elsewhere” under Needs you and “+2” on the rail. Keep the exact outside count in the switcher's tooltip and accessible label alongside its name and shortcut. The rail's count and its tooltip describe local activity alone. The Preview bar belongs only to the sketch.
+
+In `WorkspaceSwitcher` use `view.outside > 0` for the square and count. A shared project visible here counts as local even if several rows in the open menu are marked. In `all projects`, with outside activity off, or when nothing waits elsewhere, omit both the square and the outside count. Follow the existing last-known treatment when stale. Remove the redundant `outside` prop through `App`, `SidePanel`, `Sidebar` and `Rail` and the old count styles. Update the option's help text. Leave the open list, tab, tray, Ctrl+/ and service alone.
+
+In `checks/workspaces.mjs` replace the old count assertions. Check the switcher on the panel and rail with only outside work waiting, with the option off and back on from another tab, and with only a shared project waiting. Verify the count in the tooltip and accessible label, and that the open list still shows where to go with the option off. Use the existing light and dark screenshots.
 
 ## Deferred and why
 

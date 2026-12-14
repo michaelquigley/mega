@@ -375,7 +375,7 @@ pre {
   border-color: transparent;
 }
 
-:is(.sidebar, .rail) :is(.icon-button, .filter-type, .version-label, .waiting-elsewhere, .rail-mark):is(:hover, :focus-visible):not(:disabled, .pressed, [aria-pressed='true']) {
+:is(.sidebar, .rail) :is(.icon-button, .filter-type, .version-label, .rail-mark):is(:hover, :focus-visible):not(:disabled, .pressed, [aria-pressed='true']) {
   background: color-mix(in srgb, var(--selected) 55%, transparent);
 }
 
@@ -3557,8 +3557,37 @@ dialog.adopt-dialog .actions {
   width: 100%;
 }
 
-.workspace-switch .icon:first-child {
+/* the layers glyph, and the square at its upper right while something
+   waits outside the tab's workspace and it shows activity outside it: the
+   waiting colour of the open list's squares, set off from the glyph by a
+   ring of whatever is behind the switcher. */
+.workspace-glyph {
+  display: inline-flex;
+  flex: none;
+  position: relative;
+}
+
+.workspace-glyph .icon {
   color: var(--accent);
+}
+
+.workspace-outside-mark {
+  background: var(--waiting);
+  border-radius: 1px;
+  box-shadow: 0 0 0 1.5px var(--panel);
+  height: 7px;
+  position: absolute;
+  right: -3px;
+  top: -2px;
+  width: 7px;
+}
+
+.workspace-switch:is(:hover, :focus-visible) .workspace-outside-mark {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--selected) 55%, var(--panel));
+}
+
+.workspace-switch[aria-expanded='true'] .workspace-outside-mark {
+  box-shadow: 0 0 0 1.5px var(--selected);
 }
 
 .workspace-switch-name {
@@ -3647,18 +3676,6 @@ dialog.adopt-dialog .actions {
   justify-content: center;
   margin: 6px 10px 0;
   padding-top: 6px;
-}
-
-/* what waits in projects outside the tab's workspace: a muted count, at the
-   needs-you list's foot and under the rail's count. */
-.waiting-outside {
-  font-size: calc(12px * var(--fs));
-  margin: 4px 0 0 8px;
-}
-
-.rail-more {
-  font: calc(11px * var(--fs)) var(--mono);
-  margin-top: -8px;
 }
 
 /* a workspace's own page, in the main column: its name, whether it counts

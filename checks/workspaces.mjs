@@ -19,8 +19,9 @@
 // the workspace's projects with their stars there, the rail falling back to
 // every project while none is starred; what waits, inside and outside, with
 // "Show activity outside this workspace" on and off, in the needs-you list,
-// Ctrl+/, the rail, the tab's title and mark, and an armed shutdown waiting
-// on a project outside; the management page, membership, stars and the
+// the switcher's square, title and name on the panel and the rail, Ctrl+/,
+// the rail's count, the tab's title and mark, a shared project counted as
+// the workspace's own, and an armed shutdown waiting on a project outside; the management page, membership, stars and the
 // option saved at once, all projects' stars alone changeable, a rename and a
 // delete; a new workspace, blank, and its empty displays; registration into
 // the tab's workspace and into all projects; Project settings' Workspaces
@@ -32,9 +33,10 @@
 //
 // what it saves, for an eye to judge, in shots/:
 //   workspace-manage-{light,dark}.png     music's management page
-//   workspace-panel-{light,dark}.png      the side panel on music
+//   workspace-panel-{light,dark}.png      the side panel on music, the
+//                                         switcher marked for notes, outside
 //   workspace-switcher-{light,dark}.png   the switcher open on the panel
-//   workspace-rail-{light,dark}.png       the rail on music
+//   workspace-rail-{light,dark}.png       the rail on music, marked the same
 //   workspace-rail-switcher-{light,dark}.png  the switcher open beside it
 //   workspace-200.png                     the switcher at 200px, a long name
 import { roomOK, rowRoom, suite } from './lib/mega.mjs'
@@ -102,13 +104,15 @@ const choice = (p, name) => pop(p).locator('.workspace-choice', { has: p.locator
 const switchKey = (p) => p.keyboard.press('Control+Shift+Backslash')
 const head = (p) => p.locator('.conversation-head h1')
 const waitingNames = (p) => p.locator('.needs-you > ul .tree-label').allTextContents()
-const outsideLine = (p) => p.locator('.needs-you .waiting-outside')
+// whether the needs-you list says anything of what waits elsewhere; the
+// switcher's square says it now, and the list holds the workspace's alone.
+const elsewhere = async (p) => (await p.locator('.needs-you', { hasText: 'elsewhere' }).count()) > 0
 const rail = (p) => p.locator('nav.rail')
 const railNow = (p) =>
   rail(p).evaluate((r) => ({
     marks: [...r.querySelectorAll('.rail-mark')].map((m) => m.getAttribute('aria-label').split(/[:,.]/)[0]),
     count: r.querySelector('.rail-count')?.textContent ?? null,
-    more: r.querySelector('.rail-more')?.textContent ?? null,
+    plus: /\+\d/.test(r.innerText),
     title: r.querySelector('.rail-count')?.getAttribute('title') ?? null,
   }))
 const collapse = async (p) => {
@@ -121,10 +125,47 @@ const expand = async (p) => {
 }
 const memberOf = async (w, p) => (await readState()).workspaces.find((x) => x.id === w.id)?.members.find((m) => m.project_id === p.id)
 const needsYouMark = 'data:image/svg+xml,' + encodeURIComponent(await (await fetch(`${url}/favicon-needs-you.svg`)).text())
+// the colour for waiting, from a request's square made for the purpose.
+const waitingColour = (p) =>
+  p.evaluate(() => {
+    const s = document.createElement('span')
+    s.className = 'mark mark-request'
+    document.body.append(s)
+    const colour = getComputedStyle(s).backgroundColor
+    s.remove()
+    return colour
+  })
+// the switcher's face, on the panel or the rail, as it shows: the square for
+// what waits outside, its size, corners and colour, where it sits against
+// the layers glyph's upper right, and the face's title and accessible name.
+const switcherNow = (p) =>
+  p.locator('.workspace-switch').evaluate((b) => {
+    const m = b.querySelector('.workspace-glyph .workspace-outside-mark')
+    const g = b.querySelector('.workspace-glyph .icon').getBoundingClientRect()
+    const r = m?.getBoundingClientRect()
+    const css = m && getComputedStyle(m)
+    return {
+      square: !!m,
+      look: m ? [css.width, css.height, css.borderRadius, css.backgroundColor] : null,
+      at: r ? [Math.round(r.right - g.right), Math.round(r.top - g.top)] : null,
+      title: b.getAttribute('title'),
+      label: b.getAttribute('aria-label'),
+    }
+  })
+// whether the switcher says what waits outside as it should: with n waiting
+// there, a 7px square with 1px corners in the colour for waiting, 3px past
+// the glyph's right and 2px above it, and the count after its name and key
+// in both title and accessible name; with none, no square and no count.
+const switcherSays = async (p, name, n) => {
+  const s = await switcherNow(p)
+  const label = `${name}. Switch workspace (Ctrl+|)${n > 0 ? `. ${n} waiting outside this workspace` : ''}`
+  const look = n > 0 ? JSON.stringify(s.look) === JSON.stringify(['7px', '7px', '1px', await waitingColour(p)]) && JSON.stringify(s.at) === '[3,-2]' : s.look === null
+  return { ok: s.square === n > 0 && look && s.title === label && s.label === label, said: s }
+}
 // the open list as it shows: each row's name, its square and what it says,
 // where the name and the square sit, its check, the room either side of its
 // highlight, and the two glyphs under the divider; and the colour for
-// waiting, from a request's square made for the purpose.
+// waiting.
 const menuNow = async (p) => {
   const rows = await pop(p)
     .locator('.workspace-choice')
@@ -155,15 +196,7 @@ const menuNow = async (p) => {
         return { name: b.getAttribute('aria-label'), title: b.getAttribute('title'), words: b.innerText.trim(), top: Math.round(r.top), left: r.left - line.left, right: line.right - r.right }
       })
     })
-  const waiting = await p.evaluate(() => {
-    const s = document.createElement('span')
-    s.className = 'mark mark-request'
-    document.body.append(s)
-    const colour = getComputedStyle(s).backgroundColor
-    s.remove()
-    return colour
-  })
-  return { rows, rooms, actions, waiting }
+  return { rows, rooms, actions, waiting: await waitingColour(p) }
 }
 const marked = (menu) => menu.rows.filter((r) => r.square).map((r) => r.name)
 // the list's look, whatever is marked: the names and the squares' places
@@ -227,9 +260,10 @@ const page = await t.page({ width: 1280, height: 900 })
 await open(page, at(music.id))
 await until('music shown', async () => JSON.stringify(await shownProjects(page)) === '["atlas","tune"]')
 check(JSON.stringify(await starredShown(page)) === '["atlas"]' && (await faceName(page)) === 'music', 'music shows atlas and tune, atlas starred there, and the switcher names music')
+const musicFace = await switcherSays(page, 'music', 1)
 check(
-  JSON.stringify(await waitingNames(page)) === '["chorus"]' && (await outsideLine(page).textContent()) === '1 more elsewhere',
-  `the needs-you list holds chorus alone, and a muted line counts notes, waiting outside: ${JSON.stringify(await waitingNames(page))}`,
+  JSON.stringify(await waitingNames(page)) === '["chorus"]' && !(await elsewhere(page)) && musicFace.ok,
+  `the needs-you list holds chorus alone, with no line for notes, waiting outside; a square at the switcher's layers glyph marks it, counted in its title and name: ${JSON.stringify([await waitingNames(page), musicFace.said])}`,
 )
 check((await page.locator('.workspace-page').count()) === 0 && (await head(page).count()) === 0, 'an address naming only the workspace selects nothing')
 await until('the tab title', async () => (await tabNow(page)).title.startsWith('music · '))
@@ -280,14 +314,16 @@ await until('hq', async () => (await faceName(page)) === 'hq')
 check(page.url() === at(hq.id, `#/c/${maps}`) && (await head(page).textContent()) === 'maps' && (await pop(page).count()) === 0, `switching to hq in place keeps maps open, shared by both, and closes the list: ${page.url()}`)
 await until('hq shown', async () => JSON.stringify(await shownProjects(page)) === '["atlas","memo"]')
 check((await starredShown(page)).length === 0, 'hq shows atlas and memo, neither starred there')
-check(JSON.stringify(await waitingNames(page)) === '["notes"]' && (await outsideLine(page).textContent()) === '1 more elsewhere', 'its needs-you list holds notes, and chorus is counted outside')
+const hqFace = await switcherSays(page, 'hq', 1)
+check(JSON.stringify(await waitingNames(page)) === '["notes"]' && !(await elsewhere(page)) && hqFace.ok, `its needs-you list holds notes, and the switcher's square and count say chorus waits outside: ${JSON.stringify(hqFace.said)}`)
 
 // the rail on hq, which stars none: a ring for every project.
 await collapse(page)
 const hqRail = await railNow(page)
+const hqRailFace = await switcherSays(page, 'hq', 1)
 check(
-  JSON.stringify(hqRail.marks) === '["atlas","memo"]' && hqRail.count === '1' && hqRail.more === '+1' && hqRail.title === '1 conversation needs you here; 1 more waits elsewhere. Open the next (Ctrl+/)',
-  `on the rail, with nothing starred in hq, a ring for each of its projects, its count, "+1" and both in the title: ${JSON.stringify(hqRail)}`,
+  JSON.stringify(hqRail.marks) === '["atlas","memo"]' && hqRail.count === '1' && !hqRail.plus && hqRail.title === '1 conversation needs you. Open the next (Ctrl+/)' && hqRailFace.ok,
+  `on the rail, with nothing starred in hq, a ring for each of its projects, its count and title hq's alone, and the switcher's square and count for chorus: ${JSON.stringify([hqRail, hqRailFace.said])}`,
 )
 await rail(page).locator('.rail-switch').click()
 await pop(page).waitFor()
@@ -509,8 +545,9 @@ const demoTab = await tabNow(watched)
 check(demoTab.title === 'demo · (2) mega · workspaces-check', `demo's tab title leads with it: "${demoTab.title}"`)
 await watched.close()
 
-// the option off: no line, no "+N", and the tab counts the workspace alone;
-// a second browser follows.
+// the option off, set from another tab: no square and no count on the
+// switcher, and the tab counts the workspace alone; a second browser
+// follows.
 const watcher = await t.page({ width: 1280, height: 900 })
 await open(watcher, at(music.id))
 await until('the watcher on music', async () => JSON.stringify(await shownProjects(watcher)) === '["atlas","tune"]')
@@ -520,9 +557,10 @@ await outsideBox.waitFor()
 check(await outsideBox.isChecked(), 'a new workspace shows activity outside it')
 await outsideBox.click()
 await until('saved off', async () => (await readState()).workspaces.find((w) => w.id === music.id).show_outside === false)
-await until('the watcher drops the line', async () => (await outsideLine(watcher).count()) === 0)
+await until('the watcher drops the square', async () => !(await switcherNow(watcher)).square)
+const offFace = await switcherSays(watcher, 'music', 0)
 const offTab = await tabNow(watcher)
-check(offTab.title === 'music · (1) mega · workspaces-check', `with it off, the line goes, in a second browser too, and the tab counts music alone: "${offTab.title}"`)
+check(offFace.ok && offTab.title === 'music · (1) mega · workspaces-check', `with it off, in a second browser, the square goes and the switcher's title and name drop the count, and the tab counts music alone: ${JSON.stringify([offFace.said, offTab.title])}`)
 
 // the only request outside: chorus answered, notes waiting in hq.
 const answer = async (id) => {
@@ -535,17 +573,30 @@ await answer(chorus)
 await until('only notes waits', async () => JSON.stringify((await readState()).needs_you) === JSON.stringify([notes]))
 await until('nothing waiting in music', async () => (await watcher.locator('.needs-you').getByText('nothing waiting.').count()) === 1)
 const quietTab = await tabNow(watcher)
-check(quietTab.title === 'music · mega · workspaces-check' && quietTab.icon !== needsYouMark, `off, with notes the only request, music says nothing waiting, and the tab neither counts it nor turns gold: "${quietTab.title}"`)
+const quietFace = await switcherSays(watcher, 'music', 0)
+check(
+  quietTab.title === 'music · mega · workspaces-check' && quietTab.icon !== needsYouMark && quietFace.ok,
+  `off, with notes the only request, music says nothing waiting, the switcher has no square or count, and the tab neither counts it nor turns gold: ${JSON.stringify([quietFace.said, quietTab.title])}`,
+)
 await collapse(watcher)
 const offRail = await railNow(watcher)
-check(offRail.count === '0' && offRail.more === null && offRail.title === 'Nothing needs you', `and the rail counts nothing, with no "+N": ${JSON.stringify(offRail)}`)
+const offRailFace = await switcherSays(watcher, 'music', 0)
+check(offRail.count === '0' && !offRail.plus && offRail.title === 'Nothing needs you' && offRailFace.ok, `and the rail counts nothing, its switcher with no square or count: ${JSON.stringify([offRail, offRailFace.said])}`)
 await outsideBox.click()
 await until('saved on', async () => (await readState()).workspaces.find((w) => w.id === music.id).show_outside === true)
-await until('the rail counts it outside', async () => (await railNow(watcher)).more === '+1')
+await until("the rail's switcher marks it", async () => (await switcherNow(watcher)).square)
 const onRail = await railNow(watcher)
-check(onRail.count === '0' && onRail.title === 'Nothing needs you here; 1 more waits elsewhere', `on again: the rail's count is music's, "+1" beneath it, and its title says both: ${JSON.stringify(onRail)}`)
+const onRailFace = await switcherSays(watcher, 'music', 1)
+check(
+  onRail.count === '0' && !onRail.plus && onRail.title === 'Nothing needs you' && onRailFace.ok,
+  `on again from another tab, with only notes waiting, outside: the rail's count and title are music's alone, and its switcher has the square, the count in its title and name: ${JSON.stringify([onRail, onRailFace.said])}`,
+)
 await expand(watcher)
-check((await outsideLine(watcher).textContent()) === '1 more elsewhere' && (await watcher.locator('.needs-you').getByText('nothing waiting.').count()) === 1, 'the panel says nothing waiting, and the line counts notes')
+const onFace = await switcherSays(watcher, 'music', 1)
+check(
+  onFace.ok && !(await elsewhere(watcher)) && (await watcher.locator('.needs-you').getByText('nothing waiting.').count()) === 1,
+  `the panel says nothing waiting, and its switcher has the square and the count: ${JSON.stringify(onFace.said)}`,
+)
 const onTab = await tabNow(watcher)
 check(onTab.title === 'music · (1) mega · workspaces-check' && onTab.icon === needsYouMark, `and the tab counts it, gold: "${onTab.title}"`)
 await watcher.locator('.needs-you h2').click()
@@ -581,7 +632,8 @@ await until('the banner gone', async () => (await banner.count()) === 0)
 // music and hq, which share atlas, and all projects, while it stays open,
 // and read in another tab, the squares go; a request in loose, in no named
 // workspace, marks all projects alone. closed, the switcher, the panel and
-// the rail say nothing of any of it.
+// the rail say nothing of any of it: demo hides what waits outside it, so
+// its switcher has no square and no count.
 must((await api('PATCH', `/api/workspaces/${demo.id}`, { show_outside: false })).status === 200, 'demo shows nothing outside it')
 await answer(notes)
 await until('nothing waits', async () => (await readState()).needs_you.length === 0)
@@ -597,9 +649,14 @@ await t.idle(maps)
 await until('maps unread marks music, hq and all projects', async () => JSON.stringify(marked(await menuNow(ap))) === '["all projects","hq","music"]')
 const lit = await menuNow(ap)
 check(
-  menuLooks(lit, 'demo') && (await outsideLine(ap).count()) === 0 && (await ap.locator('.needs-you').getByText('nothing waiting.').count()) === 1,
+  menuLooks(lit, 'demo') && !(await elsewhere(ap)) && (await ap.locator('.needs-you').getByText('nothing waiting.').count()) === 1,
   `with demo's option off, the open list marks music and hq, which share atlas, and all projects, for maps' unread output; the panel still shows demo alone: ${JSON.stringify(lit.rows)}`,
 )
+// with only that shared project waiting, hq, which shows activity outside
+// it, holds maps itself: its switcher has no square and no count.
+await until('the watcher on hq holds maps', async () => JSON.stringify(await waitingNames(watcher)) === '["maps"]')
+const sharedFace = await switcherSays(watcher, 'hq', 0)
+check(sharedFace.ok, `with only maps waiting, in atlas, which hq shares, hq counts it as its own: no square on its switcher and no count: ${JSON.stringify(sharedFace.said)}`)
 const reader = await t.page({ width: 1280, height: 900 })
 await open(reader, at(music.id, `#/c/${maps}`))
 await until('maps read in the other tab', async () => (await readState()).needs_you.length === 0)
@@ -613,16 +670,17 @@ check(true, 'a request in loose, in no named workspace, marks all projects alone
 await ap.keyboard.press('Escape')
 await until('the list closed', async () => (await pop(ap).count()) === 0)
 const closedSays = async () => ({
-  marks: await ap.locator('.workspace-line .mark, .workspace-line [aria-description], nav.rail .rail-switch .mark').count(),
-  outside: await outsideLine(ap).count(),
+  marks: await ap.locator('.workspace-line :is(.mark, .workspace-outside-mark), .workspace-line [aria-description], nav.rail .rail-switch :is(.mark, .workspace-outside-mark)').count(),
+  elsewhere: await elsewhere(ap),
+  face: (await switcherSays(ap, 'demo', 0)).ok,
   title: (await tabNow(ap)).title,
 })
 const closedPanel = await closedSays()
 await collapse(ap)
 const closedRail = { ...(await closedSays()), rail: await railNow(ap) }
 check(
-  closedPanel.marks === 0 && closedPanel.outside === 0 && closedPanel.title === 'demo · mega · workspaces-check' && closedRail.marks === 0 && closedRail.rail.count === '0' && closedRail.rail.more === null,
-  `closed, the switcher gives nothing away, on the panel or the rail, nor do the line, the rail's count or the tab: ${JSON.stringify([closedPanel, closedRail])}`,
+  closedPanel.marks === 0 && !closedPanel.elsewhere && closedPanel.face && closedPanel.title === 'demo · mega · workspaces-check' && closedRail.marks === 0 && closedRail.face && closedRail.rail.count === '0' && !closedRail.rail.plus,
+  `closed, the switcher gives nothing away, on the panel or the rail, its title and name included, nor do the needs-you list, the rail's count or the tab: ${JSON.stringify([closedPanel, closedRail])}`,
 )
 await ap.close()
 await answer(odds)

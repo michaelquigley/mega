@@ -15,13 +15,12 @@ import { WorkspaceSwitcher } from './Workspaces'
 
 interface SidePanelProps {
   // the tab's workspace, and what it shows: its projects, their active
-  // conversations, the waiting ones among them, how many more wait outside
-  // it, and whether a project is in it.
+  // conversations, the waiting ones among them, and whether a project is in
+  // it; the view says how many more wait outside it, for the switcher.
   view: View
   projects: Project[]
   conversations: Conversation[]
   needsYou: string[]
-  outside: number
   shows: (projectId: string) => boolean
   // the named workspaces, for the switcher, and what its choices do; and
   // which workspaces need the operator, for its open list alone.

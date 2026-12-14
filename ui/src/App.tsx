@@ -702,7 +702,6 @@ export function App() {
         projects={projects}
         conversations={active}
         needsYou={view.waiting}
-        outside={view.outside}
         shows={shows}
         selection={selection}
         streamState={streamState}

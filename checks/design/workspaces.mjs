@@ -43,6 +43,7 @@ try {
   await checkMenu(p, 'music')
   await p.keyboard.press('Escape')
   await shot('workspaces')
+  await p.getByRole('link',{name:'Count only'}).click()
   assert.equal(await p.locator('.outside').innerText(),'2 more elsewhere')
   await click('outside')
   assert.equal(await p.locator('.outside').count(),0)
@@ -102,6 +103,53 @@ try {
   await click('confirm')
   await click('manage')
   assert.equal(await p.locator('.entry input:checked').count(),10)
+  for (const [variant, label] of [['square','Square only'],['dot','Dot only'],['both','Dot + count']]) {
+    const study = await browser.newPage({ viewport: { width: 1100, height: 780 } })
+    await study.goto(new URL('../../work/mega-workspaces.html', import.meta.url).href)
+    const press = action => study.locator('[data-do="'+action+'"]').first().click()
+    const indicator = study.locator('.switch .outside-mark')
+    assert.equal(await study.locator('#preview [aria-current]').innerText(),'Square only')
+    assert.ok(await indicator.isVisible())
+    const checkShape = async () => {
+      const shape = await indicator.evaluate(el => {
+        const css = getComputedStyle(el)
+        return [css.width, css.height, css.borderRadius]
+      })
+      assert.deepEqual(shape,['7px','7px',variant==='square'?'1px':'50%'])
+    }
+    const compare = async name => {
+      const link = study.getByRole('link',{name})
+      await link.click()
+      await study.locator('#preview a[aria-current]').filter({hasText:name}).waitFor()
+    }
+    await compare('Count only')
+    assert.equal(await indicator.count(),0)
+    await compare(label)
+    await checkShape()
+    assert.match(await study.locator('.switch').getAttribute('title'),/2 waiting outside/)
+    assert.equal(await study.locator('.outside').count(),Number(variant==='both'))
+    await study.locator('nav').screenshot({path:join(tmpdir(),variant+'-panel.png')})
+    await press('outside')
+    assert.equal(await indicator.count(),0)
+    assert.doesNotMatch(await study.locator('.switch').getAttribute('aria-label'),/waiting outside/)
+    await press('menu')
+    await checkMenu(study,'music')
+    await study.keyboard.press('Escape')
+    await press('outside')
+    await press('theme')
+    await press('rail')
+    await checkShape()
+    assert.equal(await study.locator('.rail small').count(),Number(variant==='both'))
+    await study.locator('nav').screenshot({path:join(tmpdir(),variant+'-rail.png')})
+    await press('menu')
+    if (variant==='square') {
+      const colour = el => getComputedStyle(el).backgroundColor
+      assert.equal(await indicator.evaluate(colour),await study.locator('.menu .ask').first().evaluate(colour))
+    }
+    await press('switch:all')
+    assert.equal(await indicator.count(),0)
+    await study.close()
+  }
   assert.deepEqual(errors, [])
   console.log('Workspace study passed')
 } finally {

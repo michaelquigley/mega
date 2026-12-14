@@ -22,10 +22,8 @@ interface SidebarProps {
   projects: Project[]
   // the active conversations: an archived one is on its project's page only.
   conversations: Conversation[]
-  // the waiting conversations in the tab's workspace, in the service's order,
-  // and how many more wait outside it, counted only while it shows them.
+  // the waiting conversations in the tab's workspace, in the service's order.
   needsYou: string[]
-  outside: number
   selection: Selection | null
   // the tab's workspace, null for all projects, whose folds the tree shows;
   // and whether the selection was carried into it by a switch, not made in
@@ -89,11 +87,10 @@ export function RowFace({ project, context, conversation, stale, leftOff }: RowF
 // conversations with no working context, then each working context its
 // conversations hold, a heading with those that hold it beneath, so one on
 // several has several rows. the switcher, on its own line at the head, says
-// the tab's workspace, and everything under it is that workspace's: the
-// needs-you list, with a muted count of what waits elsewhere while the
-// workspace shows activity outside it, and the projects, starred here first.
-// the panel itself does not
-// scroll: the needs-you list takes up to a third of it and scrolls within
+// the tab's workspace, and marks what waits elsewhere while the workspace
+// shows activity outside it; everything under it is that workspace's: the
+// needs-you list and the projects, starred here first. the panel itself does
+// not scroll: the needs-you list takes up to a third of it and scrolls within
 // that, the projects scroll in what is left, and the footer stays at the
 // foot. a starred project is unfolded and any other folded, until the
 // operator folds or unfolds it himself, which this browser keeps. a star is
@@ -103,7 +100,7 @@ export function RowFace({ project, context, conversation, stale, leftOff }: RowF
 // narrows those to the conversations that match, each project with a match
 // showing them whatever its fold; the needs-you list is never filtered.
 export function Sidebar(props: SidebarProps) {
-  const { projects, conversations, needsYou, outside, selection, stale, loaded, knowledge, onRegister, unavailable, footer } = props
+  const { projects, conversations, needsYou, selection, stale, loaded, knowledge, onRegister, unavailable, footer } = props
   const { gate, shutDownAt, gateBusy, onCancelShutdown, shows } = props
   const { types, filterInput, switcher, empty, workspace, carried } = props
   // before the first read the page knows nothing, and says so, never "none".
@@ -351,11 +348,6 @@ export function Sidebar(props: SidebarProps) {
             ))}
           </ul>
         ))}
-        {!unknown && outside > 0 && (
-          <p className="muted waiting-outside" title={`${outside} waiting in projects outside this workspace; switch to all projects to see them`}>
-            {outside} more elsewhere
-          </p>
-        )}
       </section>
       <section className="projects">
         <div className="section-head">

@@ -16,7 +16,9 @@
 }
 :root[data-palette=dark]{color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0} #app{height:100dvh;display:flex}
+body{margin:0;height:100dvh;display:flex;flex-direction:column} #app{flex:1;min-height:0;display:flex}
+#preview{display:flex;align-items:center;justify-content:center;gap:5px;padding:6px;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+#preview a[aria-current]{background:var(--selected);color:var(--text);font-weight:600}
 h1,h2,p{margin:0}
 h1{font-size:25px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 h2,.caps{font-size:12px;font-weight:600;letter-spacing:.045em;color:var(--muted);text-transform:uppercase}
@@ -39,7 +41,11 @@ nav{display:flex;flex-direction:column;background:var(--panel);width:280px;flex:
 nav .row{gap:5px}
 nav button{padding:1px 5px}
 .switch{display:flex;width:100%;font-size:18px;font-weight:600;gap:9px;padding:5px 6px}
-.switch svg:first-child{color:var(--accent);width:19px;height:19px}
+.layers{position:relative;display:inline-flex;flex:none}
+.layers svg{color:var(--accent);width:19px;height:19px}
+.outside-mark{position:absolute;top:-2px;right:-3px;width:7px;height:7px;border-radius:1px;background:var(--waiting);box-shadow:0 0 0 1.5px var(--panel)}
+.outside-mark.round{border-radius:50%;background:light-dark(#d32f43,#ff6470)}
+.switch[aria-expanded=true] .outside-mark{box-shadow:0 0 0 1.5px var(--selected)}
 .switch[aria-expanded=true],.chosen{background:var(--selected)}
 nav header{border-bottom:1px solid var(--line);padding-bottom:6px}
 .wait,.tree{overflow-y:auto;min-height:0}
@@ -111,6 +117,10 @@ article form{margin-top:6px}
 @media(max-width:680px){nav:not(.rail){width:min(280px,100vw)}nav:not(.rail)~main{display:none}}
 </style>
 <div id="app"></div>
+<aside id="preview" aria-label="Outside activity preview">
+ <span class="caps">Preview</span>
+ <a href="#square">Square only</a><a href="#dot">Dot only</a><a href="#both">Dot + count</a><a href="#count">Count only</a>
+</aside>
 <script>
 // Local interaction study. The example projects and all edits live on this page.
 // Material Design Icons, Apache 2.0, from the UI dependency.
@@ -157,6 +167,9 @@ const w=Object.assign(Object.create(null),{
 })
 const app=document.querySelector('#app')
 const url=new URL(location.href)
+// The plain file opens on the small attention square.
+const previewMode=()=>['#dot','#both','#count'].includes(location.hash)?location.hash:'#square'
+let preview=previewMode()
 let id=url.searchParams.get('workspace')||'music', page=url.search?'home':'manage'
 let rail=innerWidth<=680, menu=url.hash==='#switcher', editing=false, deleting=false, filter='', project='', serial=0
 const folds={}
@@ -171,7 +184,7 @@ function picker(){
  const rows=['all',...spaces()].map(k=>{
   const needed=waiting.some(([p])=>has(w[k],p))
   const square=needed?'<span class="dot ask" role="img" aria-label="Needs you" title="Needs you"></span>':''
-  return '<a '+(k===id?'class="chosen" aria-current="true" ':'')+'href="?workspace='+k+'" data-do="switch:'+k+'"><span class="signal">'+square+'</span><span class="cut">'+safe(w[k].name)+'</span><span class="end">'+(k===id?icon('check'):'')+'</span></a>'
+  return '<a '+(k===id?'class="chosen" aria-current="true" ':'')+'href="?workspace='+k+preview+'" data-do="switch:'+k+'"><span class="signal">'+square+'</span><span class="cut">'+safe(w[k].name)+'</span><span class="end">'+(k===id?icon('check'):'')+'</span></a>'
  }).join('')
  return '<div class="menu"><div class="row"><h2>Workspaces</h2>'+button('menu','Close workspaces','close','','end')+'</div>'+rows+'<div class="actions">'+(w[id]?button('manage','Manage workspace','settings'):'')+button('new','New workspace','add')+'</div></div>'
 }
@@ -182,11 +195,14 @@ function navigation(s){
  const primary=inside.filter(([p])=>s.stars.includes(p))
  const other=inside.filter(([p])=>!s.stars.includes(p))
  const name=s?.name||'Unavailable'
- const head='<header><button data-do="menu" class="switch" aria-expanded="'+menu+'" title="'+safe(name)+' · Switch workspace (Ctrl+|)" aria-label="Switch workspace">'+icon('layers')+(rail?'':'<span class="cut">'+safe(name)+'</span>'+icon('expand_more','end'))+'</button></header>'
+ const showCount=outside>0&&(preview==='#count'||preview==='#both')
+ const indicator=preview!=='#count'&&outside?'<span class="outside-mark'+(preview==='#square'?'':' round')+'" aria-hidden="true"></span>':''
+ const label=safe(name)+' · Switch workspace (Ctrl+|)'+(indicator?' · '+outside+' waiting outside this workspace':'')
+ const head='<header><button data-do="menu" class="switch" aria-expanded="'+menu+'" title="'+label+'" aria-label="'+label+'"><span class="layers">'+icon('layers')+indicator+'</span>'+(rail?'':'<span class="cut">'+safe(name)+'</span>'+icon('expand_more','end'))+'</button></header>'
  const controls=button('theme','Change palette',document.documentElement.dataset.palette==='light'?'dark_mode':'light_mode')+button('rail',rail?'Expand panel':'Collapse panel',rail?'keyboard_double_arrow_right':'keyboard_double_arrow_left')
  const count=local.length
  document.title=name+' · ('+(count+outside)+') mega · study'
- if(rail) return '<nav class="rail">'+head+'<span class="badge '+(count?'':'zero')+'">'+count+'</span>'+(outside?'<small>+'+outside+'</small>':'')+(primary.length?primary:other).map(([p,a])=>'<button title="'+p+'" data-do="project:'+p+'"><span class="ring '+a+'"></span></button>').join('')+'<footer>'+controls+'</footer></nav>'
+ if(rail) return '<nav class="rail">'+head+'<span class="badge '+(count?'':'zero')+'">'+count+'</span>'+(showCount?'<small>+'+outside+'</small>':'')+(primary.length?primary:other).map(([p,a])=>'<button title="'+p+'" data-do="project:'+p+'"><span class="ring '+a+'"></span></button>').join('')+'<footer>'+controls+'</footer></nav>'
  function item([p,a,t,g,c]){
   const open=filter|| (folds[p]??s.stars.includes(p))
   const row='<button class="item" data-do="project:'+p+'">'+mark(a)+icon(g)+t+'</button>'
@@ -196,7 +212,7 @@ function navigation(s){
  const rows=primary.filter(match).map(item).join(''), rest=other.filter(match).map(item).join('')
  return '<nav>'+head+'<div class="wait"><h2>Needs you'+(count?' ('+count+')':'')+'</h2>'+
  (count?local.map(([p,a,t,g])=>'<button data-do="project:'+p+'" class="item">'+mark(a)+icon(g)+'<span class="cut">'+t+'</span><span class="stamp">'+p+'</span></button>').join(''):'<span class="soft">nothing waiting.</span>')+
- (outside?'<p class="outside">'+outside+' more elsewhere</p>':'')+'</div><div class="tree"><div class="row"><h2>Projects</h2><span class="end">'+icon('create_new_folder')+'</span></div>'+
+ (showCount?'<p class="outside">'+outside+' more elsewhere</p>':'')+'</div><div class="tree"><div class="row"><h2>Projects</h2><span class="end">'+icon('create_new_folder')+'</span></div>'+
  (inside.length?'<div class="row types"><input id="filter" placeholder="Filter" aria-label="Filter" value="'+safe(filter)+'">'+icon('lightbulb')+icon('format_list_bulleted')+icon('build')+'</div>'+rows+(rows&&rest?'<hr>':'')+rest+(!rows&&!rest?'<small>No matches.</small>':''):'<small>No projects here.</small>')+
  '</div><footer><div class="row">'+controls+'</div><div class="stamp">mega · design study</div></footer></nav>'
 }
@@ -210,7 +226,7 @@ function manage(s){
   return '<div class="row entry"><label><input type="checkbox" aria-label="Include '+p+'" data-do="member:'+p+'"'+check(joined)+(all?' disabled':'')+'><span class="project-name">'+p+'</span><span class="path">~/projects/'+p+'</span></label>'+(joined?star(s,p):'')+'</div>'
  }).join('')
  return '<article><header><h2>Workspace</h2>'+(editing?nameForm(s.name):'<div class="row"><h1>'+safe(s.name)+'</h1>'+(all?'':button('edit','Rename workspace','edit'))+'</div>')+'</header>'+
- (all?'<p class="soft">Every registered project appears here.</p>':'<label><input type="checkbox" data-do="outside"'+check(s.outside)+'>Show activity outside this workspace</label><p class="note">Count conversations waiting elsewhere in the side panel and browser tab.</p>')+
+ (all?'<p class="soft">Every registered project appears here.</p>':'<label><input type="checkbox" data-do="outside"'+check(s.outside)+'>Show activity outside this workspace</label><p class="note">'+(preview!=='#count'?'Mark the switcher when something waits elsewhere and include it in the tab count.':'Count conversations waiting elsewhere in the side panel and browser tab.')+'</p>')+
  '<section><div class="row"><h2>Projects</h2><span class="stamp">'+s.members.length+' of '+projects.length+'</span><span class="end caps">Star</span></div><div class="list">'+entries+'</div></section>'+
  (all?'':'<div class="fine">'+(deleting?'<div class="warn"><p>Delete <b>'+safe(s.name)+'</b>? All projects and their conversations will stay in mega.</p><div class="row">'+button('confirm','Confirm deletion','delete','Delete workspace','danger')+'<button data-do="cancel">Cancel</button></div></div>':button('delete','Delete workspace','delete','Delete workspace','danger'))+'</div>')+'</article>'
 }
@@ -224,9 +240,18 @@ function content(s){
  return '<div class="empty">'+icon('layers','hero')+'<h1>'+safe(s.name)+'</h1><p class="soft">'+(s.members.length?'Select a project or a conversation.':'No projects yet.')+'</p>'+button('manage','Manage workspace','settings','Manage workspace','primary')+'</div>'
 }
 function draw(){
+ for(const link of document.querySelectorAll('#preview a')){
+  if(link.hash===preview)link.setAttribute('aria-current','true')
+  else link.removeAttribute('aria-current')
+ }
  app.innerHTML=navigation(w[id])+(menu?picker():'')+'<main>'+content(w[id])+'</main>'
  if(editing||page==='new')app.querySelector('form input')?.focus()
 }
+window.addEventListener('hashchange',()=>{
+ preview=previewMode()
+ menu=location.hash==='#switcher'
+ draw()
+})
 function membership(s,p,joined){
  if(joined)s.members.push(p)
  else {s.members=s.members.filter(v=>v!==p);s.stars=s.stars.filter(v=>v!==p)}

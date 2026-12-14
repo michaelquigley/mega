@@ -17,10 +17,8 @@ import { RowFace } from './Sidebar'
 interface RailProps {
   projects: Project[]
   conversations: Conversation[]
-  // the waiting conversations in the tab's workspace, and how many more wait
-  // outside it, counted only while it shows them.
+  // the waiting conversations in the tab's workspace.
   needsYou: string[]
-  outside: number
   selection: Selection | null
   stale: boolean
   loaded: boolean
@@ -43,26 +41,21 @@ interface RailProps {
 // project starred there in tree order, and the footer. a ring has a segment
 // for each of the project's conversations that is not at rest; with no
 // project starred, every project in the workspace has one. the count is what
-// the needs-you list shows, with how many more wait elsewhere beneath it
-// while the workspace shows activity outside it; while it counts something,
-// pressing it opens the
-// next waiting conversation, as Ctrl+/ does. pressing a ring opens a pop-out
-// beside it of its project's active conversations, as the unfolded tree
-// shows them with no filter, those at rest too. a row pressed closes it
-// and opens its conversation, and the heading, the
-// project's name, is a link to the project's page. one is open at a time.
+// the needs-you list shows, the workspace's alone; while it counts
+// something, pressing it opens the next waiting conversation, as Ctrl+/ does.
+// pressing a ring opens a pop-out beside it of its project's active
+// conversations, as the unfolded tree shows them with no filter, those at
+// rest too. a row pressed closes it and opens its conversation, and the
+// heading, the project's name, is a link to the project's page. one is open at a time.
 // none of them expands the panel. the rings scroll between the count and
 // the pinned footer.
-export function Rail({ projects, conversations, needsYou, outside, selection, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, shows, switcher, footer }: RailProps) {
+export function Rail({ projects, conversations, needsYou, selection, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, shows, switcher, footer }: RailProps) {
   // the starred projects, or every project while the workspace stars none.
   const { starred, rest } = treeGroups(projects)
   const ringed = starred.length > 0 ? starred : rest
   const waiting = needsYou.length
   // before the first read the count is unknown, never zero.
   let count = waiting === 0 ? 'Nothing needs you' : `${waiting} ${waiting === 1 ? 'conversation needs' : 'conversations need'} you`
-  if (outside > 0) {
-    count = `${count} here; ${outside} more ${outside === 1 ? 'waits' : 'wait'} elsewhere`
-  }
   if (!loaded) {
     count =
       knowledge === 'unreachable'
@@ -134,11 +127,6 @@ export function Rail({ projects, conversations, needsYou, outside, selection, st
           aria-label={said}
         >
           {loaded ? waiting : '?'}
-        </span>
-      )}
-      {loaded && outside > 0 && (
-        <span className="rail-more muted" aria-hidden="true">
-          +{outside}
         </span>
       )}
       {!shutDownAt && <RailGate gate={gate} stale={stale} shows={shows} onExpand={onExpand} />}
