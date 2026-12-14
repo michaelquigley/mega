@@ -13,8 +13,11 @@
 // and its two glyphs, an ordinary press switching in place and a modified
 // one opening the workspace in a new tab with nothing selected, Back
 // following the address; folds kept by workspace, all projects and a fresh
-// tab apart, a link revealing its project only where it opens and a
-// carried conversation leaving the destination's tree alone; Ctrl+| from the page, the reply box and the rail,
+// tab apart, a link revealing its project only where it opens; each
+// workspace's last conversation in the tab, reopened by a switch with its
+// draft and its tree left alone, from the panel and the rail, after a
+// reload, all projects apart, and nothing when it has left the workspace;
+// Ctrl+| from the page, the reply box and the rail,
 // again to close, and nothing in a dialog; the panel and the rail showing
 // the workspace's projects with their stars there, the rail falling back to
 // every project while none is starred; what waits, inside and outside, with
@@ -25,9 +28,10 @@
 // option saved at once, all projects' stars alone changeable, a rename and a
 // delete; a new workspace, blank, and its empty displays; registration into
 // the tab's workspace and into all projects; Project settings' Workspaces
-// boxes and its star; a second browser following each change; a shared
-// conversation staying open on a switch, an excluded one leaving the pane,
-// and output on it left unread; a draft kept in its tab while another tab
+// boxes and its star; a second browser following each change; nothing
+// carried over a switch, a shared conversation included, an excluded one
+// leaving the pane, output on it left unread, and verse opened by a switch
+// only where the tab last showed it; a draft kept in its tab while another tab
 // opens demo; demo's first paint showing nothing outside it; a bookmark
 // after a rename and after a delete; and the switcher at 200px.
 //
@@ -74,7 +78,7 @@ const conversation = async (p, name) => {
   return c.id
 }
 const maps = await conversation(atlas, 'maps')
-await conversation(atlas, 'legend')
+const legend = await conversation(atlas, 'legend')
 const chorus = await conversation(tune, 'chorus')
 const verse = await conversation(tune, 'verse')
 const notes = await conversation(memo, 'notes')
@@ -306,12 +310,13 @@ check(page.url() === at(music.id, `#/c/${maps}`) && (await faceName(page)) === '
 await opened.close()
 await page.keyboard.press('Escape')
 
-// an ordinary press switches in place: maps, in atlas, is in hq too, so it
-// stays open.
+// an ordinary press switches in place. nothing carries over: maps, in
+// atlas, is in hq too, but hq has shown nothing in this tab, so the pane
+// clears.
 await face(page).click()
 await choice(page, 'hq').click()
 await until('hq', async () => (await faceName(page)) === 'hq')
-check(page.url() === at(hq.id, `#/c/${maps}`) && (await head(page).textContent()) === 'maps' && (await pop(page).count()) === 0, `switching to hq in place keeps maps open, shared by both, and closes the list: ${page.url()}`)
+check(page.url() === at(hq.id) && (await head(page).count()) === 0 && (await pop(page).count()) === 0, `switching to hq in place clears the pane, though maps is in both, and closes the list: ${page.url()}`)
 await until('hq shown', async () => JSON.stringify(await shownProjects(page)) === '["atlas","memo"]')
 check((await starredShown(page)).length === 0, 'hq shows atlas and memo, neither starred there')
 const hqFace = await switcherSays(page, 'hq', 1)
@@ -330,16 +335,19 @@ await pop(page).waitFor()
 await choice(page, 'music').click()
 await until('music from the rail', async () => new URL(page.url()).search === `?workspace=${music.id}`)
 const musicRail = await railNow(page)
-check((await rail(page).count()) === 1 && JSON.stringify(musicRail.marks) === '["atlas"]', `from the rail's switcher, music, the rail still collapsed, its one starred project ringed: ${JSON.stringify(musicRail)}`)
+check(
+  (await rail(page).count()) === 1 && JSON.stringify(musicRail.marks) === '["atlas"]' && page.url() === at(music.id, `#/c/${maps}`) && (await head(page).textContent()) === 'maps',
+  `from the rail's switcher, music, the rail still collapsed, its one starred project ringed, and maps, its last, open again: ${JSON.stringify(musicRail)} ${page.url()}`,
+)
 await expand(page)
 
 // Back follows the address, to hq and back.
 await page.goBack()
 await until('back to hq', async () => (await faceName(page)) === 'hq' && JSON.stringify(await shownProjects(page)) === '["atlas","memo"]')
-check(page.url() === at(hq.id, `#/c/${maps}`), 'Back returns to hq, maps open')
+check(page.url() === at(hq.id) && (await head(page).count()) === 0, `Back returns to hq, nothing open: ${page.url()}`)
 await page.goForward()
-await until('forward to music', async () => (await faceName(page)) === 'music')
-check(true, 'and Forward to music')
+await until('forward to music', async () => (await faceName(page)) === 'music' && (await head(page).count()) === 1)
+check(page.url() === at(music.id, `#/c/${maps}`), `and Forward to music, maps open: ${page.url()}`)
 
 // folds, by workspace, in a tab of their own: atlas folded in music, where
 // its star unfolds it, and unfolded in hq, where it is folded, each kept on
@@ -389,26 +397,78 @@ await switchTo(fresh, 'hq')
 check((await atlasNow(fresh)) === 'folded', 'and folded in hq')
 await fresh.close()
 
-// a link reveals atlas only where it is opened, recording nothing; a
-// conversation carried over a switch leaves the destination's tree as it
-// was, from the panel and from the rail.
+// each workspace's last conversation in the tab, with atlas folded in music
+// and in hq: the first switch to hq clears the pane, though atlas is in
+// both; legend opened there, with a draft; atlas's page and hq's own page
+// leave legend its last; each switch reopens the destination's last, its
+// draft kept and its tree left alone, from the panel, from the rail and
+// after a reload; all projects keeps its own; and a conversation that leaves
+// the workspace opens nothing.
+const lastRecord = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem('mega.lastConversations') ?? '{}'))
+const rowOf = (p, name) => p.locator('.projects .project-row', { has: p.locator('.tree-label', { hasText: new RegExp(`^${name}$`) }) })
+// pick opens a conversation from the tree, as the operator does: its project
+// unfolded for the press, if folded, and folded again after, its choice
+// folded as before.
+const pick = async (p, project, name) => {
+  const fold = rowOf(p, project).locator('.fold')
+  const wasFolded = (await fold.getAttribute('aria-expanded')) !== 'true'
+  if (wasFolded) {
+    await fold.click()
+  }
+  await p.locator('.projects .tree-item', { has: p.locator('.tree-label', { hasText: new RegExp(`^${name}$`) }) }).click()
+  await until(`${name} picked`, async () => (await head(p).textContent().catch(() => '')) === name)
+  if (wasFolded) {
+    await fold.click()
+    await until(`${project} folded again`, async () => (await fold.getAttribute('aria-expanded')) !== 'true')
+  }
+}
+const fpReply = fp.getByRole('textbox', { name: 'Reply' })
 await switchTo(fp, 'hq')
 await atlasRow(fp).locator('.fold').click()
 await until('atlas folded in hq', async () => (await atlasNow(fp)) === 'folded')
-await open(fp, at(music.id, `#/c/${maps}`))
-await until('maps by a link in music', async () => (await head(fp).textContent()) === 'maps' && (await atlasNow(fp)) === 'open')
-check((await foldRecord(fp))[music.id]?.[atlas.id] === 'folded', 'a link to maps in music reveals atlas there, and its choice stays folded')
+await switchTo(fp, 'music')
+await pick(fp, 'atlas', 'maps')
+check((await atlasNow(fp)) === 'folded' && (await lastRecord(fp))[music.id] === maps, "maps opened in music, atlas folded again, and recorded as music's last")
+await switchTo(fp, 'hq')
+await settle(fp)
+check(fp.url() === at(hq.id) && (await head(fp).count()) === 0 && (await atlasNow(fp)) === 'folded', `the first switch to hq clears the pane, though atlas, holding maps, is in both: ${fp.url()}`)
+await pick(fp, 'atlas', 'legend')
+await fpReply.fill('a draft for legend')
+await atlasRow(fp).locator('.project-item').click()
+await until("atlas's page in hq", async () => fp.url() === at(hq.id, `#/p/${atlas.id}`))
+await face(fp).click()
+await pop(fp).getByRole('button', { name: 'Manage workspace' }).click()
+await until("hq's page", async () => fp.url() === at(hq.id, '#/w'))
+check((await lastRecord(fp))[hq.id] === legend, `atlas's page and hq's own page leave legend as hq's last: ${JSON.stringify(await lastRecord(fp))}`)
+await switchTo(fp, 'music')
+await settle(fp)
+check(
+  fp.url() === at(music.id, `#/c/${maps}`) && (await head(fp).textContent()) === 'maps' && (await atlasNow(fp)) === 'folded',
+  `from hq's page, switching to music reopens maps, and atlas stays folded there: ${fp.url()}`,
+)
 await switchTo(fp, 'hq')
 await settle(fp)
 check(
-  (await head(fp).textContent()) === 'maps' && (await atlasNow(fp)) === 'folded' && (await foldRecord(fp))[hq.id]?.[atlas.id] === 'folded',
-  'switched to hq from the panel, maps stays in the pane and atlas stays folded in hq',
+  fp.url() === at(hq.id, `#/c/${legend}`) && (await head(fp).textContent()) === 'legend' && (await fpReply.inputValue()) === 'a draft for legend' && (await atlasNow(fp)) === 'folded',
+  `and back to hq reopens legend with its draft, atlas still folded: ${fp.url()}`,
 )
+await fpReply.fill('')
 await switchTo(fp, 'music')
+await fp.reload()
+await fp.locator('.side-foot .stream-connected').waitFor()
+await until('maps after the reload', async () => (await head(fp).textContent().catch(() => '')) === 'maps')
+await switchTo(fp, 'hq')
 await settle(fp)
-check((await atlasNow(fp)) === 'open', 'back in music, atlas is as the link left it')
-await fp.locator('.projects .tree-item', { has: fp.locator('.tree-label', { hasText: /^legend$/ }) }).click()
-await until('legend in music', async () => (await head(fp).textContent()) === 'legend')
+check(fp.url() === at(hq.id, `#/c/${legend}`) && (await atlasNow(fp)) === 'folded', `a reload keeps the record: hq reopens legend after it, atlas still folded: ${fp.url()}`)
+await switchTo(fp, 'all projects')
+await settle(fp)
+check(fp.url() === at(null) && (await head(fp).count()) === 0, `all projects, with nothing shown in it yet, opens nothing: ${fp.url()}`)
+await pick(fp, 'loose', 'odds')
+await switchTo(fp, 'music')
+await switchTo(fp, 'all projects')
+await settle(fp)
+check(fp.url() === at(null, `#/c/${odds}`) && (await head(fp).textContent()) === 'odds', `all projects keeps its own: odds, opened there, reopens after music: ${fp.url()}`)
+await switchTo(fp, 'music')
 await collapse(fp)
 await rail(fp).locator('.rail-switch').click()
 await pop(fp).waitFor()
@@ -417,14 +477,35 @@ await until('hq from the rail', async () => new URL(fp.url()).search === `?works
 await expand(fp)
 await until('the tree on hq', async () => (await atlasRow(fp).count()) === 1)
 await settle(fp)
-check((await head(fp).textContent()) === 'legend' && (await atlasNow(fp)) === 'folded', 'switched to hq from the rail and then expanded, legend stays in the pane and atlas stays folded in hq')
+check(
+  fp.url() === at(hq.id, `#/c/${legend}`) && (await head(fp).textContent()) === 'legend' && (await atlasNow(fp)) === 'folded',
+  'switched to hq from the rail and then expanded, legend reopens and atlas stays folded in hq',
+)
+// atlas taken out of hq while legend is open there: legend leaves the pane,
+// and a switch back to hq opens nothing, though legend is still its last.
+must((await api('DELETE', `/api/workspaces/${hq.id}/projects/${atlas.id}`)).status === 200, 'atlas leaves hq')
+await until('legend leaves the pane', async () => (await head(fp).count()) === 0 && JSON.stringify(await shownProjects(fp)) === '["memo"]')
+await switchTo(fp, 'music')
+await face(fp).click()
+await choice(fp, 'hq').click()
+await until('hq without atlas', async () => (await faceName(fp)) === 'hq' && JSON.stringify(await shownProjects(fp)) === '["memo"]')
+await settle(fp)
+check(
+  fp.url() === at(hq.id) && (await head(fp).count()) === 0 && (await lastRecord(fp))[hq.id] === legend,
+  `with atlas out of hq, the switch to hq opens nothing, legend still recorded: ${fp.url()}`,
+)
+await join(hq, atlas)
+await until('atlas back in hq', async () => (await atlasRow(fp).count()) === 1)
 // a link is a page of its own: from hq's address, only the hash would change.
 await fp.goto('about:blank')
 await open(fp, at(hq.id, `#/c/${maps}`))
 await until('maps by a link in hq', async () => (await head(fp).textContent()) === 'maps' && (await atlasNow(fp)) === 'open')
 await switchTo(fp, 'music')
 await settle(fp)
-check((await atlasNow(fp)) === 'folded', 'a link to maps in hq reveals atlas in hq alone: in music it stays folded by its choice')
+check(
+  (await head(fp).textContent()) === 'maps' && (await atlasNow(fp)) === 'folded',
+  'a link to maps in hq reveals atlas in hq alone: in music, which reopens maps, atlas stays folded by its choice',
+)
 await fp.close()
 
 // Ctrl+|: from the page, again to close, from the reply box with a draft,
@@ -486,18 +567,34 @@ check(verseNow.read_seq < verseNow.last_seq, `verse's new output stays unread wh
 await page.goto(at(hq.id, `#/c/${verse}`))
 await settle(page)
 check((await head(page).count()) === 0 && (await convOf(verse)).read_seq < (await convOf(verse)).last_seq, 'an address naming verse in hq shows nothing and reads nothing')
-// a switch keeps only what is on screen: from that address to music, which
-// holds verse, nothing opens and verse stays unread.
-await face(page).click()
-await choice(page, 'music').click()
-await until('music, from the address naming verse', async () => (await faceName(page)) === 'music')
-await settle(page)
+// in a fresh tab, the same address, then a switch to music, which holds
+// verse: music has shown nothing in that tab, so nothing opens and verse
+// stays unread.
+const verseTab = await t.page({ width: 1280, height: 900 })
+await open(verseTab, at(hq.id, `#/c/${verse}`))
+await until('hq in the fresh tab', async () => JSON.stringify(await shownProjects(verseTab)) === '["atlas","memo"]')
+check((await head(verseTab).count()) === 0, 'in a fresh tab, a link to verse in hq shows nothing')
+await face(verseTab).click()
+await choice(verseTab, 'music').click()
+await until('music in the fresh tab', async () => (await faceName(verseTab)) === 'music')
+await settle(verseTab)
 const verseAfter = await convOf(verse)
 check(
-  page.url() === at(music.id) && (await head(page).count()) === 0 && verseAfter.read_seq < verseAfter.last_seq,
-  `switching from it to music, which holds verse, opens nothing, and verse stays unread: ${page.url()}, read ${verseAfter.read_seq} of ${verseAfter.last_seq}`,
+  verseTab.url() === at(music.id) && (await head(verseTab).count()) === 0 && verseAfter.read_seq < verseAfter.last_seq,
+  `switching from it to music, which holds verse, opens nothing, and verse stays unread: ${verseTab.url()}, read ${verseAfter.read_seq} of ${verseAfter.last_seq}`,
 )
-await api('POST', `/api/conversations/${verse}/read`, { seq: (await convOf(verse)).last_seq })
+await verseTab.close()
+// this tab last showed verse in music: returning there reopens it, and it
+// is read as any open conversation is.
+await face(page).click()
+await choice(page, 'music').click()
+await until('verse reopened in music', async () => (await faceName(page)) === 'music' && (await head(page).textContent().catch(() => '')) === 'verse')
+check(page.url() === at(music.id, `#/c/${verse}`), `in the tab that last showed verse in music, returning there reopens it: ${page.url()}`)
+await until('verse read', async () => {
+  const c = await convOf(verse)
+  return c.read_seq === c.last_seq
+})
+check(true, 'and its output is read, as on any open conversation')
 
 // a draft kept in its tab: one in hq, demo opened and reloaded in another
 // tab, and this one moved to demo and back.

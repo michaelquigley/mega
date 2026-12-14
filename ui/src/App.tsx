@@ -24,7 +24,8 @@ import { productName } from './brand'
 import { waitingLabel, type Waiting } from './waiting'
 import { dialogOpen, popOutOpen, useDialogOpen, usePopOutOpen } from './modal'
 import { defaultTypes, heldContexts } from './naming'
-import { kept, needing, shown, viewOf } from './workspaces'
+import { needing, restoring, shown, viewOf } from './workspaces'
+import { lastConversation } from './prefs'
 
 // how many turns a conversation opens with, and how many more Show earlier adds.
 const TURNS = 10
@@ -604,11 +605,12 @@ export function App() {
     }
   }, [addressedConversationId, state])
 
-  // a switch keeps the open project or conversation, the one on screen and
-  // never one the address names outside this workspace, where the
-  // destination holds it too, and otherwise clears the main column; the reply box keeps
-  // its draft either way. manage opens the tab's workspace's own page.
-  const onSwitch = (id: string | null) => switchWorkspace(id, kept(state, id, selection))
+  // a switch in the switcher reopens the destination's last conversation in
+  // the tab while it is still active there, and otherwise clears the main
+  // column; nothing carries over from the workspace left, and a reopened
+  // conversation keeps its draft and is read as any open one is. manage
+  // opens the tab's workspace's own page.
+  const onSwitch = (id: string | null) => switchWorkspace(id, restoring(state, id, lastConversation.get(id)))
   const onManage = () => select({ kind: 'workspace', id: '' })
   // whether the workspace switcher is open, on the panel or the rail: here,
   // so that the unavailable view's button can open it too.
@@ -620,6 +622,15 @@ export function App() {
   const conversationProject = selectedConversation
     ? projects.find((p) => p.id === selectedConversation.project_id)
     : undefined
+
+  // the workspace's last conversation is the one it last showed: an address
+  // it hides, a project's page and its own pages leave it as it was.
+  const shownConversationId = selectedConversation && conversationProject ? selectedConversation.id : null
+  useEffect(() => {
+    if (shownConversationId) {
+      lastConversation.set(view.id, shownConversationId)
+    }
+  }, [view.id, shownConversationId])
 
   let main
   if (selectedConversation && conversationProject) {
@@ -704,6 +715,7 @@ export function App() {
         needsYou={view.waiting}
         shows={shows}
         selection={selection}
+        restored={addressed.restored}
         streamState={streamState}
         stale={stale}
         loaded={state !== null}

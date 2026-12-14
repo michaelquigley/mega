@@ -49,20 +49,24 @@ export function workspaceHref(id: string | null): string {
   return id === null ? window.location.pathname : `${window.location.pathname}?workspace=${encodeURIComponent(id)}`
 }
 
-// Address is the workspace and the selection, read together.
+// Address is the workspace and the selection, read together, and whether a
+// switch in the tab restored that selection (switchWorkspace): true from the
+// switch until the address next moves, by a press, a link, Back or Forward,
+// and never after a reload.
 export interface Address {
   workspace: string | null
   selection: Selection | null
+  restored: boolean
 }
 
 let href = ''
-let current: Address = { workspace: null, selection: null }
+let current: Address = { workspace: null, selection: null, restored: false }
 const listeners = new Set<() => void>()
 
 function read(): Address {
   if (window.location.href !== href) {
     href = window.location.href
-    current = { workspace: addressedWorkspace(), selection: parseHash() }
+    current = { workspace: addressedWorkspace(), selection: parseHash(), restored: false }
   }
   return current
 }
@@ -94,9 +98,12 @@ export const address = {
 }
 
 // switchWorkspace moves the tab to another workspace in place, with the
-// address and the selection moving together in one history entry: keep is
-// what stays selected, or null to clear the main column.
-export function switchWorkspace(id: string | null, keep: Selection | null) {
-  window.history.pushState(null, '', workspaceHref(id) + (keep ? hashOf(keep) : ''))
+// address and the selection moving together in one history entry: restore is
+// what the destination opens, or null to clear the main column. only a
+// conversation it opens is marked restored.
+export function switchWorkspace(id: string | null, restore: Selection | null) {
+  window.history.pushState(null, '', workspaceHref(id) + (restore ? hashOf(restore) : ''))
+  href = window.location.href
+  current = { workspace: addressedWorkspace(), selection: parseHash(), restored: restore?.kind === 'conversation' }
   notify()
 }

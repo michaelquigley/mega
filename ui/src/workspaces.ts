@@ -86,13 +86,15 @@ export function shown(view: View, conversations: Conversation[], selection: Sele
   }
 }
 
-// kept is what stays selected on a switch to the workspace id: the open
-// project or conversation if it is there too, else nothing.
-export function kept(state: State | null, id: string | null, selection: Selection | null): Selection | null {
-  if (selection?.kind !== 'project' && selection?.kind !== 'conversation') {
+// restoring is what a switch to the workspace id opens: its last
+// conversation in the tab (remembered), while that is still active there,
+// else nothing. nothing carries over from the workspace left.
+export function restoring(state: State | null, id: string | null, remembered: string | null): Selection | null {
+  const conversation = state?.conversations.find((c) => c.id === remembered)
+  if (!conversation || conversation.archived_at || !shows(viewOf(state, id), conversation.project_id)) {
     return null
   }
-  return shown(viewOf(state, id), state?.conversations ?? [], selection)
+  return { kind: 'conversation', id: conversation.id }
 }
 
 // needing is the workspaces whose needs-you list holds anything, by id, null

@@ -33,6 +33,9 @@ interface SidePanelProps {
   switcherOpen: boolean
   onSwitcherOpen: (open: boolean) => void
   selection: Selection | null
+  // whether a switch in the switcher restored the selection (selection.ts),
+  // which leaves the tree as the operator left it in that workspace.
+  restored: boolean
   streamState: StreamState
   stale: boolean
   loaded: boolean
@@ -189,20 +192,6 @@ export function SidePanel(props: SidePanelProps) {
     }
   }
 
-  // a selection is made in the workspace the tab shows; kept over a switch,
-  // it is carried until another is made, back to where it was made too, and
-  // each tree it lands in is left as the operator left it, its project not
-  // unfolded nor its row brought into view. the panel stays while the rail
-  // replaces the tree, so it knows across both. lastSeen is the selection
-  // and the workspace at the last render, and whether the selection had
-  // been carried by then.
-  const selected = props.selection ? `${props.selection.kind}/${props.selection.id}` : null
-  const [lastSeen, setLastSeen] = useState({ selected, workspace: props.view.id, carried: false })
-  const carried = lastSeen.selected === selected && (lastSeen.carried || lastSeen.workspace !== props.view.id)
-  if (lastSeen.selected !== selected || lastSeen.workspace !== props.view.id) {
-    setLastSeen({ selected, workspace: props.view.id, carried })
-  }
-
   const footer = <SideFooter {...props} collapsed={collapsed} onToggle={() => collapse(!collapsed)} onAbout={() => setShowingAbout(true)} />
   const switcher = loaded && (
     <WorkspaceSwitcher
@@ -228,7 +217,7 @@ export function SidePanel(props: SidePanelProps) {
   }
   return (
     <div className="side" style={{ width }}>
-      <Sidebar {...props} workspace={props.view.id} carried={carried} unavailable={props.view.unavailable} switcher={switcher} empty={props.view.id === null ? 'no projects yet.' : 'no projects here.'} footer={footer} filterInput={filterInput} />
+      <Sidebar {...props} workspace={props.view.id} unavailable={props.view.unavailable} switcher={switcher} empty={props.view.id === null ? 'no projects yet.' : 'no projects here.'} footer={footer} filterInput={filterInput} />
       {aboutPanel}
       <div
         className="side-handle"

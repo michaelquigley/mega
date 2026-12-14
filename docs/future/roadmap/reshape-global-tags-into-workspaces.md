@@ -1,6 +1,6 @@
 ---
 title: reshape global "tags" into "workspaces"
-state: building
+state: evaluating
 created: 2026-12-12
 ---
 
@@ -27,7 +27,7 @@ we need a workspace as the structure above a project. projects can be admitted t
 
 ## Switching and showing the work
 
-Keep the open project or conversation if it belongs to the destination workspace. Otherwise clear the main pane and keep the reply draft. A conversation kept off screen stays unread. Keep one filter per tab. Within the tab, each workspace remembers its own project folds, as ruled after trying stage 2 (below).
+Within a tab, each workspace remembers its own last conversation and project folds. Switching reopens the destination's last conversation if it is still active there. Otherwise leave the main pane clear. Nothing carries over from the workspace being left, even when the two share a project. Keep reply drafts with their conversations and one filter per tab. A conversation kept off screen stays unread.
 
 **Show activity outside this workspace** starts on. Needs you, Ctrl+/ and the rail's count always work within the selected workspace. Preserve the service's order. With the option on, a small square on the switcher signals that something waits elsewhere. The switcher's tooltip gives the outside count. The browser tab's count and gold mark cover all projects. With the option off, hide the square and outside count and let the tab reflect this workspace alone. The open list still marks every workspace that needs you. The tray follows the whole instance either way.
 
@@ -79,7 +79,7 @@ The launcher can meet an older mega still running. In `cmd/mega/startup.go`, hav
 ### How to show it works
 
 - Start with the [side, rail, switcher, project, shutdown and first-run suites](../../../checks/README.md). Replace retired tag steps with workspace cases. Use a project shared by music and hq, starred only in music, plus one exclusive to each. Check the no-stars rail fallback, blank workspace, registration, project settings, management, deletion and a second browser following changes. Check the narrow panel, both palettes, keyboard and rail pop-outs.
-- Leave a draft in hq. Open demo in another tab, reload it and check the original draft. Switch the original tab to demo too. Check first paint as well as settled state, a shared conversation staying open, an excluded conversation leaving the pane, and new output there remaining unread. Try the bookmark after a rename and after deletion. Give an outside project the only pending request. Check both option settings, Ctrl+/, rail, tab title and mark, and shutdown waiting on that project.
+- Leave a draft in hq. Open demo in another tab, reload it and check the original draft. Switch the original tab to demo too. Check first paint as well as settled state, each workspace reopening its own conversation, an excluded conversation leaving the pane, and new output there remaining unread. Try the bookmark after a rename and after deletion. Give an outside project the only pending request. Check both option settings, Ctrl+/, rail, tab title and mark, and shutdown waiting on that project.
 - Each stage gets `make test`, `make checks` on a disposable build and Terminus review under the repository's finding rules. Compile the tagged e2e package if renaming its service calls. No harness behavior changes. The sketch check in `checks/design/workspaces.mjs` exercises only the sketch.
 
 ## Built
@@ -94,13 +94,15 @@ The launcher can meet an older mega still running. In `cmd/mega/startup.go`, hav
 
 **Follow-up, 2026-12-14, outside activity on the switcher.** The square at the layers glyph, with the outside count in the switcher's title and accessible name, replaces the muted line and the rail's “+N” as ruled below. The same journal has the details.
 
+**Follow-up, 2026-12-14, last conversation per workspace.** Each workspace reopens its last conversation in the tab, replacing carry-over, as ruled below. The same journal has the details.
+
 ## Follow-up, 2026-12-14. Project folds within a tab
 
 Trying stage 2, Michael found that expanding a project in one workspace expanded it everywhere it appeared. He wants to come back to each tree as he left it. Within a tab, remember project folds separately for each workspace, including `all projects`. A reload keeps those choices. A fresh tab starts with the defaults from each workspace's stars.
 
-Opening a conversation from Needs you, Ctrl+/ or a link still reveals its project in that workspace without saving a fold choice. Switching workspaces with the same conversation already open leaves the destination tree alone. If atlas is folded in hq, switching from music to hq with maps open keeps maps in the main pane and atlas folded in hq. The same applies when switching from the rail and then expanding the panel.
+Opening a conversation from Needs you, Ctrl+/ or a link still reveals its project in that workspace without saving a fold choice. Switching workspaces leaves the destination tree alone. If atlas is folded in hq, it stays folded even when hq reopens maps. The same applies when switching from the rail and then expanding the panel.
 
-In `ui/src/prefs.ts` use the workspace ID and project ID together for both the explicit choices in `sessionStorage` and the temporary expansions in memory. `SidePanel` already has `view.id`. It stays mounted when the rail replaces `Sidebar`, so it can distinguish a new selection from the same conversation carried over a switch. Leave the filter, panel width and panel collapse alone. No service change.
+In `ui/src/prefs.ts` use the workspace ID and project ID together for both the explicit choices in `sessionStorage` and the temporary expansions in memory. `SidePanel` already has `view.id`. It stays mounted when the rail replaces `Sidebar`, so it can distinguish a new selection from a conversation reopened by the switcher. Leave the filter, panel width and panel collapse alone. No service change.
 
 In `checks/workspaces.mjs`, fold atlas in music and unfold it in hq, the reverse of its star defaults. Check both on return and after reload with no conversation selected. Check that `all projects` and a fresh tab are independent. Exercise the maps switch above from both the panel and rail, and check that following a link still reveals atlas only where opened.
 
@@ -124,6 +126,18 @@ Michael chose **Square only** in the [sketch](../../../work/mega-workspaces.html
 In `WorkspaceSwitcher` use `view.outside > 0` for the square and count. A shared project visible here counts as local even if several rows in the open menu are marked. In `all projects`, with outside activity off, or when nothing waits elsewhere, omit both the square and the outside count. Follow the existing last-known treatment when stale. Remove the redundant `outside` prop through `App`, `SidePanel`, `Sidebar` and `Rail` and the old count styles. Update the option's help text. Leave the open list, tab, tray, Ctrl+/ and service alone.
 
 In `checks/workspaces.mjs` replace the old count assertions. Check the switcher on the panel and rail with only outside work waiting, with the option off and back on from another tab, and with only a shared project waiting. Verify the count in the tooltip and accessible label, and that the open list still shows where to go with the option off. Use the existing light and dark screenshots.
+
+## Follow-up, 2026-12-14. Last conversation per workspace
+
+Michael retired carry-over entirely. Open maps in music and switch to hq for the first time. The pane is clear even though both have atlas. Open legend in hq. Switching back to music reopens maps and returning to hq reopens legend. A project page never travels between workspaces either.
+
+Remember one conversation ID per workspace in the tab's `sessionStorage`, including `all projects`, keyed as for folds. Record the conversation actually shown. A hidden address, Project settings and Manage workspace leave the last conversation alone. A reload keeps the record. A fresh tab starts with none.
+
+Only an ordinary choice in the switcher uses that record. In `App.tsx` replace `kept` with a lookup against the destination view and the state already in the page. If the conversation is gone, archived or outside the workspace, select nothing. Set the workspace and selection together in the address. Links, reload, Back and Forward follow the address as before. A middle click still opens just the workspace. Keep the usual draft and read behaviour when a conversation reopens. No service change.
+
+Replace the same-conversation test in `SidePanel` with the distinction between a switch restoring a conversation and the operator opening one. A restore leaves folds and tree scrolling alone, including after expanding the rail. A direct link still reveals its project.
+
+In `checks/workspaces.mjs` replace the carry-over expectations on the panel, rail and Back. Exercise maps and legend above with atlas folded, a draft, a visit to settings, a reload, `all projects` and a conversation that leaves the workspace. Separate two cases for verse. In a fresh tab, a link to verse in hq shows nothing and switching to music opens nothing, leaving verse unread. In a tab that last opened verse in music, returning to music reopens it and the usual read rules apply.
 
 ## Deferred and why
 

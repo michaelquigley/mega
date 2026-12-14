@@ -1,8 +1,8 @@
 // browser preferences: how this window arranges the side panel. the width,
 // the collapse and the palette are kept in this browser's localStorage, like
-// the reply box's height; the folds are the tab's, in its sessionStorage, as
-// the filter is. none is mega's state, and a browser that keeps nothing still
-// works with the defaults.
+// the reply box's height; the folds and each workspace's last conversation
+// are the tab's, in its sessionStorage, as the filter is. none is mega's
+// state, and a browser that keeps nothing still works with the defaults.
 
 const keys = {
   width: 'mega.panelWidth',
@@ -11,6 +11,9 @@ const keys = {
   // browser-wide choices kept before workspaces, under the same name in
   // localStorage, are not read.
   folds: 'mega.projectFolds',
+  // last: the conversation each workspace last showed in the tab, by
+  // workspace.
+  last: 'mega.lastConversations',
   // palette: 'light' or 'dark' once the operator has chosen; none follows the
   // system. index.html reads the same key before the first paint.
   palette: 'mega.palette',
@@ -155,6 +158,43 @@ export const folds = {
     const key = viewingKey(workspace, id)
     if (!current.viewing.has(key)) {
       setFolds({ choices: current.choices, viewing: new Set([...current.viewing, key]) }, false)
+    }
+  },
+}
+
+// each workspace's last conversation: the one the tab last showed in it, all
+// projects among the workspaces, kept for the tab by the workspace's key, as
+// the folds are. a switch in the switcher reopens it (App.tsx). a reload
+// keeps the record, and a new tab starts with none.
+function readLast(): Record<string, string> {
+  const last: Record<string, string> = {}
+  try {
+    const parsed: unknown = JSON.parse(window.sessionStorage.getItem(keys.last) ?? 'null')
+    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      for (const [workspace, id] of Object.entries(parsed)) {
+        if (typeof id === 'string') {
+          last[workspace] = id
+        }
+      }
+    }
+  } catch {
+    // unreadable, or nothing kept: none.
+  }
+  return last
+}
+
+export const lastConversation = {
+  get: (workspace: string | null): string | null => readLast()[workspaceKey(workspace)] ?? null,
+  set(workspace: string | null, id: string) {
+    const last = readLast()
+    if (last[workspaceKey(workspace)] === id) {
+      return
+    }
+    last[workspaceKey(workspace)] = id
+    try {
+      window.sessionStorage.setItem(keys.last, JSON.stringify(last))
+    } catch {
+      // only for the tab: it is simply not kept.
     }
   },
 }

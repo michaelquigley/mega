@@ -26,10 +26,10 @@ interface SidebarProps {
   needsYou: string[]
   selection: Selection | null
   // the tab's workspace, null for all projects, whose folds the tree shows;
-  // and whether the selection was carried into it by a switch, not made in
-  // it, which leaves the tree as it was.
+  // and whether a switch restored the selection, rather than the operator
+  // opening it, which leaves the tree as it was.
   workspace: string | null
-  carried: boolean
+  restored: boolean
   stale: boolean
   // whether mega's state has been read at least once, so a project missing
   // from it is really gone.
@@ -102,7 +102,7 @@ export function RowFace({ project, context, conversation, stale, leftOff }: RowF
 export function Sidebar(props: SidebarProps) {
   const { projects, conversations, needsYou, selection, stale, loaded, knowledge, onRegister, unavailable, footer } = props
   const { gate, shutDownAt, gateBusy, onCancelShutdown, shows } = props
-  const { types, filterInput, switcher, empty, workspace, carried } = props
+  const { types, filterInput, switcher, empty, workspace, restored } = props
   // before the first read the page knows nothing, and says so, never "none".
   const unknownText =
     knowledge === 'unreachable'
@@ -146,15 +146,15 @@ export function Sidebar(props: SidebarProps) {
   // the needs-you list, the next-waiting shortcut or a link, unfolds its
   // project in the workspace, each time, so one folded since the last
   // selection in it opens again. that is viewing, not a choice, so nothing
-  // is recorded. one carried over a switch unfolds nothing.
+  // is recorded. one a switch restored unfolds nothing.
   const selectedKind = selection?.kind
   const selectedId = selection?.id
   const selectedProject = selection?.kind === 'conversation' ? byId.get(selection.id)?.project_id : undefined
   useEffect(() => {
-    if (selectedProject && !carried) {
+    if (selectedProject && !restored) {
       folds.view(workspace, selectedProject)
     }
-  }, [selectedProject, selectedId, workspace, carried])
+  }, [selectedProject, selectedId, workspace, restored])
 
   // and a new selection is brought into view, in each region that shows it,
   // by the first of its rows, once that is there: a project's conversations
@@ -164,8 +164,8 @@ export function Sidebar(props: SidebarProps) {
   const nav = useRef<HTMLElement>(null)
   const reveal = useRef<Selection | null>(null)
   useEffect(() => {
-    reveal.current = selectedKind && selectedId && !carried ? { kind: selectedKind, id: selectedId } : null
-  }, [selectedKind, selectedId, carried])
+    reveal.current = selectedKind && selectedId && !restored ? { kind: selectedKind, id: selectedId } : null
+  }, [selectedKind, selectedId, restored])
   useEffect(() => {
     const wanted = reveal.current
     if (!wanted || !nav.current) {

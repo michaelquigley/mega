@@ -1,5 +1,4 @@
 building:
-  - reshape-global-tags-into-workspaces.md
 horizon:
   - t3-code.md
   - strange-streaming-in-claude.md
@@ -41,6 +40,7 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
+  - reshape-global-tags-into-workspaces.md
   - path-searching-in-new-conversation.md
   - markdown-links.md
   - conversation-and-project-polish.md
