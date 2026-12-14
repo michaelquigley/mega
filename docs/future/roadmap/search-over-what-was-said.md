@@ -7,11 +7,11 @@ tags: [feature, spike]
 
 Find a conversation by something said in it, and then the moment it was said. The side panel's filter matches what the registry holds; this reads the logs.
 
-Captured by the planning agent from `conversation-metadata`, where Michael deferred it on 2026-12-02, so that it outlives that card.
+Captured by the planning agent from "conversation metadata" (a card closed on 2026-12-14), where Michael deferred it on 2026-12-02, so that it outlives that card.
 
 ## what Michael said
 
-"We should also discuss search... search would be a powerful feature in the sidebar." Asked whether it finds a conversation or a moment in one: "i think it's primarily the first, but it's also the second. i've never had the ability to search all of my conversations, so i can't cite an easy example of how i might use it... but i suspect it would be highly powerful to search conversations within a project, within specific tagged/filtered conversations, or potentially across all conversations in all projects." And: "that might be a feature we defer until we've worked out the metadata and the side panel, first." The metadata and the side panel are now worked out, and the filter is built, on `a-filter-in-the-side-panel`.
+"We should also discuss search... search would be a powerful feature in the sidebar." Asked whether it finds a conversation or a moment in one: "i think it's primarily the first, but it's also the second. i've never had the ability to search all of my conversations, so i can't cite an easy example of how i might use it... but i suspect it would be highly powerful to search conversations within a project, within specific tagged/filtered conversations, or potentially across all conversations in all projects." And: "that might be a feature we defer until we've worked out the metadata and the side panel, first." The metadata and the side panel are now worked out, and the filter is built, on "a filter in the side panel" (a card closed on 2026-12-14).
 
 ## what was settled then
 

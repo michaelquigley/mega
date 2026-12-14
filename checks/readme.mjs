@@ -11,8 +11,8 @@
 // turn running, and one idle. the mega is
 // the checks' own, mega-check. what it checks: the needs-you list holds the
 // approval and the unread reply, the running pi turn shows as working, and
-// the open conversation shows the scene's last reply; then it saves the page
-// at 1440x900 as shots/workspace.png.
+// the open conversation shows the scene's last reply, and the page is in the
+// dark palette; then it saves the page at 1440x900 as shots/workspace.png.
 import { join } from 'node:path'
 import { appendScene } from './lib/scene.mjs'
 import { suite } from './lib/mega.mjs'
@@ -76,7 +76,9 @@ await until('pi working', async () => (await convOf(summary)).turn_active)
 const flakyLast = (await api('GET', `/api/conversations/${flaky}/events?turns=1`)).body.through
 await api('POST', `/api/conversations/${flaky}/read`, { seq: flakyLast })
 
-const page = await t.page({ width: 1440, height: 900 })
+// the picture is in the dark palette: the page follows the system's
+// preference, and nothing here chooses one with the footer's toggle.
+const page = await t.page({ width: 1440, height: 900, colorScheme: 'dark' })
 // Show the infinity in the still picture, regardless of where its turn is.
 await page.emulateMedia({ reducedMotion: 'reduce' })
 await page.goto(`${url}/#/c/${nav}`)
@@ -101,6 +103,17 @@ await page.locator('.main').evaluate((m) => {
 await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined))
 await page.mouse.move(2, 2)
 await page.waitForTimeout(500)
+// dark by what is drawn, not by what was asked for: the page's own
+// background is darker than its text.
+const drawn = await page.evaluate(() => {
+  const light = (colour) => {
+    const [r, g, b] = colour.match(/[\d.]+/g).map(Number)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const style = getComputedStyle(document.body)
+  return { chosen: document.documentElement.dataset.palette ?? null, background: light(style.backgroundColor), text: light(style.color) }
+})
+check(drawn.chosen === null && drawn.background < 64 && drawn.text > 160, `the picture is in the dark palette, by the system's preference: ${JSON.stringify(drawn)}`)
 await page.screenshot({ path: join(t.dir, 'shots', 'workspace.png') })
 check(true, 'the picture saved as shots/workspace.png')
 

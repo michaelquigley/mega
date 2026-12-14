@@ -27,7 +27,7 @@ An idea starts in a design conversation in mega, perhaps before it even has a na
 
 Mercurius challenges the design and work order. An implementer takes a stage and brings back the findings from terminus. [Narratus explains the change](change-digestion.md#narratus-2026-12-12) so Michael can read the code himself. Mega keeps the conversations within reach and shows who needs him. Michael works through the findings with the agents, decides what to accept and commits. The repository keeps the decisions a future collaborator will need.
 
-Suppose the implementer reports that a race remains. Can Michael get from the report to the finding, the passage of code it concerns and the reason he chose to live with it? Can a fresh planner recover that reason next week? The [rail switcher](pop-outs-hold-the-read.md#known-limitation-2026-12-12) gives us a real case to try.
+Suppose the implementer reports that a race remains. Can Michael get from the report to the finding, the passage of code it concerns and the reason he chose to live with it? Can a fresh planner recover that reason next week? The [rail switcher](../../current/mega.md#the-ui) gives us a real case to try.
 
 Sometimes the improvement is as small as [copy with citation](copy-with-citation.md). Michael already knows which planner should see a report. Giving him the report with its source attached saves him typing `implementer return:` and working out which implementer to name, while leaving him free to add a question or send only the passage that matters.
 

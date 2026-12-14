@@ -37,6 +37,6 @@ Codex 0.174.0 still leaves it. A `make e2e` on that build had a `/tmp/.git` appe
 
 ## seen again, with a consequence, 2026-12-08
 
-An empty `/tmp/.git` appeared at 10:52 on 2026-12-08, while an implementer was building `a-filter-in-the-side-panel` from a copy under `/tmp`. It was gone when looked for later the same day.
+An empty `/tmp/.git` appeared at 10:52 on 2026-12-08, while an implementer was building "a filter in the side panel" (a card closed on 2026-12-14) from a copy under `/tmp`. It was gone when looked for later the same day.
 
 A consequence not recorded before: while it is there, `go build` in any copy under `/tmp` fails with "error obtaining VCS status", since Go takes `/tmp` for a repository. The implementer ran with `GOFLAGS=-buildvcs=false` and left the directory alone. Every gate this project runs from a disposable copy runs under `/tmp`.

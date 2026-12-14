@@ -28,6 +28,6 @@ Agents addressing each other; forwarding a report automatically when a turn ends
 
 ## working contexts give it its targets, 2026-12-08
 
-Since `types-and-working-contexts`, a conversation names the pieces of work it is on, and Michael's ruling of 2026-12-05 is that conversations that work together share a working context. So the conversations a message is most likely meant for are the ones that share a context with the sender, and a hand-off can offer those first. Nothing else is stored about how conversations relate. The thinking is on `conversation-metadata`, under "working contexts".
+Since "types and working contexts" (a card closed on 2026-12-14), a conversation names the pieces of work it is on, and Michael's ruling of 2026-12-05 is that conversations that work together share a working context. So the conversations a message is most likely meant for are the ones that share a context with the sender, and a hand-off can offer those first. Nothing else is stored about how conversations relate. The thinking was on "conversation metadata" (a card closed on 2026-12-14), under "working contexts".
 
-The tax is measured there too: across three handoffs one planning conversation planned, Michael pasted about twenty implementer returns in and about twenty replies back. Across the three that followed, on 2026-12-07 and 2026-12-08, he pasted about twenty-five more.
+The tax was measured there too: across three handoffs one planning conversation planned, Michael pasted about twenty implementer returns in and about twenty replies back. Across the three that followed, on 2026-12-07 and 2026-12-08, he pasted about twenty-five more.

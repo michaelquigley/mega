@@ -9,7 +9,7 @@ Work out, as a design conversation before any building, what the agents in a pro
 
 ## why
 
-Michael, 2026-11-12: a hand-off between conversations is probably bigger than a mechanism to pass work back and forth, and wants a wider conversation about the relationships between a project's agents and their lifecycles. The spec, which was split and removed on 2026-12-09, left the same question open: roles were optional labels, a project might gather conversations into a provisional work group, and the grouping interactions were "still to be worked out". What it said of grouping is now on `group-the-side-panel-by-working-context`.
+Michael, 2026-11-12: a hand-off between conversations is probably bigger than a mechanism to pass work back and forth, and wants a wider conversation about the relationships between a project's agents and their lifecycles. The spec, which was split and removed on 2026-12-09, left the same question open: roles were optional labels, a project might gather conversations into a provisional work group, and the grouping interactions were "still to be worked out". What it said of grouping was built on "group the side panel by working context" (a card closed on 2026-12-14).
 
 ## what the last week showed
 
@@ -61,7 +61,7 @@ The interim "send to" mechanism (`hand-off-between-conversations`); building any
 
 ## how a long-running design conversation ends, 2026-12-05
 
-Raised while `conversation-metadata` was being shaped, on the question of how a working context leaves a conversation that outlives its work. Michael: "we don't actually have a formal approach to ending longer-running design conversations. usually i keep an eye on the context size and i try to wind them down and start a new one when it feels right. if we had a more precise process for that, i would be open to it."
+Raised while "conversation metadata" (a card closed on 2026-12-14) was being shaped, on the question of how a working context leaves a conversation that outlives its work. Michael: "we don't actually have a formal approach to ending longer-running design conversations. usually i keep an eye on the context size and i try to wind them down and start a new one when it feels right. if we had a more precise process for that, i would be open to it."
 
 It is this card's own question, "what ends it, what it hands on when it does", for the one kind of conversation that has no natural end. An implementer ends when its handoff is committed. A design conversation ends when its context is full, which is a fact about the harness and not about the work.
 

@@ -80,7 +80,7 @@ Raised three times, each advisory:
 
 - the page batch's pass 2, on "A simpler core" reading as a plan, which was reworded;
 - its pass 4, on the paragraphs for the conversation order and the idle running dot, which Michael ruled to list: "the shape of a design document, not a fault an operator meets";
-- `project-tags`, pass 3, on its two tag sentences, listed the same way. That finding also counted against the spec a corner it leaves out, that Ctrl+/ reaches the conversations waiting elsewhere while their line is open.
+- "project tags" (a card closed on 2026-12-14), pass 3, on its two tag sentences, listed the same way. That finding also counted against the spec a corner it leaves out, that Ctrl+/ reaches the conversations waiting elsewhere while their line is open.
 
 The quality is shared by twenty projects and is right for them, so it is not touched. The rubric's `characteristics` already scope two general qualities for mega, the diagrams one and the lowercase one, and this is a third. Add to `projects/mega/rubric.yaml`, under `characteristics`:
 

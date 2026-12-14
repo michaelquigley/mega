@@ -7,7 +7,7 @@ tags: [feature]
 
 A right click on a row in the side panel opens a menu for that row, in place of the browser's.
 
-Captured by the planning agent from `a-denser-side-panel`, whose list of what makes the side panel read as a web page holds it. It is the one item on that list that is new functionality, so it was left out of that card's pass.
+Captured by the planning agent from "a denser side panel" (a card closed on 2026-12-14), whose list of what makes the side panel read as a web page held it. It is the one item on that list that is new functionality, so it was left out of that card's pass.
 
 ## the thinking so far
 

@@ -35,11 +35,11 @@ T3's [review guide](https://t3.codes/docs/source-control) has Claude or Codex re
 
 The useful detail is **who accounts for omissions**. The model proposes [stops with excerpts, notes and questions](https://github.com/pingdotgg/t3code/blob/v0.1.16/packages/contracts/src/pullRequestReviewGuide.ts). [Ordinary code](https://github.com/pingdotgg/t3code/blob/v0.1.16/apps/server/src/pullRequest/pullRequestReviewGuideNormalize.ts#L123-L179) checks the paths, clips the excerpts to the patch and puts every unmentioned file in a final group. The [page warns](https://github.com/pingdotgg/t3code/blob/v0.1.16/apps/web/src/components/pullRequest/PullRequestGuideTab.tsx#L93-L162) when the head commit has changed. There is a limit to that accounting. One excerpt puts a whole file on the covered list. A second change in the same file can still escape the reader.
 
-**What would a guide have had to tell us today?** Take `git show e9ec735`, the [rail switcher](conversation-switcher-on-the-rail.md). Seventeen files changed. Here's where I'd start a reader.
+**What would a guide have had to tell us today?** Take `git show e9ec735`, the rail switcher, built on "conversation switcher on the rail" (a card closed on 2026-12-14). Seventeen files changed. Here's where I'd start a reader.
 
 1. A project ring now gets you to another conversation in two presses. The consequential change is what happens to the conversation you're leaving. Before the fix, a reply could arrive behind the list and disappear from Needs you without your seeing it.
 2. Read [the check](../../../checks/switcher.mjs#L281-L316) alongside [the read decision](../../../ui/src/App.tsx#L551-L566). Close the list and stay, and the reply can be read. Choose another row and it must stay unread. The address changes before the page catches up. Without the address check the wrong conversation was read in all 13 trials.
-3. [The outside press](pop-outs-hold-the-read.md#known-limitation-2026-12-12) can still lose that unread mark. Michael chose to live with it. The code shows the guard. The card tells us where he chose to stop.
+3. [The outside press](../../current/mega.md#the-ui) can still lose that unread mark. Michael chose to live with it. The code shows the guard. The card told us where he chose to stop, and the guide does now.
 
 Narratus already resolves passages against the subject and lists files left out. Its own roadmap even has `count-the-changed-lines-no-passage-shows` for the partly shown file. The question for mega is how Michael can get from the passage in the narration to the ruling in the card or [journal](../../journal/2026-12-12.md). In this case that's how he'd recover why he accepted a change after a blocking finding.
 

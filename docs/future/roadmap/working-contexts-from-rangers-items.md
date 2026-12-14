@@ -7,7 +7,7 @@ tags: [feature]
 
 When a project keeps its roadmap with ranger, offer its items as working contexts where one is chosen, and let a working context that names an item point at it.
 
-Captured by the planning agent from `conversation-metadata`, where it is named as later work, so that it outlives that card.
+Captured by the planning agent from "conversation metadata" (a card closed on 2026-12-14), where it was named as later work, so that it outlives that card.
 
 ## what Michael said
 

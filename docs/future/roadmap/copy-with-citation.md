@@ -1,6 +1,6 @@
 ---
 title: copy with citation
-state: researching
+state: evaluating
 created: 2026-12-12
 tags: [feature]
 ---
