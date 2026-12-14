@@ -82,7 +82,7 @@ const historyOf = (cluster: HTMLElement | null) => cluster?.closest<HTMLElement>
 
 // why a docked request waits while the page is stale: it shows only what it
 // last read, and cannot stand behind that pending set.
-const heldWhileStale = 'Held until the page has caught up with mega: what it shows is only last known, and an answer waits for the workspace to be read again.'
+const heldWhileStale = "Held until the page has caught up with mega: what it shows is only last known, and an answer waits for mega's state to be read again."
 
 // why the answers that would let work go on wait while a stop is under way:
 // the service refuses them then, and Deny and Dismiss stay live.
@@ -551,7 +551,7 @@ export function InputPanel(props: InputPanelProps) {
           )}
           <MenuItem icon="edit" word={namingTitle} onClick={() => choose('naming')} />
           {!archivedAt && <MenuItem icon="archive" word="Archive" why={archiveWait ?? undefined} disabled={busy || archiveWait !== null} onClick={archive} />}
-          <MenuItem icon="delete" word="Remove from workspace" onClick={() => choose('remove')} />
+          <MenuItem icon="delete" word="Remove from mega" onClick={() => choose('remove')} />
           <button
             type="button"
             role="menuitemcheckbox"
@@ -805,7 +805,7 @@ export function InputPanel(props: InputPanelProps) {
         </Dialog>
       )}
       {open === 'remove' && (
-        <Dialog title="Remove from workspace" onClose={() => setOpen(null)}>
+        <Dialog title="Remove from mega" onClose={() => setOpen(null)}>
           <p>
             mega forgets this conversation: its own copy of the history and its reading position are deleted. The
             checkout and the native session stay untouched, and the session can be adopted again from the project.
@@ -815,7 +815,7 @@ export function InputPanel(props: InputPanelProps) {
           <div className="actions">
             <IconButton
               icon="delete"
-              label="Remove from workspace"
+              label="Remove from mega"
               word="Remove"
               disabled={busy || state !== 'none'}
               onClick={() =>

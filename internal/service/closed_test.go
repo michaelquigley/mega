@@ -19,13 +19,13 @@ func TestEveryReadIsRefusedAfterClose(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	r.svc.Shutdown(ctx)
-	if _, err := r.svc.Workspace(); err != nil {
-		t.Fatalf("a workspace read after the shutdown, before Close: %v", err)
+	if _, err := r.svc.State(); err != nil {
+		t.Fatalf("a state read after the shutdown, before Close: %v", err)
 	}
 	r.svc.Close()
 	p, c := r.project.ID, conv.ID
 	for name, read := range map[string]func() error{
-		"workspace":        func() error { _, err := r.svc.Workspace(); return err },
+		"state":            func() error { _, err := r.svc.State(); return err },
 		"harnesses":        func() error { _, err := r.svc.Harnesses(); return err },
 		"snapshots":        func() error { _, err := r.svc.Snapshots(); return err },
 		"folders":          func() error { _, err := r.svc.Folders(""); return err },
@@ -81,8 +81,8 @@ func TestALateAnswerChangesNothingAReadCanShow(t *testing.T) {
 	if err := <-answered; err != nil {
 		t.Fatalf("the late answer: %v", err)
 	}
-	if _, err := r.svc.Workspace(); ErrorCode(err) != CodeUnavailable {
-		t.Errorf("a workspace read after the late answer: %v, want unavailable", err)
+	if _, err := r.svc.State(); ErrorCode(err) != CodeUnavailable {
+		t.Errorf("a state read after the late answer: %v, want unavailable", err)
 	}
 	if _, err := r.svc.History(conv.ID, HistoryQuery{}); ErrorCode(err) != CodeUnavailable {
 		t.Errorf("a history read after the late answer: %v, want unavailable", err)

@@ -55,7 +55,7 @@ func TestAdoptionReadCanBeRetriedAndTheSnapshotSuppressesLiveEchoes(t *testing.T
 	if _, err := r.adoptTerminal(); err == nil {
 		t.Fatal("adoption succeeded without a snapshot")
 	}
-	if len(workspaceOf(t, r.svc).Conversations) != 0 {
+	if len(stateOf(t, r.svc).Conversations) != 0 {
 		t.Fatal("an incomplete adoption was published")
 	}
 	r.terminalIsDiscoverable()
@@ -67,16 +67,16 @@ func TestAdoptionReadCanBeRetriedAndTheSnapshotSuppressesLiveEchoes(t *testing.T
 		t.Fatal(err)
 	}
 	r.completeSnapshot(conv.ID)
-	if conv.ReadSeq != 0 || conv.Attention != model.AttentionUnread || len(workspaceOf(t, r.svc).Conversations) != 1 {
+	if conv.ReadSeq != 0 || conv.Attention != model.AttentionUnread || len(stateOf(t, r.svc).Conversations) != 1 {
 		t.Fatalf("adopted conversation = %+v", conv)
 	}
 	select {
 	case update := <-sub.Updates():
-		if !update.WorkspaceChanged || update.Event != nil {
+		if !update.StateChanged || update.Event != nil {
 			t.Fatalf("adoption published %+v", update)
 		}
 	default:
-		t.Fatal("adoption did not announce the workspace change")
+		t.Fatal("adoption did not announce the state change")
 	}
 	if len(sub.Updates()) != 0 {
 		t.Fatal("adoption announced more than one update")
@@ -136,7 +136,7 @@ func TestAdoptionRechecksTheOriginalProjectAfterReading(t *testing.T) {
 	}
 	r.project = project
 	r.terminalIsDiscoverable()
-	if len(workspaceOf(t, r.svc).Conversations) != 0 {
+	if len(stateOf(t, r.svc).Conversations) != 0 {
 		t.Fatal("adoption published into a removed project")
 	}
 }
@@ -153,7 +153,7 @@ func TestAdoptionInterruptedDuringSnapshotWriteCanBeRetriedAfterRestart(t *testi
 	go r.adoptTerminal()
 	exited(t, reasons)
 	r.crashed()
-	if len(workspaceOf(t, r.svc).Conversations) != 0 {
+	if len(stateOf(t, r.svc).Conversations) != 0 {
 		t.Fatal("partial snapshot was published")
 	}
 	r.terminalIsDiscoverable()
@@ -162,7 +162,7 @@ func TestAdoptionInterruptedDuringSnapshotWriteCanBeRetriedAfterRestart(t *testi
 		t.Fatal(err)
 	}
 	r.completeSnapshot(conv.ID)
-	if len(workspaceOf(t, r.svc).Conversations) != 1 {
+	if len(stateOf(t, r.svc).Conversations) != 1 {
 		t.Fatal("more than one conversation visible")
 	}
 }

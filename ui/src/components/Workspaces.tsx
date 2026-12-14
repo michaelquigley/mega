@@ -1,0 +1,327 @@
+import { useState, type FormEvent, type MouseEvent } from 'react'
+import { createWorkspace, deleteWorkspace, joinWorkspace, leaveWorkspace, renameWorkspace, showOutside, starInWorkspace, starProject } from '../api'
+import { workspaceHref } from '../selection'
+import { byName } from '../tree'
+import type { Project, State, Workspace } from '../types'
+import { allProjects, switcherShortcut, workspaceOrder, type View } from '../workspaces'
+import { Icon, IconButton } from './Icon'
+import { PopOut } from './PopOut'
+
+interface SwitcherProps {
+  workspaces: Workspace[]
+  view: View
+  // on the rail: a glyph alone, its list beside the rail; else a line with
+  // the workspace's name, its list below it.
+  rail: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  // an ordinary press on a choice switches the tab in place.
+  onSwitch: (id: string | null) => void
+  onManage: () => void
+  onNew: () => void
+}
+
+// WorkspaceSwitcher is the side panel's line above the needs-you list, and
+// the rail's glyph at its head: the tab's workspace, which opens the list of
+// them, All projects first and the named workspaces by name, the current one
+// checked, then Manage workspace and New workspace. each choice is a link
+// to the workspace's address, so a middle or modified press opens it in a
+// new tab with nothing selected, and an ordinary press switches in place.
+export function WorkspaceSwitcher({ workspaces, view, rail, open, onOpenChange, onSwitch, onManage, onNew }: SwitcherProps) {
+  const label = `${view.name}. Switch workspace (${switcherShortcut})`
+  const choice = (id: string | null, name: string) => {
+    const current = id === view.id
+    const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+        return
+      }
+      event.preventDefault()
+      onOpenChange(false)
+      if (!current) {
+        onSwitch(id)
+      }
+    }
+    return (
+      <li key={id ?? ''}>
+        <a className="workspace-choice" href={workspaceHref(id)} aria-current={current ? 'true' : undefined} onClick={onClick}>
+          <span className="workspace-choice-name">{name}</span>
+          {current && <Icon name="check" />}
+        </a>
+      </li>
+    )
+  }
+  return (
+    <PopOut
+      face={{
+        className: rail ? 'workspace-switch rail-switch' : 'workspace-switch',
+        content: rail ? (
+          <Icon name="layers" />
+        ) : (
+          <>
+            <Icon name="layers" />
+            <span className="workspace-switch-name">{view.name}</span>
+            <Icon name="expand_more" />
+          </>
+        ),
+      }}
+      label={label}
+      title="Workspaces"
+      side={rail ? 'beside' : 'down'}
+      className="workspace-pop-out"
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      <ul className="workspace-choices">
+        {choice(null, allProjects)}
+        {workspaceOrder(workspaces).map((w) => choice(w.id, w.name))}
+      </ul>
+      <div className="workspace-actions">
+        {!view.unavailable && (
+          <button
+            type="button"
+            className="workspace-action"
+            onClick={() => {
+              onOpenChange(false)
+              onManage()
+            }}
+          >
+            <Icon name="settings" />
+            Manage workspace
+          </button>
+        )}
+        <button
+          type="button"
+          className="workspace-action"
+          onClick={() => {
+            onOpenChange(false)
+            onNew()
+          }}
+        >
+          <Icon name="add" />
+          New workspace
+        </button>
+      </div>
+    </PopOut>
+  )
+}
+
+// Unavailable is the main column for an address naming a workspace this mega
+// does not hold, a deleted one or a stale bookmark: it says so and offers the
+// switcher, and never shows All projects in its place.
+export function Unavailable({ onChoose }: { onChoose: () => void }) {
+  return (
+    <section className="workspace-empty" role="status">
+      <h1>Workspace unavailable</h1>
+      <p className="muted">This address names a workspace that does not exist here.</p>
+      <IconButton icon="layers" label={`Choose a workspace (${switcherShortcut})`} word="Choose a workspace" onClick={onChoose} />
+    </section>
+  )
+}
+
+// EmptyWorkspace is the main column for a workspace that holds no project.
+export function EmptyWorkspace({ name, onManage }: { name: string; onManage: () => void }) {
+  return (
+    <section className="workspace-empty">
+      <h1>{name}</h1>
+      <p className="muted">No projects here yet.</p>
+      <IconButton icon="settings" label="Manage workspace" word="Manage workspace" onClick={onManage} />
+    </section>
+  )
+}
+
+// NewWorkspace is the main column's form for a new workspace: a name, which
+// the service checks, and then the new workspace's own page. onCreated opens
+// that page once a read of mega's state holds the workspace, and says
+// whether it could. when it could not, the workspace is still made: the form
+// goes, so nothing invites making it again, and the page says so.
+export function NewWorkspace({ onCreated, onCancel }: { onCreated: (workspace: Workspace) => Promise<boolean>; onCancel: () => void }) {
+  const [name, setName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [created, setCreated] = useState<Workspace | null>(null)
+  const [unopened, setUnopened] = useState(false)
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    setError(null)
+    setBusy(true)
+    let workspace: Workspace
+    try {
+      workspace = await createWorkspace(name)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure))
+      setBusy(false)
+      return
+    }
+    setCreated(workspace)
+    if (!(await onCreated(workspace))) {
+      setUnopened(true)
+    }
+  }
+  return (
+    <article className="detail workspace-page">
+      <h1>New workspace</h1>
+      {created === null ? (
+        <form className="inline-form" onSubmit={(event) => void onSubmit(event)}>
+          <input aria-label="Workspace name" placeholder="Workspace name" autoFocus value={name} onChange={(event) => setName(event.target.value)} />
+          <IconButton type="submit" icon="add" label="Create the workspace" word="Create workspace" disabled={busy || name.trim() === ''} />
+          <IconButton icon="close" label="Cancel" word="Cancel" onClick={onCancel} />
+        </form>
+      ) : (
+        unopened && (
+          <>
+            <p className="workspace-created" role="status">
+              Created <strong>{created.name}</strong>, but mega&rsquo;s state could not be read, so it cannot be opened yet. Choose it from the switcher once the page has caught up.
+            </p>
+            <IconButton icon="close" label="Close" word="Close" onClick={onCancel} />
+          </>
+        )
+      )}
+      {error && <p className="error">{error}</p>}
+    </article>
+  )
+}
+
+// ManageWorkspace is a workspace's own page, in the main column: its name,
+// whether it counts what waits outside it, and every registered project by
+// name, each with its checkout, whether it is a member, and its star here,
+// offered only beside a member. every change is saved at once, as one
+// command for one project, and the page shows what the service confirmed;
+// a refusal is said under the head. All projects holds every project, so
+// only its stars change. a named workspace can be deleted, which leaves its
+// projects and their conversations in mega.
+export function ManageWorkspace({ state, view, onDeleted }: { state: State; view: View; onDeleted: () => void }) {
+  const [error, setError] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const workspace = view.workspace
+  const attempt = async (action: () => Promise<unknown>): Promise<boolean> => {
+    setError(null)
+    try {
+      await action()
+      return true
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure))
+      return false
+    }
+  }
+  const members = new Map(workspace?.members.map((m) => [m.project_id, m.starred]) ?? state.projects.map((p) => [p.id, p.starred]))
+  const projects = [...state.projects].sort(byName)
+  const star = (project: Project) => {
+    const starred = members.get(project.id) === true
+    return (
+      <IconButton
+        className="star"
+        icon={starred ? 'star' : 'star_border'}
+        label={`${starred ? 'Unstar' : 'Star'} ${project.name} in ${view.name}`}
+        aria-pressed={starred}
+        onClick={() => void attempt(() => (workspace ? starInWorkspace(workspace.id, project.id, !starred) : starProject(project.id, !starred)))}
+      />
+    )
+  }
+  return (
+    <article className="detail workspace-page">
+      <header className="workspace-head">
+        <h2>Workspace</h2>
+        {renaming && workspace ? (
+          <RenameWorkspace workspace={workspace} onDone={() => setRenaming(false)} attempt={attempt} />
+        ) : (
+          <div className="project-title">
+            <h1>{view.name}</h1>
+            {workspace && <IconButton className="star" icon="edit" label="Rename the workspace" onClick={() => setRenaming(true)} />}
+          </div>
+        )}
+      </header>
+      {workspace ? (
+        <label className="workspace-outside">
+          <input type="checkbox" checked={workspace.show_outside} onChange={(event) => void attempt(() => showOutside(workspace.id, event.target.checked))} />
+          <span>
+            Show activity outside this workspace
+            <span className="muted workspace-note">Count conversations waiting elsewhere in the side panel and the browser tab.</span>
+          </span>
+        </label>
+      ) : (
+        <p className="muted">Every registered project appears here.</p>
+      )}
+      {error && <p className="error">{error}</p>}
+      <section className="workspace-projects" aria-label="Projects">
+        <div className="workspace-projects-head">
+          <h2>Projects</h2>
+          <span className="muted">
+            {members.size} of {projects.length}
+          </span>
+          <span className="workspace-star-head">Star</span>
+        </div>
+        {projects.length === 0 ? (
+          <p className="muted">No projects are registered yet.</p>
+        ) : (
+          <ul className="workspace-list">
+            {projects.map((project) => {
+              const member = members.has(project.id)
+              return (
+                <li key={project.id} className={member ? 'member' : undefined}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      aria-label={`Include ${project.name}`}
+                      checked={member}
+                      disabled={!workspace}
+                      onChange={(event) =>
+                        void attempt(() => (event.target.checked ? joinWorkspace(workspace!.id, project.id) : leaveWorkspace(workspace!.id, project.id)))
+                      }
+                    />
+                    <span className="workspace-project-name">{project.name}</span>
+                    <code className="workspace-project-checkout">{project.checkout}</code>
+                  </label>
+                  <span className="workspace-star">{member && star(project)}</span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+      {workspace && (
+        <section className="danger">
+          {confirming ? (
+            <>
+              <p>
+                Delete <strong>{workspace.name}</strong>? Its projects and their conversations stay in mega.
+              </p>
+              <span className="actions-row">
+                <IconButton
+                  icon="delete"
+                  label="Delete the workspace"
+                  word="Delete workspace"
+                  onClick={() =>
+                    void attempt(() => deleteWorkspace(workspace.id)).then((ok) => {
+                      if (ok) {
+                        onDeleted()
+                      }
+                    })
+                  }
+                />
+                <IconButton icon="close" label="Cancel" word="Cancel" onClick={() => setConfirming(false)} />
+              </span>
+            </>
+          ) : (
+            <IconButton icon="delete" label="Delete workspace" word="Delete workspace" onClick={() => setConfirming(true)} />
+          )}
+        </section>
+      )}
+    </article>
+  )
+}
+
+function RenameWorkspace({ workspace, onDone, attempt }: { workspace: Workspace; onDone: () => void; attempt: (action: () => Promise<unknown>) => Promise<boolean> }) {
+  const [name, setName] = useState(workspace.name)
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    void attempt(() => renameWorkspace(workspace.id, name)).then((ok) => ok && onDone())
+  }
+  return (
+    <form className="inline-form" onSubmit={onSubmit}>
+      <input aria-label="Workspace name" autoFocus value={name} onChange={(event) => setName(event.target.value)} />
+      <IconButton type="submit" icon="edit" label="Rename the workspace" word="Rename" disabled={name.trim() === '' || name.trim() === workspace.name} />
+      <IconButton icon="close" label="Cancel" word="Cancel" onClick={onDone} />
+    </form>
+  )
+}

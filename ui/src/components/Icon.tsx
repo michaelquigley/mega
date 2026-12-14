@@ -7,7 +7,9 @@ import archive from '@material-design-icons/svg/filled/archive.svg?raw'
 import arrowDownward from '@material-design-icons/svg/filled/arrow_downward.svg?raw'
 import arrowUpward from '@material-design-icons/svg/filled/arrow_upward.svg?raw'
 import block from '@material-design-icons/svg/filled/block.svg?raw'
-import sell from '@material-design-icons/svg/filled/sell.svg?raw'
+import layers from '@material-design-icons/svg/filled/layers.svg?raw'
+import settings from '@material-design-icons/svg/filled/settings.svg?raw'
+import add from '@material-design-icons/svg/filled/add.svg?raw'
 import build from '@material-design-icons/svg/filled/build.svg?raw'
 import check from '@material-design-icons/svg/filled/check.svg?raw'
 import chevronRight from '@material-design-icons/svg/filled/chevron_right.svg?raw'
@@ -85,7 +87,9 @@ const icons = {
   arrow_upward: arrowUpward,
   block,
   build,
-  sell,
+  layers,
+  settings,
+  add,
   check,
   chevron_right: chevronRight,
   close,

@@ -36,16 +36,15 @@
 //   tree-{light,dark}-{280,200}.png   the side panel, at each width
 //   tree-filter-{light,dark}.png      the filter, by a working context
 //   tree-keys-{light,dark}.png        the keys on a row that is not selected
-//   tree-controls-{light,dark}-{280,200}.png  a type and a tag pressed, and
-//                                     the pointer over Register
-//   tree-tags-{light,dark}.png        the tags open
+//   tree-controls-{light,dark}-{280,200}.png  a type pressed, and the
+//                                     pointer over Register
 //   tree-rail-{light,dark}.png        the rail
 //   tree-empty-{light,dark}.png       no project yet
 //   tree-left-off.png                 a project's arrows, one per group
 import { suite } from './lib/mega.mjs'
 
 const t = await suite('tree', { types: ['design', 'planning', 'implementation', 'review'] })
-const { url, check, must, until, api, convOf, workspace } = t
+const { url, check, must, until, api, convOf, readState } = t
 
 const dense = 'a-denser-side-panel'
 const once = 'a-stale-page-says-so-once'
@@ -64,8 +63,6 @@ const mega = await t.register('mega', t.checkout('mega'))
 const ranger = await t.register('ranger', t.checkout('ranger'))
 const grimoire = await t.register('grimoire', t.checkout('grimoire'))
 for (const p of [mega, ranger]) await api('PATCH', `/api/projects/${p.id}`, { starred: true })
-const tagged = await api('PATCH', `/api/projects/${mega.id}`, { add_tags: ['tools'] })
-must(tagged.status === 200, `mega tagged: ${tagged.status} ${JSON.stringify(tagged.body)}`)
 
 const launch = async (p, name, types, working_contexts, prompt = 'echo\nhello') =>
   (await t.launch(p.id, 'claude', prompt, { name, types, working_contexts })).id
@@ -144,12 +141,8 @@ for (const colorScheme of ['light', 'dark']) {
   await p.keyboard.press('ArrowDown')
   await p.locator('.side').screenshot({ path: `${t.dir}/shots/tree-keys-${colorScheme}.png` })
   await rowsOf(p, impl).evaluate((e) => e.blur())
-  // the controls: a type and a tag pressed, the pointer over Register.
+  // the controls: a type pressed, the pointer over Register.
   await p.locator('.side-filter').getByRole('button', { name: 'implementation', exact: true }).click()
-  await p.locator('.tags-control > button').click()
-  await p.getByRole('dialog', { name: 'Tags' }).getByRole('button', { name: 'tools', exact: true }).click()
-  await p.locator('.side').screenshot({ path: `${t.dir}/shots/tree-tags-${colorScheme}.png` })
-  await p.keyboard.press('Escape')
   await p.getByRole('button', { name: 'Register a project' }).hover()
   for (const px of [280, 200]) {
     await widen(p, px)
@@ -361,7 +354,7 @@ const key = async (k) => {
   return (await at()).row
 }
 // every stop Tab makes from the panel's head to its edge.
-await page.locator('.tags-control > button').focus()
+await page.locator('.workspace-line .workspace-switch').focus()
 const stops = []
 for (let i = 0; i < 40; i++) {
   await page.keyboard.press('Tab')
@@ -474,7 +467,7 @@ check(
 )
 const within = await drag(rowUnder(page, once, bare), rowUnder(page, once, designer), 'before')
 check(same(within, { dragging: [`${once}/${bare}`], before: [`${once}/${designer}`], after: [] }), `within a heading's list, the row moving and its landing are drawn in that list alone: ${JSON.stringify(within)}`)
-const order = async () => (await workspace()).conversations.filter((c) => c.project_id === mega.id).map((c) => c.id)
+const order = async () => (await readState()).conversations.filter((c) => c.project_id === mega.id).map((c) => c.id)
 await until('the move kept', async () => same(await order(), [notes, bare, designer, stage, look, impl, wordless]))
 check(same(moves, [JSON.stringify({ before: designer })]), `and the drop moves the conversation in its project's order: ${JSON.stringify(moves)}`)
 // the order first named is now the other way about, so the headings follow.
@@ -577,7 +570,7 @@ const looseMoved = [
 ]
 await arrowsAre(looseMoved, 'one with no context prompted: the unheaded pair keeps its own arrow, moved to it, and no heading’s moves')
 // each arrow's title names its group and says when, in the service's zone.
-const zone = (await workspace()).time_zone
+const zone = (await readState()).time_zone
 const when = async (id) =>
   page.evaluate(([at, z]) => new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', timeZone: z }).format(new Date(at)), [(await convOf(id)).instructed_at, zone])
 const said = async (loc) => [await loc.locator('.last-instructed').getAttribute('title'), await loc.locator('.last-instructed').getAttribute('aria-label')]

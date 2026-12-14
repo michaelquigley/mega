@@ -69,7 +69,7 @@ export async function checkGeckoWorkingMark(t, conversationId) {
       args: [],
       script: `
         const fetchFromService = window.fetch.bind(window);
-        window.fetch = (url, options) => url === '/api/workspace'
+        window.fetch = (url, options) => url === '/api/state'
           ? Promise.reject(new TypeError('Workspace connection lost by the check'))
           : fetchFromService(url, options);
       `,

@@ -1,4 +1,4 @@
-// Package registry persists the workspace arrangement as a plain YAML file.
+// Package registry persists mega's arrangement as a plain YAML file.
 package registry
 
 import (

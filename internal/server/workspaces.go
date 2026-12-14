@@ -7,9 +7,9 @@ import (
 	"github.com/michaelquigley/mega/internal/service"
 )
 
-// namedWorkspaceView is the wire form of a named workspace: its members in the
+// workspaceView is the wire form of a named workspace: its members in the
 // order they joined, each with its star there; [] for none.
-type namedWorkspaceView struct {
+type workspaceView struct {
 	ID          string
 	Name        string
 	ShowOutside bool
@@ -21,8 +21,8 @@ type memberView struct {
 	Starred   bool
 }
 
-func newNamedWorkspaceView(w model.Workspace) *namedWorkspaceView {
-	view := &namedWorkspaceView{ID: w.ID, Name: w.Name, ShowOutside: w.ShowOutside, Members: make([]*memberView, 0, len(w.Members))}
+func newWorkspaceView(w model.Workspace) *workspaceView {
+	view := &workspaceView{ID: w.ID, Name: w.Name, ShowOutside: w.ShowOutside, Members: make([]*memberView, 0, len(w.Members))}
 	for _, m := range w.Members {
 		view.Members = append(view.Members, &memberView{ProjectID: m.ProjectID, Starred: m.Starred})
 	}
@@ -101,5 +101,5 @@ func (s *Server) workspaceResult(w http.ResponseWriter, r *http.Request, status 
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, r, status, newNamedWorkspaceView(changed))
+	writeJSON(w, r, status, newWorkspaceView(changed))
 }

@@ -42,7 +42,7 @@ func kindsOf(b Blocker) []string {
 
 func (r *rig) gate() Gate {
 	r.t.Helper()
-	return workspaceOf(r.t, r.svc).Gate
+	return stateOf(r.t, r.svc).Gate
 }
 
 // armed, the gate refuses everything that would start new work, with its own
@@ -243,11 +243,11 @@ func expectChanged(t *testing.T, sub *Subscription) {
 	t.Helper()
 	select {
 	case update := <-sub.Updates():
-		if !update.WorkspaceChanged {
+		if !update.StateChanged {
 			t.Errorf("update = %+v", update)
 		}
 	case <-time.After(time.Second):
-		t.Fatal("no workspace_changed")
+		t.Fatal("no state_changed")
 	}
 }
 
@@ -262,7 +262,7 @@ func TestALaunchUnderWayHoldsTheGate(t *testing.T) {
 		if err := r.svc.ArmShutdown(); err != nil {
 			t.Error(err)
 		}
-		during = workspaceOf(t, r.svc).Gate
+		during = stateOf(t, r.svc).Gate
 		refused = r.svc.ShutDown()
 	})
 	r.start("one")

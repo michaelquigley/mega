@@ -1,0 +1,106 @@
+// workspaces: the tab shows one workspace at a time, the one its address
+// names (selection.ts), or All projects, every registered project, when it
+// names none. what the tab shows of this mega is worked out here, once, from
+// the confirmed state and the address, and the side panel, the rail, the
+// main column, ctrl+/ and the tab's title all read it. a workspace is
+// presentation only: it keeps unrelated projects out of sight and guards
+// nothing.
+import type { Conversation, Project, State, Workspace } from './types'
+import type { Selection } from './selection'
+
+export const allProjects = 'All projects'
+
+// switcherShortcut opens the workspace switcher, as its control's title says.
+export const switcherShortcut = 'Ctrl+|'
+
+// isSwitcherKey is ctrl+|: ctrl and shift with the physical backslash key,
+// and no alt, which the operator's browser takes before the page sees it.
+export function isSwitcherKey(event: KeyboardEvent): boolean {
+  return event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey && event.code === 'Backslash'
+}
+
+// View is what the tab shows of this mega.
+export interface View {
+  // the workspace the address names, null for All projects.
+  id: string | null
+  // that workspace, while it exists.
+  workspace: Workspace | null
+  // the address names a workspace this mega does not hold: deleted, or never
+  // there. nothing is shown, never All projects in its place.
+  unavailable: boolean
+  // what the switcher and the tab's title call it: its name, All projects,
+  // or Workspace unavailable.
+  name: string
+  // the projects shown, in the state's order, each with its star here.
+  projects: Project[]
+  // the waiting conversations in those projects, in the service's order.
+  waiting: string[]
+  // how many wait in projects outside, counted only while the workspace
+  // shows activity outside it; 0 in All projects, which has no outside.
+  outside: number
+}
+
+// viewOf is the view of state through the workspace id; before the first
+// read there is nothing to show.
+export function viewOf(state: State | null, id: string | null): View {
+  if (state === null) {
+    return { id, workspace: null, unavailable: false, name: id === null ? allProjects : '', projects: [], waiting: [], outside: 0 }
+  }
+  if (id === null) {
+    return { id, workspace: null, unavailable: false, name: allProjects, projects: state.projects, waiting: state.needs_you, outside: 0 }
+  }
+  const workspace = state.workspaces.find((w) => w.id === id) ?? null
+  if (workspace === null) {
+    return { id, workspace: null, unavailable: true, name: 'Workspace unavailable', projects: [], waiting: [], outside: 0 }
+  }
+  const stars = new Map(workspace.members.map((m) => [m.project_id, m.starred]))
+  const projects = state.projects.filter((p) => stars.has(p.id)).map((p) => ({ ...p, starred: stars.get(p.id) === true }))
+  const inside = new Set(projects.map((p) => p.id))
+  const projectOf = new Map(state.conversations.map((c) => [c.id, c.project_id]))
+  const waiting = state.needs_you.filter((id) => inside.has(projectOf.get(id) ?? ''))
+  return { id, workspace, unavailable: false, name: workspace.name, projects, waiting, outside: workspace.show_outside ? state.needs_you.length - waiting.length : 0 }
+}
+
+// shows is whether the view holds a project.
+export const shows = (view: View, projectId: string): boolean => view.projects.some((p) => p.id === projectId)
+
+// showsConversation is whether the view holds a conversation's project.
+export function showsConversation(view: View, conversations: Conversation[], id: string): boolean {
+  const conversation = conversations.find((c) => c.id === id)
+  return conversation !== undefined && shows(view, conversation.project_id)
+}
+
+// shown is the selection as the main column may show it: a project or a
+// conversation outside the view is not shown, nor read, and the column is
+// left clear; the workspace's own pages are shown while it exists.
+export function shown(view: View, conversations: Conversation[], selection: Selection | null): Selection | null {
+  switch (selection?.kind) {
+    case 'project':
+      return shows(view, selection.id) ? selection : null
+    case 'conversation':
+      return showsConversation(view, conversations, selection.id) ? selection : null
+    case 'workspace':
+      return view.unavailable ? null : selection
+    default:
+      return selection ?? null
+  }
+}
+
+// kept is what stays selected on a switch to the workspace id: the open
+// project or conversation if it is there too, else nothing.
+export function kept(state: State | null, id: string | null, selection: Selection | null): Selection | null {
+  if (selection?.kind !== 'project' && selection?.kind !== 'conversation') {
+    return null
+  }
+  return shown(viewOf(state, id), state?.conversations ?? [], selection)
+}
+
+// workspaceOrder is the switcher's list: All projects first, as null, then
+// the named workspaces by name.
+export function workspaceOrder(workspaces: Workspace[]): Workspace[] {
+  return [...workspaces].sort((a, b) => {
+    const left = a.name.toLowerCase()
+    const right = b.name.toLowerCase()
+    return left !== right ? (left < right ? -1 : 1) : a.id < b.id ? -1 : 1
+  })
+}

@@ -38,10 +38,10 @@ const (
 // fixture is the disposable checkout a round trip runs in, named by the
 // environment variable key; with none set, the test is skipped, since it would
 // otherwise run against whatever directory it found.
-// workspaceOf reads the workspace, which only a closed service refuses.
-func workspaceOf(t testing.TB, svc *service.Service) service.Workspace {
+// stateOf reads mega's state, which only a closed service refuses.
+func stateOf(t testing.TB, svc *service.Service) service.State {
 	t.Helper()
-	ws, err := svc.Workspace()
+	ws, err := svc.State()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func (s *session) post(answer *answerBody) string {
 }
 
 func (s *session) view() service.ConversationView {
-	for _, conv := range workspaceOf(s.t, s.svc).Conversations {
+	for _, conv := range stateOf(s.t, s.svc).Conversations {
 		if conv.ID == s.id {
 			return conv
 		}

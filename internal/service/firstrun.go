@@ -19,7 +19,7 @@ import (
 // HarnessStatus is whether a harness can run in the operator's shell
 // environment, as a project with no activation gets it: where its programs
 // were found, or why it cannot run. it is what the start-up log says and what
-// the empty workspace shows; a project's own environment may differ, and its
+// the first page shows; a project's own environment may differ, and its
 // page says what is missing there.
 type HarnessStatus struct {
 	Name  string
@@ -85,7 +85,7 @@ func programIdentity(path string) string {
 // in the home directory with no activation, as a project without one gets it.
 // a shell that cannot be resolved leaves mega's own environment to look in.
 // each harness gets one log line, found where or missing and why, and the
-// environment is kept, so the empty workspace's report follows an install
+// environment is kept, so the first page's report follows an install
 // without a restart. callers do not hold s.mu.
 func (s *Service) checkHarnesses() {
 	home, err := os.UserHomeDir()
@@ -164,7 +164,7 @@ func (s *Service) readVersions() {
 }
 
 // Harnesses is whether each harness can run in the operator's shell
-// environment, with its version against its tested range, as the workspace
+// environment, with its version against its tested range, as the state
 // read carries it; nil until the start-up check has run. once the service
 // has closed it is refused as unavailable.
 func (s *Service) Harnesses() ([]HarnessStatus, error) {
@@ -177,7 +177,7 @@ func (s *Service) Harnesses() ([]HarnessStatus, error) {
 
 // harnessStatusLocked checks each harness, in name order, in the environment
 // the start-up check found; nil until it has. a check reads names, modes and
-// codex's package manifest only, so it is cheap enough for every workspace
+// codex's package manifest only, so it is cheap enough for every state
 // read. versions come from the last read (readVersions), never from running
 // anything here. callers hold s.mu.
 func (s *Service) harnessStatusLocked() []HarnessStatus {

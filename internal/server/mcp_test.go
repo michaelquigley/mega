@@ -7,7 +7,7 @@ import (
 	"github.com/michaelquigley/mega/internal/model"
 )
 
-// the workspace read counts the servers by status; the conversation's own
+// the state read counts the servers by status; the conversation's own
 // read gives them in full; neither has anything once the runtime is gone.
 func TestMCPOnTheWire(t *testing.T) {
 	f := start(t)

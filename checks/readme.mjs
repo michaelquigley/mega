@@ -1,9 +1,9 @@
-// browser check: the README's picture of a workspace, against the fakes.
+// browser check: the README’s picture of mega, against the fakes.
 //
 //   make checks SUITE=readme      # the check, and shots/workspace.png
 //   make readme-image             # the same, copied to docs/images/workspace.png
 //
-// a scratch workspace, never anyone's own: three projects, and conversations
+// a scratch mega, never anyone's own: three projects, and conversations
 // on all three harnesses in different states. one Claude conversation holds
 // hand-written turns (lib/scene.mjs), so the history reads as real work; the
 // rest, two of them on one working context, are the fakes in the states the
@@ -18,7 +18,7 @@ import { appendScene } from './lib/scene.mjs'
 import { suite } from './lib/mega.mjs'
 
 const t = await suite('readme')
-const { url, check, until, api, convOf, workspace } = t
+const { url, check, until, api, convOf, readState } = t
 
 const web = await t.register('website', t.checkout('website', { git: true }))
 const apiProject = await t.register('api-service', t.checkout('api-service', { git: true }))
@@ -81,7 +81,7 @@ const page = await t.page({ width: 1440, height: 900 })
 await page.emulateMedia({ reducedMotion: 'reduce' })
 await page.goto(`${url}/#/c/${nav}`)
 await until('the scene shown', async () => (await page.locator('.events .message.assistant', { hasText: 'Escape closes the menu' }).count()) === 1)
-const needs = (await workspace()).needs_you
+const needs = (await readState()).needs_you
 check(needs.includes(review) && needs.includes(limits) && !needs.includes(flaky), `needs you holds the approval and the unread reply: ${needs.length}`)
 check((await convOf(summary)).turn_active, 'the pi turn is running')
 // every project unfolded, and the last action of the last turn open, so the
@@ -102,6 +102,6 @@ await page.evaluate(() => (document.activeElement instanceof HTMLElement ? docum
 await page.mouse.move(2, 2)
 await page.waitForTimeout(500)
 await page.screenshot({ path: join(t.dir, 'shots', 'workspace.png') })
-check(true, 'the workspace saved as shots/workspace.png')
+check(true, 'the picture saved as shots/workspace.png')
 
 await t.done()

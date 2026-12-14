@@ -146,7 +146,7 @@ func (s *Service) ShutDown() error {
 		return newError(CodeConflict, "not every agent is idle yet; the shutdown waits until nothing is in the way")
 	}
 	// from here the service is shutting down: nothing new starts and the gate
-	// can no longer be lifted, so the stop finds the workspace as idle as it
+	// can no longer be lifted, so the stop finds every agent as idle as it
 	// was when the operator chose it.
 	s.closed = true
 	close(s.gate.requested)

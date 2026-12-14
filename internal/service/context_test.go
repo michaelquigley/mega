@@ -37,7 +37,7 @@ func TestContextUseIsShownAndOutlivesTheRuntime(t *testing.T) {
 	if got := view.Context; got == nil || got.Tokens != 4242421 || got.Window != 9000000 || got.Percent != 47 || got.CompactAt != 8000000 || !got.AutoCompact || got.At.Before(before) {
 		t.Fatalf("context = %+v", got)
 	}
-	if view.Attention != model.AttentionIdle || len(workspaceOf(t, r.svc).NeedsYou) != 0 {
+	if view.Attention != model.AttentionIdle || len(stateOf(t, r.svc).NeedsYou) != 0 {
 		t.Errorf("the context changed attention: %q", view.Attention)
 	}
 	// a read is a copy: changing it changes nothing held.

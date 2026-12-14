@@ -21,7 +21,7 @@ check_port() {
   local port=$1
   [[ $port =~ ^[0-9]+$ ]] && (( port > 1024 && port < 65536 )) || die "'$port' is not a port"
   [[ $port != 6342 && $port != 8470 ]] || die "port $port is the operator's mega, the default or the one before it; use a scratch port"
-  if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/api/workspace"; then
+  if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/api/state"; then
     die "something already answers on port $port; stop it or use another"
   fi
 }
@@ -59,7 +59,7 @@ start_mega() {
       tail -n 20 "$dir/mega.out" "$dir/xdg/state/mega/mega.log" 2>/dev/null
       die "mega exited at start; see $dir"
     fi
-    if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/api/workspace"; then
+    if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/api/state"; then
       say "mega $mega_pid answers on 127.0.0.1:$port, data under $dir"
       return 0
     fi

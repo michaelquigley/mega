@@ -7,7 +7,7 @@ import (
 	"github.com/michaelquigley/mega/internal/service"
 )
 
-// mcpSummaryView is a conversation's MCP servers on the workspace read: how
+// mcpSummaryView is a conversation's MCP servers on the state read: how
 // many, and how many stand in each status. it is absent until the runtime
 // has reported them, and with no runtime.
 type mcpSummaryView struct {

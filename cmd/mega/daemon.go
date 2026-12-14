@@ -60,7 +60,7 @@ func (c controlUI) Stop()                        { c.control.Stop() }
 
 // runDaemon starts mega as serve does and hands it to dfw's tray. every way
 // out is the orderly stop serve runs on a signal, followed by the tray going:
-// a shutdown accepted from the page, Quit on an idle workspace (through the
+// a shutdown accepted from the page, Quit with every agent idle (through the
 // same acceptance), or SIGINT or SIGTERM. dfw serves the page until the tray
 // is stopped, so the page that asked keeps its answer.
 func runDaemon(_ *cobra.Command, _ []string) error {

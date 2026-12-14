@@ -7,7 +7,7 @@ import { PopOut } from './PopOut'
 // PlanLimits is the side panel's plan limits item and its pop-out: a section
 // for each harness that reports its plan's limits, with each window as its
 // conversations last reported it. it is never attention, and reads nothing:
-// the workspace carries the limits on each harness as they arrive.
+// the state carries the limits on each harness as they arrive.
 export function PlanLimits({ statuses, side }: { statuses: HarnessStatus[] | undefined; side: 'up' | 'right' }) {
   return (
     <PopOut icon="data_usage" label="Plan limits" title="Plan limits" side={side} className="plan-limits">

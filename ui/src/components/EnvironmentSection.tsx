@@ -96,7 +96,7 @@ export function EnvironmentSection({ project }: { project: Project }) {
       <details className="env-override" open={!!env.override}>
         <summary>Local override</summary>
         <p className="muted">
-          Your own choice for this project on this machine, kept in the workspace, not the repository. It needs no approval.
+          Your own choice for this project on this machine, kept in this mega, not the repository. It needs no approval.
         </p>
         {env.override ? (
           <p>

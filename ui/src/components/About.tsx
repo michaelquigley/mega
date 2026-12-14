@@ -12,7 +12,7 @@ import { Dialog } from './Dialog'
 // whether this page runs the interface the service now serves, and where the
 // configuration snapshots are and when the newest was taken. it reads the
 // service again as it opens, since a snapshot may have been taken since the
-// page connected. the harnesses come from the workspace when it has them,
+// page connected. the harnesses come from the state when it has them,
 // which the service announces again when a version read goes stale and is
 // read anew, so the panel follows an update while it is open.
 export function AboutPanel({

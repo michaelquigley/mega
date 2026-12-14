@@ -1,9 +1,21 @@
-// the selected project or conversation lives in the URL hash, so a reload or a
-// second tab opens the same place.
+// the tab's address says what it shows: the workspace in the query,
+// ?workspace=<id>, none for All projects, and the selected project or
+// conversation, or a workspace's own page, in the hash, so a reload, a
+// bookmark or a second tab opens the same place. folds and filters are kept
+// out of it.
 
-export type Selection = { kind: 'project' | 'conversation'; id: string }
+// a selection: a project or a conversation by id; the management page of the
+// tab's workspace (workspace, id ''); or the page that creates one
+// (new-workspace, id '').
+export type Selection = { kind: 'project' | 'conversation' | 'workspace' | 'new-workspace'; id: string }
 
 export function parseHash(): Selection | null {
+  if (window.location.hash === '#/w') {
+    return { kind: 'workspace', id: '' }
+  }
+  if (window.location.hash === '#/w/new') {
+    return { kind: 'new-workspace', id: '' }
+  }
   const match = /^#\/(p|c)\/(.+)$/.exec(window.location.hash)
   if (!match) {
     return null
@@ -11,6 +23,80 @@ export function parseHash(): Selection | null {
   return { kind: match[1] === 'p' ? 'project' : 'conversation', id: decodeURIComponent(match[2]) }
 }
 
+export function hashOf(selection: Selection): string {
+  switch (selection.kind) {
+    case 'workspace':
+      return '#/w'
+    case 'new-workspace':
+      return '#/w/new'
+    default:
+      return `#/${selection.kind === 'project' ? 'p' : 'c'}/${encodeURIComponent(selection.id)}`
+  }
+}
+
 export function select(selection: Selection) {
-  window.location.hash = `#/${selection.kind === 'project' ? 'p' : 'c'}/${encodeURIComponent(selection.id)}`
+  window.location.hash = hashOf(selection)
+}
+
+// the workspace the address names, or null for All projects.
+export function addressedWorkspace(): string | null {
+  return new URLSearchParams(window.location.search).get('workspace') || null
+}
+
+// workspaceHref is a workspace's address with nothing selected: what a
+// choice in the switcher links to, so a modified press opens it in a new tab.
+export function workspaceHref(id: string | null): string {
+  return id === null ? window.location.pathname : `${window.location.pathname}?workspace=${encodeURIComponent(id)}`
+}
+
+// Address is the workspace and the selection, read together.
+export interface Address {
+  workspace: string | null
+  selection: Selection | null
+}
+
+let href = ''
+let current: Address = { workspace: null, selection: null }
+const listeners = new Set<() => void>()
+
+function read(): Address {
+  if (window.location.href !== href) {
+    href = window.location.href
+    current = { workspace: addressedWorkspace(), selection: parseHash() }
+  }
+  return current
+}
+
+const notify = () => {
+  for (const listener of listeners) {
+    listener()
+  }
+}
+
+// address is the tab's address, as React reads it: a press, a link, Back
+// and Forward all move it.
+export const address = {
+  subscribe(listener: () => void) {
+    if (listeners.size === 0) {
+      window.addEventListener('hashchange', notify)
+      window.addEventListener('popstate', notify)
+    }
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+      if (listeners.size === 0) {
+        window.removeEventListener('hashchange', notify)
+        window.removeEventListener('popstate', notify)
+      }
+    }
+  },
+  get: read,
+}
+
+// switchWorkspace moves the tab to another workspace in place, with the
+// address and the selection moving together in one history entry: keep is
+// what stays selected, or null to clear the main column.
+export function switchWorkspace(id: string | null, keep: Selection | null) {
+  window.history.pushState(null, '', workspaceHref(id) + (keep ? hashOf(keep) : ''))
+  notify()
 }

@@ -108,7 +108,7 @@ const { url, check, must, until, api, convOf } = t
   check(await namesRecipient(design, first), 'with the side panel open and the heading scrolled away, the row shows the recipient’s type, project and header title')
   await fold.click()
   await expand.waitFor()
-  await until('only the second conversation waiting', async () => (await t.workspace()).needs_you.join() === next.id)
+  await until('only the second conversation waiting', async () => (await t.readState()).needs_you.join() === next.id)
   await until('the first conversation still at its foot', atFoot)
   check(await namesRecipient(design, first), 'folding the side panel leaves the recipient visible in the same place')
 
@@ -583,8 +583,8 @@ await until('the codex copy preselected', async () => (await field('Model').inpu
 check((await field('Permission mode').count()) === 0 && !/\binherit\w*/i.test(await dialogWords()), 'for codex: fake-large · medium, no mode, no inherit')
 await dialog.getByRole('textbox', { name: 'Opening prompt' }).fill('hello from the dialog')
 await dialog.getByRole('button', { name: 'Launch' }).click()
-await until('the dialog launched', async () => (await t.workspace()).conversations.some((c) => c.name === 'hello from the dialog'))
-const launched = (await t.workspace()).conversations.find((c) => c.name === 'hello from the dialog')
+await until('the dialog launched', async () => (await t.readState()).conversations.some((c) => c.name === 'hello from the dialog'))
+const launched = (await t.readState()).conversations.find((c) => c.name === 'hello from the dialog')
 check(launched.model_choice === 'fake-large' && launched.effort_choice === 'medium', `a codex conversation launched from the dialog is concrete: ${launched.model_choice} · ${launched.effort_choice}`)
 await until('the dialog conversation idle', async () => !(await convOf(launched.id)).turn_active)
 // for pi: its own words about how it asks, no mode, and no effort control
@@ -634,8 +634,8 @@ const failedLaunch = async (name, mode) => {
   const sent = failing.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === `/api/projects/${planned.id}/conversations`)
   await failDialog.getByRole('button', { name: 'Launch' }).click()
   const body = (await sent).postDataJSON()
-  await until(`the launch "${name}"`, async () => (await t.workspace()).conversations.some((c) => c.name === name))
-  const conv = (await t.workspace()).conversations.find((c) => c.name === name)
+  await until(`the launch "${name}"`, async () => (await t.readState()).conversations.some((c) => c.name === name))
+  const conv = (await t.readState()).conversations.find((c) => c.name === name)
   await t.idle(conv.id)
   return { shown, words, sent: body.permission_mode, made: conv.permission_mode_choice, ran: (await convOf(conv.id)).permission_mode }
 }
@@ -726,8 +726,8 @@ await until('H at the bottom', async () => (await fromBottom()) <= 1)
 // 1. from the bottom, a prompt sent with the reply held: the prompt block
 // stays above the dock once the activity line is in it. the order that hides
 // the line is the prompt shown and the view sent to the end first, then the
-// workspace read that says the turn started, which brings the activity line.
-// the check makes that order certain: workspace reads wait until the prompt
+// state read that says the turn started, which brings the activity line.
+// the check makes that order certain: state reads wait until the prompt
 // row is shown and the box has closed.
 // chromium's scroll anchoring moves a view at the bottom down with a growing
 // sticky dock on its own, which hides the defect; firefox, the operator's
@@ -737,14 +737,14 @@ await until('H at the bottom', async () => (await fromBottom()) <= 1)
 await page.addStyleTag({ content: '.main { overflow-anchor: none }' })
 const promptsBefore = (await edges()).prompts
 const heldReads = []
-await page.route('**/api/workspace', (route) => heldReads.push(route))
+await page.route('**/api/state', (route) => heldReads.push(route))
 await box.click()
 await box.fill('hold')
 await box.press('Control+Enter')
 await until('the prompt shown and the box closed', async () => (await edges()).prompts === promptsBefore + 1 && !(await expanded()) && (await convOf(H)).turn_active)
 check((await activityLine.count()) === 0, 'the prompt is shown before the page has read that its turn started')
 for (const route of heldReads) await route.continue()
-await page.unroute('**/api/workspace')
+await page.unroute('**/api/state')
 await until('the held turn under way, its activity line shown', async () => await activityLine.isVisible())
 const held = await edges()
 check(held.prompt <= held.dock + 0.5, `sent from the bottom, the prompt block stays above the dock once the activity line shows: its bottom at ${held.prompt.toFixed(1)}, the dock's top at ${held.dock.toFixed(1)}`)
@@ -913,7 +913,7 @@ await launchDialog.getByRole('textbox', { name: 'Opening prompt' }).fill('launch
 await launchDialog.getByRole('button', { name: 'Launch' }).click()
 await until('the launched conversation shown', async () => (await heading()) === 'launched for the focus')
 check(await atRest('launching'), 'launching puts the cursor in the new conversation’s reply box')
-const launchedForFocus = (await t.workspace()).conversations.find((c) => c.name === 'launched for the focus').id
+const launchedForFocus = (await t.readState()).conversations.find((c) => c.name === 'launched for the focus').id
 await t.idle(launchedForFocus)
 // adopting: a session left by a conversation launched, released and removed.
 const left = (await t.launch(P.id, 'claude', 'a session to adopt for the focus')).id
@@ -946,7 +946,7 @@ await until('H shown for the dialog', async () => (await heading()) === 'dock')
 check((await api('POST', `/api/conversations/${C}/prompt`, { text: 'echo\nC has news while H is open' })).status === 202, 'C, not open, is given output')
 await t.idle(C)
 await until('C unread', () => unread(C))
-must((await t.workspace()).needs_you.length > 0, 'something waits, for Ctrl+/ to move to')
+must((await t.readState()).needs_you.length > 0, 'something waits, for Ctrl+/ to move to')
 await page.locator('.side-foot .version-label').click()
 await page.locator('dialog[open]').waitFor()
 await page.keyboard.press('Control+Slash')
@@ -1274,7 +1274,7 @@ check(
 )
 const items = async () => page.locator('.menu [role^=menuitem]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
 const activeItems = await items()
-check(activeItems.indexOf('Archive') + 1 === activeItems.indexOf('Remove from workspace'), `Archive sits just before "Remove from workspace": ${JSON.stringify(activeItems)}`)
+check(activeItems.indexOf('Archive') + 1 === activeItems.indexOf('Remove from mega'), `Archive sits just before "Remove from mega": ${JSON.stringify(activeItems)}`)
 await page.keyboard.press('Escape')
 
 await api('POST', `/api/conversations/${shelf}/release`)
@@ -1305,7 +1305,7 @@ await page.screenshot({ path: `${t.dir}/shots/archived-conversation.png` })
 await moreButton.click()
 await page.getByRole('menuitem', { name: 'Re-activate' }).waitFor()
 const archivedItems = await items()
-check(JSON.stringify(archivedItems) === '["Re-activate","Name, types and contexts","Remove from workspace","Native events"]', `its More menu offers Re-activate, the rename, removal and the native events: ${JSON.stringify(archivedItems)}`)
+check(JSON.stringify(archivedItems) === '["Re-activate","Name, types and contexts","Remove from mega","Native events"]', `its More menu offers Re-activate, the rename, removal and the native events: ${JSON.stringify(archivedItems)}`)
 await page.keyboard.press('Escape')
 const refusedPrompt = await api('POST', `/api/conversations/${shelf}/prompt`, { text: 'no' })
 check(refusedPrompt.status === 409 && /archived/.test(refusedPrompt.body?.message ?? ''), `a prompt sent to it anyway is refused as a conflict: ${refusedPrompt.status} "${refusedPrompt.body?.message}"`)
@@ -1324,8 +1324,8 @@ await until('shelf released again', async () => (await convOf(shelf)).state === 
 must((await api('POST', `/api/conversations/${shelf}/archive`)).status === 204, 'shelf archived again')
 await until('the archived bar', async () => (await page.locator('.archived-bar').count()) === 1)
 await moreButton.click()
-await page.getByRole('menuitem', { name: 'Remove from workspace' }).click()
-await page.locator('dialog[open]').getByRole('button', { name: 'Remove from workspace' }).click()
+await page.getByRole('menuitem', { name: 'Remove from mega' }).click()
+await page.locator('dialog[open]').getByRole('button', { name: 'Remove from mega' }).click()
 await until("the project's page after removal", async () => page.url().endsWith(`#/p/${A.id}`))
 check((await convOf(shelf)) === undefined, 'an archived conversation is removed as any is')
 await until('the Archived section gone', async () => (await page.locator('.detail .disclosure.archived').count()) === 0)

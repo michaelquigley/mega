@@ -27,7 +27,7 @@ func members(w model.Workspace) string {
 // namedOf returns the named workspace id as the read shows it.
 func namedOf(t *testing.T, svc *Service, id string) model.Workspace {
 	t.Helper()
-	for _, w := range workspaceOf(t, svc).Workspaces {
+	for _, w := range stateOf(t, svc).Workspaces {
 		if w.ID == id {
 			return w
 		}
@@ -94,7 +94,7 @@ func TestWorkspaceNames(t *testing.T) {
 	if err != nil || quiet.ShowOutside || quiet.Name != "hq" {
 		t.Errorf("show_outside alone: %+v, %v", quiet, err)
 	}
-	if got := workspaceOf(t, svc).Workspaces; len(got) != 2 || got[0].Name != "Music" || got[1].Name != "hq" || got[1].ShowOutside {
+	if got := stateOf(t, svc).Workspaces; len(got) != 2 || got[0].Name != "Music" || got[1].Name != "hq" || got[1].ShowOutside {
 		t.Errorf("the read, in the order created: %+v", got)
 	}
 }
@@ -163,7 +163,7 @@ func TestWorkspaceStarsAreIndependent(t *testing.T) {
 	if got := members(namedOf(t, svc, hq.ID)); got != shared.ID {
 		t.Errorf("a star in music reached hq: %q", got)
 	}
-	if workspaceOf(t, svc).Projects[0].Starred {
+	if stateOf(t, svc).Projects[0].Starred {
 		t.Error("a star in music reached All projects")
 	}
 	if _, err := svc.UpdateProject(shared.ID, star(true)); err != nil {
@@ -172,7 +172,7 @@ func TestWorkspaceStarsAreIndependent(t *testing.T) {
 	if _, err := svc.StarInWorkspace(music.ID, shared.ID, false); err != nil {
 		t.Fatal(err)
 	}
-	if !workspaceOf(t, svc).Projects[0].Starred {
+	if !stateOf(t, svc).Projects[0].Starred {
 		t.Error("taking the star in music took the star in All projects")
 	}
 	if got := members(namedOf(t, svc, music.ID)); got != shared.ID {
@@ -228,7 +228,7 @@ func TestRegisterIntoAWorkspace(t *testing.T) {
 	sub := svc.Subscribe()
 	defer sub.Close()
 	p := registerIn(t, svc, "p", music.ID)
-	if update := <-sub.Updates(); !update.WorkspaceChanged {
+	if update := <-sub.Updates(); !update.StateChanged {
 		t.Errorf("browsers were not told: %+v", update)
 	}
 	select {
@@ -250,7 +250,7 @@ func TestRegisterIntoAWorkspace(t *testing.T) {
 	}
 	_, err := svc.RegisterProject("late", checkout, music.ID)
 	wantCode(t, err, CodeNotFound)
-	if got := workspaceOf(t, svc).Projects; len(got) != 2 {
+	if got := stateOf(t, svc).Projects; len(got) != 2 {
 		t.Errorf("a registration into a deleted workspace registered the checkout: %+v", got)
 	}
 	if _, err := svc.RegisterProject("late", checkout, ""); err != nil {
@@ -299,7 +299,7 @@ func TestRemovalInBothDirections(t *testing.T) {
 	if err := r.svc.DeleteWorkspace(music.ID); err != nil {
 		t.Fatal(err)
 	}
-	ws := workspaceOf(t, r.svc)
+	ws := stateOf(t, r.svc)
 	if len(ws.Workspaces) != 1 || ws.Workspaces[0].ID != hq.ID || members(ws.Workspaces[0]) != r.project.ID+"* "+keep.ID+"*" {
 		t.Errorf("after deleting music: %+v", ws.Workspaces)
 	}
@@ -334,14 +334,14 @@ func TestWorkspacesArePersistedAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 5 {
-		if update := <-sub.Updates(); !update.WorkspaceChanged {
+		if update := <-sub.Updates(); !update.StateChanged {
 			t.Errorf("browsers were not told: %+v", update)
 		}
 	}
 	svc.Close()
 
 	again := newService(t, path, allTrusted)
-	got := workspaceOf(t, again).Workspaces
+	got := stateOf(t, again).Workspaces
 	if len(got) != 2 || got[0].ID != blank.ID || got[0].Name != "blank" || !got[0].ShowOutside || got[0].Members != nil {
 		t.Fatalf("after a restart: %+v", got)
 	}
@@ -361,7 +361,7 @@ func TestWorkspaceCopiesShareNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined.Members[0].Starred = true
-	read := workspaceOf(t, svc).Workspaces
+	read := stateOf(t, svc).Workspaces
 	read[0].Members[0].Starred = true
 	read[0].Members = append(read[0].Members, model.Member{ProjectID: "x"})
 	if got := members(namedOf(t, svc, music.ID)); got != p.ID {

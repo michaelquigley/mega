@@ -2,9 +2,9 @@
 
 build your constellation. mega is where a solo operator runs an orienteering practice with a gang of coding agents. It is one page, on your own machine, where you work directly with them: Claude Code, Codex and pi conversations, grouped by the checkouts they work in. It shows what needs you, and docks the approvals and questions the agents ask. Each agent runs as its own harness would in a terminal, with your logins, your settings and its own permissions. mega is not an autonomous coordinator, it does not replace a coding harness, and it never answers for you.
 
-![A mega workspace: three projects in the side panel, an approval waiting and a reply unread under "needs you", a pi turn running, and a Claude Code conversation open with an action expanded to show the command it ran and what came back.](docs/images/workspace.png)
+![mega: three projects in the side panel, an approval waiting and a reply unread under "needs you", a pi turn running, and a Claude Code conversation open with an action expanded to show the command it ran and what came back.](docs/images/workspace.png)
 
-*A scratch workspace made with mega's own fakes (`make readme-image`).*
+*A scratch mega made with mega's own fakes (`make readme-image`).*
 
 ## Try it
 
@@ -62,7 +62,7 @@ The first page says what mega found: each harness with its version, or why it ca
    - **Ctrl+/** opens the next conversation waiting on you that the side panel shows, except while a dialog is open.
    - **Ctrl+'** shows and hides the side panel.
    - **Ctrl+\`** puts the cursor in the side panel's filter, which narrows the projects by what a conversation is called, its types, its working contexts or its project's name; Escape there clears it.
-   - **Ctrl+|** opens the side panel's tags, given on each project's page; a pressed tag narrows the panel, the needs-you list included, to the projects holding it.
+   - **Ctrl+|** opens the workspace switcher at the top of the side panel. A workspace is a set of projects you name, such as `music` or `hq`, which a tab shows alone, the needs-you list included; All projects shows them all. New workspace and Manage workspace are in the switcher, and each project's settings say which workspaces it is in.
 
 To copy a path or URL from a message, press the copy icon beside the link or image label. Local paths appear in the message with any line number the agent gave.
 
@@ -78,7 +78,7 @@ Install pi as [pi.dev](https://pi.dev) says, and set up its model in pi itself. 
 - **Your own logins.** Each harness runs as you, with your login, settings and permission rules.
 - **Permissions as each harness has them.** mega never relaxes a harness's permissions, never accepts a trust dialog for you, and never approves anything for you. Every approval waits for your answer.
 - **What mega stores, and where:**
-  - **The workspace,** in `~/.local/share/mega/`: the projects you registered and each conversation’s timeline. It contains the adoption snapshot, if there was one, and the prompts, replies and actions mega witnessed. Work done on the session outside mega is not shown; adopting the session again brings it in.
+  - **Its data,** in `~/.local/share/mega/`: the projects you registered, the workspaces you made and each conversation’s timeline. It contains the adoption snapshot, if there was one, and the prompts, replies and actions mega witnessed. Work done on the session outside mega is not shown; adopting the session again brings it in.
   - **Project environments** are recorded by variable names and fingerprints, never values.
   - **Its log,** when it runs with no terminal: `~/.local/state/mega/mega.log`.
   - **Each harness's own sessions** stay in that harness's own store.
@@ -107,7 +107,7 @@ Each of these is what mega, or your shell, says, and what to do.
 - **"Claude has not been trusted in this checkout, so it ignores the project's permission rules. Run claude here once and accept the trust dialog; mega will not accept it for you."** Do as it says, in that checkout. For pi: "pi has not been trusted in this checkout, so its project extensions, settings and MCP servers did not load…": run `pi` there once.
 - **"Claude Code cannot run: claude shim: stat …/shim/claude/shim.mjs: no such file or directory"** after moving or deleting the clone mega was built from. Put it back, or run `make` again where it is now.
 - **"another mega is already running at 'http://127.0.0.1:6342'; open it there, or stop it (Quit in its tray, or Ctrl+C where it runs) before starting this one"**, or the port being in use by another program. Open that one or stop it, or serve this one on another port with `--listen`.
-- **"another mega is running on the data directory '…', at 'http://127.0.0.1:8470'; open it there, or stop it before starting this one".** A mega already holds your workspace, such as one started before the default port moved to 6342 and still serving 8470. Another port does not help: one workspace has one mega. Open the one it names, or stop it and start again. A second, separate mega needs its own `--data` directory.
+- **"another mega is running on the data directory '…', at 'http://127.0.0.1:8470'; open it there, or stop it before starting this one".** A mega already holds your data directory, such as one started before the default port moved to 6342 and still serving 8470. Another port does not help: one data directory has one mega. Open the one it names, or stop it and start again. A second, separate mega needs its own `--data` directory.
 - **A project's `.mega/environment.yaml` not yet approved.** If a repository defines how its environment is activated, nothing starts in it until you approve that file on the project's page. See [Project environments](#project-environments).
 
 ## Configuration
@@ -125,7 +125,7 @@ path_search:              # directories @~/ searches beyond the checkout in any 
 | Key | Default | What it does |
 | --- | --- | --- |
 | `listen` | `127.0.0.1:6342` | Where mega serves; loopback only. `--listen` overrides it. Before 2026-11-18 the default was 8470. |
-| `data` | `~/.local/share/mega` | The workspace. `--data` overrides it. |
+| `data` | `~/.local/share/mega` | Where mega keeps its data. `--data` overrides it. |
 | `name` | the hostname | What the tab title, the side panel and `mega version` call this mega. |
 | `claude.executable` | `claude` on your `PATH` | Another Claude Code, as a native build's path. |
 | `claude.node` | `node` on your `PATH` | Another Node for the Claude bridge. |

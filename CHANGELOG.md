@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+CHANGE: **The HTTP API reads mega's state at `GET /api/state`, in place of `GET /api/workspace`, the stream announces a change with `state_changed`, in place of `workspace_changed`, and a project drops `tags`, with `PATCH /api/projects/{id}` no longer taking `add_tags` or `remove_tags`.** Reload any open mega tab after restarting mega on this build: a page from an earlier build cannot read the new route and shows nothing until it is reloaded. Named workspaces are under `/api/workspaces`, and `POST /api/projects` takes an optional `workspace_id`.
+
 CHANGE: **The HTTP API replaces a conversation's `label` with `types` and `working_contexts` and renames a shutdown blocker's `name` to `title`.** Send each list in full and use `title` for display because a conversation's `name` can now be empty.
+
+FEATURE: workspaces. A named workspace is a set of projects you choose, such as `music` or `hq`, and a tab shows one at a time, its needs-you list, Ctrl+/ and the rail included; All projects shows them all. Pick one from the switcher at the top of the side panel, or with Ctrl+|; make one from New workspace, and choose its projects and their stars on its own page or in each project's settings. A project can be in several, starred in some and not others. Each workspace has its own address, so you can bookmark one or open it in another tab. "Show activity outside this workspace" counts what waits elsewhere; with it off, the tab counts the workspace alone. A workspace only changes what a tab shows: shutdown still waits for every project, and the tray counts everything.
+
+CHANGE: workspaces replace project tags, which this build drops: a registry's `tags` are ignored and gone at its next write, with nothing to convert. Your existing stars become the stars of All projects. A build from before workspaces drops them from the registry the first time it writes it, so going back to one loses every named workspace.
 
 FEATURE: type `@` in the opening prompt of New conversation to pick a path, just as in a reply. Enter picks, Escape dismisses the list and Ctrl+Enter launches.
 
@@ -10,7 +16,7 @@ FIX: Ctrl+Enter in New conversation now waits until the Launch button is enabled
 
 FEATURE: copy a link or image destination directly from a message with the button beside it. Local paths now appear with their labels, including any line number.
 
-FIX: output that arrives while a pop-out is open (plan limits, keyboard shortcuts, tags or a project's conversations on the rail) is no longer marked read behind it. It is read when the pop-out closes, and stays unread if you move to another conversation from it.
+FIX: output that arrives while a pop-out is open (plan limits, keyboard shortcuts, the workspace switcher or a project's conversations on the rail) is no longer marked read behind it. It is read when the pop-out closes, and stays unread if you move to another conversation from it.
 
 FEATURE: on the collapsed rail, pressing a project's ring opens its active conversations beside it, grouped as the side panel groups them, with the same arrow marking where you left off in each group. Press a conversation to open it with the panel still collapsed. The project's name at the top opens its page.
 
@@ -48,7 +54,6 @@ CHANGE: a project is starred with the star by its name at the head of its page. 
 
 FIX: when the page loses its connection to mega, the background job count in the side tree and the needs-you list dims. Its tooltip and screen reader name say "Last known" until the page catches up.
 
-FEATURE: a project can hold tags, such as `music` or `hq`, given on its page. Press tags in the control at the top of the side panel, or with Ctrl+|, to narrow the panel to the projects holding them, the needs-you list included, with a line saying how many wait elsewhere; the tab's count stays whole and its title leads with the tags. What is pressed is kept for the tab. In the HTTP API, a project carries `tags`, and `PATCH /api/projects/{id}` takes `add_tags` and `remove_tags`.
 
 CHANGE: an Unsupervised conversation's control bar shows the permission mode, model and effort its next launch will use, each disabled until Resume acknowledges the lost supervision, where it showed none.
 

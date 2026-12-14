@@ -38,7 +38,7 @@ import { suite } from '../../checks/lib/mega.mjs'
 
 const trials = Number(process.argv[2] || 20)
 const t = await suite('register-click-probe', { projectsRoot: '~/Repos' })
-const { url, until, workspace } = t
+const { url, until, readState } = t
 const home = join(t.dir, 'home')
 for (let i = 0; i < 3 * trials + 2; i++) mkdirSync(join(home, 'Private', `secret${i}`), { recursive: true })
 mkdirSync(join(home, 'Repos', 'alpha'), { recursive: true })
@@ -55,7 +55,7 @@ await page.addInitScript(() => {
   for (const type of ['input', 'pointerdown', 'pointerup']) document.addEventListener(type, () => mark(type), true)
 })
 await page.goto(url)
-const registered = async (path) => (await workspace()).projects.some((p) => p.checkout === path)
+const registered = async (path) => (await readState()).projects.some((p) => p.checkout === path)
 const marks = () => page.evaluate(() => window.__probe.splice(0))
 const mark = (what) => page.evaluate((w) => window.__mark(w), what)
 

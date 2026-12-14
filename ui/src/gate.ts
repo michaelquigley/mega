@@ -8,13 +8,13 @@ export const pendingReason = 'Waiting to shut down once every agent is idle; can
 // accepted, stands as far as the page can say. underway: the stream that was
 // open when it asked is still open, or a current read still shows the gate it
 // shut down under. checking: back in touch on a later stream, reading the
-// workspace. done: that first stream said the shutdown finished, and then
+// state. done: that first stream said the shutdown finished, and then
 // closed. lost: it closed without saying so.
 export type ShutdownPhase = 'underway' | 'checking' | 'done' | 'lost'
 
 // shutdownPhase says the phase from what the page has seen: heard, the
 // asking stream's last word; original, that stream still open; connected
-// and stale, the stream open now and whether its workspace has been read.
+// and stale, the stream open now and whether its state has been read.
 // only the asking stream's last word confirms: a later stream's comes from
 // whatever service answers now, which may be another one. the shutdown is
 // done only once that stream has closed too, as the footer says it.
@@ -36,7 +36,7 @@ export function shutdownPhase(heard: boolean, original: boolean, connected: bool
 // says no more than the banner does.
 export const shutdownReasons: Record<ShutdownPhase, string> = {
   underway: 'mega is shutting down, as asked from this page; new work waits for the service to start again',
-  checking: 'A shutdown was asked for from this page; new work waits while the page reads the workspace again',
+  checking: "A shutdown was asked for from this page; new work waits while the page reads mega's state again",
   done: 'mega was shut down from this page; new work waits for the service to start again',
   lost: 'A shutdown was asked for from this page and contact was lost, so whether mega shut down is not known; new work waits until mega answers again',
 }
@@ -63,7 +63,19 @@ export function blockerKinds(b: Blocker): string[] {
   return kinds
 }
 
-// gateCounts is what the gate waits for, by kind, across the workspace.
+// blockersShown is what the gate waits for, parted by the tab's workspace:
+// the conversations in it, named, and how many outside it, counted only.
+export function blockersShown(gate: ShutdownGate, shows: (projectId: string) => boolean): { inside: Blocker[]; elsewhere: number } {
+  const inside = gate.blockers.filter((b) => shows(b.project_id))
+  return { inside, elsewhere: gate.blockers.length - inside.length }
+}
+
+// elsewhereWords says how many conversations hold the gate outside the tab's
+// workspace.
+export const elsewhereWords = (n: number, more: boolean) =>
+  `${more ? `and ${n} more` : plural(n, 'conversation', 'conversations')} in ${n === 1 && !more ? 'another workspace' : 'other workspaces'}`
+
+// gateCounts is what the gate waits for, by kind, across this mega.
 export function gateCounts(gate: ShutdownGate): string {
   let turns = 0
   let requests = 0
@@ -84,12 +96,18 @@ export function gateCounts(gate: ShutdownGate): string {
   return parts.join(' · ')
 }
 
-// gateSummary is the gate in one line, for a title or a label.
-export function gateSummary(gate: ShutdownGate): string {
+// gateSummary is the gate in one line, for a title or a label: what holds it
+// in the tab's workspace by name, and what holds it elsewhere by count.
+export function gateSummary(gate: ShutdownGate, shows: (projectId: string) => boolean): string {
   if (gate.idle) {
     return 'Every agent is idle: ready to shut down'
   }
-  return `Waiting to shut down: ${gate.blockers.map((b) => `${b.title} (${blockerKinds(b).join(', ')})`).join('; ')}`
+  const { inside, elsewhere } = blockersShown(gate, shows)
+  const named = inside.map((b) => `${b.title} (${blockerKinds(b).join(', ')})`)
+  if (elsewhere > 0) {
+    named.push(elsewhereWords(elsewhere, inside.length > 0))
+  }
+  return `Waiting to shut down: ${named.join('; ')}`
 }
 
 // clockTime is a time of day as the page shows it, in the service's zone.

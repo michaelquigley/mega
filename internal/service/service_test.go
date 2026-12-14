@@ -85,10 +85,10 @@ func tempService(t *testing.T) *Service {
 	return newService(t, filepath.Join(t.TempDir(), "registry.yaml"), allTrusted)
 }
 
-// workspaceOf reads the workspace, which only a closed service refuses.
-func workspaceOf(t testing.TB, svc *Service) Workspace {
+// stateOf reads mega's state, which only a closed service refuses.
+func stateOf(t testing.TB, svc *Service) State {
 	t.Helper()
-	ws, err := svc.Workspace()
+	ws, err := svc.State()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestRegisterValidatesCheckout(t *testing.T) {
 		_, err := svc.RegisterProject("x", checkout, "")
 		wantCode(t, err, CodeInvalid)
 	}
-	if got := workspaceOf(t, svc).Projects; len(got) != 0 {
+	if got := stateOf(t, svc).Projects; len(got) != 0 {
 		t.Errorf("a rejected registration landed: %+v", got)
 	}
 }
@@ -141,7 +141,7 @@ func TestDuplicateCheckoutConflicts(t *testing.T) {
 	}
 	_, err := svc.RegisterProject("second", dir+"/", "")
 	wantCode(t, err, CodeConflict)
-	if got := workspaceOf(t, svc).Projects; len(got) != 1 || got[0].Name != "first" {
+	if got := stateOf(t, svc).Projects; len(got) != 1 || got[0].Name != "first" {
 		t.Errorf("projects = %+v", got)
 	}
 }
@@ -159,7 +159,7 @@ func TestRegistrationSurvivesRestart(t *testing.T) {
 	}
 
 	second := newService(t, path, allTrusted)
-	got := workspaceOf(t, second).Projects
+	got := stateOf(t, second).Projects
 	if len(got) != 1 || got[0].ID != project.ID || got[0].Name != "renamed" || got[0].Checkout != dir {
 		t.Errorf("projects after restart = %+v", got)
 	}
@@ -232,7 +232,7 @@ func TestRemoveLeavesCheckoutAndOtherProjectsAlone(t *testing.T) {
 	}
 	wantCode(t, svc.RemoveProject(drop.ID), CodeNotFound)
 
-	ws := workspaceOf(t, svc)
+	ws := stateOf(t, svc)
 	if len(ws.Projects) != 1 || ws.Projects[0].ID != keep.ID {
 		t.Errorf("projects = %+v", ws.Projects)
 	}
@@ -254,11 +254,11 @@ func TestTrustNoticeIsRecomputedOnRead(t *testing.T) {
 	if !project.Untrusted {
 		t.Error("registration did not carry the notice")
 	}
-	if !workspaceOf(t, svc).Projects[0].Untrusted {
-		t.Error("workspace did not carry the notice")
+	if !stateOf(t, svc).Projects[0].Untrusted {
+		t.Error("the state did not carry the notice")
 	}
 	untrusted = false
-	if workspaceOf(t, svc).Projects[0].Untrusted {
+	if stateOf(t, svc).Projects[0].Untrusted {
 		t.Error("notice outlived the terminal visit")
 	}
 }
@@ -282,7 +282,7 @@ func TestSubscribersSeeConfirmedChangesOnly(t *testing.T) {
 	}
 	select {
 	case update := <-sub.Updates():
-		if !update.WorkspaceChanged {
+		if !update.StateChanged {
 			t.Errorf("update = %+v", update)
 		}
 	default:
@@ -318,7 +318,7 @@ func TestSlowSubscriberIsDroppedWithoutBlockingOthers(t *testing.T) {
 	if _, err := svc.RenameProject(project.ID, "c"); err != nil {
 		t.Fatal(err)
 	}
-	if update := <-fresh.Updates(); !update.WorkspaceChanged {
+	if update := <-fresh.Updates(); !update.StateChanged {
 		t.Errorf("update = %+v", update)
 	}
 }

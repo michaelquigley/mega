@@ -4,17 +4,15 @@ export interface Project {
   id: string
   name: string
   checkout: string
-  // starred projects form their own group at the top of the tree.
+  // the project's star in All projects, whose starred projects form their
+  // own group at the top of the tree; a named workspace has its own.
   starred: boolean
-  // the project's tags, in order, which a tab's pressed tags narrow its side
-  // panel by; [] for none.
-  tags: string[]
   untrusted: boolean
   // checkout_missing: why the checkout cannot be worked in now ("does not
   // exist", "not a directory", "not readable"), computed on every read;
   // absent when it can.
   checkout_missing?: string
-  // the project's environment as it stands now; it comes with the workspace
+  // the project's environment as it stands now; it comes with the state
   // read.
   environment?: ProjectEnvironment
 }
@@ -279,7 +277,7 @@ export interface TurnRecord {
 
 // About is what the service says of its own build (GET /api/version): what
 // 'mega version' prints, where it logs, the Claude Agent SDK beside the shim,
-// and the identity of the interface it serves. it is not workspace state.
+// and the identity of the interface it serves. it is not mega's state.
 export interface About {
   version: string
   developer: boolean
@@ -306,7 +304,8 @@ export interface About {
   snapshots?: { dir: string; count: number; newest?: { name: string; taken: string; reason: string } }
 }
 
-export interface Workspace {
+// State is everything this mega holds, as the service last confirmed it.
+export interface State {
   projects: Project[]
   conversations: Conversation[]
   // the conversations waiting on the operator, in the order to take them.
@@ -324,13 +323,13 @@ export interface Workspace {
   // the named workspaces, in the order they were created; [] for none. All
   // projects is not among them: its members are every project, and its
   // stars are each project's own.
-  workspaces: NamedWorkspace[]
+  workspaces: Workspace[]
 }
 
-// NamedWorkspace is a grouping of projects a page can show alone: its
+// Workspace is a named grouping of projects a tab can show alone: its
 // members in the order they joined, each with its star there, and whether
 // the page counts what waits outside it.
-export interface NamedWorkspace {
+export interface Workspace {
   id: string
   name: string
   show_outside: boolean
@@ -462,7 +461,7 @@ export interface ConversationEvent {
 
 export interface StreamFrame {
   heartbeat?: string
-  workspace_changed?: boolean
+  state_changed?: boolean
   conversation_id?: string
   event?: ConversationEvent
   delta?: string

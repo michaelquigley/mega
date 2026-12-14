@@ -85,13 +85,13 @@ export function probe(harness) {
     }
     return { status: r.status, body: parsedBody }
   }
-  const workspace = async () => {
-    const r = await api('GET', '/api/workspace')
-    if (r.status !== 200) throw new Error(`workspace read: ${r.status}`)
+  const readState = async () => {
+    const r = await api('GET', '/api/state')
+    if (r.status !== 200) throw new Error(`state read: ${r.status}`)
     return r.body
   }
-  const projectOf = async (id) => (await workspace()).projects.find((p) => p.id === id)
-  const convOf = async (id) => (await workspace()).conversations.find((c) => c.id === id)
+  const projectOf = async (id) => (await readState()).projects.find((p) => p.id === id)
+  const convOf = async (id) => (await readState()).conversations.find((c) => c.id === id)
   // events reads a conversation's whole log, native events included.
   const events = async (id, since = 0) => {
     const r = await api('GET', `/api/conversations/${id}/events?since=${since}&native=1`)
@@ -117,7 +117,7 @@ export function probe(harness) {
   // reported, not checked: a build outside the range is what the probe is
   // for.
   const startup = async (name) => {
-    const h = await until(`mega's start-up check of ${name}`, async () => (await workspace()).harnesses?.find((x) => x.name === name), 30000)
+    const h = await until(`mega's start-up check of ${name}`, async () => (await readState()).harnesses?.find((x) => x.name === name), 30000)
     note(`mega's start-up check: ${name} ${h.found ? `found, ${h.where}` : `not found: ${h.reason}`}; version ${h.version || 'unread'}${h.standing ? `, ${h.standing} against ${h.tested}` : ''}${h.note ? ` (${h.note})` : ''}`)
     summary.startup = { found: h.found, version: h.version, standing: h.standing, tested: h.tested }
     return h
@@ -137,7 +137,7 @@ export function probe(harness) {
 
   // fromOverride resolves the project from its override, as the project
   // page's Resolve does, since nothing resolves a project in the background,
-  // and returns that resolution as the workspace holds it. it counts when it
+  // and returns that resolution as mega's state holds it. it counts when it
   // came from the override, after the override was set, with no error.
   const fromOverride = async (projectId, overrideAt) => {
     const r = await api('POST', `/api/projects/${projectId}/environment/resolve`)
@@ -378,7 +378,7 @@ export function probe(harness) {
   }
 
   return {
-    url, summary, say, note, check, must, until, api, workspace, projectOf, convOf, events, lastSeq, lastAssistant, short,
+    url, summary, say, note, check, must, until, api, readState, projectOf, convOf, events, lastSeq, lastAssistant, short,
     startup, register, fromOverride, resolvedValues, launch, prompt, turnEnd, approval, answer, interrupt, interrupted,
     setMode, mcpCounts, release, imports, startIdle, idleSwitch, sameSession, expectReply, turns, started, run,
   }

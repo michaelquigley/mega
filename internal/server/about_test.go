@@ -65,9 +65,9 @@ func TestVersionOnTheWire(t *testing.T) {
 	}
 }
 
-func TestWorkspaceReadCarriesTheInterfaceBuild(t *testing.T) {
+func TestTheStateReadCarriesTheInterfaceBuild(t *testing.T) {
 	f := start(t)
-	resp, err := http.Get(f.url + "/api/workspace")
+	resp, err := http.Get(f.url + "/api/state")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-import type { About, Conversation, ConversationMcp, History, Invocation, Models, Project, Workspace } from './types'
+import type { About, Conversation, ConversationMcp, History, Invocation, Models, Project, State, Workspace } from './types'
 
 export class ApiError extends Error {
   readonly code: string
@@ -38,25 +38,27 @@ async function request<T>(method: string, path: string, body?: unknown, onRespon
 // what it last read, and the refusal is the shutdown, not a failed read.
 export const shuttingDown = (error: unknown) => error instanceof ApiError && error.code === 'unavailable'
 
-// buildHeader carries, on every workspace read, the identity of the interface
+// buildHeader carries, on every state read, the identity of the interface
 // the service now serves.
 const buildHeader = 'Mega-Interface-Build'
 
-// getWorkspace reads the workspace, and the identity of the interface the
-// service serves, which the page compares with its own.
-export async function getWorkspace(): Promise<{ workspace: Workspace; build: string }> {
+// getState reads everything this mega holds, and the identity of the
+// interface the service serves, which the page compares with its own.
+export async function getState(): Promise<{ state: State; build: string }> {
   let build = ''
-  const workspace = await request<Workspace>('GET', '/api/workspace', undefined, (response) => {
+  const state = await request<State>('GET', '/api/state', undefined, (response) => {
     build = response.headers.get(buildHeader) ?? ''
   })
-  return { workspace, build }
+  return { state, build }
 }
 
 // getAbout reads what the service says of its own build.
 export const getAbout = () => request<About>('GET', '/api/version')
 
-export const createProject = (name: string, checkout: string) =>
-  request<Project>('POST', '/api/projects', { name, checkout })
+// createProject registers a checkout, and with a workspace's id admits it
+// there in the same write.
+export const createProject = (name: string, checkout: string, workspaceId?: string) =>
+  request<Project>('POST', '/api/projects', workspaceId ? { name, checkout, workspace_id: workspaceId } : { name, checkout })
 
 // Folders is one folder as the register dialog's picker shows it: its
 // folders, each marked a git checkout or registered, the way up (absent at
@@ -79,21 +81,32 @@ export const getFolders = (path: string) => request<Folders>('GET', `/api/folder
 export const renameProject = (id: string, name: string) =>
   request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { name })
 
-// starring is workspace state: the service writes it, and every browser learns
-// of it through the stream's workspace_changed.
+// a star in All projects is the project's own: the service writes it, and
+// every browser learns of it through the stream's state_changed.
 export const starProject = (id: string, starred: boolean) =>
   request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { starred })
 
-// addProjectTag and removeProjectTag change one tag, applied by the service
-// to the tags the project holds then. a change names only the tags it adds or
-// removes and leaves every other tag as it is, so one sent from an older read
-// never undoes a change to another tag; changes naming the same tag take
-// effect in the order the service applies them.
-export const addProjectTag = (id: string, tag: string) =>
-  request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { add_tags: [tag] })
+// the named workspaces. each command changes one workspace, and one member,
+// applied by the service to what it holds then, and answers with the
+// workspace as written; every browser learns of it through state_changed.
+const workspacePath = (id: string) => `/api/workspaces/${encodeURIComponent(id)}`
+const memberPath = (id: string, projectId: string) => `${workspacePath(id)}/projects/${encodeURIComponent(projectId)}`
 
-export const removeProjectTag = (id: string, tag: string) =>
-  request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { remove_tags: [tag] })
+export const createWorkspace = (name: string) => request<Workspace>('POST', '/api/workspaces', { name })
+
+export const renameWorkspace = (id: string, name: string) => request<Workspace>('PATCH', workspacePath(id), { name })
+
+export const showOutside = (id: string, show: boolean) => request<Workspace>('PATCH', workspacePath(id), { show_outside: show })
+
+export const deleteWorkspace = (id: string) => request<void>('DELETE', workspacePath(id))
+
+export const joinWorkspace = (id: string, projectId: string) => request<Workspace>('PUT', memberPath(id, projectId))
+
+export const leaveWorkspace = (id: string, projectId: string) => request<Workspace>('DELETE', memberPath(id, projectId))
+
+// starInWorkspace never admits the project: the service refuses a star for
+// one that is not a member.
+export const starInWorkspace = (id: string, projectId: string, starred: boolean) => request<Workspace>('PATCH', memberPath(id, projectId), { starred })
 
 export const removeProject = (id: string) =>
   request<void>('DELETE', `/api/projects/${encodeURIComponent(id)}`)
@@ -106,7 +119,7 @@ export type Place = { before: string } | { after: string }
 
 // moving a conversation sets its project's order for every browser: the
 // service applies it to the order as it stands, and every page learns the
-// confirmed order through the stream's workspace_changed.
+// confirmed order through the stream's state_changed.
 export const moveConversation = (id: string, place: Place) => request<void>('POST', `${conversationPath(id)}/move`, place)
 
 // getMcp reads a conversation's MCP servers in full. it is read only.

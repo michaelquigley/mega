@@ -95,7 +95,7 @@ func createBody(name, checkout string) string {
 
 func TestWorkspaceStartsEmptyWithArrays(t *testing.T) {
 	f := start(t)
-	status, body := f.do(t, http.MethodGet, "/api/workspace", "")
+	status, body := f.do(t, http.MethodGet, "/api/state", "")
 	if status != http.StatusOK {
 		t.Fatalf("status = %d", status)
 	}
@@ -123,10 +123,10 @@ func TestProjectLifecycle(t *testing.T) {
 		t.Fatalf("update: %d %v", status, updated)
 	}
 
-	_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-	projects := workspace["projects"].([]any)
+	_, state := f.do(t, http.MethodGet, "/api/state", "")
+	projects := state["projects"].([]any)
 	if len(projects) != 1 || projects[0].(map[string]any)["name"] != "renamed" {
-		t.Fatalf("workspace = %v", workspace)
+		t.Fatalf("state = %v", state)
 	}
 
 	status, _ = f.do(t, http.MethodDelete, "/api/projects/"+id, "")
@@ -136,9 +136,9 @@ func TestProjectLifecycle(t *testing.T) {
 	if _, err := os.Stat(f.checkout); err != nil {
 		t.Errorf("checkout was touched: %v", err)
 	}
-	_, workspace = f.do(t, http.MethodGet, "/api/workspace", "")
-	if len(workspace["projects"].([]any)) != 0 {
-		t.Fatalf("workspace after delete = %v", workspace)
+	_, state = f.do(t, http.MethodGet, "/api/state", "")
+	if len(state["projects"].([]any)) != 0 {
+		t.Fatalf("state after delete = %v", state)
 	}
 }
 
@@ -152,9 +152,9 @@ func TestTrustNoticeReachesTheWire(t *testing.T) {
 	if created["untrusted"] != true {
 		t.Errorf("created = %v", created)
 	}
-	_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-	if workspace["projects"].([]any)[0].(map[string]any)["untrusted"] != true {
-		t.Errorf("workspace = %v", workspace)
+	_, state := f.do(t, http.MethodGet, "/api/state", "")
+	if state["projects"].([]any)[0].(map[string]any)["untrusted"] != true {
+		t.Errorf("state = %v", state)
 	}
 	body, err := os.ReadFile(f.regPath)
 	if err != nil {
@@ -214,7 +214,7 @@ func TestUnavailableCarriesItsMessage(t *testing.T) {
 func TestReadsAfterCloseAreUnavailable(t *testing.T) {
 	f := start(t)
 	f.svc.Close()
-	for _, path := range []string{"/api/workspace", "/api/version"} {
+	for _, path := range []string{"/api/state", "/api/version"} {
 		if status, body := f.do(t, http.MethodGet, path, ""); status != http.StatusServiceUnavailable || body["code"] != service.CodeUnavailable {
 			t.Errorf("%s after close: %d %v", path, status, body)
 		}
@@ -247,7 +247,7 @@ func TestGuard(t *testing.T) {
 		{"other local port", "", "http://127.0.0.1:1", http.StatusForbidden},
 		{"null origin", "", "null", http.StatusForbidden},
 	} {
-		req, err := http.NewRequest(http.MethodGet, f.url+"/api/workspace", nil)
+		req, err := http.NewRequest(http.MethodGet, f.url+"/api/state", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -316,7 +316,7 @@ func TestStreamFansOutToEveryBrowser(t *testing.T) {
 		if err := conn.ReadJSON(&frame); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if frame["workspace_changed"] != true {
+		if frame["state_changed"] != true {
 			t.Errorf("%s: frame = %v", name, frame)
 		}
 		if _, present := frame["event"]; present {
@@ -328,7 +328,7 @@ func TestStreamFansOutToEveryBrowser(t *testing.T) {
 func TestStreamHeartbeats(t *testing.T) {
 	f := startWith(t, 20*time.Millisecond)
 	conn := dialStream(t, f)
-	// a workspace change may come first, such as the start-up check of the
+	// a state change may come first, such as the start-up check of the
 	// harnesses finishing; the heartbeat follows.
 	for range 10 {
 		var frame map[string]any
@@ -338,7 +338,7 @@ func TestStreamHeartbeats(t *testing.T) {
 		if _, ok := frame["heartbeat"]; ok {
 			return
 		}
-		if frame["workspace_changed"] != true {
+		if frame["state_changed"] != true {
 			t.Fatalf("frame = %v", frame)
 		}
 	}
@@ -391,9 +391,9 @@ func TestProjectStarOnTheWire(t *testing.T) {
 	if status != http.StatusOK || renamed["starred"] != true || renamed["name"] != "renamed" {
 		t.Fatalf("rename kept the star: %d %v", status, renamed)
 	}
-	_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-	if project := workspace["projects"].([]any)[0].(map[string]any); project["starred"] != true {
-		t.Errorf("workspace = %v", project)
+	_, state := f.do(t, http.MethodGet, "/api/state", "")
+	if project := state["projects"].([]any)[0].(map[string]any); project["starred"] != true {
+		t.Errorf("state = %v", project)
 	}
 	if status, body := f.do(t, http.MethodPatch, "/api/projects/"+id, `{}`); status != http.StatusBadRequest {
 		t.Errorf("an empty change: %d %v", status, body)
@@ -404,44 +404,6 @@ func TestProjectStarOnTheWire(t *testing.T) {
 	status, unstarred := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"starred":false,"name":"again"}`)
 	if status != http.StatusOK || unstarred["starred"] != false || unstarred["name"] != "again" {
 		t.Errorf("both at once: %d %v", status, unstarred)
-	}
-}
-
-// PATCH adds and removes tags one by one; left out, they are left as they
-// are, and the project on the wire always carries them as a list. tags given
-// whole are no longer taken.
-func TestProjectTagsOnTheWire(t *testing.T) {
-	f := start(t)
-	_, created := f.do(t, http.MethodPost, "/api/projects", createBody("fixture", f.checkout))
-	id := created["id"].(string)
-	if list, ok := created["tags"].([]any); !ok || len(list) != 0 {
-		t.Fatalf("a new project: tags %#v", created["tags"])
-	}
-	status, tagged := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"add_tags":[" music ","music"]}`)
-	if status != http.StatusOK || fmt.Sprint(tagged["tags"]) != "[music]" {
-		t.Fatalf("add: %d %v", status, tagged)
-	}
-	status, both := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"add_tags":["hq"]}`)
-	if status != http.StatusOK || fmt.Sprint(both["tags"]) != "[music hq]" {
-		t.Fatalf("a second add: %d %v", status, both)
-	}
-	status, starred := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"starred":true}`)
-	if status != http.StatusOK || fmt.Sprint(starred["tags"]) != "[music hq]" {
-		t.Fatalf("a star alone kept the tags: %d %v", status, starred)
-	}
-	_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-	if project := workspace["projects"].([]any)[0].(map[string]any); fmt.Sprint(project["tags"]) != "[music hq]" {
-		t.Errorf("workspace = %v", project)
-	}
-	if status, body := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"add_tags":"music"}`); status != http.StatusBadRequest {
-		t.Errorf("an add that is not a list: %d %v", status, body)
-	}
-	if status, body := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"tags":[]}`); status != http.StatusBadRequest {
-		t.Errorf("tags given whole, no longer taken: %d %v", status, body)
-	}
-	status, removed := f.do(t, http.MethodPatch, "/api/projects/"+id, `{"remove_tags":["music"]}`)
-	if list, ok := removed["tags"].([]any); status != http.StatusOK || !ok || fmt.Sprint(list) != "[hq]" || removed["starred"] != true {
-		t.Errorf("a remove: %d %v", status, removed)
 	}
 }
 

@@ -10,7 +10,7 @@
 // the toggle on a project's page and absent from the tree, moving a project
 // to its group, seen in a second page's tree and rail from the stream alone,
 // and a refused star said on the page; the panel's width resized within its
-// bounds and kept; a removed project's fold forgotten; the rail: the count,
+// bounds and kept; the rail: the count,
 // a ring for each starred project in tree order, or for every project while
 // none is starred, the working segment, its width, kept across a reload, and
 // a ring's pop-out opening its project's page from its heading with the
@@ -64,25 +64,15 @@
 // the needs-you list, a folded project's match shown without its fold
 // recorded, no drag while it is on, kept for the tab, a hidden selection not
 // scrolled back to, Ctrl+` from the reply box and the rail, Escape, nothing
-// in a dialog, and the box in reach at 200px. and project tags: the Tags
-// field in the project page's settings, saved at once and followed by a second browser, a
-// refusal shown; the control on the needs-you heading's line, absent until a
-// project holds a tag; the tags pressed narrowing the projects, each fold as
-// it was, a row dragged, the filter within them and blind to tags; the
-// needs-you list narrowed with its line for what waits elsewhere, opened and
-// closed, alone with nothing inside, and gone with nothing anywhere; Ctrl+/
-// over the list as shown; the tab's title, count and mark; the rail's rings,
-// count and "+N"; kept for the tab, a reload, a second page, and a tag no
-// project holds dropped; Ctrl+| from the page, the reply box and the rail,
-// again to close, and nothing in a dialog or with no control; and at 200px,
-// with one tag and two; saved as shots/tags-200.png.
+// in a dialog, and the box in reach at 200px. workspaces have their own
+// suite, workspaces.mjs.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { checkFootStatus, footStatus, reconnectable, suite, tested } from './lib/mega.mjs'
 
 const t = await suite('side', { megaName: 'side-check', types: ['design', 'planning', 'implementation', 'review'] })
-const { url, check, must, until, api, convOf, workspace } = t
+const { url, check, must, until, api, convOf, readState } = t
 
 // projects whose names test the order: two that differ only in case, and one
 // whose checkout goes missing.
@@ -135,13 +125,13 @@ check(JSON.stringify(await names()) === JSON.stringify([first, second, 'beta', '
 
 // folding, by default: with nothing starred and no choice made, every
 // project is folded, each showing its rollup mark.
-const choices = (p = page) => p.evaluate(() => JSON.parse(localStorage.getItem('mega.projectFolds') ?? '{}'))
+const choices = (p = page) => p.evaluate(() => JSON.parse(sessionStorage.getItem('mega.projectFolds') ?? '{}'))
 const folded = async (name) => (await row(name).locator('.fold').getAttribute('aria-expanded')) === 'false' && (await children(name).count()) === 0
 const allFolded = async () => (await Promise.all(['beta', 'Delta', 'gamma', 'roamer'].map(folded))).every(Boolean)
 check(await allFolded(), 'an unstarred project with no choice is folded')
 check((await row('beta').locator('.mark').getAttribute('title')) === '1 waiting for your answer' && (await row('gamma').locator('.mark').getAttribute('title')) === '1 working', 'a folded project keeps its rollup mark')
 
-// the operator's fold or unfold is a choice, kept in this browser.
+// the operator's fold or unfold is a choice, kept for the tab.
 await row('beta').getByRole('button', { name: 'Show the conversations in beta' }).click()
 await until('beta unfolded', async () => (await children('beta').count()) === 1)
 check((await choices())[beta.id] === 'unfolded', 'unfolding records the choice "unfolded"')
@@ -230,7 +220,7 @@ const pageStar = () => page.locator('.detail .project-title .star')
 const pressStar = async (name, label) => {
   await row(name).locator('.project-item').click()
   await until(`${name}'s page`, async () => (await page.locator('.detail h1').textContent()) === name)
-  await page.locator('.detail .project-title').getByRole('button', { name: `${label} ${name}` }).click()
+  await page.locator('.detail .project-title').getByRole('button', { name: `${label} ${name} in All projects` }).click()
 }
 const treeStars = (p) => p.locator('nav.sidebar .projects').getByRole('button', { name: /^(Un)?star / }).count()
 await row('gamma').hover()
@@ -239,7 +229,7 @@ await pressStar('gamma', 'Star')
 await until('gamma starred', async () => JSON.stringify(await starredNames(page)) === '["gamma"]')
 await until('gamma unfolded', async () => (await children('gamma').count()) === 1)
 check((await names())[0] === 'gamma' && !((gamma.id) in (await choices())), 'a star on the page moves the project to the starred group, first, and with no choice it is unfolded')
-check((await pageStar().getAttribute('aria-pressed')) === 'true' && (await pageStar().getAttribute('aria-label')) === 'Unstar gamma', 'the page\'s toggle shows it pressed, and offers the unstar')
+check((await pageStar().getAttribute('aria-pressed')) === 'true' && (await pageStar().getAttribute('aria-label')) === 'Unstar gamma in All projects', 'the page\'s toggle shows it pressed, and offers the unstar')
 await row('gamma').hover()
 check((await treeStars(page)) === 0 && (await page.locator('nav.sidebar .star').count()) === 0, 'a starred project\'s row has no star either, and nor does any other')
 await until('the other page sees it', async () => JSON.stringify(await starredNames(other)) === '["gamma"]')
@@ -263,7 +253,7 @@ check(true, "a second page's rail follows the unstar from the stream alone")
 // a refused star: the service refuses a change that names nothing, and the
 // page says so; the toggle keeps the confirmed state.
 await page.route('**/api/projects/*', (route) => (route.request().method() === 'PATCH' ? route.continue({ postData: '{}' }) : route.continue()), { times: 1 })
-await page.locator('.detail .project-title').getByRole('button', { name: 'Star gamma' }).click()
+await page.locator('.detail .project-title').getByRole('button', { name: 'Star gamma in All projects' }).click()
 const starRefusal = page.locator('.detail > .error')
 await until('the star refused', async () => (await starRefusal.count()) === 1)
 check(
@@ -275,14 +265,12 @@ await until('gamma starred again', async () => JSON.stringify(await starredNames
 check((await starRefusal.count()) === 0, 'a star that is saved clears the refusal')
 await other.close()
 
-// the folded list kept before choices were carries over as folded choices,
-// once: gamma, starred, stays folded; beta, starred with no choice there, is
-// unfolded.
+// fold choices kept in this browser's localStorage before workspaces are
+// not read: gamma, starred, shows unfolded, and the tab records nothing.
 const carried = await t.page({
   init: (id) => {
-    if (localStorage.getItem('mega.projectFolds') === null && localStorage.getItem('mega.foldedProjects') === null) {
-      localStorage.setItem('mega.foldedProjects', JSON.stringify([id]))
-    }
+    localStorage.setItem('mega.foldedProjects', JSON.stringify([id]))
+    localStorage.setItem('mega.projectFolds', JSON.stringify({ [id]: 'folded' }))
   },
   initArg: gamma.id,
 })
@@ -292,11 +280,8 @@ const carriedRow = (name) => carried.locator('.projects .project-row', { has: ca
 await until('the carried tree', async () => (await carried.locator('.projects .project-item').count()) === 6)
 const carriedChoices = await choices(carried)
 check(
-  (await carriedRow('gamma').locator('.fold').getAttribute('aria-expanded')) === 'false' &&
-    (await carriedRow('beta').locator('.fold').getAttribute('aria-expanded')) === 'true' &&
-    JSON.stringify(carriedChoices) === JSON.stringify({ [gamma.id]: 'folded' }) &&
-    (await carried.evaluate(() => localStorage.getItem('mega.foldedProjects'))) === null,
-  `the old folded list carries over as folded choices, and is gone: ${JSON.stringify(carriedChoices)}`,
+  (await carriedRow('gamma').locator('.fold').getAttribute('aria-expanded')) === 'true' && JSON.stringify(carriedChoices) === '{}',
+  `fold choices kept in localStorage before workspaces are not read, and the tab starts with none: ${JSON.stringify(carriedChoices)}`,
 )
 await carried.close()
 
@@ -315,13 +300,8 @@ await page.reload()
 await page.locator('.side-foot .stream-connected').waitFor()
 check((await width()) === 280, 'the width is resized within 200 and 480, and kept across a reload')
 
-// a removed project's choice is forgotten. alpha has no conversations, so
-// nothing stands in the way of removing it.
-await row('alpha').getByRole('button', { name: 'Show the conversations in alpha' }).click()
-await until('the choice kept', async () => alpha.id in (await choices()))
+// alpha, with no conversations, removed through the API.
 check((await api('DELETE', `/api/projects/${alpha.id}`)).status === 204, 'alpha removed through the API')
-await until('its choice forgotten', async () => !(alpha.id in (await choices())))
-check(true, "a removed project's choice is forgotten")
 
 // the rail: the count, a ring for each starred project in tree order, the
 // working segment, and a ring pressed opening its pop-out, whose heading
@@ -329,7 +309,7 @@ check(true, "a removed project's choice is forgotten")
 await page.getByRole('button', { name: /^Collapse the side panel/ }).click()
 await rail.waitFor()
 const count = rail.locator('.rail-count')
-const needing = (await workspace()).needs_you.length
+const needing = (await readState()).needs_you.length
 check(needing === 2 && (await count.textContent()) === '2' && (await count.getAttribute('class')).includes('waiting') && (await count.getAttribute('title')) === '2 conversations need you. Open the next (Ctrl+/)', `the rail counts what needs you: "${await count.getAttribute('title')}"`)
 const railNames = await rail.locator('.rail-mark').evaluateAll((ms) => ms.map((m) => m.getAttribute('aria-label').split(':')[0]))
 check(JSON.stringify(railNames) === JSON.stringify(['beta', 'gamma']), `a ring for each starred project, in tree order, and none for the rest: ${JSON.stringify(railNames)}`)
@@ -371,8 +351,8 @@ await api('PATCH', `/api/projects/${roamer.id}`, { starred: false })
 // project and its logs go.
 await row('Delta').locator('.project-item').click()
 await page.locator('.detail .disclosure.settings > summary').click()
-await page.getByRole('button', { name: 'Remove from workspace' }).click()
-const removeIt = page.getByRole('button', { name: 'Remove the project from the workspace' })
+await page.getByRole('button', { name: 'Remove from mega' }).click()
+const removeIt = page.getByRole('button', { name: 'Remove the project from mega' })
 check((await removeIt.isDisabled()) && (await page.locator('.danger').textContent()).includes('Release or resume first: unread') && (await page.locator('.danger').textContent()).includes('The checkout and the native sessions stay untouched'), 'removal waits for the runtime, names it, and says what is kept')
 const refused = await api('DELETE', `/api/projects/${Delta.id}`)
 check(refused.status === 409 && refused.body.code === 'conflict', `the service refuses it too: ${refused.status} ${refused.body.code}`)
@@ -380,7 +360,7 @@ await api('POST', `/api/conversations/${U}/release`)
 await until('Remove enabled', async () => removeIt.isEnabled())
 await removeIt.click()
 await until('Delta gone', async () => !(await names()).includes('Delta'))
-check(!existsSync(join(t.dir, 'data', 'conversations', U)) && !(await workspace()).conversations.some((c) => c.id === U), 'removed, the project leaves the tree and its logs are deleted')
+check(!existsSync(join(t.dir, 'data', 'conversations', U)) && !(await readState()).conversations.some((c) => c.id === U), 'removed, the project leaves the tree and its logs are deleted')
 
 // the build: a label beside the connection status, and a control on the
 // rail titled with it, each opening what the service says of its build.
@@ -471,11 +451,11 @@ await until('the panel closed again', async () => (await panel.count()) === 0)
 
 // a page older than the service says so where the connection status is, and
 // never reloads itself. the check stands in for a rebuilt service by giving
-// this page's workspace reads another interface's identity.
+// this page's state reads another interface's identity.
 await page.evaluate(() => {
   window.__stayed = true
 })
-await page.route('**/api/workspace', async (route) => {
+await page.route('**/api/state', async (route) => {
   const response = await route.fetch()
   await route.fulfill({ response, headers: { ...response.headers(), 'mega-interface-build': '/assets/index-newer.js /assets/index-newer.css' } })
 })
@@ -484,7 +464,7 @@ await api('PATCH', `/api/projects/${Alpha.id}`, { starred: true })
 await checkFootStatus(t, page, newer, 'filled/refresh', 'light-dark(#765715, #d9b75b)', { name: 'side-check' })
 await page.getByRole('button', { name: /^Expand the side panel/ }).click()
 check((await page.evaluate(() => window.__stayed)) === true, 'the page showing the newer build has not reloaded')
-await page.unroute('**/api/workspace')
+await page.unroute('**/api/state')
 await api('PATCH', `/api/projects/${Alpha.id}`, { starred: false })
 await until('Live again', async () => (await footStatus(page)) === 'Live')
 check(true, 'a read with the same interface as the page says Live again')
@@ -542,7 +522,7 @@ await api('POST', `/api/conversations/${asker}/answer`, { request_id: plannerAsk
 await until('the planner answered', async () => (await convOf(asker)).pending.length === 0)
 await page.waitForTimeout(500)
 check((await marked('left-off-one')).join() === 'helper', 'an agent\'s own turn and a denied approval leave the marker where it was')
-const ws = await workspace()
+const ws = await readState()
 const helperAt = (await convOf(helper)).instructed_at
 const want = await page.evaluate(([at, zone]) => new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date(at)), [helperAt, ws.time_zone])
 check(
@@ -605,7 +585,7 @@ check(
 // of its conversations ran, with when it resets and when the report came; a
 // harness with no report since mega started says so. the pop-out is no
 // modal dialog: it takes focus, and gives it back on Escape, closes on a
-// press outside it, and follows the workspace while open. from the rail it
+// press outside it, and follows mega’s state while open. from the rail it
 // opens beside the rail. the fakes' figures are made up: the fake claude
 // sends its rate_limit_event on a limits turn only, as claude sends one only
 // when the figure changes, and the fake codex with every completed turn.
@@ -714,7 +694,7 @@ const keysWanted = [
       'Ctrl+/: Open the next conversation the needs-you list shows, except in a dialog',
       "Ctrl+': Show or hide the side panel",
       'Ctrl+`: Put the cursor in the side panel’s filter, opening the panel first, except in a dialog; Escape there clears the filter',
-      'Ctrl+|: Open or close the side panel’s tags, opening the panel first, except in a dialog or while no project holds a tag',
+      'Ctrl+|: Open or close the workspace switcher, on the panel or beside the rail, except in a dialog',
       'Ctrl+Space: Put the cursor in the open conversation’s reply box, except in a dialog',
     ],
   },
@@ -794,7 +774,7 @@ for (const name of ['order', 'order-other']) {
 const rowsOf = (name, p = page) =>
   p.locator('.projects .project-row', { has: p.locator('.tree-label', { hasText: new RegExp(`^${name}$`) }) }).locator('xpath=..').locator('.tree-children .tree-item .tree-label').allTextContents()
 const rowOf = (name, label) => children(name).filter({ has: page.locator('.tree-label', { hasText: new RegExp(`^${label}$`) }) })
-const orderOf = async (projectId) => (await workspace()).conversations.filter((c) => c.project_id === projectId).map((c) => c.name).join()
+const orderOf = async (projectId) => (await readState()).conversations.filter((c) => c.project_id === projectId).map((c) => c.name).join()
 await until('the two projects unfolded', async () => (await rowsOf('order')).length === 3 && (await rowsOf('order-other')).length === 2)
 // drag drags the row labelled from to land before or after the row labelled
 // to, pressing, travelling in steps and releasing as a hand would; during is
@@ -835,7 +815,7 @@ await drag('order', 'third', 'first', 'before', {
 })
 check(shown.dragging?.length === 1 && shown.dragging[0].startsWith('third') && shown.before?.length === 1 && shown.before[0].startsWith('first') && shown.after === 0, `while dragged, the row moving is marked and a line shows where it will land: ${JSON.stringify(shown)}`)
 await until('the new order in the tree', async () => JSON.stringify(await rowsOf('order')) === '["third","first","second"]')
-check((await orderOf(ordered.id)) === 'third,first,second', 'dragging a row past a sibling moves it in the tree and in the workspace the service keeps')
+check((await orderOf(ordered.id)) === 'third,first,second', 'dragging a row past a sibling moves it in the tree and in the state the service keeps')
 check(page.url().endsWith(`#/c/${o1}`) && (await rowOf('order', 'first').getAttribute('class')).includes('selected') && (await page.locator('.conversation-head h1').textContent()) === 'first', 'the drop keeps the selection where it was')
 check(JSON.stringify(await rowsOf('order-other')) === '["one-a","one-b"]' && (await orderOf(otherOrdered.id)) === 'one-a,one-b', "another project's rows keep their order")
 await until('the second page follows', async () => (await projectList(secondPage)).join() === 'third,first,second')
@@ -907,7 +887,7 @@ await until('both waiting', async () => (await needsNames()).includes('third') &
 const needsBefore = await needsNames()
 await drag('order', 'second', 'third', 'before')
 await until('second moved first', async () => JSON.stringify(await rowsOf('order')) === '["second","third","first"]')
-check((await refusal.count()) === 0 && JSON.stringify(await needsNames()) === JSON.stringify(needsBefore) && JSON.stringify((await workspace()).needs_you.filter((id) => id === o2 || id === o3)) === JSON.stringify([o3, o2]), `a move clears the refusal, and the needs-you list keeps its order: ${JSON.stringify(needsBefore)}`)
+check((await refusal.count()) === 0 && JSON.stringify(await needsNames()) === JSON.stringify(needsBefore) && JSON.stringify((await readState()).needs_you.filter((id) => id === o2 || id === o3)) === JSON.stringify([o3, o2]), `a move clears the refusal, and the needs-you list keeps its order: ${JSON.stringify(needsBefore)}`)
 for (const id of [o2, o3]) await api('POST', `/api/conversations/${id}/read`, { seq: (await convOf(id)).last_seq })
 // a row held while the projects scroll: the line follows the sibling that
 // passes under a still pointer, and the release lands where the line says.
@@ -1049,7 +1029,7 @@ await until('both last-known background badges', () => badgesShow(true))
 await lpStream.catchUp()
 await until('both background badges current again', () => badgesShow(false))
 check(true, 'the tree and needs-you background badges dim and say last known in their titles and accessible names on disconnect, then return to current on reconnect')
-// Open Release after the stream drops. The workspace has already read the
+// Open Release after the stream drops. The page has already read the
 // conversation, so it has left needs-you before the disconnect.
 await jobsRows[0].click()
 await until('the jobs conversation open and read', async () => lp.url().endsWith(`#/c/${jobsID}`) && (await jobsRows[1].count()) === 0)
@@ -1075,7 +1055,7 @@ const dialogBar = lp.locator('.stale-bar')
 await dialogBar.waitFor()
 const barBounds = await dialogBar.boundingBox()
 const releaseBounds = await releaseOpen.boundingBox()
-check(barBounds.y + barBounds.height <= releaseBounds.y, 'the workspace bar sits above the open Release dialog, behind its backdrop')
+check(barBounds.y + barBounds.height <= releaseBounds.y, 'the last-known bar sits above the open Release dialog, behind its backdrop')
 await t.shot(lp, 'stale-release-dialog')
 await lpStream.catchUp()
 await until('the notice gone', async () => (await staleNotice.count()) === 0 && (await lp.locator('.side-foot .stream-connected').count()) === 1)
@@ -1393,7 +1373,7 @@ check(!(await markOf(liveMark)).cls.includes('mark-live') && (await liveMark.get
   // opening a conversation does not take off it, and its order holds.
   await until('only requests waiting', async () => {
     let only = true
-    for (const id of (await workspace()).needs_you) {
+    for (const id of (await readState()).needs_you) {
       const c = await convOf(id)
       if (c.pending.length > 0) continue
       only = false
@@ -1404,7 +1384,7 @@ check(!(await markOf(liveMark)).cls.includes('mark-live') && (await liveMark.get
   await page.setViewportSize({ width: 1280, height: 420 })
   const needsHeading = page.locator('.needs-you h2')
   const waitingRows = page.locator('.needs-you .tree-item')
-  await until('the crowd listed', async () => (await waitingRows.count()) === (await workspace()).needs_you.length && (await waitingRows.count()) >= asks.length)
+  await until('the crowd listed', async () => (await waitingRows.count()) === (await readState()).needs_you.length && (await waitingRows.count()) >= asks.length)
   const many = await waitingRows.count()
   check((await needsHeading.textContent()) === `Needs you (${many})`, `with ${many} waiting, the heading counts them: "${await needsHeading.textContent()}"`)
   // where each part of the panel is, and what scrolls.
@@ -1459,7 +1439,7 @@ check(!(await markOf(liveMark)).cls.includes('mark-live') && (await liveMark.get
   // same conversation's row in the tree, are brought into view.
   // the page has handled a selection once its conversation is shown, so each
   // press waits for that, as the shortcut steps above do.
-  const ws = await workspace()
+  const ws = await readState()
   const ids = ws.needs_you
   const nameOf = new Map(ws.conversations.map((c) => [c.id, c.name]))
   const opened = () => page.locator('.conversation-head h1').textContent()
@@ -1518,7 +1498,7 @@ check(!(await markOf(liveMark)).cls.includes('mark-live') && (await liveMark.get
   // turns have ended and their replies are read.
   const denied = new Set()
   await until('nothing waiting', async () => {
-    const w = await workspace()
+    const w = await readState()
     for (const id of w.needs_you) {
       const c = await convOf(id)
       if (c.pending.length > 0) {
@@ -1527,7 +1507,7 @@ check(!(await markOf(liveMark)).cls.includes('mark-live') && (await liveMark.get
       } else if (!c.turn_active) await api('POST', `/api/conversations/${id}/read`, { seq: c.last_seq })
     }
     const running = (await Promise.all([...denied].map(convOf))).some((c) => c.turn_active)
-    return !running && (await workspace()).needs_you.length === 0
+    return !running && (await readState()).needs_you.length === 0
   }, 60000)
   await until('the heading uncounted', async () => (await needsHeading.textContent()) === 'Needs you')
   check((await page.locator('.needs-you').getByText('nothing waiting.').count()) === 1, 'with nothing waiting, the heading reads "Needs you" with no count')
@@ -1548,7 +1528,7 @@ await rail.waitFor()
 const railUnnamed = await unnamed()
 check(openUnnamed.length === 0 && railUnnamed.length === 0, `every control has a title and a label${openUnnamed.length + railUnnamed.length ? `: ${JSON.stringify([...openUnnamed, ...railUnnamed])}` : ''}`)
 
-// While the first workspace read is held, the connected stream still
+// While the first state read is held, the connected stream still
 // cannot show Live. Check the host and the outstanding read in both layouts.
 const cp = await t.page({ width: 1280, height: 900 })
 const cpStream = await reconnectable(cp)
@@ -1559,14 +1539,14 @@ const cpStatus = cp.locator('.side-foot .stream')
 const namedHost = { name: 'side-check' }
 await cp.locator('.side-foot .mega-name').waitFor()
 await until('the first read held', async () => cpStream.held() > 0)
-await checkFootStatus(t, cp, 'Connecting', 'outlined/hourglass_empty', 'var(--muted)', { ...namedHost, wait: [/GET \/api\/workspace · \d+s/] })
+await checkFootStatus(t, cp, 'Connecting', 'outlined/hourglass_empty', 'var(--muted)', { ...namedHost, wait: [/GET \/api\/state · \d+s/] })
 const cpArm = cp.getByRole('button', { name: 'Shut down when every agent is idle' })
 const expandedArmDisabled = await cpArm.isDisabled()
 await cp.keyboard.press('Control+Quote')
 await cp.locator('nav.rail .side-foot').waitFor()
-check(expandedArmDisabled && await cpArm.isDisabled(), 'both footers disable shutdown until the first workspace read lands')
+check(expandedArmDisabled && await cpArm.isDisabled(), 'both footers disable shutdown until the first state read lands')
 await cp.keyboard.press('Control+Quote')
-check((await cpBar.count()) === 0, 'there is no last-known bar before the first workspace read')
+check((await cpBar.count()) === 0, 'there is no last-known bar before the first state read')
 await cpStream.catchUp()
 await checkFootStatus(t, cp, 'Live', 'outlined/link', 'var(--muted)', namedHost)
 check((await cpBar.count()) === 0, 'there is no last-known bar on a live page')
@@ -1609,25 +1589,25 @@ check(barAnnouncement.includes('Everything shown is last known.') && (await cpBa
 await cpStream.catchUp()
 await api('PATCH', `/api/projects/${Alpha.id}`, { starred: false })
 await until('the rail live', async () => (await footStatus(cp)) === 'Live')
-check((await cpBar.count()) === 0, 'the last-known bar disappears once the workspace catches up')
+check((await cpBar.count()) === 0, 'the last-known bar disappears once mega’s state catches up')
 await cp.keyboard.press('Control+Quote')
 
-// The stream can reconnect while the separate workspace request fails.
+// The stream can reconnect while the separate state request fails.
 const failedWorkspace = (route) => route.abort('connectionrefused')
-await cp.route('**/api/workspace', failedWorkspace)
+await cp.route('**/api/state', failedWorkspace)
 await cpStream.drop()
 await cpStream.catchUp()
 await cpBar.getByText('Read failed, retrying', { exact: true }).waitFor()
 check((await footStatus(cp)) === 'Catching up' && (await cpStatus.getAttribute('title')).includes('last error:'), 'the footer keeps Catching up after a failed catch-up read and reports the error in its tooltip')
-await cp.unroute('**/api/workspace', failedWorkspace)
-await until('the failed workspace read retried', async () => (await footStatus(cp)) === 'Live')
+await cp.unroute('**/api/state', failedWorkspace)
+await until('the failed state read retried', async () => (await footStatus(cp)) === 'Live')
 await cp.close()
 
 // Before the first successful read, failure to reach the service and a
 // read the service explicitly refused have distinct glyphs and retry details.
 const unreachable = await t.page()
 await unreachable.route('**/api/version', (route) => route.abort('connectionrefused'))
-await unreachable.route('**/api/workspace', (route) => route.abort('connectionrefused'))
+await unreachable.route('**/api/state', (route) => route.abort('connectionrefused'))
 await unreachable.routeWebSocket('**/api/stream', (ws) => ws.close({ code: 4000, reason: 'dropped by the check' }))
 await unreachable.goto(url)
 await until('unreachable stream retried', async () => (await unreachable.locator('.side-foot .stream').getAttribute('title')).includes('attempt 2'))
@@ -1637,12 +1617,12 @@ await checkFootStatus(t, unreachable, 'Unreachable, retrying', 'outlined/link_of
 await unreachable.close()
 
 const unreadable = await t.page()
-await unreadable.route('**/api/workspace', (route) => route.fulfill({ status: 500, json: { code: 'internal', message: 'read refused by the check' } }))
+await unreadable.route('**/api/state', (route) => route.fulfill({ status: 500, json: { code: 'internal', message: 'read refused by the check' } }))
 await unreadable.goto(url)
 await unreadable.locator('.side-foot .mega-name').waitFor()
-await until('unreadable workspace retried', async () => (await unreadable.locator('.side-foot .stream').getAttribute('title')).includes('attempt 2'))
+await until('unreadable state retried', async () => (await unreadable.locator('.side-foot .stream').getAttribute('title')).includes('attempt 2'))
 await checkFootStatus(t, unreadable, 'Read failed, retrying', 'outlined/sync_problem', 'var(--error)', {
-  ...namedHost, wait: [/GET \/api\/workspace · \d+s/, /attempt [2-9]/, /last error: read refused by the check/],
+  ...namedHost, wait: [/GET \/api\/state · \d+s/, /attempt [2-9]/, /last error: read refused by the check/],
 })
 await unreadable.close()
 
@@ -1686,13 +1666,13 @@ await until('parking on the rail', async () => (await rpMark.count()) === 1)
 check((await rpRail.locator('.rail-count').textContent()) === '1' && (await rpMark.getAttribute('title')) === 'parking: 1 unread', 'and a third, collapsed to the rail, counts it and marks its project unread on its ring')
 
 const archived = await api('POST', `/api/conversations/${parked}/archive`)
-check(archived.status === 204 && typeof (await convOf(parked)).archived_at === 'string', `the archive answers 204 and the workspace read carries archived_at: ${archived.status}`)
+check(archived.status === 204 && typeof (await convOf(parked)).archived_at === 'string', `the archive answers 204 and the state read carries archived_at: ${archived.status}`)
 await until('the tree without parked', async () => JSON.stringify(await apChildren()) === '["keep-one","keep-two"]')
 await until('needs-you empty', async () => (await apNeeds.getByText('nothing waiting.').count()) === 1)
 check((await apNeeds.locator('.section-head').textContent()) === 'Needs you', 'the second browser, from the stream alone, drops parked from the tree and the needs-you list, whose heading loses its count')
 await until('the rail without it', async () => (await rpRail.locator('.rail-count').textContent()) === '0')
 check((await rpMark.getAttribute('title')) === 'parking: 2 idle' && (await rpMark.locator('.ring-idle').count()) === 1 && (await rpRail.locator('.rail-count').evaluate((e) => e.tagName)) === 'SPAN', `and the rail's count and its project's ring lose it, and at zero the count is not a control: "${await rpMark.getAttribute('title')}"`)
-check((await convOf(parked)).attention === 'idle' && (await workspace()).needs_you.length === 0, 'an archived conversation raises no attention, unread as its log is')
+check((await convOf(parked)).attention === 'idle' && (await readState()).needs_you.length === 0, 'an archived conversation raises no attention, unread as its log is')
 
 // the project's page: the active ones, and under them "Archived", with when.
 await ap.goto(`${url}/#/p/${parking.id}`)
@@ -1780,8 +1760,8 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await nd.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nhello')
   await nd.screenshot({ path: `${t.dir}/shots/types-launch.png` })
   await nd.getByRole('button', { name: 'Launch' }).click()
-  await until('the first implementer', async () => (await workspace()).conversations.some((c) => c.title === 'types-and-working-contexts'))
-  const implOne = (await workspace()).conversations.find((c) => c.title === 'types-and-working-contexts')
+  await until('the first implementer', async () => (await readState()).conversations.some((c) => c.title === 'types-and-working-contexts'))
+  const implOne = (await readState()).conversations.find((c) => c.title === 'types-and-working-contexts')
   check(implOne.name === '' && JSON.stringify(implOne.types) === '["implementation"]' && JSON.stringify(implOne.working_contexts) === '["types-and-working-contexts"]', `launched with no name, it stores none and is called by its context, with its type: ${JSON.stringify([implOne.name, implOne.types, implOne.working_contexts])}`)
   await t.idle(implOne.id)
 
@@ -1816,8 +1796,8 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await ctxInput.fill('archive-a-conversation')
   await nd.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nhello')
   await nd.getByRole('button', { name: 'Launch' }).click()
-  await until('the second implementer', async () => (await workspace()).conversations.some((c) => c.title === 'archive-a-conversation'))
-  const implTwo = (await workspace()).conversations.find((c) => c.title === 'archive-a-conversation')
+  await until('the second implementer', async () => (await readState()).conversations.some((c) => c.title === 'archive-a-conversation'))
+  const implTwo = (await readState()).conversations.find((c) => c.title === 'archive-a-conversation')
   check(implTwo.name === '' && JSON.stringify(implTwo.working_contexts) === '["archive-a-conversation"]', 'a context typed and not entered is taken at launch, and the conversation is called by it')
   await t.idle(implTwo.id)
   await api('POST', `/api/conversations/${implTwo.id}/read`, { seq: (await convOf(implTwo.id)).last_seq })
@@ -2111,8 +2091,8 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   )
   await ld.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nhello')
   await ld.getByRole('button', { name: 'Launch', exact: true }).click()
-  await until('the launch named for the context made first', async () => (await workspace()).conversations.some((c) => c.title === later))
-  const madeFirst = (await workspace()).conversations.find((c) => c.title === later)
+  await until('the launch named for the context made first', async () => (await readState()).conversations.some((c) => c.title === later))
+  const madeFirst = (await readState()).conversations.find((c) => c.title === later)
   check(
     madeFirst.name === '' && JSON.stringify(madeFirst.working_contexts) === JSON.stringify([later, 'featured-first-at-launch']),
     `a launch with no name is called by the context made first, with the other after it: ${JSON.stringify([madeFirst.name, madeFirst.working_contexts])}`,
@@ -2398,438 +2378,6 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await clearControl.click()
   await until('cleared at 200px', async () => (await fbox.inputValue()) === '')
   await fp.close()
-}
-
-// project tags (project-tags): given on a project's page, and pressed in a
-// control on the needs-you heading's line, they narrow the panel to the
-// projects holding one, and the needs-you list to theirs, with a line for
-// what waits elsewhere; the tab's count and mark stay whole, and its title
-// leads with them. kept for the tab. four projects of their own, tag-both
-// starred, with tune and memo waiting in them and the steps above's
-// conversations waiting elsewhere.
-{
-  const tp = await t.page({ width: 1280, height: 900 })
-  await tp.goto(`${url}/`)
-  await tp.locator('.side-foot .stream-connected').waitFor()
-  const control = (p = tp) => p.locator('.needs-you > .section-head .tags-control > button')
-  const pop = (p = tp) => p.getByRole('dialog', { name: 'Tags' })
-  const tagKey = (p = tp) => p.keyboard.press('Control+Shift+Backslash')
-  const toggleTag = (name, p = tp) => pop(p).getByRole('button', { name, exact: true })
-  const shownProjects = (p = tp) => p.locator('.projects .project-item .tree-label').allTextContents()
-  const starredShown = (p = tp) => p.locator('.projects .starred-group .project-item .tree-label').allTextContents()
-  const pRow = (name, p = tp) => p.locator('.projects .project-row', { has: p.locator('.tree-label', { hasText: new RegExp(`^${name}$`) }) })
-  const needsNow = async (p = tp) => ({ head: await p.locator('.needs-you > .section-head > h2').textContent(), names: await p.locator('.needs-you > ul .tree-label').allTextContents() })
-  const line = (p = tp) => p.locator('.needs-you .waiting-elsewhere')
-  const nothingLine = (p = tp) => p.locator('.needs-you').getByText('nothing waiting.')
-  const stored = (p = tp) => p.evaluate(() => JSON.parse(sessionStorage.getItem('mega.sidePanelTags') ?? 'null'))
-  const focusInPop = (p = tp) => p.evaluate(() => !!document.activeElement?.closest('[role="dialog"][aria-label="Tags"]'))
-  const settle = (p = tp) => p.waitForTimeout(250)
-  const openPop = async (p = tp) => {
-    if ((await pop(p).count()) === 0) await control(p).click()
-    await pop(p).waitFor()
-  }
-  const closePop = async (p = tp) => {
-    if ((await pop(p).count()) === 1) await p.keyboard.press('Escape')
-    await until('the tags closed', async () => (await pop(p).count()) === 0)
-  }
-
-  // before any project holds a tag: no control, and the key does nothing,
-  // now or once one does.
-  await until('the tree', async () => (await tp.locator('.projects .project-item').count()) > 0)
-  check((await control().count()) === 0, 'while no project holds a tag, the needs-you heading has no tags control')
-  await tagKey()
-  await settle()
-  check((await pop().count()) === 0, 'and Ctrl+| does nothing')
-
-  const tMusic = await reg('tag-music')
-  const tBoth = await reg('tag-both')
-  const tHq = await reg('tag-hq')
-  const tQuiet = await reg('tag-quiet')
-  const tLaunch = async (p, name) => {
-    const c = await t.launch(p.id, 'claude', 'echo\nhello', { name })
-    await t.idle(c.id)
-    await api('POST', `/api/conversations/${c.id}/read`, { seq: (await convOf(c.id)).last_seq })
-    return c.id
-  }
-  const tune = await tLaunch(tMusic, 'tune')
-  const drum = await tLaunch(tMusic, 'drum')
-  await tLaunch(tMusic, 'bass')
-  await tLaunch(tBoth, 'mix')
-  const memo = await tLaunch(tHq, 'memo')
-  await tLaunch(tQuiet, 'hush')
-  await prompt(tune, 'ask')
-  await prompt(memo, 'ask')
-  await until('tune and memo waiting', async () => (await convOf(tune)).pending.length === 1 && (await convOf(memo)).pending.length === 1)
-  await api('PATCH', `/api/projects/${tBoth.id}`, { starred: true })
-  const tagIds = new Set([tMusic.id, tBoth.id, tHq.id, tQuiet.id])
-
-  // the Tags field in the project page's settings, followed by a second
-  // browser from the stream alone. the settings start closed on each page.
-  const openSettings = async () => {
-    const settings = tp.locator('.detail .disclosure.settings')
-    await settings.waitFor({ state: 'attached' })
-    if ((await settings.getAttribute('open')) === null) await settings.locator('> summary').click()
-  }
-  const watcher = await t.page({ width: 1280, height: 900 })
-  await watcher.goto(`${url}/#/p/${tMusic.id}`)
-  await watcher.locator('.side-foot .stream-connected').waitFor()
-  const chips = (p) => p.locator('.tags-field .context-chip .working-context').allTextContents()
-  const tagsOf = async (id) => (await workspace()).projects.find((p) => p.id === id).tags
-  await tp.goto(`${url}/#/p/${tMusic.id}`)
-  await openSettings()
-  const field = tp.getByRole('textbox', { name: 'Tags' })
-  await field.waitFor()
-  check((await chips(tp)).length === 0 && (await tp.locator('.tags-field .held-context').count()) === 0, 'a project with no tags, among projects with none, has an empty Tags field and nothing offered')
-  await field.fill('  music  ')
-  await field.press('Enter')
-  await until('music saved', async () => JSON.stringify(await tagsOf(tMusic.id)) === '["music"]')
-  check((await field.inputValue()) === '', 'a tag typed with spaces around it is added by Enter, trimmed, saved at once with no Save, and the input emptied')
-  await until('the watcher follows', async () => JSON.stringify(await chips(watcher)) === '["music"]')
-  check(true, 'a second browser on the page shows the chip from the stream alone')
-  await control().waitFor()
-  await settle()
-  check((await pop().count()) === 0, 'the control is there once a project holds a tag, and Ctrl+| pressed before it was left nothing waiting to open it')
-  await field.fill('music')
-  await field.press('Enter')
-  await field.fill('extra')
-  await field.press('Enter')
-  await until('extra saved', async () => JSON.stringify(await tagsOf(tMusic.id)) === '["music","extra"]')
-  await until('extra shown', async () => JSON.stringify(await chips(tp)) === '["music","extra"]')
-  check(true, 'a tag typed twice is kept once, and another follows it in order')
-  await tp.getByRole('button', { name: 'Take off extra' }).click()
-  await until('extra taken off', async () => JSON.stringify(await tagsOf(tMusic.id)) === '["music"]')
-  await until('the watcher drops it', async () => JSON.stringify(await chips(watcher)) === '["music"]')
-  check(true, 'a tag taken off by its chip is saved at once, and the second browser follows')
-  await tp.goto(`${url}/#/p/${tBoth.id}`)
-  await openSettings()
-  await tp.locator('.tags-field').waitFor()
-  check(JSON.stringify(await tp.locator('.tags-field .held-context').allTextContents()) === '["music"]', 'another project is offered the tags other projects hold')
-  await tp.locator('.tags-field .held-context', { hasText: /^music$/ }).click()
-  await until('music on tag-both', async () => JSON.stringify(await tagsOf(tBoth.id)) === '["music"]')
-  await until('music leaves the offered row', async () => (await tp.locator('.tags-field .held-context').count()) === 0)
-  check(true, 'a tag added from an offered button is saved, and leaves the offered row')
-  await field.fill('hq')
-  await field.press('Enter')
-  await until('hq on tag-both', async () => JSON.stringify(await tagsOf(tBoth.id)) === '["music","hq"]')
-  await api('PATCH', `/api/projects/${tHq.id}`, { add_tags: ['hq'] })
-  // two offered tags pressed one straight after the other, in one tick,
-  // before the stream brings the first: each sends its own tag, so both land.
-  await tp.goto(`${url}/#/p/${tQuiet.id}`)
-  await openSettings()
-  await until('two offered', async () => JSON.stringify(await tp.locator('.tags-field .held-context').allTextContents()) === '["hq","music"]')
-  await tp.evaluate(() => document.querySelectorAll('.tags-field .held-context').forEach((b) => b.click()))
-  await until('both on tag-quiet', async () => JSON.stringify(await tagsOf(tQuiet.id)) === '["hq","music"]')
-  await until('both shown', async () => JSON.stringify(await chips(tp)) === '["hq","music"]')
-  check(true, 'two offered tags pressed one straight after the other are both kept')
-  await api('PATCH', `/api/projects/${tQuiet.id}`, { remove_tags: ['hq', 'music'], add_tags: ['quiet'] })
-  await until('tag-quiet holds quiet', async () => JSON.stringify(await tagsOf(tQuiet.id)) === '["quiet"]')
-  await tp.goto(`${url}/#/p/${tBoth.id}`)
-  await openSettings()
-  await field.waitFor()
-  // a refused change, shown in the page's error line; the chips stay as
-  // the project is.
-  await tp.route('**/api/projects/*', (route) =>
-    route.request().method() === 'PATCH' ? route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 'invalid', message: 'refused for the check' }) }) : route.fallback(),
-  )
-  await field.fill('nope')
-  await field.press('Enter')
-  await until('the refusal shown', async () => (await tp.locator('.detail .error').count()) === 1)
-  check((await tp.locator('.detail .error').textContent()).includes('refused for the check') && JSON.stringify(await chips(tp)) === '["music","hq"]', 'a refused change is said in the page’s error line, and the chips stay as the project is')
-  await tp.unroute('**/api/projects/*')
-  await watcher.close()
-
-  // the control, closed: its glyph alone, titled with its key.
-  await tp.goto(`${url}/#/c/${drum}`)
-  const reply = tp.getByRole('textbox', { name: 'Reply' })
-  await reply.waitFor()
-  const before = { projects: await shownProjects(), needs: await needsNow() }
-  const folds = () =>
-    tp.locator('.projects .project-row').evaluateAll((rs) => Object.fromEntries(rs.map((r) => [r.querySelector('.project-item .tree-label').textContent, { open: r.querySelector('.fold').getAttribute('aria-expanded'), live: !r.querySelector('.fold').disabled }])))
-  const foldsBefore = await folds()
-  check(
-    (await control().locator('.word').count()) === 0 && !(await control().getAttribute('class')).includes('pressed') && (await control().getAttribute('title')).includes('Ctrl+|'),
-    `closed, with nothing pressed, the control is its glyph alone, not pressed, titled with its key: "${await control().getAttribute('title')}"`,
-  )
-
-  // Ctrl+|: from the page, again to close it, and from the reply box.
-  await tp.locator('.conversation-head h1').click()
-  await tagKey()
-  await pop().waitFor()
-  await until('focus in the tags', focusInPop)
-  const offered = await pop().locator('.tag-toggle').allTextContents()
-  check(JSON.stringify(offered) === '["hq","music","quiet"]' && (await tp.locator('dialog[open]').count()) === 0, `Ctrl+| from the page opens the tags and puts the cursor in them, listing every tag held, by name, as no modal dialog: ${JSON.stringify(offered)}`)
-  await tagKey()
-  await until('closed by the key', async () => (await pop().count()) === 0)
-  check((await tp.evaluate(() => document.activeElement?.closest('.tags-control') !== null)), 'pressed again, it closes them and gives the cursor back to the control')
-  await reply.click()
-  await reply.fill('a draft')
-  await tagKey()
-  await pop().waitFor()
-  await until('focus in the tags from the reply box', focusInPop)
-  check((await reply.inputValue()) === 'a draft', 'from the reply box, Ctrl+| opens them too and types nothing into the draft')
-  await closePop()
-  await reply.fill('')
-
-  // one tag pressed: only its projects, the starred group, each fold as it
-  // was with its control live, and the needs-you list narrowed.
-  await openPop()
-  await toggleTag('music').click()
-  await until('music pressed', async () => JSON.stringify(await shownProjects()) === '["tag-both","tag-music"]')
-  check((await pop().count()) === 1 && (await toggleTag('music').getAttribute('aria-pressed')) === 'true', 'pressing a tag leaves the pop-out open, the tag pressed')
-  check(JSON.stringify(await starredShown()) === '["tag-both"]', 'only the projects holding music show, the starred one in the starred group')
-  const foldsNow = await folds()
-  check(
-    ['tag-both', 'tag-music'].every((n) => foldsNow[n].open === foldsBefore[n].open && foldsNow[n].live),
-    `each fold is as it was, and its control live: ${JSON.stringify(foldsNow)}`,
-  )
-  // what waits, read live: inside the projects holding any of pressed, and
-  // elsewhere.
-  const waitingFor = async (pressed) => {
-    const w = await workspace()
-    const holders = new Set(w.projects.filter((p) => p.tags.some((tag) => pressed.includes(tag))).map((p) => p.id))
-    const projectOf = new Map(w.conversations.map((c) => [c.id, c.project_id]))
-    return { all: w.needs_you, inside: w.needs_you.filter((id) => holders.has(projectOf.get(id))), elsewhere: w.needs_you.filter((id) => !holders.has(projectOf.get(id))) }
-  }
-  const ws = await workspace()
-  const names = new Map(ws.conversations.map((c) => [c.id, c.title]))
-  const projectOf = new Map(ws.conversations.map((c) => [c.id, c.project_id]))
-  must(ws.needs_you.includes(tune) && ws.needs_you.includes(memo) && ws.needs_you.some((id) => !tagIds.has(projectOf.get(id))), `tune and memo wait, and something waits outside the tag projects: ${ws.needs_you.length}`)
-  const elsewhereMusic = (await waitingFor(['music'])).elsewhere
-  await until('the list narrowed', async () => JSON.stringify(await needsNow()) === JSON.stringify({ head: 'Needs you (1)', names: ['tune'] }))
-  check(true, 'the needs-you list shows only tune, waiting in a project holding music, and its heading counts it')
-  check((await line().textContent()) === `${elsewhereMusic.length} more outside music` && (await line().getAttribute('aria-expanded')) === 'false', `one line says how many wait elsewhere: "${await line().textContent()}"`)
-  const head = await control().evaluate((b) => ({ word: b.querySelector('.word')?.textContent ?? null, pressed: b.classList.contains('pressed'), title: b.getAttribute('title') }))
-  check(head.word === 'music' && head.pressed && head.title === 'Pressed tags: music (Ctrl+|)', `closed, the control says the pressed tag, shows as pressed, and its title names it: ${JSON.stringify(head)}`)
-  await pRow('tag-music').locator('.fold').click()
-  await until('tag-music folded by its control', async () => (await pRow('tag-music').locator('.fold').getAttribute('aria-expanded')) === 'false')
-  await pRow('tag-music').locator('.fold').click()
-  await until('tag-music unfolded again', async () => (await pRow('tag-music').locator('.fold').getAttribute('aria-expanded')) === 'true')
-  check(true, 'a fold control works while a tag is pressed')
-
-  // two pressed: the projects holding either. the fold's press, outside the
-  // pop-out, closed it.
-  check((await pop().count()) === 0, 'a press outside the pop-out closes it, the tag still pressed')
-  await openPop()
-  await toggleTag('hq').click()
-  await until('either', async () => JSON.stringify(await shownProjects()) === '["tag-both","tag-hq","tag-music"]')
-  const either = await waitingFor(['music', 'hq'])
-  check(JSON.stringify(await needsNow()) === JSON.stringify({ head: 'Needs you (2)', names: either.inside.map((id) => names.get(id)) }), 'two pressed: the projects holding either, and the waiting conversations in them, in the service’s order')
-  const two = await control().evaluate((b) => ({ word: b.querySelector('.word')?.textContent, title: b.getAttribute('title') }))
-  check(two.word === 'hq +1' && two.title === 'Pressed tags: hq, music (Ctrl+|)', `closed, it says the first and how many more, every pressed tag in its title: ${JSON.stringify(two)}`)
-  check((await line().textContent()) === `${either.elsewhere.length} more outside hq +1`, `the line names them as the control does: "${await line().textContent()}"`)
-  await toggleTag('hq').click()
-  await closePop()
-
-  // a row dragged within a project while a tag is pressed.
-  const rowIn = (project, label) => pRow(project).locator('xpath=..').locator('.tree-children .tree-item', { has: tp.locator('.tree-label', { hasText: new RegExp(`^${label}$`) }) })
-  await rowIn('tag-music', 'bass').scrollIntoViewIfNeeded()
-  const a = await rowIn('tag-music', 'bass').boundingBox()
-  const b = await rowIn('tag-music', 'tune').boundingBox()
-  await tp.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
-  await tp.mouse.down()
-  await tp.mouse.move(a.x + a.width / 2, b.y + b.height * 0.25, { steps: 8 })
-  await tp.mouse.up()
-  await until('the drag landed', async () => (await orderOf(tMusic.id)) === 'bass,tune,drum' && JSON.stringify(await rowsOf('tag-music', tp)) === '["bass","tune","drum"]')
-  check(true, 'a row dragged within a project while a tag is pressed moves as it always does')
-
-  // the filter within the pressed tags: Escape leaves the tag, and the box
-  // does not read tags.
-  const fbox = tp.getByRole('textbox', { name: 'Filter the conversations' })
-  await fbox.fill('mix')
-  await until('mix', async () => JSON.stringify(await shownProjects()) === '["tag-both"]')
-  check(true, 'the filter works within the projects the tag shows')
-  await fbox.fill('memo')
-  await until('memo hidden', async () => (await shownProjects()).length === 0)
-  check((await tp.locator('.filter-none').count()) === 1, 'a conversation outside them is not found by the filter while the tag is pressed')
-  // tag-both holds hq, and neither its name nor its conversation says it.
-  await fbox.fill('hq')
-  await until('hq typed', async () => (await shownProjects()).length === 0)
-  check(true, 'a tag’s name typed in the box finds nothing by it: tag-both, which holds hq, is not shown')
-  await fbox.press('Escape')
-  await until('the filter cleared', async () => (await fbox.inputValue()) === '' && JSON.stringify(await shownProjects()) === '["tag-both","tag-music"]')
-  check(JSON.stringify(await stored()) === '["music"]', 'Escape in the box clears the filter and leaves the tag pressed')
-
-  // the tab: its title leads with the tag, its count and mark whole.
-  const needsYouMark = 'data:image/svg+xml,' + encodeURIComponent(await (await fetch(`${url}/favicon-needs-you.svg`)).text())
-  const tabNow = () => tp.evaluate(() => ({ title: document.title, icon: document.querySelector('link[rel="icon"]').getAttribute('href') }))
-  await until('the tab title', async () => (await tabNow()).title.startsWith('music · '))
-  const tab = await tabNow()
-  check(tab.title === `music · (${(await waitingFor([])).all.length}) mega · side-check` && tab.icon === needsYouMark, `the tab's title leads with the pressed tag, its count is of everything waiting, and its mark is gold: "${tab.title}"`)
-
-  // Ctrl+/ walks the list as shown: tune alone, and with the line open the
-  // others after it.
-  await tp.locator('.conversation-head h1').click()
-  await tp.keyboard.press('Control+Slash')
-  await until('tune by Ctrl+/', async () => tp.url().endsWith(`#/c/${tune}`))
-  await tp.keyboard.press('Control+Slash')
-  await settle()
-  check(tp.url().endsWith(`#/c/${tune}`), 'Ctrl+/ walks only what the list shows: from tune, back to tune')
-  await line().click()
-  await until('the line open', async () => (await needsNow()).names.length === 1 + elsewhereMusic.length)
-  check(
-    JSON.stringify((await needsNow()).names) === JSON.stringify([tune, ...elsewhereMusic].map((id) => names.get(id))) && (await needsNow()).head === 'Needs you (1)' && (await line().getAttribute('aria-expanded')) === 'true',
-    'pressing the line lists the conversations waiting elsewhere after the others, the heading still counting those inside',
-  )
-  await tp.keyboard.press('Control+Slash')
-  await until('the next by Ctrl+/', async () => tp.url().endsWith(`#/c/${elsewhereMusic[0]}`))
-  check(true, 'with the line open, Ctrl+/ walks on to the conversations waiting elsewhere')
-  await until('its header', async () => (await tp.locator('.conversation-head h1').textContent()) === names.get(elsewhereMusic[0]))
-  const hidden = await tp.evaluate(() => ({ head: document.querySelector('.conversation-head h1')?.textContent ?? null, row: document.querySelectorAll('.project-scroll [aria-current="true"]').length, scrollTop: document.querySelector('.project-scroll').scrollTop }))
-  check(hidden.head === names.get(elsewhereMusic[0]) && hidden.row === 0 && hidden.scrollTop === 0, `a conversation in a project the tag hides opens, with no row in the tree and the panel not scrolled to look for it: ${JSON.stringify(hidden)}`)
-  await line().click()
-  await until('the line closed', async () => JSON.stringify((await needsNow()).names) === '["tune"]')
-  check(tp.url().endsWith(`#/c/${elsewhereMusic[0]}`), 'pressing the line again hides them, and what is open stays open')
-
-  // the rail: a ring for each starred project holding the tag, its count,
-  // "+N" and its title; with the line open, everything, and no "+N". Ctrl+|
-  // from it opens the panel first.
-  await tp.keyboard.press('Control+Quote')
-  const tRail = tp.locator('nav.rail')
-  await tRail.waitFor()
-  const railNow = () =>
-    tRail.evaluate((r) => ({ marks: [...r.querySelectorAll('.rail-mark')].map((m) => m.getAttribute('aria-label').split(':')[0]), count: r.querySelector('.rail-count').textContent, more: r.querySelector('.rail-more')?.textContent ?? null, title: r.querySelector('.rail-count').getAttribute('title') }))
-  const r1 = await railNow()
-  const railOut = (await waitingFor(['music'])).elsewhere.length
-  check(
-    JSON.stringify(r1.marks) === '["tag-both"]' && r1.count === '1' && r1.more === `+${railOut}` && r1.title === `1 conversation needs you in music; ${railOut} more ${railOut === 1 ? 'waits' : 'wait'} outside. Open the next (Ctrl+/)`,
-    `on the rail, a ring for each starred project holding music, the count of what waits in them, "+N" beneath it, and both numbers in its title: ${JSON.stringify(r1)}`,
-  )
-  await tagKey()
-  await tp.locator('nav.sidebar').waitFor()
-  await pop().waitFor()
-  check(true, 'from the rail, Ctrl+| opens the side panel and the tags')
-  await closePop()
-  await line().click()
-  await until('the line open again', async () => (await line().getAttribute('aria-expanded')) === 'true')
-  await tp.keyboard.press('Control+Quote')
-  await tRail.waitFor()
-  const r2 = await railNow()
-  check(r2.count === String((await waitingFor([])).all.length) && r2.more === null, `with the line open, the rail counts everything and shows no "+N": ${JSON.stringify(r2)}`)
-  await tp.keyboard.press('Control+Quote')
-  await tp.locator('nav.sidebar').waitFor()
-
-  // a reload keeps the tag and closes the line.
-  await tp.reload()
-  await tp.locator('.side-foot .stream-connected').waitFor()
-  await until('after the reload', async () => JSON.stringify(await shownProjects()) === '["tag-both","tag-music"]')
-  check((await line().getAttribute('aria-expanded')) === 'false' && JSON.stringify((await needsNow()).names) === '["tune"]', 'a reload keeps the pressed tag and closes the line')
-
-  // a second page starts with none, and each keeps its own.
-  const tp2 = await t.page({ width: 1280, height: 900 })
-  await tp2.goto(`${url}/`)
-  await tp2.locator('.side-foot .stream-connected').waitFor()
-  await control(tp2).waitFor()
-  check((await control(tp2).locator('.word').count()) === 0 && (await shownProjects(tp2)).length > 4, 'a second page starts with no tag pressed, and the panel whole')
-  await openPop(tp2)
-  await toggleTag('quiet', tp2).click()
-  await until('quiet pressed', async () => JSON.stringify(await shownProjects(tp2)) === '["tag-quiet"]')
-  await closePop(tp2)
-  // nothing waiting inside: the line alone, with no "nothing waiting.", the
-  // tab's mark still gold.
-  const quietNeeds = await needsNow(tp2)
-  check(
-    quietNeeds.head === 'Needs you' && quietNeeds.names.length === 0 && (await nothingLine(tp2).count()) === 0 && (await line(tp2).textContent()) === `${(await waitingFor([])).all.length} more outside quiet`,
-    `with nothing waiting inside, the line stands alone and "nothing waiting." is not shown: ${JSON.stringify(quietNeeds)}`,
-  )
-  await until('the second tab title', async () => (await tp2.title()).startsWith('quiet · '))
-  const tab2 = await tp2.evaluate(() => ({ title: document.title, icon: document.querySelector('link[rel="icon"]').getAttribute('href') }))
-  check(tab2.title === `quiet · (${(await waitingFor([])).all.length}) mega · side-check` && tab2.icon === needsYouMark, `the tab's mark is gold with something waiting only elsewhere, and its count whole: "${tab2.title}"`)
-  await tp.reload()
-  await tp2.reload()
-  await tp2.locator('.side-foot .stream-connected').waitFor()
-  await until('each kept its own', async () => JSON.stringify(await shownProjects()) === '["tag-both","tag-music"]' && JSON.stringify(await shownProjects(tp2)) === '["tag-quiet"]')
-  check(true, 'two pages keep their own pressed tags across a reload')
-
-  // a pressed tag taken off its last project from another browser: dropped,
-  // and the panel whole.
-  await api('PATCH', `/api/projects/${tQuiet.id}`, { remove_tags: ['quiet'] })
-  await until('quiet dropped', async () => JSON.stringify(await stored(tp2)) === '[]')
-  check((await shownProjects(tp2)).length > 4 && (await control(tp2).locator('.word').count()) === 0 && (await line(tp2).count()) === 0, 'a pressed tag no project holds any more is dropped, and the panel is whole')
-  await tp2.close()
-
-  // nothing in a dialog.
-  await tp.goto(`${url}/#/c/${drum}`)
-  await reply.waitFor()
-  await tp.getByRole('button', { name: 'More', exact: true }).click()
-  await tp.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
-  const dlg = tp.locator('dialog[open]')
-  await dlg.waitFor()
-  await tagKey()
-  await settle()
-  check((await pop().count()) === 0 && (await dlg.count()) === 1, 'with a dialog open, Ctrl+| does nothing')
-  await dlg.getByRole('button', { name: 'Close' }).click()
-
-  // at 200px, with one tag pressed and with two: the heading and the control
-  // on one line, the glyph and the "+1" whole, the name given way; the
-  // pop-out inside the window; and the line.
-  const tHandle = tp.getByRole('separator', { name: 'Resize the side panel' })
-  await tHandle.focus()
-  for (let i = 0; i < 30; i++) await tHandle.press('ArrowLeft')
-  await until('200px', async () => Math.round((await tp.locator('.side').boundingBox()).width) === 200)
-  const firstLine = () =>
-    tp.evaluate(() => {
-      const side = document.querySelector('.side').getBoundingClientRect()
-      const h2 = document.querySelector('.needs-you > .section-head > h2').getBoundingClientRect()
-      const button = document.querySelector('.tags-control > button')
-      const bb = button.getBoundingClientRect()
-      const glyph = button.querySelector('svg').getBoundingClientRect()
-      const name = button.querySelector('.pressed-name')
-      const more = button.querySelector('.pressed-more')
-      const lh = parseFloat(getComputedStyle(document.querySelector('.needs-you > .section-head > h2')).lineHeight)
-      const ln = document.querySelector('.needs-you .waiting-elsewhere')?.getBoundingClientRect()
-      return {
-        heading: document.querySelector('.needs-you > .section-head > h2').textContent,
-        word: button.querySelector('.word').textContent,
-        headingOneLine: Math.round(h2.height) <= Math.ceil(lh),
-        oneLine: Math.abs(h2.top + h2.height / 2 - (bb.top + bb.height / 2)) < 4,
-        inside: bb.right <= side.right + 0.5,
-        glyph: glyph.width > 0 && glyph.right <= bb.right,
-        more: more ? more.scrollWidth <= more.clientWidth + 0.5 && more.getBoundingClientRect().right <= bb.right : null,
-        name: { shown: Math.round(name.clientWidth), needs: name.scrollWidth },
-        line: ln ? ln.right <= side.right + 0.5 && ln.width > 0 : null,
-      }
-    })
-  const one = await firstLine()
-  await tp.screenshot({ path: `${t.dir}/shots/tags-200-one.png`, clip: { x: 0, y: 0, width: 220, height: 120 } })
-  check(
-    one.headingOneLine && one.oneLine && one.inside && one.glyph && one.line && one.name.shown >= one.name.needs,
-    `at 200px with one short tag pressed, the heading and the control share one line inside the panel, the glyph and the name whole, and the line inside it: ${JSON.stringify(one)}`,
-  )
-  await openPop()
-  await toggleTag('hq').click()
-  await closePop()
-  const twoAt = await firstLine()
-  check(twoAt.headingOneLine && twoAt.oneLine && twoAt.inside && twoAt.glyph && twoAt.more && twoAt.line, `with two, the heading and the control share one line, the glyph and the "+1" whole: ${JSON.stringify(twoAt)}`)
-  // a first tag too long for the room: its name gives way, and nothing else.
-  await api('PATCH', `/api/projects/${tHq.id}`, { add_tags: ['a-very-long-tag-name'] })
-  await openPop()
-  await toggleTag('a-very-long-tag-name').click()
-  await toggleTag('hq').click()
-  await closePop()
-  const longAt = await firstLine()
-  check(
-    longAt.word === 'a-very-long-tag-name +1' && longAt.headingOneLine && longAt.oneLine && longAt.inside && longAt.glyph && longAt.more && longAt.line && longAt.name.shown < longAt.name.needs,
-    `with a long first tag, its name shortens with an ellipsis, and the heading, the glyph and the "+1" are whole: ${JSON.stringify(longAt)}`,
-  )
-  await openPop()
-  const popBox = await pop().boundingBox()
-  check(popBox.x >= 0 && popBox.y >= 0 && popBox.x + popBox.width <= 1280 && popBox.y + popBox.height <= 900, `the pop-out opens inside the window: ${JSON.stringify(popBox)}`)
-  await tp.screenshot({ path: `${t.dir}/shots/tags-200.png`, clip: { x: 0, y: 0, width: 320, height: 420 } })
-  await closePop()
-
-  // nothing waiting anywhere: "nothing waiting." and no line.
-  await until('nothing waiting at all', async () => {
-    const w = await workspace()
-    for (const id of w.needs_you) {
-      const c = await convOf(id)
-      if (c.pending.length > 0) await api('POST', `/api/conversations/${id}/answer`, { request_id: c.pending[0].id, decision: 'deny' })
-      else if (!c.turn_active) await api('POST', `/api/conversations/${id}/read`, { seq: c.last_seq })
-    }
-    return (await workspace()).needs_you.length === 0
-  }, 60000)
-  await until('the list empty', async () => (await nothingLine().count()) === 1)
-  check((await line().count()) === 0, 'with nothing waiting anywhere, "nothing waiting." shows, and no line')
-  await tp.close()
 }
 
 // with no name in the config, the machine's hostname, up to its first dot.

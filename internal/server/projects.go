@@ -11,18 +11,16 @@ import (
 // projectView is the wire form of a project. the trust notice is computed and
 // not persisted, so it travels here rather than through the model's bindings.
 type projectView struct {
-	ID       string
-	Name     string
-	Checkout string
-	Starred  bool
-	// Tags are the project's tags, in order; [] for none.
-	Tags      []string
+	ID        string
+	Name      string
+	Checkout  string
+	Starred   bool
 	Untrusted bool
 	// CheckoutMissing says why the checkout cannot be worked in ("does not
 	// exist", "not a directory", "not readable"); absent when it can.
 	CheckoutMissing string `dd:",+omitempty"`
 	// Environment is the project's environment as it stands now; it comes
-	// with the workspace read.
+	// with the state read.
 	Environment *environmentView `dd:",+omitempty"`
 }
 
@@ -32,13 +30,12 @@ func newProjectView(project model.Project) *projectView {
 		Name:            project.Name,
 		Checkout:        project.Checkout,
 		Starred:         project.Starred,
-		Tags:            names(project.Tags),
 		Untrusted:       project.Untrusted,
 		CheckoutMissing: project.CheckoutMissing,
 	}
 }
 
-type workspaceView struct {
+type stateView struct {
 	Projects      []*projectView
 	Conversations []*conversationView
 	NeedsYou      []string
@@ -54,7 +51,7 @@ type workspaceView struct {
 	Types []string
 	// Workspaces are the named workspaces, in the order they were created;
 	// [] for none.
-	Workspaces []*namedWorkspaceView
+	Workspaces []*workspaceView
 }
 
 // harnessStatusView is one harness, found where or missing and why, with its
@@ -163,55 +160,52 @@ type createProjectRequest struct {
 	WorkspaceID string `dd:",+omitempty"`
 }
 
-// updateProjectRequest changes a project's name, its star, its tags, or any
-// of them; a field left out is left as it is. tags are added and removed one
-// by one, applied to what the project holds when the change is written.
+// updateProjectRequest changes a project's name, its star in All projects,
+// or both; a field left out is left as it is.
 type updateProjectRequest struct {
-	Name       *string  `dd:",+omitempty"`
-	Starred    *bool    `dd:",+omitempty"`
-	AddTags    []string `dd:",+omitempty"`
-	RemoveTags []string `dd:",+omitempty"`
+	Name    *string `dd:",+omitempty"`
+	Starred *bool   `dd:",+omitempty"`
 }
 
-func (s *Server) getWorkspace(w http.ResponseWriter, r *http.Request) {
+func (s *Server) getState(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set(BuildHeader, s.about.Interface)
-	workspace, err := s.svc.Workspace()
+	state, err := s.svc.State()
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	view := &workspaceView{
-		Projects:      make([]*projectView, 0, len(workspace.Projects)),
-		Conversations: make([]*conversationView, 0, len(workspace.Conversations)),
-		NeedsYou:      workspace.NeedsYou,
+	view := &stateView{
+		Projects:      make([]*projectView, 0, len(state.Projects)),
+		Conversations: make([]*conversationView, 0, len(state.Conversations)),
+		NeedsYou:      state.NeedsYou,
 		TimeZone:      s.zone,
-		Types:         names(workspace.Types),
-		Workspaces:    make([]*namedWorkspaceView, 0, len(workspace.Workspaces)),
+		Types:         names(state.Types),
+		Workspaces:    make([]*workspaceView, 0, len(state.Workspaces)),
 		Shutdown: &shutdownView{
-			Armed:    workspace.Gate.Armed,
-			ArmedAt:  workspace.Gate.ArmedAt,
-			Idle:     workspace.Gate.Idle(),
-			Blockers: make([]*blockerView, 0, len(workspace.Gate.Blockers)),
+			Armed:    state.Gate.Armed,
+			ArmedAt:  state.Gate.ArmedAt,
+			Idle:     state.Gate.Idle(),
+			Blockers: make([]*blockerView, 0, len(state.Gate.Blockers)),
 		},
 	}
-	for _, h := range workspace.Harnesses {
+	for _, h := range state.Harnesses {
 		view.Harnesses = append(view.Harnesses, newHarnessStatusView(h))
 	}
-	for _, b := range workspace.Gate.Blockers {
+	for _, b := range state.Gate.Blockers {
 		view.Shutdown.Blockers = append(view.Shutdown.Blockers, &blockerView{ConversationID: b.ConversationID, ProjectID: b.ProjectID, Title: b.Title, Turn: b.Turn, Requests: b.Requests, Background: b.Background, Settling: b.Settling})
 	}
-	for _, project := range workspace.Projects {
+	for _, project := range state.Projects {
 		pv := newProjectView(project)
-		if st, ok := workspace.Environments[project.ID]; ok {
+		if st, ok := state.Environments[project.ID]; ok {
 			pv.Environment = newEnvironmentView(st)
 		}
 		view.Projects = append(view.Projects, pv)
 	}
-	for _, conv := range workspace.Conversations {
+	for _, conv := range state.Conversations {
 		view.Conversations = append(view.Conversations, newConversationView(conv))
 	}
-	for _, named := range workspace.Workspaces {
-		view.Workspaces = append(view.Workspaces, newNamedWorkspaceView(named))
+	for _, named := range state.Workspaces {
+		view.Workspaces = append(view.Workspaces, newWorkspaceView(named))
 	}
 	writeJSON(w, r, http.StatusOK, view)
 }
@@ -234,7 +228,7 @@ func (s *Server) updateProject(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	project, err := s.svc.UpdateProject(r.PathValue("id"), service.ProjectChange{Name: req.Name, Starred: req.Starred, AddTags: req.AddTags, RemoveTags: req.RemoveTags})
+	project, err := s.svc.UpdateProject(r.PathValue("id"), service.ProjectChange{Name: req.Name, Starred: req.Starred})
 	if err != nil {
 		writeError(w, r, err)
 		return

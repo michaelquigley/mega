@@ -8,14 +8,14 @@ import (
 )
 
 // BuildHeader carries the identity of the interface this service serves on
-// every workspace read, so an open page can compare it with its own and say
+// every state read, so an open page can compare it with its own and say
 // when a newer mega is running.
 const BuildHeader = "Mega-Interface-Build"
 
 // About is what the service says of its own build: what 'mega version'
 // prints, where it logs, the Claude Agent SDK the shim runs, and the
 // interface it serves. it is fixed for the service's life and is not
-// workspace state.
+// mega's state.
 type About struct {
 	// Version is the stamped version, or the developer base version.
 	Version string

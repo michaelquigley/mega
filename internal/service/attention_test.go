@@ -104,7 +104,7 @@ func TestUnreadSurvivesAStopAndRestart(t *testing.T) {
 	defer cancel()
 	r.svc.Shutdown(ctx)
 	r.restart()
-	if got := workspaceOf(t, r.svc).NeedsYou; !slices.Equal(got, []string{conv.ID}) {
+	if got := stateOf(t, r.svc).NeedsYou; !slices.Equal(got, []string{conv.ID}) {
 		t.Errorf("after a clean restart: needs you = %v", got)
 	}
 }
@@ -221,14 +221,14 @@ func TestNeedsYouListsRequestsFirstThenOldestFirst(t *testing.T) {
 	finishTurn(r.fake.Last(), "a-3", "third")
 	r.readAll(quiet.ID)
 
-	if got, want := workspaceOf(t, r.svc).NeedsYou, []string{asking.ID, older.ID, newer.ID}; !slices.Equal(got, want) {
+	if got, want := stateOf(t, r.svc).NeedsYou, []string{asking.ID, older.ID, newer.ID}; !slices.Equal(got, want) {
 		t.Errorf("needs you = %v, want %v", got, want)
 	}
 	if err := r.svc.Prompt(older.ID, "again"); err != nil {
 		t.Fatal(err)
 	}
 	replyAt(olderRT, "third", first.Add(2*time.Second))
-	if got, want := workspaceOf(t, r.svc).NeedsYou, []string{asking.ID, newer.ID, older.ID}; !slices.Equal(got, want) {
+	if got, want := stateOf(t, r.svc).NeedsYou, []string{asking.ID, newer.ID, older.ID}; !slices.Equal(got, want) {
 		t.Errorf("needs you after new output for the older conversation = %v, want %v", got, want)
 	}
 }
@@ -351,17 +351,17 @@ func TestATurnAnnouncesWorkspaceChangesForFactsAndItsEnd(t *testing.T) {
 		if update.Event != nil && update.ConversationID == conv.ID {
 			kinds = append(kinds, update.Event.Kind)
 		}
-		if update.WorkspaceChanged && !slices.Equal(kinds, []string{
+		if update.StateChanged && !slices.Equal(kinds, []string{
 			model.EventAssistant, model.EventToolUse, model.EventToolResult, model.EventNative, model.EventTurnEnd,
 		}) {
-			t.Fatalf("workspace changed before the end of the turn: events %v", kinds)
+			t.Fatalf("the state changed before the end of the turn: events %v", kinds)
 		}
-		if update.WorkspaceChanged {
+		if update.StateChanged {
 			if got := r.attention(conv.ID); got != model.AttentionUnread {
 				t.Errorf("attention after the turn ended = %q", got)
 			}
 			return
 		}
 	}
-	t.Fatal("the turn ended without announcing a workspace change")
+	t.Fatal("the turn ended without announcing a state change")
 }

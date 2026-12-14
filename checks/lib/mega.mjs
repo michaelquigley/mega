@@ -147,7 +147,7 @@ const reserved = (port) => port === 6342 || port === 8470
 
 // reconnectable lets a check drop a page's stream, as a network blip would,
 // without stopping the service, so pending requests stay pending. the
-// workspace read the page makes on reconnecting is held until catchUp, so
+// state read the page makes on reconnecting is held until catchUp, so
 // the page is connected and catching up for as long as the check needs.
 // install it before the page loads. watch, when given, is text the page
 // itself counts the stream frames holding, as it receives them.
@@ -239,18 +239,18 @@ export async function reconnectable(p, { watch } = {}) {
     received: () => p.evaluate(() => window.__watched),
     // given is how many frames for which test is true the page was given.
     given: (test) => given.filter(test).length,
-    // hold holds the page's workspace reads from now on, with the stream left
+    // hold holds the page's state reads from now on, with the stream left
     // as it is: for a stream that drops by itself, as when the service stops.
     async hold() {
       held = []
-      await p.route('**/api/workspace', hold)
+      await p.route('**/api/state', hold)
     },
     // drop closes the page's end of the stream and holds the reads after it.
     async drop() {
       await this.hold()
       await current.close({ code: 4000, reason: 'dropped by the check' })
     },
-    // held is how many workspace reads wait.
+    // held is how many state reads wait.
     held: () => held?.length ?? 0,
     // releaseOne lets the oldest held read go, and holds those after it.
     async releaseOne() {
@@ -261,7 +261,7 @@ export async function reconnectable(p, { watch } = {}) {
     async catchUp() {
       const waiting = held ?? []
       held = null
-      await p.unroute('**/api/workspace', hold)
+      await p.unroute('**/api/state', hold)
       for (const route of waiting) await route.continue().catch(() => undefined)
     },
   }
@@ -410,7 +410,7 @@ export async function suite(name, { bare = false, tz, searchDirs = [], megaName 
   const log = openSync(join(dir, 'service.log'), 'a')
   const answers = async () => {
     try {
-      return (await fetch(`${url}/api/workspace`)).ok
+      return (await fetch(`${url}/api/state`)).ok
     } catch {
       return false
     }
@@ -469,9 +469,9 @@ export async function suite(name, { bare = false, tz, searchDirs = [], megaName 
     const text = await r.text()
     return { status: r.status, body: text ? JSON.parse(text) : null }
   }
-  const workspace = async () => (await api('GET', '/api/workspace')).body
-  const projectOf = async (id) => (await workspace()).projects.find((p) => p.id === id)
-  const convOf = async (id) => (await workspace()).conversations.find((c) => c.id === id)
+  const readState = async () => (await api('GET', '/api/state')).body
+  const projectOf = async (id) => (await readState()).projects.find((p) => p.id === id)
+  const convOf = async (id) => (await readState()).conversations.find((c) => c.id === id)
 
   // checkout makes a scratch checkout, a git repository when asked.
   const checkout = (name, { git = false } = {}) => {
@@ -596,7 +596,7 @@ export async function suite(name, { bare = false, tz, searchDirs = [], megaName 
     must,
     until,
     api,
-    workspace,
+    readState,
     projectOf,
     convOf,
     checkout,

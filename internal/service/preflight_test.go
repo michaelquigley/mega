@@ -17,7 +17,7 @@ import (
 )
 
 // a harness whose executable cannot be found in the project's resolved
-// environment is named on every workspace read, refuses launch, prompt and
+// environment is named on every state read, refuses launch, prompt and
 // Start with its own code naming the executable, and comes back when it can
 // be found again. the check runs in the project's environment, never mega's.
 func TestAMissingExecutableIsPreflightedAndRefused(t *testing.T) {
@@ -34,7 +34,7 @@ func TestAMissingExecutableIsPreflightedAndRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "the release", stoppedRT.Exited)
-	if st := workspaceOf(t, r.svc).Environments[r.project.ID]; len(st.Missing) != 0 || st.Resolved == nil {
+	if st := stateOf(t, r.svc).Environments[r.project.ID]; len(st.Missing) != 0 || st.Resolved == nil {
 		t.Fatalf("all found: %+v", st)
 	}
 	checked := r.fake.Checked()
@@ -48,7 +48,7 @@ func TestAMissingExecutableIsPreflightedAndRefused(t *testing.T) {
 	}
 
 	r.fake.SetMissing(&harness.MissingError{Harness: model.HarnessClaude, Executable: "node", Reason: "'node' was not found on the project's PATH"})
-	st := workspaceOf(t, r.svc).Environments[r.project.ID]
+	st := stateOf(t, r.svc).Environments[r.project.ID]
 	if len(st.Missing) != 1 || st.Missing[0].Executable != "node" || st.Missing[0].Harness != model.HarnessClaude {
 		t.Fatalf("missing node: %+v", st.Missing)
 	}
@@ -70,7 +70,7 @@ func TestAMissingExecutableIsPreflightedAndRefused(t *testing.T) {
 	}
 
 	r.fake.SetMissing(nil)
-	if st := workspaceOf(t, r.svc).Environments[r.project.ID]; len(st.Missing) != 0 {
+	if st := stateOf(t, r.svc).Environments[r.project.ID]; len(st.Missing) != 0 {
 		t.Errorf("found again: %+v", st.Missing)
 	}
 	if err := r.svc.Start(stopped.ID); err != nil {
@@ -100,7 +100,7 @@ func TestAMissingExecutableWhileReadingHistoryIsNamed(t *testing.T) {
 	if _, err := r.svc.Adopt(r.project.ID, model.HarnessClaude, "terminal-1", ""); err == nil || ErrorCode(err) == CodeExecutableMissing {
 		t.Errorf("another failure: %v", err)
 	}
-	if n := len(workspaceOf(t, r.svc).Conversations); n != 0 {
+	if n := len(stateOf(t, r.svc).Conversations); n != 0 {
 		t.Errorf("a failed adoption left %d conversations", n)
 	}
 }
@@ -148,14 +148,14 @@ func TestAStartAfterTheActivationChangedIsNotRefusedOnTheOldResult(t *testing.T)
 	}
 	_, err = svc.StartConversation(project.ID, model.HarnessClaude, "", "hello", LaunchChoice{})
 	wantCode(t, err, CodeExecutableMissing)
-	if st := workspaceOf(t, svc).Environments[project.ID]; st.Resolved == nil || len(st.Missing) != 1 {
+	if st := stateOf(t, svc).Environments[project.ID]; st.Resolved == nil || len(st.Missing) != 1 {
 		t.Fatalf("under the old activation: resolved %+v, missing %+v", st.Resolved, st.Missing)
 	}
 
 	if _, err := svc.SetEnvironmentOverride(project.ID, &model.EnvOverride{Activate: "export MEGA_A=2"}); err != nil {
 		t.Fatal(err)
 	}
-	if st := workspaceOf(t, svc).Environments[project.ID]; st.Resolved != nil || len(st.Missing) != 0 {
+	if st := stateOf(t, svc).Environments[project.ID]; st.Resolved != nil || len(st.Missing) != 0 {
 		t.Fatalf("the old activation's resolution still counts: resolved %+v, missing %+v", st.Resolved, st.Missing)
 	}
 	before := resolver.count(checkout)

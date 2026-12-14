@@ -11,12 +11,12 @@ import (
 
 func limitsOf(t *testing.T, svc *Service, name string) []model.LimitWindow {
 	t.Helper()
-	for _, h := range workspaceOf(t, svc).Harnesses {
+	for _, h := range stateOf(t, svc).Harnesses {
 		if h.Name == name {
 			return h.Limits
 		}
 	}
-	t.Fatalf("no harness %q in the workspace read", name)
+	t.Fatalf("no harness %q in the state read", name)
 	return nil
 }
 
@@ -68,7 +68,7 @@ func TestTheNewestReportOfEachWindowIsHeld(t *testing.T) {
 	if w := got[0]; w.Percent != 12 || w.At.Before(before) || w.At.After(got[1].At) {
 		t.Errorf("a window only the first report named stays, with its own time: %+v", w)
 	}
-	ws := workspaceOf(t, r.svc)
+	ws := stateOf(t, r.svc)
 	if len(ws.NeedsYou) != 0 || r.view(one.ID).Attention != model.AttentionIdle || r.view(two.ID).Attention != model.AttentionIdle {
 		t.Errorf("the limits changed attention: %v", ws.NeedsYou)
 	}

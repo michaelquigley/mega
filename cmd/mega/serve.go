@@ -49,7 +49,7 @@ func runServe(_ *cobra.Command, _ []string) error {
 		case <-ctx.Done():
 			dl.Infof("shutting down")
 		case <-inst.svc.ShutdownRequested():
-			dl.Infof("shutting down, as asked from the workspace once every agent was idle")
+			dl.Infof("shutting down, as asked from a page once every agent was idle")
 		}
 		inst.stop()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)

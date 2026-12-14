@@ -339,14 +339,14 @@ await until('its row', async () => (await rows(page, 'Question: answered').count
 check(true, 'the answered question clears and its choice reaches the turn')
 
 // answered on another page: a page still showing the card is refused, as is
-// the API. this page's workspace reads are held, so its card stays.
+// the API. this page's state reads are held, so its card stays.
 const other = await t.page()
 await other.goto(`${url}/#/c/${C}`)
 await prompt(C, 'ask')
 await docked.waitFor()
 await other.locator('.panel-cluster .docked section.request-card').waitFor()
 const held = []
-await page.route('**/api/workspace', (route) => held.push(route))
+await page.route('**/api/state', (route) => held.push(route))
 const requestID = (await isBash(C, 'echo fake', 'the request answered on two pages is the fake\'s Bash call, echo fake')).id
 await other.locator('.panel-cluster .docked section.request-card').getByRole('button', { name: 'Deny', exact: true }).click()
 await until('the other page answered it', async () => (await pending(C)).length === 0)
@@ -356,10 +356,10 @@ check(true, `a page still showing it is refused: "${await docked.first().locator
 const again = await api('POST', `/api/conversations/${C}/answer`, { request_id: requestID, decision: 'deny' })
 check(again.status === 409 && again.body.code === 'not_pending', `and so is the API: ${again.status} ${again.body.code}`)
 for (const route of held) await route.continue()
-await page.unroute('**/api/workspace')
+await page.unroute('**/api/state')
 await page.reload()
 await until('the stale card gone once the page reads again', async () => (await docked.count()) === 0)
-check(true, 'the page drops the card once it reads the workspace again')
+check(true, 'the page drops the card once it reads mega’s state again')
 await other.close()
 
 // an MCP approval from the fake codex: server, tool and parameter, no reason
@@ -635,7 +635,7 @@ await until('its row says never answered', async () => (await never.count()) ===
 t.say(`  the row: "${await never.textContent()}"`)
 check((await reply(page, 'ran').count()) === 1, 'the gated command did not run')
 
-// while the page is stale, after a reconnect and before the workspace has
+// while the page is stale, after a reconnect and before mega’s state has
 // been read again, a docked request is held, saying why, and so are the
 // allow keys; once it has caught up, it is answerable again.
 await t.idle(C)

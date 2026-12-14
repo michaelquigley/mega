@@ -9,7 +9,7 @@ import (
 // guard keeps the service reachable only from this machine's own pages. the
 // loopback bind stops the network, but a browser will happily carry a request
 // from any site to 127.0.0.1: the Host check defeats DNS rebinding, and the
-// Origin check defeats cross-site requests. an agent workspace with no login
+// Origin check defeats cross-site requests. a mega with no login
 // cannot let a web page launch or approve anything.
 func guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

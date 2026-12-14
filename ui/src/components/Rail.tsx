@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { select, type Selection } from '../selection'
 import type { Knowledge } from '../stream'
 import { treeGroups } from '../tree'
@@ -8,7 +8,6 @@ import { ProjectRing } from './AttentionMark'
 import { ringTitle } from '../attention'
 import { missingReason } from '../checkout'
 import { Icon } from './Icon'
-import { holds, narrowing, tags, waitingShown } from '../tags'
 import { contextGroups, rowName } from '../naming'
 import { lastInstructed } from '../instructed'
 import { oneStop, onRowKey } from '../rows'
@@ -18,7 +17,10 @@ import { RowFace } from './Sidebar'
 interface RailProps {
   projects: Project[]
   conversations: Conversation[]
+  // the waiting conversations in the tab's workspace, and how many more wait
+  // outside it, counted only while it shows them.
   needsYou: string[]
+  outside: number
   selection: Selection | null
   stale: boolean
   loaded: boolean
@@ -29,17 +31,21 @@ interface RailProps {
   onNextWaiting: () => void
   gate: ShutdownGate | undefined
   shutDownAt: Date | null
+  // whether a project is in the tab's workspace, for the gate's names.
+  shows: (projectId: string) => boolean
+  // the workspace switcher's glyph, at the rail's head.
+  switcher: ReactNode
   footer: ReactNode
 }
 
-// Rail is the collapsed side panel: how many
-// conversations need the operator, a ring for each starred project in tree
-// order, and the footer. a ring has a segment for each of the project's
-// conversations that is not at rest; with no project starred, every project
-// has one. while tags are pressed, the rings are the projects holding one,
-// as the panel's are. the count is what the needs-you list shows, with how
-// many more wait elsewhere beneath it while its line is closed, which counts
-// only what waits there; while it counts something, pressing it opens the
+// Rail is the collapsed side panel: the workspace switcher's glyph, how many
+// conversations in the tab's workspace need the operator, a ring for each
+// project starred there in tree order, and the footer. a ring has a segment
+// for each of the project's conversations that is not at rest; with no
+// project starred, every project in the workspace has one. the count is what
+// the needs-you list shows, with how many more wait elsewhere beneath it
+// while the workspace shows activity outside it; while it counts something,
+// pressing it opens the
 // next waiting conversation, as Ctrl+/ does. pressing a ring opens a pop-out
 // beside it of its project's active conversations, as the unfolded tree
 // shows them with no filter, those at rest too. a row pressed closes it
@@ -47,28 +53,22 @@ interface RailProps {
 // project's name, is a link to the project's page. one is open at a time.
 // none of them expands the panel. the rings scroll between the count and
 // the pinned footer.
-export function Rail({ projects, conversations, needsYou, selection, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, footer }: RailProps) {
-  const tagState = useSyncExternalStore(tags.subscribe, tags.get)
-  const narrow = narrowing(tagState.pressed, projects)
+export function Rail({ projects, conversations, needsYou, outside, selection, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, shows, switcher, footer }: RailProps) {
   // the starred projects, or every project while the workspace stars none.
-  const { starred, rest } = treeGroups(projects.filter((project) => holds(project, narrow)))
-  const anyStarred = projects.some((project) => project.starred)
-  const ringed = anyStarred ? starred : rest
-  const list = waitingShown(needsYou, conversations, projects, tagState)
-  const waiting = list.shown.length
-  // what waits elsewhere and is not counted: the line is closed.
-  const more = tagState.open ? 0 : list.elsewhere.length
+  const { starred, rest } = treeGroups(projects)
+  const ringed = starred.length > 0 ? starred : rest
+  const waiting = needsYou.length
   // before the first read the count is unknown, never zero.
   let count = waiting === 0 ? 'Nothing needs you' : `${waiting} ${waiting === 1 ? 'conversation needs' : 'conversations need'} you`
-  if (more > 0) {
-    count = `${waiting === 0 ? 'Nothing needs you' : count} in ${narrow.join(', ')}; ${more} more ${more === 1 ? 'waits' : 'wait'} outside`
+  if (outside > 0) {
+    count = `${count} here; ${outside} more ${outside === 1 ? 'waits' : 'wait'} elsewhere`
   }
   if (!loaded) {
     count =
       knowledge === 'unreachable'
         ? 'Not known: the service is unreachable'
         : knowledge === 'unreadable'
-          ? 'Not known: the service could not read the workspace'
+          ? 'Not known: the service could not read its state'
           : 'Not known yet: connecting'
   }
   // what the count says, title and accessible name alike: only last known
@@ -116,6 +116,7 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
   }
   return (
     <nav className="rail" aria-label="Side panel, collapsed">
+      {switcher}
       {loaded && waiting > 0 ? (
         <button
           type="button"
@@ -135,12 +136,12 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
           {loaded ? waiting : '?'}
         </span>
       )}
-      {loaded && more > 0 && (
+      {loaded && outside > 0 && (
         <span className="rail-more muted" aria-hidden="true">
-          +{more}
+          +{outside}
         </span>
       )}
-      {!shutDownAt && <RailGate gate={gate} stale={stale} onExpand={onExpand} />}
+      {!shutDownAt && <RailGate gate={gate} stale={stale} shows={shows} onExpand={onExpand} />}
       <ul className="rail-projects">
         {ringed.map((project) => {
           const inProject = conversations.filter((c) => c.project_id === project.id)

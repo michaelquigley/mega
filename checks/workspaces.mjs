@@ -1,0 +1,657 @@
+// browser check: workspaces, against the fakes.
+//
+//   make checks SUITE=workspaces
+//
+// three named workspaces, music, hq and demo, over five projects: atlas in
+// music and hq, starred only in music; tune in music alone; memo in hq
+// alone; stage in demo alone; and loose, in none, which only All projects
+// shows. chorus, in tune, and notes, in memo, wait on a request each.
+//
+// it covers the switcher on the panel and beside the rail, its order, its
+// check and its links, an ordinary press switching in place and a modified
+// one opening the workspace in a new tab with nothing selected, Back
+// following the address; Ctrl+| from the page, the reply box and the rail,
+// again to close, and nothing in a dialog; the panel and the rail showing
+// the workspace's projects with their stars there, the rail falling back to
+// every project while none is starred; what waits, inside and outside, with
+// "Show activity outside this workspace" on and off, in the needs-you list,
+// Ctrl+/, the rail, the tab's title and mark, and an armed shutdown waiting
+// on a project outside; the management page, membership, stars and the
+// option saved at once, All projects' stars alone changeable, a rename and a
+// delete; a new workspace, blank, and its empty displays; registration into
+// the tab's workspace and into All projects; Project settings' Workspaces
+// boxes and its star; a second browser following each change; a shared
+// conversation staying open on a switch, an excluded one leaving the pane,
+// and output on it left unread; a draft kept in its tab while another tab
+// opens demo; demo's first paint showing nothing outside it; a bookmark
+// after a rename and after a delete; and the switcher at 200px.
+//
+// what it saves, for an eye to judge, in shots/:
+//   workspace-manage-{light,dark}.png     music's management page
+//   workspace-panel-{light,dark}.png      the side panel on music
+//   workspace-switcher-{light,dark}.png   the switcher open on the panel
+//   workspace-rail-{light,dark}.png       the rail on music
+//   workspace-rail-switcher-{light,dark}.png  the switcher open beside it
+//   workspace-200.png                     the switcher at 200px, a long name
+import { suite } from './lib/mega.mjs'
+
+const t = await suite('workspaces', { megaName: 'workspaces-check' })
+const { url, check, must, until, api, convOf, readState } = t
+
+const reg = async (name) => t.register(name, t.checkout(name))
+const atlas = await reg('atlas')
+const tune = await reg('tune')
+const memo = await reg('memo')
+const stage = await reg('stage')
+const loose = await reg('loose')
+
+const made = async (name) => {
+  const r = await api('POST', '/api/workspaces', { name })
+  must(r.status === 201, `${name} made: ${r.status} ${JSON.stringify(r.body)}`)
+  return r.body
+}
+const music = await made('music')
+const hq = await made('hq')
+const demo = await made('demo')
+const join = async (w, p) => must((await api('PUT', `/api/workspaces/${w.id}/projects/${p.id}`)).status === 200, `${p.name} joins ${w.name}`)
+await join(music, atlas)
+await join(music, tune)
+await join(hq, atlas)
+await join(hq, memo)
+await join(demo, stage)
+must((await api('PATCH', `/api/workspaces/${music.id}/projects/${atlas.id}`, { starred: true })).status === 200, 'atlas starred in music')
+
+const conversation = async (p, name) => {
+  const c = await t.launch(p.id, 'claude', 'echo\nhello', { name })
+  await t.idle(c.id)
+  await api('POST', `/api/conversations/${c.id}/read`, { seq: (await convOf(c.id)).last_seq })
+  return c.id
+}
+const maps = await conversation(atlas, 'maps')
+await conversation(atlas, 'legend')
+const chorus = await conversation(tune, 'chorus')
+const verse = await conversation(tune, 'verse')
+const notes = await conversation(memo, 'notes')
+const rehearsal = await conversation(stage, 'rehearsal')
+await conversation(loose, 'odds')
+const prompt = async (id, text) => must((await api('POST', `/api/conversations/${id}/prompt`, { text })).status === 202, `prompting ${id} with ${JSON.stringify(text)}`)
+await prompt(chorus, 'ask')
+await prompt(notes, 'ask')
+await until('chorus and notes waiting', async () => (await convOf(chorus)).pending.length === 1 && (await convOf(notes)).pending.length === 1)
+
+const at = (id, hash = '') => (id === null ? `${url}/${hash}` : `${url}/?workspace=${id}${hash}`)
+const open = async (p, address) => {
+  await p.goto(address)
+  await p.locator('.side-foot .stream-connected').waitFor()
+}
+const settle = (p) => p.waitForTimeout(250)
+const shownProjects = (p) => p.locator('.projects .project-item .tree-label').allTextContents()
+const starredShown = (p) => p.locator('.projects .starred-group .project-item .tree-label').allTextContents()
+const face = (p) => p.locator('.workspace-line .workspace-switch')
+const faceName = (p) => p.locator('.workspace-line .workspace-switch-name').textContent()
+const pop = (p) => p.getByRole('dialog', { name: 'Workspaces' })
+const choicesOf = (p) =>
+  pop(p)
+    .locator('.workspace-choice')
+    .evaluateAll((as) => as.map((a) => ({ name: a.querySelector('.workspace-choice-name').textContent, current: a.getAttribute('aria-current') === 'true', href: a.getAttribute('href') })))
+const choice = (p, name) => pop(p).locator('.workspace-choice', { has: p.locator('.workspace-choice-name', { hasText: new RegExp(`^${name}$`) }) })
+const switchKey = (p) => p.keyboard.press('Control+Shift+Backslash')
+const head = (p) => p.locator('.conversation-head h1')
+const waitingNames = (p) => p.locator('.needs-you > ul .tree-label').allTextContents()
+const outsideLine = (p) => p.locator('.needs-you .waiting-outside')
+const rail = (p) => p.locator('nav.rail')
+const railNow = (p) =>
+  rail(p).evaluate((r) => ({
+    marks: [...r.querySelectorAll('.rail-mark')].map((m) => m.getAttribute('aria-label').split(/[:,.]/)[0]),
+    count: r.querySelector('.rail-count')?.textContent ?? null,
+    more: r.querySelector('.rail-more')?.textContent ?? null,
+    title: r.querySelector('.rail-count')?.getAttribute('title') ?? null,
+  }))
+const collapse = async (p) => {
+  await p.keyboard.press('Control+Quote')
+  await rail(p).waitFor()
+}
+const expand = async (p) => {
+  await p.keyboard.press('Control+Quote')
+  await p.locator('nav.sidebar').waitFor()
+}
+const memberOf = async (w, p) => (await readState()).workspaces.find((x) => x.id === w.id)?.members.find((m) => m.project_id === p.id)
+const needsYouMark = 'data:image/svg+xml,' + encodeURIComponent(await (await fetch(`${url}/favicon-needs-you.svg`)).text())
+const tabNow = (p) => p.evaluate(() => ({ title: document.title, icon: document.querySelector('link[rel="icon"]').getAttribute('href') }))
+
+// the screenshots, each palette: the management page, the panel, the
+// switcher open on it, the rail, and the switcher beside the rail.
+for (const colorScheme of ['light', 'dark']) {
+  const p = await t.page({ width: 1280, height: 760, colorScheme })
+  await open(p, at(music.id, '#/w'))
+  await p.locator('.workspace-page h1', { hasText: /^music$/ }).waitFor()
+  await p.locator('.projects .project-item').first().waitFor()
+  await p.screenshot({ path: `${t.dir}/shots/workspace-manage-${colorScheme}.png` })
+  await p.goto(at(music.id, `#/c/${maps}`))
+  await head(p).waitFor()
+  await p.locator('.side').screenshot({ path: `${t.dir}/shots/workspace-panel-${colorScheme}.png` })
+  await switchKey(p)
+  await pop(p).waitFor()
+  await p.screenshot({ path: `${t.dir}/shots/workspace-switcher-${colorScheme}.png`, clip: { x: 0, y: 0, width: 640, height: 440 } })
+  await p.keyboard.press('Escape')
+  await collapse(p)
+  await p.screenshot({ path: `${t.dir}/shots/workspace-rail-${colorScheme}.png`, clip: { x: 0, y: 0, width: 480, height: 440 } })
+  await rail(p).locator('.rail-switch').click()
+  await pop(p).waitFor()
+  await p.screenshot({ path: `${t.dir}/shots/workspace-rail-switcher-${colorScheme}.png`, clip: { x: 0, y: 0, width: 480, height: 440 } })
+  await p.keyboard.press('Escape')
+  await expand(p)
+  await p.close()
+}
+check(true, 'the management page, the panel, the rail and the switcher on each saved in both palettes')
+
+const page = await t.page({ width: 1280, height: 900 })
+
+// music: its projects, atlas starred there, and what waits in it and
+// outside it.
+await open(page, at(music.id))
+await until('music shown', async () => JSON.stringify(await shownProjects(page)) === '["atlas","tune"]')
+check(JSON.stringify(await starredShown(page)) === '["atlas"]' && (await faceName(page)) === 'music', 'music shows atlas and tune, atlas starred there, and the switcher names music')
+check(
+  JSON.stringify(await waitingNames(page)) === '["chorus"]' && (await outsideLine(page).textContent()) === '1 more elsewhere',
+  `the needs-you list holds chorus alone, and a muted line counts notes, waiting outside: ${JSON.stringify(await waitingNames(page))}`,
+)
+check((await page.locator('.workspace-page').count()) === 0 && (await head(page).count()) === 0, 'an address naming only the workspace selects nothing')
+await until('the tab title', async () => (await tabNow(page)).title.startsWith('music · '))
+const tab = await tabNow(page)
+check(tab.title === 'music · (2) mega · workspaces-check' && tab.icon === needsYouMark, `the tab's title leads with music and counts everything waiting, outside too, with the gold mark: "${tab.title}"`)
+
+// the switcher: All projects first, the named by name, music checked, each a
+// link to its address; then Manage and New.
+await face(page).click()
+await pop(page).waitFor()
+const listed = await choicesOf(page)
+check(
+  JSON.stringify(listed.map((c) => c.name)) === '["All projects","demo","hq","music"]' && JSON.stringify(listed.map((c) => c.current)) === '[false,false,false,true]',
+  `the switcher lists All projects, then demo, hq and music by name, music checked: ${JSON.stringify(listed)}`,
+)
+check(
+  JSON.stringify(listed.map((c) => c.href)) === JSON.stringify(['/', `/?workspace=${demo.id}`, `/?workspace=${hq.id}`, `/?workspace=${music.id}`]),
+  `each choice links to its workspace's address, with nothing selected: ${JSON.stringify(listed.map((c) => c.href))}`,
+)
+check(
+  JSON.stringify(await pop(page).locator('.workspace-action').allTextContents()) === '["Manage workspace","New workspace"]',
+  'after the list, Manage workspace and New workspace',
+)
+await page.keyboard.press('Escape')
+await until('closed', async () => (await pop(page).count()) === 0)
+
+// a modified press opens the workspace in a new tab, with nothing selected,
+// and this tab stays where it was.
+await page.goto(at(music.id, `#/c/${maps}`))
+await head(page).waitFor()
+await face(page).click()
+const [opened] = await Promise.all([page.context().waitForEvent('page'), choice(page, 'demo').click({ modifiers: ['Control'] })])
+await opened.waitForLoadState()
+await opened.locator('.side-foot .stream-connected').waitFor()
+await until('demo in the new tab', async () => JSON.stringify(await shownProjects(opened)) === '["stage"]')
+check(new URL(opened.url()).search === `?workspace=${demo.id}` && new URL(opened.url()).hash === '' && (await head(opened).count()) === 0, `a Ctrl+press opens demo in a new tab with nothing selected: ${opened.url()}`)
+check(page.url() === at(music.id, `#/c/${maps}`) && (await faceName(page)) === 'music', 'and this tab stays on music, maps open')
+await opened.close()
+await page.keyboard.press('Escape')
+
+// an ordinary press switches in place: maps, in atlas, is in hq too, so it
+// stays open.
+await face(page).click()
+await choice(page, 'hq').click()
+await until('hq', async () => (await faceName(page)) === 'hq')
+check(page.url() === at(hq.id, `#/c/${maps}`) && (await head(page).textContent()) === 'maps' && (await pop(page).count()) === 0, `switching to hq in place keeps maps open, shared by both, and closes the list: ${page.url()}`)
+await until('hq shown', async () => JSON.stringify(await shownProjects(page)) === '["atlas","memo"]')
+check((await starredShown(page)).length === 0, 'hq shows atlas and memo, neither starred there')
+check(JSON.stringify(await waitingNames(page)) === '["notes"]' && (await outsideLine(page).textContent()) === '1 more elsewhere', 'its needs-you list holds notes, and chorus is counted outside')
+
+// the rail on hq, which stars none: a ring for every project.
+await collapse(page)
+const hqRail = await railNow(page)
+check(
+  JSON.stringify(hqRail.marks) === '["atlas","memo"]' && hqRail.count === '1' && hqRail.more === '+1' && hqRail.title === '1 conversation needs you here; 1 more waits elsewhere. Open the next (Ctrl+/)',
+  `on the rail, with nothing starred in hq, a ring for each of its projects, its count, "+1" and both in the title: ${JSON.stringify(hqRail)}`,
+)
+await rail(page).locator('.rail-switch').click()
+await pop(page).waitFor()
+await choice(page, 'music').click()
+await until('music from the rail', async () => new URL(page.url()).search === `?workspace=${music.id}`)
+const musicRail = await railNow(page)
+check((await rail(page).count()) === 1 && JSON.stringify(musicRail.marks) === '["atlas"]', `from the rail's switcher, music, the rail still collapsed, its one starred project ringed: ${JSON.stringify(musicRail)}`)
+await expand(page)
+
+// Back follows the address, to hq and back.
+await page.goBack()
+await until('back to hq', async () => (await faceName(page)) === 'hq' && JSON.stringify(await shownProjects(page)) === '["atlas","memo"]')
+check(page.url() === at(hq.id, `#/c/${maps}`), 'Back returns to hq, maps open')
+await page.goForward()
+await until('forward to music', async () => (await faceName(page)) === 'music')
+check(true, 'and Forward to music')
+
+// Ctrl+|: from the page, again to close, from the reply box with a draft,
+// and from the rail; nothing in a dialog.
+await head(page).click()
+await switchKey(page)
+await pop(page).waitFor()
+await until('focus in the switcher', async () => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"][aria-label="Workspaces"]')))
+check(true, 'Ctrl+| from the page opens the switcher with the focus in it')
+await switchKey(page)
+await until('closed by the key', async () => (await pop(page).count()) === 0)
+check(await page.evaluate(() => document.activeElement?.classList.contains('workspace-switch')), 'pressed again, it closes and gives the focus back to the switcher')
+const reply = page.getByRole('textbox', { name: 'Reply' })
+await reply.click()
+await reply.fill('a draft in music')
+await switchKey(page)
+await pop(page).waitFor()
+check((await reply.inputValue()) === 'a draft in music', 'from the reply box it opens too, and types nothing into the draft')
+await page.keyboard.press('Escape')
+await reply.fill('')
+await collapse(page)
+await switchKey(page)
+await pop(page).waitFor()
+check((await rail(page).count()) === 1, 'from the rail it opens the list beside the rail, which stays collapsed')
+await page.keyboard.press('Escape')
+await expand(page)
+await page.getByRole('button', { name: 'More', exact: true }).click()
+await page.getByRole('menuitem', { name: 'Name, types and contexts' }).click()
+const dialog = page.locator('dialog[open]')
+await dialog.waitFor()
+await switchKey(page)
+await settle(page)
+check((await pop(page).count()) === 0 && (await dialog.count()) === 1, 'with a dialog open, Ctrl+| does nothing')
+await dialog.getByRole('button', { name: 'Close' }).click()
+
+// Ctrl+/ walks only what the workspace's list shows.
+await page.goto(at(music.id, `#/c/${maps}`))
+await head(page).waitFor()
+await head(page).click()
+await page.keyboard.press('Control+Slash')
+await until('chorus by Ctrl+/', async () => page.url().endsWith(`#/c/${chorus}`))
+await page.keyboard.press('Control+Slash')
+await settle(page)
+check(page.url().endsWith(`#/c/${chorus}`), 'Ctrl+/ walks only music’s list: from chorus, back to chorus, never notes')
+
+// an excluded conversation leaves the pane on a switch, and its new output
+// stays unread there.
+await page.goto(at(music.id, `#/c/${verse}`))
+await until('verse open', async () => (await head(page).textContent()) === 'verse')
+await face(page).click()
+await choice(page, 'hq').click()
+await until('the pane cleared', async () => (await head(page).count()) === 0 && (await faceName(page)) === 'hq')
+check(page.url() === at(hq.id), `switching to hq, where verse is not, clears the pane and the address's selection: ${page.url()}`)
+await prompt(verse, 'echo\nmore output')
+await t.idle(verse)
+await settle(page)
+const verseNow = await convOf(verse)
+check(verseNow.read_seq < verseNow.last_seq, `verse's new output stays unread while the tab is on hq: read ${verseNow.read_seq} of ${verseNow.last_seq}`)
+await page.goto(at(hq.id, `#/c/${verse}`))
+await settle(page)
+check((await head(page).count()) === 0 && (await convOf(verse)).read_seq < (await convOf(verse)).last_seq, 'an address naming verse in hq shows nothing and reads nothing')
+// a switch keeps only what is on screen: from that address to music, which
+// holds verse, nothing opens and verse stays unread.
+await face(page).click()
+await choice(page, 'music').click()
+await until('music, from the address naming verse', async () => (await faceName(page)) === 'music')
+await settle(page)
+const verseAfter = await convOf(verse)
+check(
+  page.url() === at(music.id) && (await head(page).count()) === 0 && verseAfter.read_seq < verseAfter.last_seq,
+  `switching from it to music, which holds verse, opens nothing, and verse stays unread: ${page.url()}, read ${verseAfter.read_seq} of ${verseAfter.last_seq}`,
+)
+await api('POST', `/api/conversations/${verse}/read`, { seq: (await convOf(verse)).last_seq })
+
+// a draft kept in its tab: one in hq, demo opened and reloaded in another
+// tab, and this one moved to demo and back.
+await page.goto(at(hq.id, `#/c/${maps}`))
+await head(page).waitFor()
+await reply.fill('a draft in hq')
+const other = await t.page({ width: 1280, height: 900 })
+await open(other, at(demo.id))
+await other.reload()
+await other.locator('.side-foot .stream-connected').waitFor()
+await until('demo in the other tab', async () => JSON.stringify(await shownProjects(other)) === '["stage"]')
+check((await reply.inputValue()) === 'a draft in hq' && (await faceName(page)) === 'hq', 'demo opened and reloaded in another tab leaves this tab on hq, its draft as it was')
+await face(page).click()
+await choice(page, 'demo').click()
+await until('this tab on demo', async () => JSON.stringify(await shownProjects(page)) === '["stage"]' && (await head(page).count()) === 0)
+check(true, 'this tab switched to demo too: maps is not there, and the pane clears')
+await page.goBack()
+await until('back to maps in hq', async () => (await head(page).count()) === 1 && (await faceName(page)) === 'hq')
+check((await reply.inputValue()) === 'a draft in hq', 'back on hq, maps holds its draft')
+await reply.fill('')
+await other.close()
+
+// demo's first paint: nothing outside demo is ever drawn, from the first
+// frame, while the state is read.
+const watched = await t.page({
+  width: 1280,
+  height: 900,
+  init: () => {
+    window.__seen = new Set()
+    new MutationObserver(() => {
+      for (const e of document.querySelectorAll('.tree-label, .rail-mark, .workspace-choice-name, .needs-you li, .waiting-project')) window.__seen.add(e.textContent)
+    }).observe(document, { subtree: true, childList: true, characterData: true })
+  },
+})
+await open(watched, at(demo.id))
+await until('demo painted', async () => JSON.stringify(await shownProjects(watched)) === '["stage"]')
+await collapse(watched)
+await settle(watched)
+const seen = await watched.evaluate(() => [...window.__seen])
+check(
+  !seen.some((s) => /atlas|tune|memo|loose|maps|legend|chorus|verse|notes|odds/.test(s)) && seen.some((s) => s.includes('stage')),
+  `from the first paint to settled, demo draws only its own project, in the panel and on the rail: ${JSON.stringify(seen)}`,
+)
+const demoTab = await tabNow(watched)
+check(demoTab.title === 'demo · (2) mega · workspaces-check', `demo's tab title leads with it: "${demoTab.title}"`)
+await watched.close()
+
+// the option off: no line, no "+N", and the tab counts the workspace alone;
+// a second browser follows.
+const watcher = await t.page({ width: 1280, height: 900 })
+await open(watcher, at(music.id))
+await until('the watcher on music', async () => JSON.stringify(await shownProjects(watcher)) === '["atlas","tune"]')
+await page.goto(at(music.id, '#/w'))
+const outsideBox = page.getByRole('checkbox', { name: /Show activity outside this workspace/ })
+await outsideBox.waitFor()
+check(await outsideBox.isChecked(), 'a new workspace shows activity outside it')
+await outsideBox.click()
+await until('saved off', async () => (await readState()).workspaces.find((w) => w.id === music.id).show_outside === false)
+await until('the watcher drops the line', async () => (await outsideLine(watcher).count()) === 0)
+const offTab = await tabNow(watcher)
+check(offTab.title === 'music · (1) mega · workspaces-check', `with it off, the line goes, in a second browser too, and the tab counts music alone: "${offTab.title}"`)
+
+// the only request outside: chorus answered, notes waiting in hq.
+const answer = async (id) => {
+  const c = await convOf(id)
+  must((await api('POST', `/api/conversations/${id}/answer`, { request_id: c.pending[0].id, decision: 'deny' })).status < 300, `answering ${id}`)
+  await t.idle(id)
+  await api('POST', `/api/conversations/${id}/read`, { seq: (await convOf(id)).last_seq })
+}
+await answer(chorus)
+await until('only notes waits', async () => JSON.stringify((await readState()).needs_you) === JSON.stringify([notes]))
+await until('nothing waiting in music', async () => (await watcher.locator('.needs-you').getByText('nothing waiting.').count()) === 1)
+const quietTab = await tabNow(watcher)
+check(quietTab.title === 'music · mega · workspaces-check' && quietTab.icon !== needsYouMark, `off, with notes the only request, music says nothing waiting, and the tab neither counts it nor turns gold: "${quietTab.title}"`)
+await collapse(watcher)
+const offRail = await railNow(watcher)
+check(offRail.count === '0' && offRail.more === null && offRail.title === 'Nothing needs you', `and the rail counts nothing, with no "+N": ${JSON.stringify(offRail)}`)
+await outsideBox.click()
+await until('saved on', async () => (await readState()).workspaces.find((w) => w.id === music.id).show_outside === true)
+await until('the rail counts it outside', async () => (await railNow(watcher)).more === '+1')
+const onRail = await railNow(watcher)
+check(onRail.count === '0' && onRail.title === 'Nothing needs you here; 1 more waits elsewhere', `on again: the rail's count is music's, "+1" beneath it, and its title says both: ${JSON.stringify(onRail)}`)
+await expand(watcher)
+check((await outsideLine(watcher).textContent()) === '1 more elsewhere' && (await watcher.locator('.needs-you').getByText('nothing waiting.').count()) === 1, 'the panel says nothing waiting, and the line counts notes')
+const onTab = await tabNow(watcher)
+check(onTab.title === 'music · (1) mega · workspaces-check' && onTab.icon === needsYouMark, `and the tab counts it, gold: "${onTab.title}"`)
+await watcher.locator('.needs-you h2').click()
+const before = watcher.url()
+await watcher.keyboard.press('Control+Slash')
+await settle(watcher)
+check(watcher.url() === before, 'Ctrl+/ opens nothing: notes is outside music')
+
+// shutdown, armed, waits on notes, outside: named nowhere in music, counted.
+must((await api('POST', '/api/shutdown/arm')).status < 300, 'shutdown armed')
+const banner = watcher.locator('section.gate-banner[aria-label=Shutdown]')
+await banner.waitFor()
+const bannerSays = { head: await banner.locator('strong').textContent(), items: await banner.locator('ul.gate-blockers li').allTextContents() }
+check(
+  bannerSays.head === 'Waiting to shut down: 1 request for you to answer' && JSON.stringify(bannerSays.items) === '["1 conversation in another workspace"]',
+  `armed, music's banner counts the request across this mega, names nothing and says one waits in another workspace: ${JSON.stringify(bannerSays)}`,
+)
+await collapse(watcher)
+const railGate = watcher.locator('nav.rail .rail-gate')
+await railGate.waitFor()
+const gateTitle = await railGate.getAttribute('title')
+check(gateTitle.includes('1 conversation in another workspace') && !gateTitle.includes('notes'), `the rail's gate says the same: "${gateTitle}"`)
+await expand(watcher)
+await watcher.goto(at(hq.id))
+await banner.waitFor()
+await until('hq names notes', async () => JSON.stringify(await banner.locator('ul.gate-blockers li a').allTextContents()) === '["notes"]')
+check(true, 'on hq, the banner names notes')
+must((await api('POST', '/api/shutdown/cancel')).status < 300, 'shutdown cancelled')
+await until('the banner gone', async () => (await banner.count()) === 0)
+
+// management: hq's page, every project by name with its checkout, two of
+// five; a box joins and leaves, a star only beside a member, each saved at
+// once and followed by a second browser.
+await page.goto(at(hq.id, '#/w'))
+await page.locator('.workspace-page h1', { hasText: /^hq$/ }).waitFor()
+const rows = () =>
+  page.locator('.workspace-list li').evaluateAll((ls) =>
+    ls.map((l) => ({ name: l.querySelector('.workspace-project-name').textContent, member: l.querySelector('input').checked, star: l.querySelector('.star')?.getAttribute('aria-pressed') ?? null, checkout: l.querySelector('.workspace-project-checkout').textContent })),
+  )
+const r1 = await rows()
+check(
+  JSON.stringify(r1.map((r) => [r.name, r.member, r.star])) === JSON.stringify([['atlas', true, 'false'], ['loose', false, null], ['memo', true, 'false'], ['stage', false, null], ['tune', false, null]]) &&
+    r1.every((r) => r.checkout.endsWith(`/checkouts/${r.name}`)) &&
+    (await page.locator('.workspace-projects-head .muted').textContent()) === '2 of 5',
+  `hq's page lists every project by name with its checkout, its members checked and starrable, "2 of 5": ${JSON.stringify(r1)}`,
+)
+await watcher.goto(at(hq.id))
+await until('the watcher on hq', async () => JSON.stringify(await shownProjects(watcher)) === '["atlas","memo"]')
+await page.getByRole('checkbox', { name: 'Include loose' }).click()
+await until('loose joins', async () => (await memberOf(hq, loose)) !== undefined)
+await until('the watcher shows loose', async () => JSON.stringify(await shownProjects(watcher)) === '["atlas","loose","memo"]')
+await until('its star offered', async () => (await page.getByRole('button', { name: 'Star loose in hq' }).count()) === 1)
+check(JSON.stringify((await rows()).map((r) => r.name)) === '["atlas","loose","memo","stage","tune"]', 'a box checked joins loose at once, the rows stay in place, a star is offered beside it, and a second browser shows it')
+await page.getByRole('button', { name: 'Star loose in hq' }).click()
+await until('loose starred in hq', async () => (await memberOf(hq, loose))?.starred === true)
+await until('the watcher stars it', async () => JSON.stringify(await starredShown(watcher)) === '["loose"]')
+check(!(await readState()).projects.find((p) => p.id === loose.id).starred, 'its star is hq’s alone, not All projects’, and the watcher shows it starred')
+await page.getByRole('checkbox', { name: 'Include loose' }).click()
+await until('loose leaves', async () => (await memberOf(hq, loose)) === undefined)
+await until('the watcher drops loose', async () => JSON.stringify(await shownProjects(watcher)) === '["atlas","memo"]')
+await until('its star gone', async () => (await page.getByRole('button', { name: /^(Star|Unstar) loose in hq$/ }).count()) === 0)
+check(true, 'unchecked, loose leaves, its star goes with it, and the watcher drops it')
+
+// All projects' page: membership fixed, its stars the projects' own.
+await page.goto(at(null, '#/w'))
+await page.locator('.workspace-page h1', { hasText: /^All projects$/ }).waitFor()
+const allBoxes = await page.locator('.workspace-list input[type=checkbox]').evaluateAll((bs) => bs.map((b) => b.checked && b.disabled))
+check(allBoxes.length === 5 && allBoxes.every(Boolean) && (await page.getByText('Every registered project appears here.').count()) === 1 && (await page.getByRole('button', { name: 'Delete workspace' }).count()) === 0, 'All projects’ page holds every project, its boxes fixed, with no option and no delete')
+await page.getByRole('button', { name: 'Star stage in All projects' }).click()
+await until('stage starred', async () => (await readState()).projects.find((p) => p.id === stage.id).starred === true)
+check((await memberOf(demo, stage)).starred === false, 'a star there is the project’s own, and demo’s stays as it was')
+await page.getByRole('button', { name: 'Unstar stage in All projects' }).click()
+await until('stage unstarred', async () => (await readState()).projects.find((p) => p.id === stage.id).starred === false)
+
+// Project settings: a box for each named workspace, and the page's star
+// is the tab's workspace's.
+await page.goto(at(hq.id, `#/p/${atlas.id}`))
+await page.locator('.detail .disclosure.settings > summary').click()
+const group = page.getByRole('group', { name: 'Workspaces' })
+await group.waitFor()
+const boxes = await group.locator('label').evaluateAll((ls) => ls.map((l) => [l.textContent, l.querySelector('input').checked]))
+check(JSON.stringify(boxes) === '[["demo",false],["hq",true],["music",true]]', `atlas's settings hold a box for each named workspace, by name, hq and music checked: ${JSON.stringify(boxes)}`)
+await group.getByRole('checkbox', { name: 'demo' }).click()
+await until('atlas in demo', async () => (await memberOf(demo, atlas)) !== undefined)
+await group.getByRole('checkbox', { name: 'demo' }).click()
+await until('atlas out of demo', async () => (await memberOf(demo, atlas)) === undefined)
+check(true, 'a box there joins and leaves at once')
+await page.getByRole('button', { name: 'Star atlas in hq' }).click()
+await until('atlas starred in hq', async () => (await memberOf(hq, atlas)).starred === true)
+check((await memberOf(music, atlas)).starred === true && !(await readState()).projects.find((p) => p.id === atlas.id).starred, 'the page’s star is hq’s: music’s and All projects’ stay as they were')
+await page.getByRole('button', { name: 'Unstar atlas in hq' }).click()
+await until('atlas unstarred in hq', async () => (await memberOf(hq, atlas)).starred === false)
+
+// registration: into the tab's workspace, and into All projects alone.
+const registerInto = async (name) => {
+  await page.getByRole('button', { name: 'Register a project' }).click()
+  const d = page.locator('dialog[open].register-dialog')
+  await d.waitFor()
+  const field = d.getByRole('textbox', { name: 'Checkout' })
+  await until('the field filled in', async () => (await field.inputValue()) !== '')
+  await field.fill(t.checkout(name))
+  await d.getByRole('textbox', { name: 'Name' }).fill(name)
+  const note = (await d.locator('.register-joins').count()) === 1 ? await d.locator('.register-joins').textContent() : null
+  await d.getByRole('button', { name: 'Register', exact: true }).click()
+  await until(`${name} registered`, async () => (await readState()).projects.some((p) => p.name === name))
+  await until('the dialog closed', async () => (await d.count()) === 0)
+  return { note, project: (await readState()).projects.find((p) => p.name === name) }
+}
+await page.goto(at(demo.id))
+const props = await registerInto('props')
+await until('props in demo', async () => JSON.stringify(await shownProjects(page)) === '["props","stage"]')
+check(props.note === 'The project joins demo and All projects.' && (await memberOf(demo, props.project)) !== undefined, `registered on demo, the dialog says it joins demo and All projects, and it does: "${props.note}"`)
+await page.goto(at(null))
+const spare = await registerInto('spare')
+check(spare.note === null && (await readState()).workspaces.every((w) => !w.members.some((m) => m.project_id === spare.project.id)), 'registered on All projects, it says nothing of a workspace and joins none')
+// the dialog keeps the workspace it opened with: deleted from elsewhere
+// while it is open, Register is refused and nothing is registered, never a
+// registration into All projects alone.
+const fleeting = await made('fleeting')
+await page.goto(at(fleeting.id))
+await until('on fleeting', async () => (await faceName(page)) === 'fleeting')
+await page.getByRole('button', { name: 'Register a project' }).click()
+const orphanDialog = page.locator('dialog[open].register-dialog')
+await orphanDialog.waitFor()
+const orphanField = orphanDialog.getByRole('textbox', { name: 'Checkout' })
+await until('the field filled in', async () => (await orphanField.inputValue()) !== '')
+await orphanField.fill(t.checkout('orphan'))
+await orphanDialog.getByRole('textbox', { name: 'Name' }).fill('orphan')
+must((await api('DELETE', `/api/workspaces/${fleeting.id}`)).status === 204, 'fleeting deleted from elsewhere')
+await until('the tab finds it unavailable', async () => (await faceName(page)) === 'Workspace unavailable')
+const orphanNote = orphanDialog.locator('.register-joins')
+check((await orphanNote.count()) === 1 && (await orphanNote.textContent()) === 'The project joins fleeting and All projects.', 'the open dialog still says the workspace it opened with')
+await orphanDialog.getByRole('button', { name: 'Register', exact: true }).click()
+await until('the dialog answered', async () => (await orphanDialog.count()) === 0 || (await orphanDialog.locator('.error').count()) === 1)
+check(
+  !(await readState()).projects.some((p) => p.name === 'orphan') && (await orphanDialog.count()) === 1,
+  `Register is refused, said in the dialog, and nothing is registered: "${(await orphanDialog.count()) === 1 ? await orphanDialog.locator('.error').textContent() : 'the dialog closed'}"`,
+)
+if ((await orphanDialog.count()) === 1) await orphanDialog.getByRole('button', { name: 'Cancel' }).click()
+await until('the dialog closed', async () => (await orphanDialog.count()) === 0)
+
+// a new workspace, blank: its page first, then its empty displays; the rail
+// with nothing; then deleted, a second tab on it left unavailable.
+await page.goto(at(music.id))
+await face(page).click()
+await pop(page).getByRole('button', { name: 'New workspace' }).click()
+const nameBox = page.getByRole('textbox', { name: 'Workspace name' })
+await nameBox.fill('Music')
+await page.getByRole('button', { name: 'Create the workspace' }).click()
+await until('the refusal', async () => (await page.locator('.workspace-page .error').count()) === 1)
+check((await page.locator('.workspace-page .error').textContent()).length > 0 && (await readState()).workspaces.length === 3, `a name taken in another case is refused, and said: "${await page.locator('.workspace-page .error').textContent()}"`)
+// made while every read of mega's state fails, the coalesced follow-ups
+// included: the form goes, the page says it was made and cannot be opened
+// yet, and nothing shows it unavailable; caught up, the switcher lists it.
+const failState = (route) => route.abort('connectionrefused')
+await page.route('**/api/state', failState)
+await nameBox.fill('stalled')
+await page.getByRole('button', { name: 'Create the workspace' }).click()
+await until('the creation said', async () => (await page.locator('.workspace-created').count()) === 1)
+await settle(page)
+const stalled = (await readState()).workspaces.find((w) => w.name === 'stalled')
+check(
+  stalled !== undefined &&
+    page.url() === at(music.id, '#/w/new') &&
+    (await page.locator('.workspace-empty').count()) === 0 &&
+    (await page.getByRole('button', { name: 'Create the workspace' }).count()) === 0 &&
+    (await page.getByRole('textbox', { name: 'Workspace name' }).count()) === 0 &&
+    (await page.locator('.workspace-created').textContent()).startsWith('Created stalled, but mega’s state could not be read'),
+  `with every state read failing, the workspace is made, the tab stays put with no form, never unavailable, and says so: "${await page.locator('.workspace-created').textContent()}"`,
+)
+await page.unroute('**/api/state', failState)
+await face(page).click()
+await until('the switcher lists stalled', async () => (await choice(page, 'stalled').count()) === 1)
+check(true, 'once the page has caught up, the switcher lists it')
+await page.keyboard.press('Escape')
+await page.locator('.workspace-page').getByRole('button', { name: 'Close' }).click()
+await until('back on music', async () => page.url() === at(music.id) && (await faceName(page)) === 'music')
+must((await api('DELETE', `/api/workspaces/${stalled.id}`)).status === 204, 'stalled deleted')
+await face(page).click()
+await pop(page).getByRole('button', { name: 'New workspace' }).click()
+await nameBox.fill('blank')
+await page.getByRole('button', { name: 'Create the workspace' }).click()
+await until('blank made', async () => (await readState()).workspaces.some((w) => w.name === 'blank'))
+const blank = (await readState()).workspaces.find((w) => w.name === 'blank')
+await until('its page', async () => page.url() === at(blank.id, '#/w') && (await page.locator('.workspace-page h1').textContent()) === 'blank')
+check((await faceName(page)) === 'blank' && (await page.locator('.projects').getByText('no projects here.').count()) === 1, 'created, the tab opens blank’s page, and the panel says it has no projects')
+check((await page.locator('.workspace-projects-head .muted').textContent()) === '0 of 7', 'its page lists every project, none checked')
+await page.goto(at(blank.id))
+await page.locator('.workspace-empty h1', { hasText: /^blank$/ }).waitFor()
+check((await page.locator('.workspace-empty').textContent()).includes('No projects here yet.'), 'with nothing selected, the main column says blank has no projects yet')
+await collapse(page)
+const blankRail = await railNow(page)
+check(blankRail.marks.length === 0 && blankRail.count === '0', `the rail holds no rings: ${JSON.stringify(blankRail)}`)
+await expand(page)
+await watcher.goto(at(blank.id))
+await until('the watcher on blank', async () => (await faceName(watcher)) === 'blank')
+await page.getByRole('button', { name: 'Manage workspace' }).click()
+await page.getByRole('button', { name: 'Delete workspace' }).click()
+check((await page.locator('.workspace-page .danger').textContent()).includes('Its projects and their conversations stay in mega.'), 'Delete asks first')
+await page.getByRole('button', { name: 'Delete the workspace' }).click()
+await until('blank gone', async () => !(await readState()).workspaces.some((w) => w.id === blank.id))
+await until('this tab on All projects', async () => page.url() === at(null) && (await faceName(page)) === 'All projects')
+check(true, 'confirmed, blank is deleted and the deleting tab returns to All projects')
+await until('the watcher unavailable', async () => (await watcher.locator('.workspace-empty h1').textContent().catch(() => '')) === 'Workspace unavailable')
+check((await shownProjects(watcher)).length === 0 && (await faceName(watcher)) === 'Workspace unavailable', 'a second tab on it says Workspace unavailable, and shows no project')
+
+// bookmarks: after a rename, the same address opens the renamed workspace;
+// after a delete, unavailable, never All projects.
+await page.goto(at(music.id, '#/w'))
+await page.getByRole('button', { name: 'Rename the workspace' }).first().click()
+await page.getByRole('textbox', { name: 'Workspace name' }).fill('studio')
+await page.getByRole('button', { name: 'Rename the workspace' }).click()
+await until('renamed', async () => (await readState()).workspaces.find((w) => w.id === music.id).name === 'studio')
+await watcher.goto(at(music.id))
+await until('the bookmark after a rename', async () => (await faceName(watcher)) === 'studio' && JSON.stringify(await shownProjects(watcher)) === '["atlas","tune"]')
+check(true, 'after a rename, the bookmark opens the renamed workspace')
+must((await api('PATCH', `/api/workspaces/${music.id}`, { name: 'music' })).status === 200, 'renamed back')
+await watcher.goto(at(blank.id, `#/c/${maps}`))
+await watcher.locator('.workspace-empty h1', { hasText: /^Workspace unavailable$/ }).waitFor()
+check((await shownProjects(watcher)).length === 0 && (await head(watcher).count()) === 0 && (await watcher.locator('.needs-you > ul').count()) === 0, 'after a delete, the bookmark says Workspace unavailable, with no project, conversation or waiting row')
+await watcher.getByRole('button', { name: /^Choose a workspace/ }).click()
+await pop(watcher).waitFor()
+check((await pop(watcher).getByRole('button', { name: 'Manage workspace' }).count()) === 0 && JSON.stringify((await choicesOf(watcher)).map((c) => c.current)) === '[false,false,false,false]', 'Choose a workspace opens the switcher, with nothing checked and no Manage')
+await watcher.keyboard.press('Escape')
+const unavailableRegister = watcher.getByRole('button', { name: 'Register a project (this workspace is unavailable)' })
+check((await unavailableRegister.count()) === 1 && (await unavailableRegister.isDisabled()), 'an unavailable workspace offers Register disabled, saying why, so nothing registers into All projects alone from it')
+
+// a membership removed from another browser takes an open conversation out
+// of the pane, and its new output stays unread.
+await watcher.goto(at(demo.id, `#/c/${rehearsal}`))
+await until('rehearsal open', async () => (await head(watcher).textContent().catch(() => '')) === 'rehearsal')
+must((await api('DELETE', `/api/workspaces/${demo.id}/projects/${stage.id}`)).status < 300, 'stage leaves demo')
+await until('rehearsal leaves the pane', async () => (await head(watcher).count()) === 0)
+await prompt(rehearsal, 'echo\nafter')
+await t.idle(rehearsal)
+await settle(watcher)
+const rNow = await convOf(rehearsal)
+check(rNow.read_seq < rNow.last_seq, `stage taken out of demo by another browser, rehearsal leaves the pane, and its new output stays unread: ${rNow.read_seq} of ${rNow.last_seq}`)
+await join(demo, stage)
+await watcher.close()
+
+// at 200px: the switcher's line inside the panel with a long name given way,
+// and its list inside the window.
+const long = await made('a workspace with a very long name for the narrow panel')
+const narrow = await t.page({ width: 1280, height: 900 })
+await open(narrow, at(long.id))
+const handle = narrow.getByRole('separator', { name: 'Resize the side panel' })
+await handle.focus()
+for (let i = 0; i < 30; i++) await handle.press('ArrowLeft')
+await until('200px', async () => Math.round((await narrow.locator('.side').boundingBox()).width) === 200)
+const line = await narrow.evaluate(() => {
+  const side = document.querySelector('.side').getBoundingClientRect()
+  const b = document.querySelector('.workspace-line .workspace-switch')
+  const bb = b.getBoundingClientRect()
+  const glyphs = [...b.querySelectorAll('svg')].map((s) => s.getBoundingClientRect())
+  const name = b.querySelector('.workspace-switch-name')
+  return {
+    inside: bb.left >= side.left && bb.right <= side.right + 0.5,
+    oneLine: bb.height < 40,
+    glyphs: glyphs.length === 2 && glyphs.every((g) => g.width > 0 && g.right <= bb.right + 0.5),
+    gaveWay: name.scrollWidth > name.clientWidth,
+  }
+})
+check(line.inside && line.oneLine && line.glyphs && line.gaveWay, `at 200px the switcher's line stays inside the panel on one line, both glyphs whole, the long name given way: ${JSON.stringify(line)}`)
+await face(narrow).click()
+await pop(narrow).waitFor()
+const popBox = await pop(narrow).boundingBox()
+check(popBox.x >= 0 && popBox.y >= 0 && popBox.x + popBox.width <= 1280 && popBox.y + popBox.height <= 900, `its list opens inside the window: ${JSON.stringify(popBox)}`)
+await narrow.screenshot({ path: `${t.dir}/shots/workspace-200.png`, clip: { x: 0, y: 0, width: 320, height: 360 } })
+await narrow.close()
+
+await t.done()

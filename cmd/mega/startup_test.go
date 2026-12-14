@@ -83,6 +83,40 @@ func TestASecondMegaNamesTheFirst(t *testing.T) {
 	}
 }
 
+// a mega from before the state read answers its older workspace read, and is still
+// named as mega; a listener that answers neither route as mega is not, nor is
+// one that answers the new route with something else.
+func TestIsMegaKnowsTheOlderRead(t *testing.T) {
+	serve := func(route, body string) string {
+		t.Helper()
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { listener.Close() })
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET "+route, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(body))
+		})
+		go func() { _ = http.Serve(listener, mux) }()
+		return listener.Addr().String()
+	}
+	read := `{"projects":[],"shutdown":{"armed":false}}`
+	if !isMega(serve("/api/state", read)) {
+		t.Error("this build's read was not taken for mega")
+	}
+	if !isMega(serve("/api/workspace", read)) {
+		t.Error("an older mega's read was not taken for mega")
+	}
+	if isMega(serve("/api/state", `{"projects":[]}`)) {
+		t.Error("a read without the shutdown gate was taken for mega")
+	}
+	if isMega(serve("/other", read)) {
+		t.Error("a listener with neither route was taken for mega")
+	}
+}
+
 // a holder that recorded an address nothing answers on is refused, not
 // handed over to.
 func TestASilentHolderIsRefusedNotNamedRunning(t *testing.T) {
@@ -159,7 +193,7 @@ func TestCapLog(t *testing.T) {
 	}
 }
 
-// serve is unchanged: it serves the workspace, and a shutdown accepted from
+// serve is unchanged: it serves the state, and a shutdown accepted from
 // the page (armed, idle) ends it with no error and the directory released.
 func TestServeEndsOnAnAcceptedShutdown(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
@@ -179,7 +213,7 @@ func TestServeEndsOnAnAcceptedShutdown(t *testing.T) {
 	var resp *http.Response
 	var err error
 	for range 100 {
-		if resp, err = http.Get(url + "/api/workspace"); err == nil {
+		if resp, err = http.Get(url + "/api/state"); err == nil {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -190,7 +224,7 @@ func TestServeEndsOnAnAcceptedShutdown(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"projects"`) {
-		t.Fatalf("workspace: %d %s", resp.StatusCode, body)
+		t.Fatalf("state: %d %s", resp.StatusCode, body)
 	}
 	for _, path := range []string{"/api/shutdown/arm", "/api/shutdown"} {
 		resp, err := http.Post(url+path, "application/json", nil)

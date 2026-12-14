@@ -57,7 +57,7 @@ const (
 // and whether it may, and the latest resolution of that activation held in
 // memory. it is
 // computed on every read and never stored, apart from the approval and the
-// override, which are workspace state.
+// override, which are mega's state.
 type EnvState struct {
 	File     environ.File
 	Approved *model.EnvApproval
@@ -439,7 +439,7 @@ func (s *Service) ApproveEnvironment(projectID, digest string) (model.Project, e
 // clears it, and the file decides again.
 func (s *Service) SetEnvironmentOverride(projectID string, override *model.EnvOverride) (model.Project, error) {
 	if override != nil {
-		// the service's own copy: the caller keeps no hold on workspace state.
+		// the service's own copy: the caller keeps no hold on mega's state.
 		own := *override
 		override = &own
 		override.Activate = strings.TrimSpace(override.Activate)

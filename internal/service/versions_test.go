@@ -73,7 +73,7 @@ func TestTheVersionReadBeforeALaunchFillsAnEmptyReport(t *testing.T) {
 	}
 }
 
-// the start-up check reads each harness's version, and the workspace's
+// the start-up check reads each harness's version, and the state's
 // report says where it stands; one that cannot be read is unknown, and the
 // harness can still run.
 func TestTheStartUpCheckReadsVersions(t *testing.T) {
@@ -82,7 +82,7 @@ func TestTheStartUpCheckReadsVersions(t *testing.T) {
 	codex := harnesstest.New(model.HarnessCodex)
 	codex.SetVersion("", errors.New("printed no version"))
 	svc := newService(t, filepath.Join(t.TempDir(), "registry.yaml"), allTrusted, claude, codex)
-	got := workspaceOf(t, svc).Harnesses
+	got := stateOf(t, svc).Harnesses
 	if len(got) != 2 {
 		t.Fatalf("harnesses = %+v", got)
 	}
@@ -98,7 +98,7 @@ func TestTheStartUpCheckReadsVersions(t *testing.T) {
 }
 
 // a harness updated behind the same path is read again without a restart,
-// and the workspace announces it: a link moved to a new build, as Claude
+// and the service announces it: a link moved to a new build, as Claude
 // Code's updater does, and a program replaced in place with its modification
 // time kept, as an npm update does.
 func TestAnUpdateBehindTheSamePathIsReadAgain(t *testing.T) {
@@ -168,7 +168,7 @@ func TestAnUpdateBehindTheSamePathIsReadAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	// the file watch looks within envWatchEvery and announces the new read,
-	// with no workspace read to prompt it.
+	// with no state read to prompt it.
 	deadline := time.After(3 * envWatchEvery)
 	for {
 		select {

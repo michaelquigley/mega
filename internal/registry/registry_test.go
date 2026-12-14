@@ -448,3 +448,38 @@ func TestWorkspacesRoundTrip(t *testing.T) {
 		t.Errorf("the stars of All projects moved: %+v", doc.Projects)
 	}
 }
+
+// project tags are retired with no conversion: a registry that still holds
+// them reads with its stars and conversations as they were, the tags are
+// ignored, and the next ordinary write leaves them out, at version 1.
+func TestRetiredTagsAreDroppedAtTheNextWrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.yaml")
+	old := "version: 1\nprojects:\n  - id: p1\n    name: music\n    checkout: /tmp/music\n    starred: true\n    tags:\n      - music\n      - hq\n  - id: p2\n    name: plain\n    checkout: /tmp/plain\n    tags: [hq]\nconversations:\n  - id: c1\n    project_id: p1\n    name: kept\n    runtime: none\n    read_seq: 4\n"
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := reg.Snapshot()
+	if len(doc.Projects) != 2 || !doc.Projects[0].Starred || doc.Projects[1].Starred || len(doc.Workspaces) != 0 {
+		t.Fatalf("projects and workspaces as read: %+v %+v", doc.Projects, doc.Workspaces)
+	}
+	if len(doc.Conversations) != 1 || doc.Conversations[0].ID != "c1" || doc.Conversations[0].ReadSeq != 4 {
+		t.Fatalf("conversations as read: %+v", doc.Conversations)
+	}
+	if data, _ := os.ReadFile(path); string(data) != old {
+		t.Error("reading the registry rewrote it")
+	}
+	if err := reg.Update(func(d *Document) error {
+		d.Projects[1].Name = "renamed"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	if strings.Contains(string(data), "tags") || !strings.Contains(string(data), "starred: true") || !strings.Contains(string(data), "read_seq: 4") || !strings.Contains(string(data), "\nversion: 1\n") {
+		t.Errorf("the next write:\n%s", data)
+	}
+}

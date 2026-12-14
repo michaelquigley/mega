@@ -109,7 +109,7 @@ func probeTurn(t *testing.T, svc *service.Service, projectID, harnessName string
 
 // TestEachProjectRunsInItsOwnEnvironment gives each fixture a scratch .devprj
 // with its own Go path, and a .mega/environment.yaml naming devprj, approved
-// through the service in this test's own scratch workspace. a Claude turn and
+// through the service in this test's own scratch mega. a Claude turn and
 // a Codex turn then print their Go path and where its bin sits on PATH: each
 // matches its own project, and neither matches the other's or the Go path
 // this test (mega) runs in. it needs devprj from the tools repository on the
@@ -140,8 +140,8 @@ func TestEachProjectRunsInItsOwnEnvironment(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// approved in this scratch workspace, at the fingerprint it shows.
-		if _, err := svc.ApproveEnvironment(p.ID, workspaceOf(t, svc).Environments[p.ID].File.Digest); err != nil {
+		// approved in this scratch mega, at the fingerprint it shows.
+		if _, err := svc.ApproveEnvironment(p.ID, stateOf(t, svc).Environments[p.ID].File.Digest); err != nil {
 			t.Fatal(err)
 		}
 		return p

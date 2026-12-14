@@ -45,7 +45,7 @@ func memberList(t *testing.T, w map[string]any) string {
 // answer with the workspace as written.
 func TestWorkspacesOnTheWire(t *testing.T) {
 	f := start(t)
-	_, empty := f.do(t, http.MethodGet, "/api/workspace", "")
+	_, empty := f.do(t, http.MethodGet, "/api/state", "")
 	if list, ok := empty["workspaces"].([]any); !ok || len(list) != 0 {
 		t.Fatalf("no workspaces: %#v", empty["workspaces"])
 	}
@@ -89,7 +89,7 @@ func TestWorkspacesOnTheWire(t *testing.T) {
 		t.Errorf("an empty change: %d %v", status, body)
 	}
 
-	_, read := f.do(t, http.MethodGet, "/api/workspace", "")
+	_, read := f.do(t, http.MethodGet, "/api/state", "")
 	list := read["workspaces"].([]any)
 	if len(list) != 1 {
 		t.Fatalf("read: %v", read["workspaces"])
@@ -116,7 +116,7 @@ func TestWorkspacesOnTheWire(t *testing.T) {
 	if status, body := f.do(t, http.MethodPost, "/api/projects", registerBody(t, "q", t.TempDir(), id)); status != http.StatusNotFound {
 		t.Errorf("register into a deleted workspace: %d %v", status, body)
 	}
-	_, read = f.do(t, http.MethodGet, "/api/workspace", "")
+	_, read = f.do(t, http.MethodGet, "/api/state", "")
 	if len(read["projects"].([]any)) != 1 || len(read["workspaces"].([]any)) != 0 {
 		t.Errorf("after the deletion: %v", read)
 	}
@@ -134,7 +134,7 @@ func TestWorkspaceChangesReachTheStream(t *testing.T) {
 	if err := conn.ReadJSON(&frame); err != nil {
 		t.Fatal(err)
 	}
-	if frame["workspace_changed"] != true {
+	if frame["state_changed"] != true {
 		t.Errorf("frame = %v", frame)
 	}
 }

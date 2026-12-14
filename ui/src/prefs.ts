@@ -1,14 +1,15 @@
-// browser preferences: how this window arranges the side panel. they are kept
-// in this browser's localStorage, like the reply box's height, and are not
-// workspace state; a browser that keeps nothing still works with the defaults.
+// browser preferences: how this window arranges the side panel. the width,
+// the collapse and the palette are kept in this browser's localStorage, like
+// the reply box's height; the folds are the tab's, in its sessionStorage, as
+// the filter is. none is mega's state, and a browser that keeps nothing still
+// works with the defaults.
 
 const keys = {
   width: 'mega.panelWidth',
   collapsed: 'mega.panelCollapsed',
-  // folds: each project's fold choice. folded: the list of folded projects
-  // kept before choices were, read once to carry it over.
+  // folds: each project's fold choice, for the tab. the browser-wide choices
+  // kept before workspaces, under the same name in localStorage, are not read.
   folds: 'mega.projectFolds',
-  folded: 'mega.foldedProjects',
   // palette: 'light' or 'dark' once the operator has chosen; none follows the
   // system. index.html reads the same key before the first paint.
   palette: 'mega.palette',
@@ -45,56 +46,36 @@ export const readCollapsed = () => read(keys.collapsed) === 'true'
 
 export const saveCollapsed = (collapsed: boolean) => write(keys.collapsed, String(collapsed))
 
-// a project's fold is the operator's choice when he has made one, kept in
-// this browser: folded or unfolded. with no choice, a starred project is
-// unfolded and any other folded. the stored list of folded projects from
-// before carries over as explicit folded choices, once.
+// a project's fold is the operator's choice when he has made one, kept for
+// the tab: folded or unfolded, one choice per project whichever workspace
+// shows it. with no choice, a project starred in the tab's workspace is
+// unfolded and any other folded. a reload keeps the choices, and a new tab
+// starts with none.
 export type FoldChoice = 'folded' | 'unfolded'
-
-function remove(key: string) {
-  try {
-    window.localStorage.removeItem(key)
-  } catch {
-    // only a preference.
-  }
-}
 
 function readChoices(): Record<string, FoldChoice> {
   const choices: Record<string, FoldChoice> = {}
-  const stored = read(keys.folds)
-  if (stored !== null) {
-    try {
-      const parsed: unknown = JSON.parse(stored)
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        for (const [id, choice] of Object.entries(parsed)) {
-          if (choice === 'folded' || choice === 'unfolded') {
-            choices[id] = choice
-          }
+  try {
+    const parsed: unknown = JSON.parse(window.sessionStorage.getItem(keys.folds) ?? 'null')
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      for (const [id, choice] of Object.entries(parsed)) {
+        if (choice === 'folded' || choice === 'unfolded') {
+          choices[id] = choice
         }
       }
-    } catch {
-      // unreadable: no choices.
     }
-    return choices
-  }
-  const legacy = read(keys.folded)
-  if (legacy !== null) {
-    try {
-      const parsed: unknown = JSON.parse(legacy)
-      if (Array.isArray(parsed)) {
-        for (const id of parsed) {
-          if (typeof id === 'string') {
-            choices[id] = 'folded'
-          }
-        }
-      }
-    } catch {
-      // unreadable: nothing to carry over.
-    }
-    write(keys.folds, JSON.stringify(choices))
-    remove(keys.folded)
+  } catch {
+    // unreadable, or nothing kept: no choices.
   }
   return choices
+}
+
+function writeChoices(choices: Record<string, FoldChoice>) {
+  try {
+    window.sessionStorage.setItem(keys.folds, JSON.stringify(choices))
+  } catch {
+    // only for the tab: they are simply not kept.
+  }
 }
 
 // Folds is what the tree needs to fold a project: the operator's choices,
@@ -111,7 +92,7 @@ const foldListeners = new Set<() => void>()
 function setFolds(next: Folds, store: boolean) {
   current = next
   if (store) {
-    write(keys.folds, JSON.stringify(next.choices))
+    writeChoices(next.choices)
   }
   for (const listener of foldListeners) {
     listener()
@@ -128,7 +109,7 @@ export function isFolded(state: Folds, project: { id: string; starred: boolean }
   return choice ? choice === 'folded' : !project.starred
 }
 
-// the folds: one record for the page, kept in the browser, which the tree
+// the folds: one record for the tab, kept in its sessionStorage, which the tree
 // reads, the fold control writes, and navigation that must not land on
 // something hidden marks as viewed.
 export const folds = {
@@ -148,14 +129,6 @@ export const folds = {
   view(id: string) {
     if (!current.viewing.has(id)) {
       setFolds({ choices: current.choices, viewing: new Set([...current.viewing, id]) }, false)
-    }
-  },
-  // forget drops choices for projects that no longer exist.
-  forget(known: Set<string>) {
-    const ids = Object.keys(current.choices)
-    if (ids.some((id) => !known.has(id)) || [...current.viewing].some((id) => !known.has(id))) {
-      const choices = Object.fromEntries(Object.entries(current.choices).filter(([id]) => known.has(id)))
-      setFolds({ choices, viewing: new Set([...current.viewing].filter((id) => known.has(id))) }, true)
     }
   },
 }

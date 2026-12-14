@@ -10,7 +10,7 @@ import (
 
 // the figures here are made up.
 
-// the workspace read carries a conversation's context use once its runtime
+// the state read carries a conversation's context use once its runtime
 // has reported one, with when it arrived, and still after the runtime exits.
 // a window the harness did not name, and claude's compaction, are absent
 // where they were not reported.

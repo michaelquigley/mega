@@ -15,14 +15,14 @@
 // what it checks:
 // - the start-up log: one line per harness, saying it cannot run and why,
 //   Claude Code's naming the versions folder it looked in;
-// - the empty workspace's first page, light and dark: what mega needs, each
+// - the first page of a mega with no project, light and dark: what mega needs, each
 //   harness missing with its reason, the register control named in words,
 //   and that control carrying a word;
 // - the register dialog: the focus in its checkout field, refusing a
 //   relative path and a path that does not exist with what is wrong, then
 //   registering a git checkout and opening its page;
 // - the project page, before any dialog: nothing resolved by registering or
-//   reading the workspace, so nothing listed missing and "Not resolved yet";
+//   reading mega’s state, so nothing listed missing and "Not resolved yet";
 //   a trust notice that does not tell anyone to run a Claude that is not
 //   installed and gives the start-up check's reason itself; and the New
 //   conversation control carrying a word;
@@ -68,7 +68,7 @@ import { checkPort, requireScratchPort, suite, tested } from './lib/mega.mjs'
 for (const offset of [1, 2, 3, 4]) await requireScratchPort(checkPort() + offset)
 
 const t = await suite('firstrun', { bare: true })
-const { url, check, until, api, workspace } = t
+const { url, check, until, api, readState } = t
 const demo = t.checkout('demo', { git: true })
 // where the default, the bare name claude, falls back to with none on the
 // PATH: every reason for its absence names this folder.
@@ -116,7 +116,7 @@ check(atStart && lines.some((l) => l.includes("harness 'claude'") && l.includes(
 check(lines.some((l) => l.includes("harness 'codex'") && l.includes('cannot run')), 'the start-up log says Codex cannot run')
 check(lines.some((l) => l.includes("harness 'pi'") && l.includes('cannot run')), 'the start-up log says pi cannot run')
 
-// the empty workspace: what mega needs, what is missing, and where to begin.
+// a mega with no project: what mega needs, what is missing, and where to begin.
 const page = await t.page()
 watch(page)
 const shot = (name) => t.shot(page, name)
@@ -125,20 +125,20 @@ const firstRun = page.locator('main .first-run')
 const hasFirstRun = await soon(async () => (await firstRun.count()) > 0, 10000)
 const first = hasFirstRun ? await text(firstRun) : await text(page.locator('main'))
 shown('the first page', first)
-check(hasFirstRun && first.includes('Register a project') && first.includes('side panel'), 'the empty workspace names the register control in words, and where it is')
+check(hasFirstRun && first.includes('Register a project') && first.includes('side panel'), 'the first page names the register control in words, and where it is')
 const claudeItem = firstRun.locator('[data-harness="claude"]')
 const codexItem = firstRun.locator('[data-harness="codex"]')
 const firstClaude = await soon(async () => (await claudeItem.count()) > 0 && (await text(claudeItem)).includes(claudePath), 10000)
 shown('the first page on Claude Code', firstClaude ? await text(claudeItem) : '(nothing)')
-check(firstClaude && (await text(claudeItem)).includes('Claude Code') && (await text(claudeItem)).includes(t.config), 'the empty workspace says Claude Code is missing, where it looked, and which config file to set it in')
+check(firstClaude && (await text(claudeItem)).includes('Claude Code') && (await text(claudeItem)).includes(t.config), 'the first page says Claude Code is missing, where it looked, and which config file to set it in')
 const firstCodex = await soon(async () => (await codexItem.count()) > 0 && (await text(codexItem)).includes("'codex' was not found"), 10000)
-check(firstCodex, 'the empty workspace says Codex is missing, and why')
+check(firstCodex, 'the first page says Codex is missing, and why')
 const empty = page.locator('section.projects p.muted')
 check((await text(empty)) === 'no projects yet.', 'the side panel says there are no projects yet')
 const register = page.locator('section.projects button[aria-label="Register a project"]')
 check((await register.count()) === 1 && (await register.isEnabled()), 'the register control is in the side panel, enabled once the service answered')
 const registerWord = (await register.locator('.word').count()) > 0 ? await text(register.locator('.word')) : ''
-check(registerWord !== '', `the register control carries a word while the workspace is empty: "${registerWord}"`)
+check(registerWord !== '', `the register control carries a word while mega has no project: "${registerWord}"`)
 check((await page.locator('dialog[open]').count()) === 0, 'nothing opens by itself on the first page')
 await noInternal(page, 'the first page')
 await shot('empty')
@@ -176,7 +176,7 @@ const nowhere = await refusedFor(`${demo}-nowhere`)
 shown('a path that does not exist', nowhere)
 check(nowhere.includes(`${demo}-nowhere`), 'a path that does not exist is refused, naming it')
 await shot('register-refused')
-check((await workspace()).projects.length === 0, 'neither refusal registered anything')
+check((await readState()).projects.length === 0, 'neither refusal registered anything')
 
 // registering: the dialog closes on the project's page.
 await checkoutBox.fill(demo)
@@ -184,19 +184,19 @@ await dialog.locator('button[aria-label="Register"]').click()
 await until('the project page', async () => (await page.locator('article.detail h1').count()) > 0)
 check((await text(page.locator('article.detail h1'))) === 'demo', 'the project is named after its directory, and its page opens')
 check((await page.locator('dialog[open]').count()) === 0, 'the dialog closed')
-const P = (await workspace()).projects[0]
+const P = (await readState()).projects[0]
 check(P && P.checkout === demo, 'the project is registered at its checkout')
 
 // the project page, before any dialog: registering resolved nothing, and
-// reading the workspace resolves nothing however often it is read, so the
+// reading mega’s state resolves nothing however often it is read, so the
 // environment section says it is not resolved yet and lists nothing missing.
 const missingList = page.locator('section.environment ul.env-missing')
-const missingNames = async () => ((await workspace()).projects[0]?.environment?.missing ?? []).map((m) => m.harness).sort().join(',')
-const resolvedAt = async () => (await workspace()).projects[0]?.environment?.resolved?.at
-for (let i = 0; i < 5; i++) await workspace()
+const missingNames = async () => ((await readState()).projects[0]?.environment?.missing ?? []).map((m) => m.harness).sort().join(',')
+const resolvedAt = async () => (await readState()).projects[0]?.environment?.resolved?.at
+for (let i = 0; i < 5; i++) await readState()
 await page.waitForTimeout(500)
 shown('the environment section, before any dialog', await text(page.locator('section.environment')))
-check((await resolvedAt()) === undefined && (await missingNames()) === '' && (await missingList.count()) === 0, 'before any dialog, registering and reading the workspace resolved nothing, and nothing is listed missing')
+check((await resolvedAt()) === undefined && (await missingNames()) === '' && (await missingList.count()) === 0, 'before any dialog, registering and reading mega’s state resolved nothing, and nothing is listed missing')
 check((await text(page.locator('section.environment'))).includes('Not resolved yet'), 'the environment section says "Not resolved yet"')
 const notices = page.locator('article.detail p.notice')
 for (let i = 0; i < (await notices.count()); i++) {
@@ -208,7 +208,7 @@ check(!trust.includes('Run claude here once'), `the trust notice does not tell a
 check(trust.includes("'claude' was not found on your shell's PATH") && !trust.includes('environment section'), 'before a resolution, the trust notice gives the start-up check\'s reason and points to no section')
 const newConversation = page.locator('article.detail button[aria-label="New conversation"]')
 const newWord = (await newConversation.locator('.word').count()) > 0 ? await text(newConversation.locator('.word')) : ''
-check(newWord !== '', `the New conversation control carries a word while the workspace has no conversation: "${newWord}"`)
+check(newWord !== '', `the New conversation control carries a word while mega has no conversation: "${newWord}"`)
 await noInternal(page, 'the project page')
 await shot('project')
 
@@ -221,7 +221,7 @@ await launch.waitFor()
 const resolvedByDialog = await soon(async () => (await resolvedAt()) !== undefined && (await missingNames()) === 'claude,codex,pi', 15000)
 shown('what the project lists as missing, once the dialog is open', await missingNames())
 check(resolvedByDialog, 'opening the new-conversation dialog resolves the project, which then lists every harness as missing')
-const claudeMissing = ((await workspace()).projects[0]?.environment?.missing ?? []).find((m) => m.harness === 'claude')?.reason ?? ''
+const claudeMissing = ((await readState()).projects[0]?.environment?.missing ?? []).find((m) => m.harness === 'claude')?.reason ?? ''
 shown('the project on Claude Code', claudeMissing)
 check(
   claudeMissing.includes("'claude' was not found") && claudeMissing.includes(claudePath) && claudeMissing.includes('claude.executable') && claudeMissing.includes(t.config) && /install claude code/i.test(claudeMissing),
@@ -270,7 +270,7 @@ check(byApi.status === 409 && byApi.body.code === 'executable_missing' && byApi.
 const codexApi = await api('POST', `/api/projects/${P.id}/conversations`, { harness: 'codex', prompt: 'say hello' })
 shown('the API on launching Codex', `${codexApi.status} ${codexApi.body?.code}: ${codexApi.body?.message}`)
 check(codexApi.status === 409 && codexApi.body.code === 'executable_missing', 'launching Codex is refused as executable_missing')
-check((await workspace()).conversations.length === 0, 'the refused launches made no conversation')
+check((await readState()).conversations.length === 0, 'the refused launches made no conversation')
 
 // a restart: the project stays, and nothing resolves it until something
 // needs its environment.
@@ -279,9 +279,9 @@ const before = startupLog().length
 await t.start()
 await page.reload()
 await until('the project page again', async () => (await page.locator('article.detail h1').count()) > 0)
-const after = (await workspace()).projects[0]
+const after = (await readState()).projects[0]
 check(after.id === P.id && after.checkout === demo, 'the project is still registered after a restart')
-for (let i = 0; i < 5; i++) await workspace()
+for (let i = 0; i < 5; i++) await readState()
 await page.waitForTimeout(500)
 shown('what the project lists as missing after the restart, before anything is opened', await missingNames())
 check((await resolvedAt()) === undefined && (await missingNames()) === '', 'after a restart nothing has resolved the project, and nothing is listed missing')
@@ -309,7 +309,7 @@ const otherPort = t.port + 1
 const flagged = run(`127.0.0.1:${otherPort}`)
 const answered = await soon(async () => {
   try {
-    return (await fetch(`http://127.0.0.1:${otherPort}/api/workspace`)).ok
+    return (await fetch(`http://127.0.0.1:${otherPort}/api/state`)).ok
   } catch {
     return false
   }

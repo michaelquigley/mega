@@ -122,11 +122,11 @@ for (const scheme of ['light', 'dark']) {
   await p.close()
 }
 
-// the grouping the pop-out should show, worked out here from the workspace
+// the grouping the pop-out should show, worked out here from mega’s state
 // read: those with no working context, then each context in the order the
 // project's conversations first name it, with those that hold it.
 const groupsOf = async (project) => {
-  const active = (await t.workspace()).conversations.filter((c) => c.project_id === project.id && !c.archived_at)
+  const active = (await t.readState()).conversations.filter((c) => c.project_id === project.id && !c.archived_at)
   const headings = []
   for (const c of active) for (const context of c.working_contexts) if (!headings.includes(context)) headings.push(context)
   return [[null, active.filter((c) => c.working_contexts.length === 0).map((c) => c.id)], ...headings.map((h) => [h, active.filter((c) => c.working_contexts.includes(h)).map((c) => c.id)])].filter(

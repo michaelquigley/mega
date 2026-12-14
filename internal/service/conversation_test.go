@@ -866,7 +866,7 @@ func TestAFirstLaunchWhoseSessionCannotBeSavedIsNeverLaunchedAgain(t *testing.T)
 	sentNothing(t, rt)
 	r.fake.DuringLaunch(nil)
 	r.crashed()
-	ws := workspaceOf(t, r.svc)
+	ws := stateOf(t, r.svc)
 	if len(ws.Conversations) != 1 || ws.Conversations[0].Runtime != model.RuntimeUnsupervised {
 		t.Fatalf("after the next start: %+v", ws.Conversations)
 	}
@@ -949,7 +949,7 @@ func TestUnkeptSessionIsNeverReplacedAfterRestart(t *testing.T) {
 	}
 
 	r.crashed()
-	ws := workspaceOf(t, r.svc)
+	ws := stateOf(t, r.svc)
 	if len(ws.Conversations) != 1 {
 		t.Fatalf("conversations = %+v", ws.Conversations)
 	}
@@ -1036,7 +1036,7 @@ func TestRemoveConversationDropsItsLogAndFreesItsSession(t *testing.T) {
 	}
 	select {
 	case update := <-sub.Updates():
-		if !update.WorkspaceChanged {
+		if !update.StateChanged {
 			t.Errorf("first update = %+v", update)
 		}
 	case <-time.After(time.Second):
@@ -1049,7 +1049,7 @@ func TestRemoveConversationDropsItsLogAndFreesItsSession(t *testing.T) {
 	if _, err := os.Stat(r.project.Checkout); err != nil {
 		t.Errorf("the checkout was touched: %v", err)
 	}
-	ws := workspaceOf(t, r.svc)
+	ws := stateOf(t, r.svc)
 	if len(ws.Projects) != 1 || len(ws.Conversations) != 1 || ws.Conversations[0].ID != kept.ID {
 		t.Errorf("workspace after removal = %+v", ws)
 	}
@@ -1066,9 +1066,9 @@ func TestRemoveConversationDropsItsLogAndFreesItsSession(t *testing.T) {
 		t.Errorf("discovery after removal = %+v", sessions)
 	}
 
-	// a restart reads the same workspace.
+	// a restart reads the same state.
 	r.restart()
-	if ws := workspaceOf(t, r.svc); len(ws.Conversations) != 1 || ws.Conversations[0].ID != kept.ID {
+	if ws := stateOf(t, r.svc); len(ws.Conversations) != 1 || ws.Conversations[0].ID != kept.ID {
 		t.Errorf("after restart = %+v", ws.Conversations)
 	}
 }
@@ -1168,7 +1168,7 @@ func TestRemoveProjectDeletesItsConversationsLogs(t *testing.T) {
 		t.Errorf("the checkout was touched: %v", err)
 	}
 	r.restart()
-	if ws := workspaceOf(t, r.svc); len(ws.Projects) != 1 || len(ws.Conversations) != 1 || ws.Conversations[0].ID != kept.ID {
+	if ws := stateOf(t, r.svc); len(ws.Projects) != 1 || len(ws.Conversations) != 1 || ws.Conversations[0].ID != kept.ID {
 		t.Errorf("after restart = %+v", ws)
 	}
 }

@@ -23,7 +23,7 @@ const groupKey = (projectId: string, context: string | null) => JSON.stringify([
 // operator, never attention: an agent's own work never moves it, and it
 // orders and counts nothing. it is reckoned from the conversations given,
 // before any filter, so a filter can hide the mark but never pass it on; and
-// when the marked conversation leaves the workspace, the next most recent in
+// when the marked conversation leaves mega, the next most recent in
 // its group takes the mark.
 export function lastInstructed(conversations: Conversation[]): LeftOff {
   const newest = new Map<string, { id: string; at: number }>()

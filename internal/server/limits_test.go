@@ -10,7 +10,7 @@ import (
 
 // the figures here are made up.
 
-// the workspace read carries the plan's limits on the harness, once one of
+// the state read carries the plan's limits on the harness, once one of
 // its conversations has reported them: each window's id, name, length,
 // figure (0 is a figure; a report with none leaves it absent), reset,
 // status and when it arrived.
@@ -18,18 +18,18 @@ func TestLimitsOnTheWire(t *testing.T) {
 	f := start(t)
 	// the harnesses are absent until mega's start-up check has run.
 	waitUntil(t, func() bool {
-		_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-		return workspace["harnesses"] != nil
+		_, state := f.do(t, http.MethodGet, "/api/state", "")
+		return state["harnesses"] != nil
 	})
 	limits := func() []any {
-		_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-		for _, h := range workspace["harnesses"].([]any) {
+		_, state := f.do(t, http.MethodGet, "/api/state", "")
+		for _, h := range state["harnesses"].([]any) {
 			if entry := h.(map[string]any); entry["name"] == "claude" {
 				got, _ := entry["limits"].([]any)
 				return got
 			}
 		}
-		t.Fatal("no claude in the workspace read")
+		t.Fatal("no claude in the state read")
 		return nil
 	}
 	if got := limits(); got != nil {

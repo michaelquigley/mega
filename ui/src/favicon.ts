@@ -15,12 +15,12 @@ export const needsYouIcon = dataUrl(needsYouMark)
 // count nor the needs-you mark, since it cannot say they are live. every
 // title ends with the mega's name, "mega · fortyfive", once the service has
 // said it, so two megas open side by side are told apart, and leads with the
-// tab's pressed tags, "music · (5) mega · fortyfive", so two tabs on
-// different tags are too. the count and the mark are of everything waiting,
-// whatever is pressed.
-export function tabState(waiting: number, ready: boolean, stale: boolean, name?: string, pressed?: string): { title: string; icon: string } {
+// tab's named workspace, "music · (5) mega · fortyfive", so two tabs on
+// different workspaces are too. waiting is what the page counts: everything
+// in this mega, or the workspace's alone while it hides what waits outside.
+export function tabState(waiting: number, ready: boolean, stale: boolean, name?: string, workspace?: string): { title: string; icon: string } {
   const baseTitle = name ? `${productName} · ${name}` : productName
-  const lead = pressed ? `${pressed} · ` : ''
+  const lead = workspace ? `${workspace} · ` : ''
   const live = stale ? 0 : waiting
   const icon = live > 0 ? needsYouIcon : markIcon
   if (ready) {

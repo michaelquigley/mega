@@ -91,7 +91,7 @@ func note(versions map[string]map[string]bool, harnessName, version string) {
 // harness fails.
 func noteBuilds(t *testing.T, svc *service.Service, conversationIDs ...string) {
 	t.Helper()
-	ws, err := svc.Workspace()
+	ws, err := svc.State()
 	if err != nil {
 		return
 	}

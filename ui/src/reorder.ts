@@ -58,7 +58,7 @@ function landingAt(list: HTMLElement, id: string, x: number, y: number): Landing
 // rows as they are now. so the line follows the pointer, and the panel
 // scrolling under a still pointer, and the release reckons the landing again
 // from where it happens. the order shown is only ever the confirmed one, which
-// the workspace read brings back. the click that ends a drag opens nothing, so
+// the state read brings back. the click that ends a drag opens nothing, so
 // the selection stays where it was.
 export function useReorder(move: (id: string, place: Place) => void) {
   const [dragging, setDragging] = useState<{ id: string; list: string } | null>(null)

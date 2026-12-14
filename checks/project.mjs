@@ -14,7 +14,7 @@
 // groups; and the archive, Environment and Project settings each a
 // disclosure, closed at first, the archive newest first with Re-activate, the
 // environment saying where it comes from while closed, and the settings
-// holding rename, tags and removal, a rename leaving them open. and a
+// holding rename, the workspaces and removal, a rename leaving them open. and a
 // project whose environment refuses work: the refusal above the list, the
 // actions disabled with it as their reason, a way straight to the details,
 // a refusal lifted while the page is open taking the notice with it. and on
@@ -42,7 +42,7 @@ import { join } from 'node:path'
 import { suite } from './lib/mega.mjs'
 
 const t = await suite('project', { types: ['design', 'planning', 'implementation', 'review'] })
-const { url, check, must, until, api, convOf, workspace } = t
+const { url, check, must, until, api, convOf, readState } = t
 
 const relay = await t.register('relay', t.checkout('relay'))
 const atlas = await t.register('atlas', t.checkout('atlas'))
@@ -52,7 +52,10 @@ const beaconPath = t.checkout('beacon')
 mkdirSync(join(beaconPath, '.mega'))
 writeFileSync(join(beaconPath, '.mega/environment.yaml'), 'activate: export BEACON=1\n')
 const beacon = await t.register('beacon', beaconPath, { override: false })
-await api('PATCH', `/api/projects/${relay.id}`, { starred: true, add_tags: ['tools', 'desktop'] })
+await api('PATCH', `/api/projects/${relay.id}`, { starred: true })
+const tools = await api('POST', '/api/workspaces', { name: 'tools' })
+must(tools.status === 201, `the tools workspace: ${tools.status} ${JSON.stringify(tools.body)}`)
+await api('PUT', `/api/workspaces/${tools.body.id}/projects/${relay.id}`)
 
 const launch = async (p, harness, name, types, working_contexts, prompt = harness === 'pi' ? 'echo hello' : harness === 'codex' ? 'hello' : 'echo\nhello') =>
   (await t.launch(p.id, harness, prompt, { name, types, working_contexts })).id
@@ -146,7 +149,7 @@ const named = (list) => list.map(([heading, rows]) => [heading, rows.map((id) =>
 // holds: those with no working context, then each context in the order the
 // project's conversations first name it, with those that hold it, all in the
 // project's order. worked out here, apart from the page's own code.
-const active = (await workspace()).conversations.filter((c) => c.project_id === relay.id && !c.archived_at)
+const active = (await readState()).conversations.filter((c) => c.project_id === relay.id && !c.archived_at)
 const headings = []
 for (const c of active) for (const context of c.working_contexts) if (!headings.includes(context)) headings.push(context)
 const expected = [[null, active.filter((c) => c.working_contexts.length === 0).map((c) => c.id)], ...headings.map((h) => [h, active.filter((c) => c.working_contexts.includes(h)).map((c) => c.id)])]
@@ -292,7 +295,7 @@ const treeGroups = (p) =>
     same(parts, [
       { name: 'Archived', open: false, says: '3' },
       { name: 'Environment', open: false, says: 'your local override' },
-      { name: 'Project settings', open: false, says: 'tools · desktop' },
+      { name: 'Project settings', open: false, says: 'tools' },
     ]),
     `the archive, the environment and the settings, closed, each saying what it holds: ${JSON.stringify(parts)}`,
   )
@@ -319,7 +322,7 @@ const treeGroups = (p) =>
   await api('POST', `/api/conversations/${ids.old2}/archive`)
   await until('archived again', async () => (await p.locator('.archived-list > li').count()) === 3)
 
-  // the environment, and the settings: rename, tags and removal, a rename
+  // the environment, and the settings: rename, the workspaces and removal, a rename
   // leaving them open.
   await p.locator('.environment-disclosure > summary').click()
   check((await p.locator('.environment-disclosure section.environment').isVisible()) && (await p.locator('.environment-disclosure').textContent()).includes('A local activation, your override'), 'opened, the environment shows its section')
@@ -327,8 +330,8 @@ const treeGroups = (p) =>
   await p.locator('.disclosure.settings > summary').click()
   const settings = p.locator('.disclosure.settings')
   check(
-    (await settings.locator('#project-name').isVisible()) && (await settings.locator('.tags-field').isVisible()) && (await settings.getByRole('button', { name: 'Remove from workspace' }).isVisible()),
-    'the settings hold the name, the tags and Remove from workspace',
+    (await settings.locator('#project-name').isVisible()) && (await settings.getByRole('group', { name: 'Workspaces' }).getByRole('checkbox', { name: 'tools' }).isVisible()) && (await settings.getByRole('button', { name: 'Remove from mega' }).isVisible()),
+    'the settings hold the name, a box for each named workspace and Remove from mega',
   )
   await settings.locator('#project-name').fill('atlas maps')
   await settings.getByRole('button', { name: 'Rename the project' }).click()

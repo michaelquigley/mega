@@ -55,8 +55,8 @@ func (f *fixture) events(t *testing.T, id string, since int) []map[string]any {
 
 func (f *fixture) conversation(t *testing.T, id string) map[string]any {
 	t.Helper()
-	_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-	for _, conv := range workspace["conversations"].([]any) {
+	_, state := f.do(t, http.MethodGet, "/api/state", "")
+	for _, conv := range state["conversations"].([]any) {
 		if c := conv.(map[string]any); c["id"] == id {
 			return c
 		}
@@ -219,23 +219,23 @@ func TestAttentionAndReadOnTheWire(t *testing.T) {
 	id, rt := f.startConversation(t)
 	rt.Emit(&model.Event{Kind: model.EventAssistant, Text: "done", NativeID: "a-1"})
 	rt.Emit(&model.Event{Kind: model.EventTurnEnd, Status: model.TurnSuccess})
-	_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
+	_, state := f.do(t, http.MethodGet, "/api/state", "")
 	if conv := f.conversation(t, id); conv["attention"] != "unread" {
 		t.Errorf("attention = %v", conv["attention"])
 	}
-	if needs, _ := workspace["needs_you"].([]any); len(needs) != 1 || needs[0] != id {
-		t.Errorf("needs_you = %v", workspace["needs_you"])
+	if needs, _ := state["needs_you"].([]any); len(needs) != 1 || needs[0] != id {
+		t.Errorf("needs_you = %v", state["needs_you"])
 	}
 	last := f.conversation(t, id)["last_seq"]
 	if status, body := f.do(t, http.MethodPost, "/api/conversations/"+id+"/read", jsonBody(map[string]any{"seq": last})); status != http.StatusAccepted {
 		t.Fatalf("read: %d %v", status, body)
 	}
-	_, workspace = f.do(t, http.MethodGet, "/api/workspace", "")
+	_, state = f.do(t, http.MethodGet, "/api/state", "")
 	if conv := f.conversation(t, id); conv["attention"] != "idle" || conv["read_seq"] != last {
 		t.Errorf("after read: %v", conv)
 	}
-	if needs, _ := workspace["needs_you"].([]any); needs == nil || len(needs) != 0 {
-		t.Errorf("needs_you after read = %v", workspace["needs_you"])
+	if needs, _ := state["needs_you"].([]any); needs == nil || len(needs) != 0 {
+		t.Errorf("needs_you after read = %v", state["needs_you"])
 	}
 	if status, _ := f.do(t, http.MethodPost, "/api/conversations/"+id+"/read", `{"seq":-1}`); status != http.StatusBadRequest {
 		t.Errorf("negative read: %d", status)
@@ -263,11 +263,11 @@ func TestRemoveConversationOnTheWire(t *testing.T) {
 	if status, body := f.do(t, http.MethodDelete, path, ""); status != http.StatusNoContent {
 		t.Fatalf("remove: %d %v", status, body)
 	}
-	_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-	if convs, _ := workspace["conversations"].([]any); len(convs) != 0 {
+	_, state := f.do(t, http.MethodGet, "/api/state", "")
+	if convs, _ := state["conversations"].([]any); len(convs) != 0 {
 		t.Errorf("conversations after removal = %v", convs)
 	}
-	if projects, _ := workspace["projects"].([]any); len(projects) != 1 {
+	if projects, _ := state["projects"].([]any); len(projects) != 1 {
 		t.Errorf("projects after removal = %v", projects)
 	}
 	if status, body := f.do(t, http.MethodDelete, path, ""); status != http.StatusNotFound || body["code"] != "not_found" {
@@ -502,7 +502,7 @@ func TestStartOnTheWire(t *testing.T) {
 }
 
 // the gate's endpoints: arm, cancel and shut down, with their refusal codes,
-// the gate on the workspace read, and the loopback guard in front.
+// the gate on the state read, and the loopback guard in front.
 func TestShutdownGateOnTheWire(t *testing.T) {
 	f := start(t)
 	id, rt := f.startConversation(t)
@@ -522,8 +522,8 @@ func TestShutdownGateOnTheWire(t *testing.T) {
 	if status, _ := f.do(t, http.MethodPost, "/api/shutdown/arm", ""); status != http.StatusAccepted {
 		t.Fatalf("arm: %d", status)
 	}
-	_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-	gate, _ := workspace["shutdown"].(map[string]any)
+	_, state := f.do(t, http.MethodGet, "/api/state", "")
+	gate, _ := state["shutdown"].(map[string]any)
 	blockers, _ := gate["blockers"].([]any)
 	if gate["armed"] != true || gate["idle"] != false || gate["armed_at"] == nil || len(blockers) != 1 {
 		t.Fatalf("gate = %v", gate)
@@ -540,8 +540,8 @@ func TestShutdownGateOnTheWire(t *testing.T) {
 	if status, _ := f.do(t, http.MethodPost, "/api/shutdown/cancel", ""); status != http.StatusAccepted {
 		t.Fatalf("cancel: %d", status)
 	}
-	_, workspace = f.do(t, http.MethodGet, "/api/workspace", "")
-	if gate := workspace["shutdown"].(map[string]any); gate["armed"] != false {
+	_, state = f.do(t, http.MethodGet, "/api/state", "")
+	if gate := state["shutdown"].(map[string]any); gate["armed"] != false {
 		t.Errorf("cancelled gate = %v", gate)
 	}
 
@@ -550,8 +550,8 @@ func TestShutdownGateOnTheWire(t *testing.T) {
 	if status, _ := f.do(t, http.MethodPost, "/api/shutdown/arm", ""); status != http.StatusAccepted {
 		t.Fatalf("arm again: %d", status)
 	}
-	_, workspace = f.do(t, http.MethodGet, "/api/workspace", "")
-	if gate := workspace["shutdown"].(map[string]any); gate["idle"] != true {
+	_, state = f.do(t, http.MethodGet, "/api/state", "")
+	if gate := state["shutdown"].(map[string]any); gate["idle"] != true {
 		t.Fatalf("gate at idle = %v", gate)
 	}
 	if status, body := f.do(t, http.MethodPost, "/api/shutdown", ""); status != http.StatusAccepted {
@@ -576,8 +576,8 @@ func TestMissingCheckoutOnTheWire(t *testing.T) {
 	rt.Emit(&model.Event{Kind: model.EventTurnEnd, Status: model.TurnSuccess})
 	project := func() map[string]any {
 		t.Helper()
-		_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-		return workspace["projects"].([]any)[0].(map[string]any)
+		_, state := f.do(t, http.MethodGet, "/api/state", "")
+		return state["projects"].([]any)[0].(map[string]any)
 	}
 	if p := project(); p["checkout_missing"] != nil {
 		t.Fatalf("present checkout: %v", p)
@@ -614,8 +614,8 @@ func TestPreflightOnTheWire(t *testing.T) {
 	rt.Emit(&model.Event{Kind: model.EventTurnEnd, Status: model.TurnSuccess})
 	env := func() map[string]any {
 		t.Helper()
-		_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-		return workspace["projects"].([]any)[0].(map[string]any)["environment"].(map[string]any)
+		_, state := f.do(t, http.MethodGet, "/api/state", "")
+		return state["projects"].([]any)[0].(map[string]any)["environment"].(map[string]any)
 	}
 	if e := env(); len(e["missing"].([]any)) != 0 || e["resolved"] == nil {
 		t.Fatalf("all found: %v", e)
@@ -654,14 +654,14 @@ func TestInstructedAtOnTheWire(t *testing.T) {
 	}
 }
 
-// a move answers 204, and the workspace read lists the conversations in the
+// a move answers 204, and the state read lists the conversations in the
 // new order; a cross-project move, an unknown sibling and a body naming no
 // sibling are refused with their codes.
 func TestMoveOnTheWire(t *testing.T) {
 	f := start(t)
 	first, _ := f.startConversation(t)
 	ws := func() []string {
-		_, body := f.do(t, http.MethodGet, "/api/workspace", "")
+		_, body := f.do(t, http.MethodGet, "/api/state", "")
 		var ids []string
 		for _, c := range body["conversations"].([]any) {
 			ids = append(ids, c.(map[string]any)["id"].(string))
@@ -762,8 +762,8 @@ func TestArchiveOnTheWire(t *testing.T) {
 	}
 }
 
-// a launch, the change route and the workspace read carry a conversation's
-// types and working contexts, and the workspace read the config's types.
+// a launch, the change route and the state read carry a conversation's
+// types and working contexts, and the state read the config's types.
 func TestTypesAndWorkingContextsOnTheWire(t *testing.T) {
 	f := start(t)
 	status, project := f.do(t, http.MethodPost, "/api/projects", createBody("p", f.checkout))
@@ -777,11 +777,11 @@ func TestTypesAndWorkingContextsOnTheWire(t *testing.T) {
 	}
 	id := conv["id"].(string)
 	if c := f.conversation(t, id); c["name"] != "" || c["title"] != "search" || fmt.Sprint(c["types"]) != "[implementation]" || fmt.Sprint(c["working_contexts"]) != "[search archive]" {
-		t.Errorf("the workspace read: %v", c)
+		t.Errorf("the state read: %v", c)
 	}
-	_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-	if fmt.Sprint(workspace["types"]) != "[design review]" {
-		t.Errorf("the config's types: %v", workspace["types"])
+	_, state := f.do(t, http.MethodGet, "/api/state", "")
+	if fmt.Sprint(state["types"]) != "[design review]" {
+		t.Errorf("the config's types: %v", state["types"])
 	}
 
 	status, body := f.do(t, http.MethodPatch, "/api/conversations/"+id, `{"name":"search","types":["design","planning"],"working_contexts":["filter"]}`)

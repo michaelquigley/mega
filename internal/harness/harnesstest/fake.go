@@ -267,7 +267,7 @@ func (h *Harness) FailHistory(err error) {
 }
 
 // Check reports what SetMissing set. it takes its own lock, not h.mu: a
-// workspace read runs it, and a test may read the workspace from inside
+// state read runs it, and a test may read the state from inside
 // Launch, which holds h.mu.
 func (h *Harness) Check(env []string) error {
 	h.missingMu.Lock()

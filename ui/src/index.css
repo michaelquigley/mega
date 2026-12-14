@@ -276,7 +276,7 @@ pre {
   color: var(--muted);
 }
 
-/* Stop CSS animations across the workspace, including those on pseudo-elements. */
+/* Stop CSS animations across the page, including those on pseudo-elements. */
 :is(.page-stale, .page-stale *),
 :is(.page-stale, .page-stale *)::before,
 :is(.page-stale, .page-stale *)::after {
@@ -978,7 +978,7 @@ pre {
   max-width: 960px;
 }
 
-/* the empty workspace's page: where to begin, and what mega needs. */
+/* an empty mega's first page: where to begin, and what mega needs. */
 .first-run {
   display: flex;
   flex-direction: column;
@@ -2830,8 +2830,8 @@ hr.turn {
   list-style: disc;
 }
 
-/* before the page has read the workspace once: it says it is connecting,
-   that the service is unreachable, or that it could not read the workspace,
+/* before the page has read mega's state once: it says it is connecting,
+   that the service is unreachable, or that it could not read its state,
    and that it keeps trying, never that there is nothing. */
 .unknown {
   display: flex;
@@ -3516,102 +3516,132 @@ dialog.adopt-dialog .actions {
   margin: 6px 12px 0;
 }
 
-/* project tags (Tags.tsx): the control on the needs-you heading's line,
-   which never wraps the heading; the control's name gives way with an
-   ellipsis where the line is short, and its glyph and "+1" always show. */
-.needs-you > .section-head {
-  gap: 4px;
-}
-
-.needs-you > .section-head > h2 {
-  flex: none;
-  white-space: nowrap;
-}
-
-.tags-control {
-  min-width: 0;
-}
-
-.tags-control > .icon-button {
-  font-size: calc(12px * var(--fs));
-  gap: 4px;
-  max-width: 100%;
-  min-width: 0;
-  padding: 1px 6px;
-}
-
-.tags-control > .icon-button.pressed {
-  background: var(--selected);
-  border-color: var(--accent);
-}
-
-.tags-control > .icon-button > .word {
+/* the workspace switcher (Workspaces.tsx): on the panel, its own line above
+   the needs-you list, the layers glyph in the accent, the workspace's name,
+   which gives way with an ellipsis, and a chevron; on the rail, the glyph
+   alone at the head. its list opens below the line, or beside the rail. */
+.workspace-line {
+  border-bottom: 1px solid var(--line);
   display: flex;
+  margin-top: -4px;
+  padding-bottom: 6px;
+}
+
+.workspace-line > .pop-out {
   min-width: 0;
+  width: 100%;
 }
 
-.pressed-word {
-  display: flex;
-  font-family: var(--mono);
-  gap: 4px;
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.pressed-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pressed-more {
-  flex: none;
-}
-
-.tags-control .pop-out-panel {
-  width: 240px;
-}
-
-.tags-note {
-  font-size: calc(12px * var(--fs));
-  margin: 2px 0 8px;
-}
-
-.tag-toggles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.tag-toggle {
-  font: calc(12px * var(--fs)) var(--mono);
-  padding: 1px 8px;
-}
-
-.tag-toggle[aria-pressed='true'] {
-  background: var(--selected);
-  border-color: var(--accent);
-}
-
-/* the needs-you list's line for what waits in projects the tags hide: at
-   the section's foot, below the list's own scrolling. */
-.waiting-elsewhere {
+.workspace-switch {
   align-items: center;
   background: none;
   border: none;
-  color: var(--muted);
+  border-radius: 4px;
   display: flex;
-  flex: none;
-  font-size: calc(12px * var(--fs));
-  gap: 4px;
-  margin-top: 4px;
+  font-size: calc(17px * var(--fs));
+  font-weight: 600;
+  gap: 8px;
   min-width: 0;
-  padding: 2px 4px;
+  padding: 4px 6px;
   text-align: left;
+  width: 100%;
 }
 
-.elsewhere-count {
-  flex: none;
+.workspace-switch .icon:first-child {
+  color: var(--accent);
+}
+
+.workspace-switch-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-switch.rail-switch {
+  justify-content: center;
+  padding: 4px;
+  width: auto;
+}
+
+.workspace-switch:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--selected) 55%, transparent);
+}
+
+.workspace-switch[aria-expanded='true'],
+.workspace-switch[aria-expanded='true']:hover {
+  background: var(--selected);
+}
+
+.workspace-pop-out .pop-out-panel {
+  padding: 8px 0;
+  width: 264px;
+}
+
+.workspace-pop-out .pop-out-head {
+  padding: 0 8px 0 12px;
+}
+
+.workspace-choices {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.workspace-choice,
+.workspace-action {
+  align-items: center;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: inherit;
+  display: flex;
+  gap: 8px;
+  min-height: 28px;
+  padding: 2px 12px;
+  text-align: left;
+  text-decoration: none;
+  width: 100%;
+}
+
+.workspace-choice-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-choice[aria-current='true'] {
+  background: var(--selected);
+}
+
+.workspace-choice:is(:hover, :focus-visible):not([aria-current='true']),
+.workspace-action:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--selected) 55%, transparent);
+  outline: none;
+}
+
+.workspace-choice .icon {
+  color: var(--accent);
+}
+
+.workspace-actions {
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+  padding-top: 6px;
+}
+
+.workspace-action .icon {
+  color: var(--icon);
+}
+
+/* what waits in projects outside the tab's workspace: a muted count, at the
+   needs-you list's foot and under the rail's count. */
+.waiting-outside {
+  font-size: calc(12px * var(--fs));
+  margin: 4px 0 0 8px;
 }
 
 .rail-more {
@@ -3619,12 +3649,191 @@ dialog.adopt-dialog .actions {
   margin-top: -8px;
 }
 
-/* the project page's tags: the working contexts' field, in form. */
-.tags-field {
+/* a workspace's own page, in the main column: its name, whether it counts
+   what waits outside it, and every registered project by name, a line
+   each, with its checkout and its star here. */
+.workspace-page {
+  container-type: inline-size;
+  width: 100%;
+}
+
+.workspace-head h2,
+.workspace-projects-head h2 {
+  margin: 0;
+}
+
+.workspace-head .project-title {
+  margin-top: 4px;
+}
+
+.workspace-outside {
+  align-items: flex-start;
+  display: flex;
+  gap: 10px;
+}
+
+.workspace-outside input,
+.workspace-list input {
+  flex: none;
+  margin: 4px 0 0;
+}
+
+/* a workspace made whose page cannot be opened yet: said in place of the
+   form, so nothing invites making it again. */
+.workspace-created {
+  margin: 0 0 12px;
+}
+
+.workspace-note {
+  display: block;
+  font-size: calc(14px * var(--fs));
+  margin: 2px 0 0;
+}
+
+.workspace-projects {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.workspace-projects-head {
+  align-items: baseline;
+  display: flex;
+  gap: 10px;
+}
+
+.workspace-projects-head .muted {
+  font: calc(12px * var(--fs)) var(--mono);
+  margin: 0;
+}
+
+.workspace-star-head {
+  color: var(--muted);
+  font-size: calc(12px * var(--fs));
+  font-weight: 600;
+  letter-spacing: 0.045em;
+  margin-left: auto;
+  text-transform: uppercase;
+}
+
+.workspace-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.workspace-list li {
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 8px;
+  min-height: 39px;
+  padding: 3px 1px;
+}
+
+.workspace-list li:hover {
+  background: var(--panel);
+}
+
+.workspace-list label {
+  align-items: baseline;
+  display: grid;
+  flex: 1;
+  gap: 2px 10px;
+  grid-template-columns: 16px minmax(120px, 30%) 1fr;
+  min-width: 0;
+}
+
+.workspace-list li.member .workspace-project-name {
+  font-weight: 600;
+}
+
+.workspace-project-name,
+.workspace-project-checkout {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-project-checkout {
+  color: var(--muted);
+}
+
+/* the star's own column, kept on a row with none, so every row's name
+   and checkout line up with the others'. */
+.workspace-star {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 28px;
+}
+
+.workspace-list .star,
+.workspace-head .star {
+  background: none;
+  border: 0;
+  color: var(--icon);
+  flex: none;
+  padding: 2px;
+}
+
+.workspace-list .star .icon svg {
+  height: 19px;
+  width: 19px;
+}
+
+@container (max-width: 580px) {
+  .workspace-list label {
+    grid-template-columns: 16px 1fr;
+  }
+
+  .workspace-project-checkout {
+    grid-column: 2;
+  }
+
+  .workspace-note {
+    display: none;
+  }
+}
+
+/* the main column for an empty workspace, or an address naming one this
+   mega does not hold. */
+.workspace-empty {
+  align-items: center;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
+  margin-top: 15vh;
+  max-width: 720px;
+  text-align: center;
+}
+
+.workspace-empty h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* a project's workspaces, in its settings: one checkbox each. */
+.project-workspaces {
+  border: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
   margin: 16px 0;
+  padding: 0;
+}
+
+.project-workspaces legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.project-workspaces label {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.register-joins {
+  margin: 0;
 }
 
 /* the plan limits: a section per harness, a line per window. */

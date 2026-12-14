@@ -31,7 +31,7 @@ import { checkFootStatus, footStatus, reconnectable, suite } from './lib/mega.mj
 
 const serviceZone = 'Asia/Kolkata'
 const t = await suite('shutdown', { tz: serviceZone })
-const { url, check, until, api, convOf, workspace } = t
+const { url, check, until, api, convOf, readState } = t
 
 const P = await t.register('gate', t.checkout('gate'))
 const R = (await t.launch(P.id, 'claude', 'echo\nhello', { name: 'asker' })).id
@@ -112,7 +112,7 @@ check(page.url().endsWith(`#/c/${R}`), 'a blocker’s name opens its conversatio
 await banner(page).getByRole('button', { name: 'Cancel the shutdown' }).click()
 await until('the banner gone on both pages', async () => (await banner(page).count()) === 0 && (await banner(other).count()) === 0)
 await until('Send free', async () => (await send.getAttribute('aria-label')) === 'Send (Ctrl+Enter)')
-check(!(await workspace()).shutdown.armed, 'cancelling lifts it on both pages, and new work is offered again')
+check(!(await readState()).shutdown.armed, 'cancelling lifts it on both pages, and new work is offered again')
 
 // armed again and brought to idle by the operator, each turn interrupted
 // from its own page; nothing is answered or interrupted for them. the request
@@ -135,7 +135,7 @@ check(sent.length === 1 && sent[0].title === 'mega · mega-check' && sent[0].bod
 // a page that reads once the service has closed, in the moment before it
 // stops answering, is refused as unavailable, as the service's own tests
 // show (TestEveryReadIsRefusedAfterClose). that moment is too short to aim at
-// from here, so from the shutdown on the other page's workspace reads are
+// from here, so from the shutdown on the other page's state reads are
 // given that refusal.
 // the asking page is on a stopped conversation with a native session, so it
 // holds both Send and Start, and each says why it is held.
@@ -147,7 +147,7 @@ await until('Start offered on the asker', async () => (await pageStart.count()) 
 check((await pageSend.getAttribute('aria-label')) === pendingReason && (await pageSend.isDisabled()) && (await pageStart.isDisabled()), 'the stopped asker holds Send and Start, each with the pending shutdown as its reason')
 const reasons = {
   underway: 'mega is shutting down, as asked from this page; new work waits for the service to start again',
-  checking: 'A shutdown was asked for from this page; new work waits while the page reads the workspace again',
+  checking: "A shutdown was asked for from this page; new work waits while the page reads mega's state again",
   done: 'mega was shut down from this page; new work waits for the service to start again',
   lost: 'A shutdown was asked for from this page and contact was lost, so whether mega shut down is not known; new work waits until mega answers again',
 }
@@ -161,7 +161,7 @@ const isFinal = (frame) => frame.includes('shutdown_finished')
 const shutDownBanner = page.locator('section.gate-banner.shut-down')
 
 let refusedReads = 0
-await other.route('**/api/workspace', (route) => {
+await other.route('**/api/state', (route) => {
   refusedReads++
   return route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"unavailable","message":"the service is shutting down"}' })
 })
@@ -242,7 +242,7 @@ await until('the other page shows the last known gate', async () => (await banne
 check((await banner(other).getByRole('button', { name: 'Shut down mega now' }).count()) === 0, `the other page shows only what it last knew, offering nothing: "${await footStatus(other)}"`)
 await until('the other page to read during the shutdown', async () => refusedReads > 0)
 check((await other.locator('.main-error').count()) === 0 && (await banner(other).count()) === 1, `its reads refused as the closed service refuses them, it shows the shutdown and no read error: ${refusedReads} refused`)
-await other.unroute('**/api/workspace')
+await other.unroute('**/api/state')
 for (const p of [page, other]) {
   await until('the service is unreachable', async () => (await p.locator('.stale-bar span').allTextContents())[0] === 'Unreachable, retrying')
 }
@@ -251,14 +251,14 @@ await t.shot(page, 'shut-down')
 
 // the service returns: both pages recover, the gate lifted. the asking page
 // does not report its old shutdown as under way before a read of the new
-// service's workspace says one is: its first read is held, and meanwhile the
+// service’s state says one is: its first read is held, and meanwhile the
 // banner says it is reading.
 await pageStream.hold()
 await t.start()
 await until('the asking page back and catching up', async () => (await footStatus(page)) === 'Catching up' && pageStream.held() > 0, 30000)
 const backSays = (await page.locator('section.gate-banner.shut-down').textContent()) ?? ''
-check(!backSays.includes('Shutting down') && !backSays.includes('being released') && !backSays.includes('was shut down') && backSays.includes('reading the workspace'), `reconnected before its workspace read, the banner claims neither a shutdown under way nor one done: "${backSays}"`)
-check(await held(reasons.checking), `and Send and Start say it is reading the workspace: ${await heldSays()}`)
+check(!backSays.includes('Shutting down') && !backSays.includes('being released') && !backSays.includes('was shut down') && backSays.includes("reading mega's state"), `reconnected before its state read, the banner claims neither a shutdown under way nor one done: "${backSays}"`)
+check(await held(reasons.checking), `and Send and Start say it is reading mega’s state: ${await heldSays()}`)
 // another page arms the new service before that read lands: the read shows a
 // gate armed afresh, not the old shutdown, and the asking page shows that.
 check((await api('POST', '/api/shutdown/arm')).status === 202, 'the new service is armed from elsewhere before the asking page has read it')
@@ -271,7 +271,7 @@ for (const p of [page, other]) await p.locator('.side-foot .stream-connected').w
 check((await page.locator('.stale-bar').count()) === 0 && (await other.locator('.stale-bar').count()) === 0, 'the stale bars are gone on both caught-up pages')
 await until('the banners gone', async () => (await page.locator('section.gate-banner').count()) === 0 && (await banner(other).count()) === 0)
 await until('the asking page free', async () => (await page.locator('form.reply button[type=submit]').getAttribute('aria-label')) === 'Send (Ctrl+Enter)')
-const after = await workspace()
+const after = await readState()
 check(!after.shutdown.armed && after.conversations.every((c) => c.state === 'none'), 'when the service returns both pages recover, the gate unarmed and every runtime released')
 check((await page.title()) !== 'Ready to shut down · mega · mega-check', `and the title is back: "${await page.title()}"`)
 
@@ -324,14 +324,14 @@ check(!((await shutDownBanner.textContent()) ?? '').includes('was shut down'), `
 check(await held(reasons.lost), `and Send and Start say it is not known whether mega shut down: ${await heldSays()}`)
 await checkFootStatus(t, page, 'Shutdown asked, contact lost, retrying', 'outlined/link_off', 'var(--error)', knownHost)
 
-// a service started after it, whose workspace the asking page has not yet
+// a service started after it, whose state the asking page has not yet
 // read, is shut down from elsewhere, and its last word reaches the page. that
 // word is the new service's, not an answer to the page's request.
 pageStream.dropFrames(null)
 await pageStream.hold()
 await t.start()
 await until('the asking page back and catching up again', async () => (await footStatus(page)) === 'Catching up' && pageStream.held() > 0, 30000)
-check(await held(reasons.checking), `back in touch before its read, Send and Start say it is reading the workspace: ${await heldSays()}`)
+check(await held(reasons.checking), `back in touch before its read, Send and Start say it is reading mega’s state: ${await heldSays()}`)
 const finalsAfter = pageStream.given(isFinal)
 check((await api('POST', '/api/shutdown/arm')).status === 202 && (await api('POST', '/api/shutdown')).status === 202, 'the new service is armed and shut down from elsewhere, the asking page’s read still held')
 const endedElsewhere = await t.stopped()

@@ -285,10 +285,10 @@ func (s *Service) appendEvent(id string, log *events.Log, ev *model.Event) {
 	}
 }
 
-// changed tells subscribers to re-read the workspace after a change that lives
+// changed tells subscribers to re-read mega's state after a change that lives
 // in memory, such as runtime state or the pending set. callers hold s.mu.
 func (s *Service) changed() {
-	s.publish(Update{WorkspaceChanged: true})
+	s.publish(Update{StateChanged: true})
 }
 
 // transition is the only way the displayed runtime state changes. it records

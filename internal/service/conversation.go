@@ -931,7 +931,7 @@ func (s *Service) MoveConversation(id string, place Place) error {
 	})
 }
 
-// RemoveConversation takes one conversation out of the workspace and deletes
+// RemoveConversation takes one conversation out of mega and deletes
 // its event log, the conversation's own history and reading state. it never
 // touches the checkout or the native session, which discovery lists again
 // afterwards. it refuses while the conversation has a runtime in any state
@@ -996,7 +996,7 @@ func (s *Service) dropLogsLocked(ids ...string) {
 			delete(s.live, id)
 		}
 		if err := events.Remove(s.logPath(id)); err != nil {
-			dl.Errorf("removed conversation '%s' from the workspace; its log directory is left behind: %v", id, err)
+			dl.Errorf("removed conversation '%s' from mega; its log directory is left behind: %v", id, err)
 		}
 	}
 }

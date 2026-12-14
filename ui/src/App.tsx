@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { setZone } from './zone'
-import { ApiError, armShutdown, cancelShutdown, getAbout, getHistory, getWorkspace, historyPath, readConversation, shutDown, shuttingDown, type HistoryRead } from './api'
+import { ApiError, armShutdown, cancelShutdown, getAbout, getHistory, getState, historyPath, readConversation, shutDown, shuttingDown, type HistoryRead } from './api'
 import { isNewer } from './build'
 import { freezeClock, useWallNow } from './clock'
-import { parseHash, select, type Selection } from './selection'
+import { address, parseHash, select, switchWorkspace } from './selection'
 import { connectionLabel, serviceAddress, useStream, type Knowledge } from './stream'
 import { caughtUp, earlier, emptyLog, opened, received, withNative, withoutNative, type ConversationLog } from './log'
-import type { About, StreamFrame, Workspace } from './types'
+import type { About, State, StreamFrame } from './types'
 import { AdoptDialog } from './components/AdoptDialog'
 import { ConversationView } from './components/ConversationView'
 import { LaunchDialog } from './components/LaunchDialog'
@@ -14,7 +14,8 @@ import { FirstRun } from './components/FirstRun'
 import { ProjectDetail } from './components/ProjectDetail'
 import { RegisterProjectDialog } from './components/RegisterProjectDialog'
 import { SidePanel } from './components/SidePanel'
-import { WorkspacePage } from './components/WorkspacePage'
+import { PageFrame } from './components/PageFrame'
+import { EmptyWorkspace, ManageWorkspace, NewWorkspace, Unavailable } from './components/Workspaces'
 import { ShutdownBanner } from './components/Gate'
 import { pendingReason, shutdownPhase, shutdownReasons } from './gate'
 import { claudeCannotRun, environmentReason, missingReason } from './checkout'
@@ -23,15 +24,15 @@ import { productName } from './brand'
 import { waitingLabel, type Waiting } from './waiting'
 import { dialogOpen, popOutOpen, useDialogOpen, usePopOutOpen } from './modal'
 import { defaultTypes, heldContexts } from './naming'
-import { heldTags, narrowing, tags, waitingShown } from './tags'
+import { kept, shown, viewOf } from './workspaces'
 
 // how many turns a conversation opens with, and how many more Show earlier adds.
 const TURNS = 10
 
 export function App() {
-  const [workspace, setWorkspace] = useState<Workspace | null>(null)
+  const [state, setState] = useState<State | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
-  // answered: the last failed workspace read was answered by the service with
+  // answered: the last failed state read was answered by the service with
   // an error, rather than reaching nothing.
   const [answered, setAnswered] = useState(false)
   // shutdown: this page's shutdown, from the press of Shut down. it stands
@@ -50,16 +51,24 @@ export function App() {
   const shutDownHeard = shutdown?.heard ?? false
   const [gateBusy, setGateBusy] = useState(false)
   const [gateError, setGateError] = useState<string | null>(null)
-  const [selection, setSelection] = useState<Selection | null>(parseHash)
   const [registering, setRegistering] = useState(false)
   const [launching, setLaunching] = useState<string | null>(null)
   const [adopting, setAdopting] = useState<string | null>(null)
   const [log, setLog] = useState<ConversationLog | null>(null)
   // what the service says of its build, read on each connection, and the
-  // identity of the interface it serves, from every workspace read.
+  // identity of the interface it serves, from every state read.
   const [about, setAbout] = useState<About | null>(null)
   const [serviceBuild, setServiceBuild] = useState('')
 
+  // the tab's address: its workspace, and what is selected. the view is what
+  // the tab shows of this mega through that workspace, worked out once, and
+  // the selection is only what the view holds: a project or a conversation
+  // outside it is neither shown nor read, and the main column is left clear.
+  // before the first read the view holds nothing, so nothing outside a named
+  // workspace is shown while it is resolved.
+  const addressed = useSyncExternalStore(address.subscribe, address.get)
+  const view = useMemo(() => viewOf(state, addressed.workspace), [state, addressed.workspace])
+  const selection = shown(view, state?.conversations ?? [], addressed.selection)
   const selectedConversationId = selection?.kind === 'conversation' ? selection.id : null
   const selectedRef = useRef(selectedConversationId)
   const logRef = useRef(log)
@@ -68,13 +77,7 @@ export function App() {
     logRef.current = log
   })
 
-  useEffect(() => {
-    const onHash = () => setSelection(parseHash())
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
-  }, [])
-
-  // synced is true once the workspace has been re-read on the current
+  // synced is true once the state has been re-read on the current
   // connection; until then runtime state on the page is only last known.
   const [synced, setSynced] = useState(false)
 
@@ -89,7 +92,7 @@ export function App() {
   const openStreamRef = useRef<number | null>(null)
   const [openStream, setOpenStream] = useState<number | null>(null)
 
-  // refreshes are numbered and coalesced: at most one workspace fetch is in
+  // refreshes are numbered and coalesced: at most one state fetch is in
   // flight, changes announced meanwhile get one follow-up fetch, and only the
   // newest response sent is applied. an older response can never land after a
   // newer one and bring back a request the service no longer lists as pending.
@@ -99,38 +102,38 @@ export function App() {
     sent: 0,
   })
 
-  // what the workspace read is waiting on, while the page has no workspace or
-  // a read has failed: when the run of attempts began, how many, the last error.
-  const workspaceWait = useRef<{ since: number; attempts: number; error: string | null } | null>(null)
-  const haveWorkspace = useRef(false)
-  const [workspaceWaiting, setWorkspaceWaiting] = useState<Waiting | null>(null)
+  // what the state read is waiting on, while the page has no state or a read
+  // has failed: when the run of attempts began, how many, the last error.
+  const stateWait = useRef<{ since: number; attempts: number; error: string | null } | null>(null)
+  const haveState = useRef(false)
+  const [stateWaiting, setStateWaiting] = useState<Waiting | null>(null)
 
   const refresh = useCallback((): Promise<boolean> => {
-    const state = refreshing.current
-    if (state.current) {
-      state.again = true
-      return state.current
+    const flight = refreshing.current
+    if (flight.current) {
+      flight.again = true
+      return flight.current
     }
     const run = async () => {
       let ok = false
       do {
-        state.again = false
-        const number = ++state.sent
+        flight.again = false
+        const number = ++flight.sent
         const sentOn = connection.current
-        const wait = (workspaceWait.current ??= { since: Date.now(), attempts: 0, error: null })
+        const wait = (stateWait.current ??= { since: Date.now(), attempts: 0, error: null })
         wait.attempts++
-        if (wait.attempts > 1 || !haveWorkspace.current) {
-          setWorkspaceWaiting({ what: 'GET /api/workspace', since: wait.since, attempts: wait.attempts, error: wait.error })
+        if (wait.attempts > 1 || !haveState.current) {
+          setStateWaiting({ what: 'GET /api/state', since: wait.since, attempts: wait.attempts, error: wait.error })
         }
         try {
-          const { workspace: fetched, build } = await getWorkspace()
-          if (number === state.sent) {
+          const { state: fetched, build } = await getState()
+          if (number === flight.sent) {
             setServiceBuild(build)
-            workspaceWait.current = null
-            haveWorkspace.current = true
-            setWorkspaceWaiting(null)
+            stateWait.current = null
+            haveState.current = true
+            setStateWaiting(null)
             setZone(fetched.time_zone)
-            setWorkspace(fetched)
+            setState(fetched)
             setLoadError(null)
             const asked = attemptRef.current
             if (asked && fetched.shutdown && (!fetched.shutdown.armed || fetched.shutdown.armed_at !== asked.gate)) {
@@ -139,34 +142,34 @@ export function App() {
             ok = true
             // caught up only on the current connection, and only when no
             // change announced during this read has queued another.
-            if (sentOn === connection.current && !state.again) {
+            if (sentOn === connection.current && !flight.again) {
               setSynced(true)
             }
           }
         } catch (error) {
-          if (number === state.sent && shuttingDown(error)) {
+          if (number === flight.sent && shuttingDown(error)) {
             // the service has closed: what the page shows is last known, and
             // the shutdown is no failed read.
             setSynced(false)
             ok = false
-          } else if (number === state.sent) {
+          } else if (number === flight.sent) {
             // what the page shows is now only last known, until a refresh on
             // the current connection succeeds.
             const message = error instanceof Error ? error.message : String(error)
             wait.error = message
-            setWorkspaceWaiting({ what: 'GET /api/workspace', since: wait.since, attempts: wait.attempts, error: message })
+            setStateWaiting({ what: 'GET /api/state', since: wait.since, attempts: wait.attempts, error: message })
             setLoadError(message)
             setAnswered(error instanceof ApiError)
             setSynced(false)
             ok = false
           }
         }
-      } while (state.again)
-      state.current = null
+      } while (flight.again)
+      flight.current = null
       return ok
     }
-    state.current = run()
-    return state.current
+    flight.current = run()
+    return flight.current
   }, [setShutdown])
 
   // opening or switching to a conversation reads its newest turns and the turn
@@ -252,7 +255,7 @@ export function App() {
         if (shuttingDown(failure)) {
           if (sentOn === connection.current) {
             // the service has closed: as a dropped stream, the connection is
-            // over, so no workspace read sent on it can mark the page current.
+            // over, so no state read sent on it can mark the page current.
             connection.current++
             setSynced(false)
           }
@@ -310,7 +313,7 @@ export function App() {
   }, [])
 
   // every connection re-reads confirmed state; the service never replays on
-  // its own, so whatever was missed comes from the workspace and the log.
+  // its own, so whatever was missed comes from the state and the log.
   const onOpen = useCallback(() => {
     connection.current++
     openStreamRef.current = ++streams.current
@@ -329,7 +332,7 @@ export function App() {
 
   const onFrame = useCallback(
     (frame: StreamFrame) => {
-      if (frame.workspace_changed) {
+      if (frame.state_changed) {
         void refresh()
       }
       // only the last word of the stream this page asked on confirms its
@@ -362,7 +365,7 @@ export function App() {
   const { state: streamState, waiting: streamWaiting } = useStream(onOpen, onFrame, onClose)
   const stale = streamState !== 'connected' || !synced
 
-  // a workspace read that fails while the stream is up is tried again, with
+  // a state read that fails while the stream is up is tried again, with
   // backoff, until one succeeds: nothing else would ask again until the
   // service announced a change, and a page that has never loaded would wait
   // on that forever.
@@ -381,10 +384,10 @@ export function App() {
   // what the page knows: nothing yet (connecting; unreachable once the stream
   // or a read has reached nothing; unreadable once the service answered a read
   // with an error), the service's current state, or only the last state it
-  // read (stale). an empty workspace is shown only when a successful read
+  // read (stale). an empty mega is shown only when a successful read
   // returned one.
   let knowledge: Knowledge
-  if (workspace === null) {
+  if (state === null) {
     if (streamState === 'disconnected') {
       knowledge = 'unreachable'
     } else if (loadError !== null) {
@@ -400,7 +403,7 @@ export function App() {
     let retryKnowledge: Knowledge = 'stale'
     if (streamState === 'disconnected' && (streamWaiting?.attempts ?? 0) > 1) {
       retryKnowledge = 'unreachable'
-    } else if (streamState === 'connected' && workspaceWaiting && workspaceWaiting.error !== null) {
+    } else if (streamState === 'connected' && stateWaiting && stateWaiting.error !== null) {
       retryKnowledge = 'unreadable'
     }
     staleRetry = connectionLabel(retryKnowledge, streamState)
@@ -410,7 +413,7 @@ export function App() {
 
   // the shutdown gate. while armed, new work waits; at idle the page says so
   // in its title and with a notification, once, so nobody has to watch.
-  const gate = workspace?.shutdown
+  const gate = state?.shutdown
   // the banner and the controls it holds back say one phase, from the same
   // evidence.
   const phase = shutdown && shutDownAt ? shutdownPhase(shutdown.heard, shutdown.stream !== null && shutdown.stream === openStream, streamState === 'connected', stale) : null
@@ -437,16 +440,17 @@ export function App() {
   const ready = !!gate?.armed && gate.idle && shutDownAt === null && !stale
   const wasReady = useRef<boolean | null>(null)
   // the tab: the needs-you mark and count while anything waits on the
-  // operator, live only, whatever tags are pressed; the shutdown gate's title
-  // wins while it applies. the title leads with the pressed tags.
-  const waitingCount = workspace?.needs_you.length ?? 0
-  const tagState = useSyncExternalStore(tags.subscribe, tags.get)
-  const pressedLead = narrowing(tagState.pressed, workspace?.projects ?? []).join(', ')
+  // operator, live only: everything waiting in this mega while the tab's
+  // workspace shows activity outside it, else what waits in the workspace
+  // alone. the shutdown gate's title wins while it applies. the title leads
+  // with a named workspace's name.
+  const waitingCount = view.workspace && !view.workspace.show_outside ? view.waiting.length : (state?.needs_you.length ?? 0)
+  const lead = view.id === null ? '' : view.name
   useEffect(() => {
-    showTab(tabState(waitingCount, ready, stale || workspace === null, about?.name, pressedLead))
-  }, [waitingCount, ready, stale, workspace, about?.name, pressedLead])
+    showTab(tabState(waitingCount, ready, stale || state === null, about?.name, lead))
+  }, [waitingCount, ready, stale, state, about?.name, lead])
   useEffect(() => {
-    if (workspace === null) {
+    if (state === null) {
       return
     }
     // a page that opens on an idle gate is already showing it; only the
@@ -460,32 +464,27 @@ export function App() {
       }
     }
     wasReady.current = ready
-  }, [ready, workspace, about?.name])
+  }, [ready, state, about?.name])
 
-  const projects = workspace?.projects ?? []
-  const conversations = workspace?.conversations ?? []
-  // the side panel shows active conversations only: an archived one is on its
-  // project's page.
+  // what the tab's workspace shows: its projects, with their stars there,
+  // and their conversations; the side panel shows the active ones only, and
+  // an archived one is on its project's page.
+  const projects = view.projects
+  const inView = useMemo(() => new Set(projects.map((p) => p.id)), [projects])
+  const shows = useCallback((projectId: string) => inView.has(projectId), [inView])
+  const conversations = (state?.conversations ?? []).filter((c) => inView.has(c.project_id))
   const active = conversations.filter((c) => !c.archived_at)
-  // the types the dialogs offer: the config's, once the workspace is read.
-  const offeredTypes = workspace?.types ?? defaultTypes
-  const needsYou = workspace?.needs_you ?? []
+  // the types the dialogs offer: the config's, once the state is read.
+  const offeredTypes = state?.types ?? defaultTypes
 
-  // a pressed tag no project holds any more is dropped, once the workspace
-  // has said which they hold.
+  // next-waiting walks the needs-you list as the side panel shows it, the
+  // tab's workspace's alone, from the selected conversation; it only moves
+  // the selection, so a reply in progress keeps its place. ctrl+/ works
+  // anywhere but in a dialog, opening nothing behind one; the key is taken
+  // either way.
+  const shownWaitingRef = useRef(() => view.waiting)
   useEffect(() => {
-    if (workspace) {
-      tags.keep(heldTags(workspace.projects))
-    }
-  }, [workspace])
-
-  // next-waiting walks the needs-you list as the side panel shows it, from
-  // the selected conversation; it only moves the selection, so a reply in
-  // progress keeps its place. ctrl+/ works anywhere but in a dialog, opening
-  // nothing behind one; the key is taken either way.
-  const shownWaitingRef = useRef(() => waitingShown(needsYou, active, projects, tags.get()).shown)
-  useEffect(() => {
-    shownWaitingRef.current = () => waitingShown(needsYou, active, projects, tags.get()).shown
+    shownWaitingRef.current = () => view.waiting
   })
   // the rail's count opens the next by the same function, so the two cannot
   // differ.
@@ -521,7 +520,7 @@ export function App() {
   // so a dialog added later holds the read without being named here;
   // following is the view's own reckoning (latest.ts), which opening a
   // conversation starts at the newest output. a read that fails is tried
-  // again at the next workspace read, or after a wait that grows from two
+  // again at the next state read, or after a wait that grows from two
   // seconds to thirty, never in a tight loop, and only while all of that
   // still holds.
   const [visible, setVisible] = useState(() => document.visibilityState === 'visible')
@@ -580,17 +579,18 @@ export function App() {
         readTimer.current = window.setTimeout(() => setReadAgain((n) => n + 1), wait)
       },
     )
-  }, [selectedConversationId, loggedSeq, openReadSeq, visible, covered, popped, following, stale, workspace, readAgain])
-  // a selected conversation that leaves the workspace, removed here or from
-  // another browser, hands the selection to its project. the project is taken
-  // from the last workspace that listed the conversation.
+  }, [selectedConversationId, loggedSeq, openReadSeq, visible, covered, popped, following, stale, state, readAgain])
+  // a selected conversation removed from mega, here or from another browser,
+  // hands the selection to its project. the project is taken from the last
+  // state that listed the conversation.
+  const addressedConversationId = addressed.selection?.kind === 'conversation' ? addressed.selection.id : null
   const lastProjectOf = useRef<{ id: string; project: string } | null>(null)
   useEffect(() => {
-    const id = selectedConversationId
-    if (!id || !workspace) {
+    const id = addressedConversationId
+    if (!id || !state) {
       return
     }
-    const listed = workspace.conversations.find((c) => c.id === id)
+    const listed = state.conversations.find((c) => c.id === id)
     if (listed) {
       lastProjectOf.current = { id, project: listed.project_id }
       return
@@ -598,11 +598,21 @@ export function App() {
     const last = lastProjectOf.current
     if (last && last.id === id) {
       lastProjectOf.current = null
-      if (workspace.projects.some((p) => p.id === last.project)) {
+      if (state.projects.some((p) => p.id === last.project)) {
         select({ kind: 'project', id: last.project })
       }
     }
-  }, [selectedConversationId, workspace])
+  }, [addressedConversationId, state])
+
+  // a switch keeps the open project or conversation, the one on screen and
+  // never one the address names outside this workspace, where the
+  // destination holds it too, and otherwise clears the main column; the reply box keeps
+  // its draft either way. manage opens the tab's workspace's own page.
+  const onSwitch = (id: string | null) => switchWorkspace(id, kept(state, id, selection))
+  const onManage = () => select({ kind: 'workspace', id: '' })
+  // whether the workspace switcher is open, on the panel or the rail: here,
+  // so that the unavailable view's button can open it too.
+  const [switcherOpen, setSwitcherOpen] = useState(false)
   const selectedProject = selection?.kind === 'project' ? projects.find((p) => p.id === selection.id) : undefined
   const selectedConversation = selectedConversationId
     ? conversations.find((c) => c.id === selectedConversationId)
@@ -636,34 +646,76 @@ export function App() {
       <ProjectDetail
         key={selectedProject.id}
         project={selectedProject}
-        projects={projects}
+        workspace={view.workspace}
+        workspaces={state?.workspaces ?? []}
         conversations={conversations.filter((c) => c.project_id === selectedProject.id)}
         stale={stale}
         onLaunch={() => setLaunching(selectedProject.id)}
         onAdopt={() => setAdopting(selectedProject.id)}
         heldBy={heldBy ?? missingReason(selectedProject) ?? environmentReason(selectedProject)}
-        claudeCannotRun={claudeCannotRun(selectedProject, workspace?.harnesses)}
+        claudeCannotRun={claudeCannotRun(selectedProject, state?.harnesses)}
       />
     )
-  } else if (workspace === null) {
-    main = <Unknown knowledge={knowledge} error={loadError} waiting={[streamWaiting, workspaceWaiting]} />
+  } else if (state === null) {
+    main = <Unknown knowledge={knowledge} error={loadError} waiting={[streamWaiting, stateWaiting]} />
+  } else if (selection?.kind === 'workspace') {
+    main = <ManageWorkspace key={view.id ?? ''} state={state} view={view} onDeleted={() => switchWorkspace(null, null)} />
+  } else if (selection?.kind === 'new-workspace') {
+    main = (
+      <NewWorkspace
+        onCreated={(created) =>
+          // the new workspace is opened only once a read holds it, so its
+          // address never shows it unavailable. a refresh asked while one is
+          // in flight resolves with the follow-up it queues, which starts
+          // after the create was confirmed, so a success has read it.
+          refresh().then((ok) => {
+            if (ok) {
+              switchWorkspace(created.id, { kind: 'workspace', id: '' })
+            }
+            return ok
+          })
+        }
+        onCancel={() => switchWorkspace(view.id, null)}
+      />
+    )
+  } else if (view.unavailable) {
+    main = <Unavailable onChoose={() => setSwitcherOpen(true)} />
+  } else if (state.projects.length === 0) {
+    main = <FirstRun status={state.harnesses} />
+  } else if (projects.length === 0) {
+    main = <EmptyWorkspace name={view.name} onManage={onManage} />
   } else {
-    main = projects.length === 0 ? <FirstRun status={workspace.harnesses} /> : <p className="placeholder">Select a project or a conversation.</p>
+    main = <p className="placeholder">Select a project or a conversation.</p>
   }
 
   return (
-    <WorkspacePage stale={stale} retry={staleRetry}>
+    <PageFrame stale={stale} retry={staleRetry}>
       <SidePanel
+        view={view}
+        workspaces={state?.workspaces ?? []}
+        onSwitch={onSwitch}
+        onManage={onManage}
+        onNew={() => select({ kind: 'new-workspace', id: '' })}
+        switcherOpen={switcherOpen}
+        onSwitcherOpen={setSwitcherOpen}
         projects={projects}
         conversations={active}
-        needsYou={needsYou}
+        needsYou={view.waiting}
+        outside={view.outside}
+        shows={shows}
         selection={selection}
         streamState={streamState}
         stale={stale}
-        loaded={workspace !== null}
+        loaded={state !== null}
         knowledge={knowledge}
-        waiting={[streamWaiting, workspaceWaiting].filter((wait) => wait !== null)}
-        onRegister={() => setRegistering(true)}
+        waiting={[streamWaiting, stateWaiting].filter((wait) => wait !== null)}
+        onRegister={() => {
+          // an unavailable workspace offers no Register: a project registered
+          // there would silently join All projects alone.
+          if (!view.unavailable) {
+            setRegistering(true)
+          }
+        }}
         onNextWaiting={openNextWaiting}
         gate={gate}
         shutDownAt={shutDownAt}
@@ -673,7 +725,7 @@ export function App() {
         onCancelShutdown={() => void gateAction(cancelShutdown)}
         about={about}
         newer={isNewer(serviceBuild)}
-        harnesses={workspace?.harnesses}
+        harnesses={state?.harnesses}
         types={offeredTypes}
       />
       {/* the main column takes focus, never by Tab, so that Escape from the
@@ -686,6 +738,7 @@ export function App() {
           stale={stale}
           busy={gateBusy}
           error={gateError}
+          shows={shows}
           onShutDown={() => {
             // observed from the press: the stream's last word can reach the
             // page before the service's answer does. a refusal discards the
@@ -702,11 +755,12 @@ export function App() {
           }}
           onCancel={() => void gateAction(cancelShutdown)}
         />
-        {loadError && workspace !== null && shutDownAt === null && <p className="error main-error">The workspace could not be read: {loadError}</p>}
+        {loadError && state !== null && shutDownAt === null && <p className="error main-error">mega's state could not be read: {loadError}</p>}
         {main}
       </main>
       {registering && (
         <RegisterProjectDialog
+          workspace={view.workspace}
           onClose={() => setRegistering(false)}
           onRegistered={(project) => {
             setRegistering(false)
@@ -737,7 +791,7 @@ export function App() {
           }}
         />
       )}
-    </WorkspacePage>
+    </PageFrame>
   )
 }
 
@@ -748,20 +802,20 @@ function isNextWaiting(event: KeyboardEvent): boolean {
   return event.ctrlKey && event.code === 'Slash'
 }
 
-// Unknown is the main column before the page has read the workspace once: it
+// Unknown is the main column before the page has read mega's state once: it
 // says the page is connecting, that the service is unreachable, or that the
-// service answered but could not read the workspace, and that it is still
+// service answered but could not read its state, and that it is still
 // trying, and where. it never says there is nothing. below that it lists what
-// it is waiting for: the stream and the workspace read, each with how long,
+// it is waiting for: the stream and the state read, each with how long,
 // how many attempts and the last error.
 function Unknown({ knowledge, error, waiting }: { knowledge: Knowledge; error: string | null; waiting: (Waiting | null)[] }) {
   const waits = <WaitingList waiting={waiting} />
   if (knowledge === 'unreadable') {
     return (
       <section className="unknown unknown-unreadable" role="status">
-        <h1>The service could not read the workspace</h1>
+        <h1>The service could not read its state</h1>
         <p>
-          {`The service at ${serviceAddress()} answered, but could not read the workspace. mega keeps trying, and your projects and conversations appear as soon as a read succeeds.`}
+          {`The service at ${serviceAddress()} answered, but could not read its state. mega keeps trying, and your projects and conversations appear as soon as a read succeeds.`}
         </p>
         {error && <p className="muted">Error: {error}</p>}
         {waits}

@@ -8,14 +8,14 @@ const RECONNECT_MAX_MS = 8_000
 
 export type StreamState = 'connecting' | 'connected' | 'disconnected'
 
-// Knowledge is what the page knows of the workspace: nothing yet, while it is
+// Knowledge is what the page knows of mega's state: nothing yet, while it is
 // connecting, once nothing has answered (unreachable), or once the service
 // answered a read with an error (unreadable); the service's current state; or
 // only the last state it read (stale).
 export type Knowledge = 'connecting' | 'unreachable' | 'unreadable' | 'current' | 'stale'
 
 // Connection is the stream as the page can vouch for it. connected, it is
-// live only once the workspace read on that connection has landed: until
+// live only once the state read on that connection has landed: until
 // then it is still connecting on a first load, and, after a reconnect, when
 // the page shows only what it knew before, catching up.
 export type Connection = StreamState | 'catching-up'
@@ -27,12 +27,12 @@ function connectionStatus(knowledge: Knowledge, streamState: StreamState) {
   return knowledge === 'unreachable' || knowledge === 'unreadable' ? knowledge : connectionOf(knowledge, streamState)
 }
 
-// the connection as the workspace's last-known bar says it.
+// the connection as the page's last-known bar says it.
 export const connectionLabel = (knowledge: Knowledge, streamState: StreamState) =>
   connectionLabels[connectionStatus(knowledge, streamState)]
 
 // a shutdown this page asked for takes precedence while out of touch. a
-// newer build only shows once this connection's workspace read is current.
+// newer build only shows once this connection's state read is current.
 export function footerConnection(knowledge: Knowledge, streamState: StreamState, shutDownAt: Date | null, shutDownHeard: boolean, newer: boolean) {
   if (shutDownAt !== null && streamState !== 'connected') {
     return shutDownHeard ? 'shut-down' : 'shutdown-contact-lost'

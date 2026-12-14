@@ -15,7 +15,7 @@ func jobs(descriptions ...string) []model.BackgroundJob {
 	return out
 }
 
-// background work is in the workspace read while the runtime reports it,
+// background work is in the state read while the runtime reports it,
 // replaced whole by each report, and never attention: an idle conversation
 // stays idle and out of needs-you, an unread one stays unread.
 func TestBackgroundIsShownButNeverAttention(t *testing.T) {
@@ -32,8 +32,8 @@ func TestBackgroundIsShownButNeverAttention(t *testing.T) {
 	if len(view.Background) != 2 || view.Background[0].Description != "npm test" {
 		t.Fatalf("background = %+v", view.Background)
 	}
-	if view.Attention != model.AttentionIdle || len(workspaceOf(t, r.svc).NeedsYou) != 0 {
-		t.Errorf("background work changed attention: %q, needs-you %v", view.Attention, workspaceOf(t, r.svc).NeedsYou)
+	if view.Attention != model.AttentionIdle || len(stateOf(t, r.svc).NeedsYou) != 0 {
+		t.Errorf("background work changed attention: %q, needs-you %v", view.Attention, stateOf(t, r.svc).NeedsYou)
 	}
 	rt.Background(jobs("sleep 300"))
 	if view := r.view(conv.ID); len(view.Background) != 1 || view.Background[0].Description != "sleep 300" {
@@ -150,18 +150,18 @@ func TestOutputAfterItsTurnIsUnreadWithoutATurn(t *testing.T) {
 	rt.Emit(&model.Event{Kind: model.EventToolResult, ToolUseID: "exec-1", Text: "failed: exit 1", Status: model.TurnError, NativeID: "exec-1/result"})
 	var changes int
 	for len(sub.Updates()) > 0 {
-		if (<-sub.Updates()).WorkspaceChanged {
+		if (<-sub.Updates()).StateChanged {
 			changes++
 		}
 	}
 	if changes != 2 {
-		t.Errorf("workspace changes for the late call and result = %d, want 2", changes)
+		t.Errorf("state changes for the late call and result = %d, want 2", changes)
 	}
 	view := r.view(conv.ID)
 	if view.TurnActive || view.Attention != model.AttentionUnread {
 		t.Errorf("after the late result: turn %v, attention %q", view.TurnActive, view.Attention)
 	}
-	if ws := workspaceOf(t, r.svc); len(ws.NeedsYou) != 1 || ws.NeedsYou[0] != conv.ID {
+	if ws := stateOf(t, r.svc); len(ws.NeedsYou) != 1 || ws.NeedsYou[0] != conv.ID {
 		t.Errorf("needs-you = %v", ws.NeedsYou)
 	}
 	if err := r.svc.Read(conv.ID, seqOf(r.events(conv.ID), "exec-1")); err != nil {

@@ -575,7 +575,7 @@ func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
 }
 
 // command answers an accepted command with 202: its effects arrive on the
-// stream as confirmed events and workspace changes.
+// stream as confirmed events and state changes.
 func (s *Server) command(w http.ResponseWriter, r *http.Request, err error) {
 	if err != nil {
 		writeError(w, r, err)

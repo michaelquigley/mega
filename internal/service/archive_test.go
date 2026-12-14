@@ -37,7 +37,7 @@ func (r *rig) registryBytes() []byte {
 // order is the project's conversations as the registry lists them.
 func (r *rig) order() []string {
 	var ids []string
-	for _, conv := range workspaceOf(r.t, r.svc).Conversations {
+	for _, conv := range stateOf(r.t, r.svc).Conversations {
 		ids = append(ids, conv.ID)
 	}
 	return ids
@@ -53,7 +53,7 @@ func TestAnArchiveHoldsAcrossARestartAndWritesNothingToTheLog(t *testing.T) {
 	if err := r.svc.Archive(conv.ID); err != nil {
 		t.Fatal(err)
 	}
-	if update := <-sub.Updates(); !update.WorkspaceChanged {
+	if update := <-sub.Updates(); !update.StateChanged {
 		t.Errorf("first update = %+v", update)
 	}
 	archivedAt := r.view(conv.ID).ArchivedAt
@@ -130,13 +130,13 @@ func TestAnArchivedConversationWithUnreadOutputLeavesNeedsYou(t *testing.T) {
 	if view := r.view(conv.ID); view.Attention != model.AttentionUnread {
 		t.Fatalf("attention = %q, want unread", view.Attention)
 	}
-	if ws := workspaceOf(t, r.svc); !slices.Equal(ws.NeedsYou, []string{conv.ID}) {
+	if ws := stateOf(t, r.svc); !slices.Equal(ws.NeedsYou, []string{conv.ID}) {
 		t.Fatalf("needs you = %v", ws.NeedsYou)
 	}
 	if err := r.svc.Archive(conv.ID); err != nil {
 		t.Fatalf("unread output stopped the archive: %v", err)
 	}
-	ws := workspaceOf(t, r.svc)
+	ws := stateOf(t, r.svc)
 	if len(ws.NeedsYou) != 0 {
 		t.Errorf("needs you = %v", ws.NeedsYou)
 	}
@@ -150,7 +150,7 @@ func TestAnArchivedConversationWithUnreadOutputLeavesNeedsYou(t *testing.T) {
 	if err := r.svc.Reactivate(conv.ID); err != nil {
 		t.Fatal(err)
 	}
-	if ws := workspaceOf(t, r.svc); !slices.Equal(ws.NeedsYou, []string{conv.ID}) {
+	if ws := stateOf(t, r.svc); !slices.Equal(ws.NeedsYou, []string{conv.ID}) {
 		t.Errorf("needs you after re-activating = %v", ws.NeedsYou)
 	}
 }

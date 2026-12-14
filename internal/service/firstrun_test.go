@@ -59,7 +59,7 @@ func countingService(t *testing.T, path string, resolver *countingResolver, harn
 }
 
 // nothing resolves a project's environment in the background: not a
-// registration, not reading the workspace however often, not a change of the
+// registration, not reading the state however often, not a change of the
 // activation that would run, and not a start of mega over approved projects.
 // the first thing that needs the environment resolves it, once, and the
 // project's state then shows the result. an unapproved file shows its refusal
@@ -85,14 +85,14 @@ func TestNothingResolvesAProjectUntilSomethingNeedsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	// an approval resolves at once, to record the names it changes.
-	if _, err := svc.ApproveEnvironment(a.ID, workspaceOf(t, svc).Environments[a.ID].File.Digest); err != nil {
+	if _, err := svc.ApproveEnvironment(a.ID, stateOf(t, svc).Environments[a.ID].File.Digest); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.SetEnvironmentOverride(p.ID, &model.EnvOverride{Activate: "export MEGA_OVERRIDE=1"}); err != nil {
 		t.Fatal(err)
 	}
 	for range 5 {
-		workspaceOf(t, svc)
+		stateOf(t, svc)
 	}
 	svc.background.Wait()
 	counts := func(when string, wantApproved int) {
@@ -108,18 +108,18 @@ func TestNothingResolvesAProjectUntilSomethingNeedsIt(t *testing.T) {
 		}
 	}
 	counts("after registering and reading", 1)
-	if st := workspaceOf(t, svc).Environments[p.ID]; st.Resolved != nil {
+	if st := stateOf(t, svc).Environments[p.ID]; st.Resolved != nil {
 		t.Errorf("the untouched project has a resolution: %+v", st.Resolved)
 	}
 
 	svc.Close()
 	again := countingService(t, path, resolver, fake)
 	for range 5 {
-		workspaceOf(t, again)
+		stateOf(t, again)
 	}
 	again.background.Wait()
 	counts("after a restart", 1)
-	ws := workspaceOf(t, again)
+	ws := stateOf(t, again)
 	for _, id := range []string{p.ID, a.ID, u.ID} {
 		if st := ws.Environments[id]; st.Resolved != nil {
 			t.Errorf("after a restart, %s has a resolution: %+v", id, st.Resolved)
@@ -133,7 +133,7 @@ func TestNothingResolvesAProjectUntilSomethingNeedsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	counts("after a start", 2)
-	if st := workspaceOf(t, again).Environments[a.ID]; st.Resolved == nil || st.Resolved.Error != "" || !slices.Equal(st.Resolved.Changed, []string{"MEGA_APPROVED"}) {
+	if st := stateOf(t, again).Environments[a.ID]; st.Resolved == nil || st.Resolved.Error != "" || !slices.Equal(st.Resolved.Changed, []string{"MEGA_APPROVED"}) {
 		t.Errorf("after a start the project shows %+v", st.Resolved)
 	}
 	again.background.Wait()
@@ -147,7 +147,7 @@ func TestHarnessStatusOnTheWorkspace(t *testing.T) {
 	codex := harnesstest.New(model.HarnessCodex)
 	codex.SetMissing(&harness.MissingError{Harness: model.HarnessCodex, Executable: "codex", Reason: "'codex' was not found on the project's PATH"})
 	svc := newService(t, filepath.Join(t.TempDir(), "registry.yaml"), allTrusted, claude, codex)
-	got := workspaceOf(t, svc).Harnesses
+	got := stateOf(t, svc).Harnesses
 	if len(got) != 2 || got[0].Name != model.HarnessClaude || !got[0].Found || got[1].Name != model.HarnessCodex || got[1].Found {
 		t.Fatalf("harnesses = %+v", got)
 	}
@@ -156,7 +156,7 @@ func TestHarnessStatusOnTheWorkspace(t *testing.T) {
 		t.Errorf("codex reason = %q", got[1].Reason)
 	}
 	codex.SetMissing(nil)
-	if got := workspaceOf(t, svc).Harnesses; !got[1].Found {
+	if got := stateOf(t, svc).Harnesses; !got[1].Found {
 		t.Errorf("an install is not seen until a restart: %+v", got[1])
 	}
 }

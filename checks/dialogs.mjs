@@ -35,7 +35,7 @@ import { seedSessions } from '../internal/harness/pi/fake/sessions.mjs'
 import { suite } from './lib/mega.mjs'
 
 const t = await suite('dialogs', { projectsRoot: '~/Repos', searchDirs: ['~/Screenshots'] })
-const { url, check, until, api, convOf, workspace } = t
+const { url, check, until, api, convOf, readState } = t
 const home = join(t.dir, 'home')
 const text = async (loc) => ((await loc.textContent()) ?? '').replace(/\s+/g, ' ').trim()
 
@@ -136,14 +136,14 @@ await up.click()
 await rows().filter({ hasText: 'gamma' }).click()
 check((await nameField.inputValue()) === 'the gamma project', 'a name changed by hand stays as the folder changes')
 await dialog.getByRole('button', { name: 'Register' }).click()
-await until('gamma registered', async () => (await workspace()).projects.some((p) => p.name === 'the gamma project' && p.checkout === join(home, 'Repos', 'gamma')))
+await until('gamma registered', async () => (await readState()).projects.some((p) => p.name === 'the gamma project' && p.checkout === join(home, 'Repos', 'gamma')))
 check(true, 'the folder picked is registered, with its name')
 
 // a path outside the root, typed in full, is still registered.
 dialog = await openRegister()
 await dialog.getByRole('textbox', { name: 'Checkout' }).fill(join(home, 'Private', 'secret'))
 await dialog.getByRole('button', { name: 'Register' }).click()
-await until('secret registered', async () => (await workspace()).projects.some((p) => p.checkout === join(home, 'Private', 'secret')))
+await until('secret registered', async () => (await readState()).projects.some((p) => p.checkout === join(home, 'Private', 'secret')))
 check(true, 'a path outside the root typed in full is registered')
 await page.close()
 
@@ -352,7 +352,7 @@ await until('the sessions to adopt', async () => (await ad.locator('label.sessio
 await ad.locator('label.session-row', { hasText: 'short one' }).click()
 await ad.getByRole('textbox', { name: 'Name' }).fill('adopted from the dialog')
 await ad.getByRole('button', { name: 'Adopt' }).click()
-await until('adopted', async () => (await workspace()).conversations.some((c) => c.name === 'adopted from the dialog' && c.harness === 'claude'))
+await until('adopted', async () => (await readState()).conversations.some((c) => c.name === 'adopted from the dialog' && c.harness === 'claude'))
 check(true, 'adopting binds the picked session to a new conversation')
 
 // a checkout with more sessions than a page of codex's list, and more than
@@ -407,7 +407,7 @@ for (const [label, harness, ids, prefix] of [
   await md.locator('label.session-row').last().click()
   await md.getByRole('textbox', { name: 'Name' }).fill(`the oldest ${harness} session`)
   await md.getByRole('button', { name: 'Adopt' }).click()
-  await until(`${harness}: the oldest adopted`, async () => (await workspace()).conversations.some((c) => c.name === `the oldest ${harness} session` && c.harness === harness && c.native_id === ids[0]))
+  await until(`${harness}: the oldest adopted`, async () => (await readState()).conversations.some((c) => c.name === `the oldest ${harness} session` && c.harness === harness && c.native_id === ids[0]))
   check(true, `${harness}: the oldest session in the checkout is adopted`)
   if (harness === 'codex') {
     await mp.goto(`${url}/#/p/${M.id}`)

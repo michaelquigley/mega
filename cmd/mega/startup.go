@@ -135,7 +135,7 @@ func start(cfg *config.Config) (*instance, error) {
 }
 
 // stop is the orderly stop a signal, a shutdown from the page, or the tray's
-// Quit on an idle workspace all run: every runtime released and waited for,
+// Quit with every agent idle all run: every runtime released and waited for,
 // each conversation recorded with no runtime, subscriptions closed. the HTTP
 // server is left to the caller, so a page asking keeps its answer.
 func (i *instance) stop() {
@@ -162,7 +162,7 @@ func (i *instance) release() {
 }
 
 // bindError explains a refused bind. a port already taken is asked what it
-// is: another mega answers its workspace read, and is named with its
+// is: another mega answers its state read, and is named with its
 // address; anything else is only said to hold the port.
 func bindError(addr string, err error) error {
 	if !errors.Is(err, syscall.EADDRINUSE) {
@@ -188,22 +188,37 @@ type runningError struct {
 func (e *runningError) Error() string { return e.err.Error() }
 
 // isMega reports whether what listens on addr answers as mega does: its
-// workspace read, with a projects list.
+// state read, with the shutdown gate. a mega from before the state read was
+// named answers its workspace read instead, so a route this build's read
+// does not find is asked again at the older one.
 func isMega(addr string) bool {
 	client := &http.Client{Timeout: probeTimeout}
-	resp, err := client.Get("http://" + addr + "/api/workspace")
-	if err != nil {
-		return false
+	answered, found := probeMega(client, "http://"+addr+"/api/state")
+	if !found {
+		answered, _ = probeMega(client, "http://"+addr+"/api/workspace")
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return false
-	}
-	probe := &megaProbe{}
-	return dd.BindJSONReader(probe, resp.Body) == nil && probe.Shutdown != nil
+	return answered
 }
 
-// megaProbe is the part of mega's workspace read that tells it apart: the
+// probeMega asks url for mega's read: whether it answered as mega, and
+// whether the route was there at all (anything but a 404).
+func probeMega(client *http.Client, url string) (answered, found bool) {
+	resp, err := client.Get(url)
+	if err != nil {
+		return false, true
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return false, false
+	}
+	if resp.StatusCode != http.StatusOK {
+		return false, true
+	}
+	probe := &megaProbe{}
+	return dd.BindJSONReader(probe, resp.Body) == nil && probe.Shutdown != nil, true
+}
+
+// megaProbe is the part of mega's state read that tells it apart: the
 // shutdown gate, present on every read.
 type megaProbe struct {
 	Shutdown *megaProbeGate

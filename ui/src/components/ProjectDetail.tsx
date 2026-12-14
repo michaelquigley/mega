@@ -1,23 +1,27 @@
 import { useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { select } from '../selection'
-import { addProjectTag, reactivateConversation, removeProject, removeProjectTag, renameProject, starProject } from '../api'
+import { joinWorkspace, leaveWorkspace, reactivateConversation, removeProject, renameProject, starInWorkspace, starProject } from '../api'
 import { environmentReason, missingReason } from '../checkout'
 import { harnessLabel } from '../harnesses'
 import { contextGroups, rowName } from '../naming'
-import type { Conversation, Project } from '../types'
+import type { Conversation, Project, Workspace } from '../types'
 import { AttentionMark } from './AttentionMark'
 import { environmentState } from '../environment'
 import { EnvironmentNotice, EnvironmentSection } from './EnvironmentSection'
 import { Icon, IconButton } from './Icon'
 import { fullTime, shortTime } from '../zone'
 import { Types, WorkingContexts } from './Naming'
-import { TagsField } from './Tags'
+import { workspaceOrder } from '../workspaces'
 
 interface ProjectDetailProps {
+  // the project, with its star in the tab's workspace.
   project: Project
-  // every project, for the tags the others hold.
-  projects: Project[]
+  // the tab's named workspace, whose star the page's star is, or null for
+  // All projects, where it is the project's own; and every named workspace,
+  // for the project's memberships.
+  workspace: Workspace | null
+  workspaces: Workspace[]
   conversations: Conversation[]
   stale: boolean
   onLaunch: () => void
@@ -34,7 +38,7 @@ interface ProjectDetailProps {
 // tree groups them; and under them three disclosures, closed at first: the
 // archive, the environment, whose summary says where it comes from and
 // whether it is ready, and the project's settings.
-export function ProjectDetail({ project, projects, conversations, stale, onLaunch, onAdopt, heldBy, claudeCannotRun }: ProjectDetailProps) {
+export function ProjectDetail({ project, workspace, workspaces, conversations, stale, onLaunch, onAdopt, heldBy, claudeCannotRun }: ProjectDetailProps) {
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [open, setOpen] = useState({ archived: false, environment: false, settings: false })
@@ -59,6 +63,9 @@ export function ProjectDetail({ project, projects, conversations, stale, onLaunc
   const { unheaded, headings } = contextGroups(active)
   // why work waits, said by the actions unless a notice on the page already
   // says it: a missing checkout and an environment's refusal have their own.
+  // the named workspaces by name, and those the project is in.
+  const named = workspaceOrder(workspaces)
+  const memberOf = named.filter((w) => w.members.some((m) => m.project_id === project.id))
   const heldHere = heldBy !== null && heldBy !== missingReason(project) && heldBy !== environmentReason(project) ? heldBy : null
 
   const attempt = async (action: () => Promise<unknown>) => {
@@ -97,17 +104,18 @@ export function ProjectDetail({ project, projects, conversations, stale, onLaunc
   return (
     <article className="detail project-page">
       <header className="project-head">
-        {/* the star, by the name: saved at once, and a refusal is said
-            below, as the page's other refusals are. starred, the project
-            heads the side panel's tree. */}
+        {/* the star, by the name, is the project's star in the tab's
+            workspace: saved at once, and a refusal is said below, as the
+            page's other refusals are. starred, the project heads the side
+            panel's tree there. */}
         <div className="project-title">
           <h1>{project.name}</h1>
           <IconButton
             className="star"
             icon={project.starred ? 'star' : 'star_border'}
-            label={project.starred ? `Unstar ${project.name}` : `Star ${project.name}`}
+            label={`${project.starred ? 'Unstar' : 'Star'} ${project.name} in ${workspace?.name ?? 'All projects'}`}
             aria-pressed={project.starred}
-            onClick={() => void attempt(() => starProject(project.id, !project.starred))}
+            onClick={() => void attempt(() => (workspace ? starInWorkspace(workspace.id, project.id, !project.starred) : starProject(project.id, !project.starred)))}
           />
         </div>
         <span className="section-actions project-actions">
@@ -215,17 +223,29 @@ export function ProjectDetail({ project, projects, conversations, stale, onLaunc
         <Disclosure
           className="settings"
           label="Project settings"
-          summary={project.tags.length > 0 && <span className="settings-tags">{project.tags.join(' · ')}</span>}
+          summary={memberOf.length > 0 && <span className="settings-workspaces">{memberOf.map((w) => w.name).join(' · ')}</span>}
           open={open.settings}
           onToggle={toggle('settings')}
         >
           <RenameField key={project.name} project={project} onRename={(name) => void attempt(() => renameProject(project.id, name))} />
-          <TagsField
-            project={project}
-            projects={projects}
-            onAdd={(tag) => void attempt(() => addProjectTag(project.id, tag))}
-            onTakeOff={(tag) => void attempt(() => removeProjectTag(project.id, tag))}
-          />
+          {named.length > 0 && (
+            <fieldset className="project-workspaces">
+              <legend>Workspaces</legend>
+              {named.map((w) => {
+                const member = w.members.some((m) => m.project_id === project.id)
+                return (
+                  <label key={w.id}>
+                    <input
+                      type="checkbox"
+                      checked={member}
+                      onChange={(event) => void attempt(() => (event.target.checked ? joinWorkspace(w.id, project.id) : leaveWorkspace(w.id, project.id)))}
+                    />
+                    {w.name}
+                  </label>
+                )
+              })}
+            </fieldset>
+          )}
           <section className="danger">
             {confirming ? (
               <>
@@ -242,7 +262,7 @@ export function ProjectDetail({ project, projects, conversations, stale, onLaunc
                 <span className="actions-row">
                   <IconButton
                     icon="delete"
-                    label="Remove the project from the workspace"
+                    label="Remove the project from mega"
                     word="Remove"
                     disabled={unsettled.length > 0}
                     onClick={() => void attempt(() => removeProject(project.id))}
@@ -251,7 +271,7 @@ export function ProjectDetail({ project, projects, conversations, stale, onLaunc
                 </span>
               </>
             ) : (
-              <IconButton icon="delete" label="Remove from workspace" word="Remove from workspace" onClick={() => setConfirming(true)} />
+              <IconButton icon="delete" label="Remove from mega" word="Remove from mega" onClick={() => setConfirming(true)} />
             )}
           </section>
         </Disclosure>

@@ -1,10 +1,16 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { createProject, getFolders, type Folders } from '../api'
-import type { Project } from '../types'
+import type { Project, Workspace } from '../types'
 import { IconButton } from './Icon'
 import { DialogStaleNotice } from './DialogStaleNotice'
 
 interface RegisterProjectDialogProps {
+  // the tab's named workspace as the dialog opens, which the project joins
+  // as it is registered, or null for All projects, where it starts alone.
+  // the dialog keeps the one it opened with: a workspace deleted meanwhile
+  // is refused by the service, never turned into a registration into All
+  // projects.
+  workspace: Workspace | null
   onClose: () => void
   onRegistered: (project: Project) => void
 }
@@ -36,7 +42,8 @@ const baseName = (text: string) => {
 // that stops at the projects root (config projects_root). a path typed in
 // full is registered wherever it is; only what is listed is confined to the
 // root. the name follows the folder until it is changed by hand.
-export function RegisterProjectDialog({ onClose, onRegistered }: RegisterProjectDialogProps) {
+export function RegisterProjectDialog({ workspace: opened, onClose, onRegistered }: RegisterProjectDialogProps) {
+  const [workspace] = useState(opened)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const checkoutRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -154,7 +161,7 @@ export function RegisterProjectDialog({ onClose, onRegistered }: RegisterProject
     setSubmitting(true)
     setError(null)
     try {
-      onRegistered(await createProject(shownName, trimmed(checkout)))
+      onRegistered(await createProject(shownName, trimmed(checkout), workspace?.id))
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
       setSubmitting(false)
@@ -170,6 +177,7 @@ export function RegisterProjectDialog({ onClose, onRegistered }: RegisterProject
           <IconButton icon="close" label="Cancel" onClick={onClose} />
         </div>
         <DialogStaleNotice />
+        {workspace && <p className="muted register-joins">The project joins {workspace.name} and All projects.</p>}
         <label>
           Checkout
           <input

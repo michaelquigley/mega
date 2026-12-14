@@ -27,7 +27,7 @@ function Found({ status }: { status: HarnessStatus }) {
   )
 }
 
-// FirstRun is the empty workspace's page: what mega is for, the control to
+// FirstRun is an empty mega's first page: what mega is for, the control to
 // begin with, named in words, and what mega needs, each harness found or
 // missing and why, as the service's start-up check found it in the
 // operator's shell environment and re-checks on every read.

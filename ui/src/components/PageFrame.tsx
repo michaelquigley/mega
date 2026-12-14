@@ -3,7 +3,7 @@ import { LAST_KNOWN_STATEMENT, PageStale } from '../pageState'
 
 const NOTICE_DELAY_MS = 1000
 
-export function WorkspacePage({ stale, retry, children }: { stale: boolean; retry: string | null; children: ReactNode }) {
+export function PageFrame({ stale, retry, children }: { stale: boolean; retry: string | null; children: ReactNode }) {
   const [delayed, setDelayed] = useState(false)
   const lastKnown = retry !== null
   if (!lastKnown && delayed) {

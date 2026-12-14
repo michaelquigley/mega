@@ -1,5 +1,5 @@
 // Package server exposes the service over HTTP and WebSocket and serves the
-// embedded UI. it holds no workspace state.
+// embedded UI. it holds none of mega's state.
 package server
 
 import (
@@ -48,7 +48,7 @@ func (s *Server) Handler() http.Handler {
 
 func (s *Server) api() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/workspace", s.getWorkspace)
+	mux.HandleFunc("GET /api/state", s.getState)
 	mux.HandleFunc("GET /api/version", s.getVersion)
 	mux.HandleFunc("POST /api/projects", s.createProject)
 	mux.HandleFunc("GET /api/folders", s.folders)
@@ -155,7 +155,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 }
 
 // armShutdown arms "shut down when idle"; cancelShutdown lifts it. both are
-// announced through workspace_changed.
+// announced through state_changed.
 func (s *Server) armShutdown(w http.ResponseWriter, r *http.Request) {
 	s.command(w, r, s.svc.ArmShutdown())
 }

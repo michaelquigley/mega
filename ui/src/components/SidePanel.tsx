@@ -1,27 +1,42 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { isFilterFocus } from '../filter'
-import { heldTags, isTagsKey } from '../tags'
+import { isSwitcherKey, type View } from '../workspaces'
 import { dialogOpen } from '../modal'
 import { clampWidth, readCollapsed, readWidth, saveCollapsed, saveWidth } from '../prefs'
 import type { Selection } from '../selection'
 import type { Knowledge, StreamState } from '../stream'
-import type { About, Conversation, HarnessStatus, Project, ShutdownGate } from '../types'
+import type { About, Conversation, HarnessStatus, Project, ShutdownGate, Workspace } from '../types'
 import type { Waiting } from '../waiting'
 import { AboutPanel } from './About'
 import { Rail } from './Rail'
 import { Sidebar } from './Sidebar'
 import { SideFooter } from './SideFooter'
+import { WorkspaceSwitcher } from './Workspaces'
 
 interface SidePanelProps {
+  // the tab's workspace, and what it shows: its projects, their active
+  // conversations, the waiting ones among them, how many more wait outside
+  // it, and whether a project is in it.
+  view: View
   projects: Project[]
   conversations: Conversation[]
   needsYou: string[]
+  outside: number
+  shows: (projectId: string) => boolean
+  // the named workspaces, for the switcher, and what its choices do.
+  workspaces: Workspace[]
+  onSwitch: (id: string | null) => void
+  onManage: () => void
+  onNew: () => void
+  // whether the switcher is open, kept by the page.
+  switcherOpen: boolean
+  onSwitcherOpen: (open: boolean) => void
   selection: Selection | null
   streamState: StreamState
   stale: boolean
   loaded: boolean
   knowledge: Knowledge
-  // what the page is waiting for while it has no connection or no workspace.
+  // what the page is waiting for while it has no connection or no state.
   waiting: Waiting[]
   onRegister: () => void
   // the rail's count: the next waiting conversation, as Ctrl+/ opens it.
@@ -38,7 +53,7 @@ interface SidePanelProps {
   // interface than this page's.
   about: About | null
   newer: boolean
-  // the harnesses as the workspace last said them, which follows an update
+  // the harnesses as the state last said them, which follows an update
   // without the panel reading the service again.
   harnesses: HarnessStatus[] | undefined
   // the config's types, the filter's toggles.
@@ -58,29 +73,25 @@ function isPanelToggle(event: globalThis.KeyboardEvent): boolean {
 
 // SidePanel is the side panel at the width this browser remembers, resized by
 // a handle on its right edge, or collapsed to the rail, by its controls or
-// ctrl+'. width and collapse are preferences of this browser, not workspace
+// ctrl+'. width and collapse are preferences of this browser, not mega's
 // state. ctrl+` puts the cursor in the filter's box, opening the panel
 // first from the rail, and does nothing while a dialog is open. ctrl+| opens
-// the tags' pop-out and puts the cursor in it, opening the panel first from
-// the rail, or closes it; it does nothing while a dialog is open, and
-// nothing, now or later, while there is no control.
+// the workspace switcher and puts the cursor in it, below its line on the
+// panel or beside the rail, which it leaves collapsed, or closes it; it does
+// nothing while a dialog is open or before the state is read.
 export function SidePanel(props: SidePanelProps) {
   const [width, setWidth] = useState(readWidth)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [showingAbout, setShowingAbout] = useState(false)
   const aboutPanel = showingAbout && props.about && <AboutPanel about={props.about} harnesses={props.harnesses} newer={props.newer} onClose={() => setShowingAbout(false)} />
 
-  // whether the tags' pop-out is open: here, so that its key reaches it.
-  // it is open only while its control is there.
-  const [tagsOpen, setTagsOpen] = useState(false)
-  const hasTagsControl = props.loaded && heldTags(props.projects).length > 0
-  if (tagsOpen && (collapsed || !hasTagsControl)) {
-    setTagsOpen(false)
-  }
-
+  // the switcher closes as the panel collapses or expands, since its item
+  // moves.
+  const { switcherOpen, onSwitcherOpen: setSwitcherOpen } = props
   const collapse = (next: boolean) => {
     setCollapsed(next)
     saveCollapsed(next)
+    setSwitcherOpen(false)
   }
 
   useEffect(() => {
@@ -91,16 +102,17 @@ export function SidePanel(props: SidePanelProps) {
       event.preventDefault()
       setCollapsed(!collapsed)
       saveCollapsed(!collapsed)
+      setSwitcherOpen(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [collapsed])
+  }, [collapsed, setSwitcherOpen])
 
   // the filter's box, and whether its key is waiting for it: from the rail
   // the box is there a render after the panel opens.
   const filterInput = useRef<HTMLInputElement>(null)
   const focusFilter = useRef(false)
-  // the box is not there before the workspace is read or while there are no
+  // the box is not there before the state is read or while there are no
   // projects, and then the key does nothing, now or later.
   const toFilter = () => {
     if (focusFilter.current) {
@@ -131,26 +143,21 @@ export function SidePanel(props: SidePanelProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [collapsed])
 
+  const loaded = props.loaded
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (!isTagsKey(event)) {
+      if (!isSwitcherKey(event)) {
         return
       }
       event.preventDefault()
-      if (dialogOpen() || !hasTagsControl) {
+      if (dialogOpen() || !loaded) {
         return
       }
-      if (collapsed) {
-        setCollapsed(false)
-        saveCollapsed(false)
-        setTagsOpen(true)
-      } else {
-        setTagsOpen((open) => !open)
-      }
+      setSwitcherOpen(!switcherOpen)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [collapsed, hasTagsControl])
+  }, [loaded, switcherOpen, setSwitcherOpen])
 
   const onDragStart = (event: PointerEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -182,17 +189,29 @@ export function SidePanel(props: SidePanelProps) {
   }
 
   const footer = <SideFooter {...props} collapsed={collapsed} onToggle={() => collapse(!collapsed)} onAbout={() => setShowingAbout(true)} />
+  const switcher = loaded && (
+    <WorkspaceSwitcher
+      workspaces={props.workspaces}
+      view={props.view}
+      rail={collapsed}
+      open={switcherOpen}
+      onOpenChange={setSwitcherOpen}
+      onSwitch={props.onSwitch}
+      onManage={props.onManage}
+      onNew={props.onNew}
+    />
+  )
   if (collapsed) {
     return (
       <div className="side collapsed">
-        <Rail {...props} footer={footer} onExpand={() => collapse(false)} />
+        <Rail {...props} switcher={switcher} footer={footer} onExpand={() => collapse(false)} />
         {aboutPanel}
       </div>
     )
   }
   return (
     <div className="side" style={{ width }}>
-      <Sidebar {...props} footer={footer} filterInput={filterInput} tagsOpen={tagsOpen} onTagsOpen={setTagsOpen} />
+      <Sidebar {...props} unavailable={props.view.unavailable} switcher={switcher} empty={props.view.id === null ? 'no projects yet.' : 'no projects here.'} footer={footer} filterInput={filterInput} />
       {aboutPanel}
       <div
         className="side-handle"

@@ -52,7 +52,7 @@ func checkoutRefusal(project model.Project) error {
 
 // checkoutLocked refuses work in a project whose checkout cannot be worked
 // in. a directory moving away announces nothing, so a refusal is how the
-// service learns of it: it announces a workspace change, and every page reads
+// service learns of it: it announces a state change, and every page reads
 // the notice at once instead of at its next read. callers hold s.mu.
 func (s *Service) checkoutLocked(project model.Project) error {
 	err := checkoutRefusal(project)

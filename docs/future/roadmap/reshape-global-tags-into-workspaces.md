@@ -86,6 +86,8 @@ The launcher can meet an older mega still running. In `cmd/mega/startup.go`, hav
 
 **Stage 1, 2026-12-13.** Storage, membership, workspace stars and the service commands are built as planned above. The page is unchanged. The [journal](../../journal/2026-12-13.md) has the details and the Terminus record.
 
+**Stage 2, 2026-12-13.** The interface, the retirement of tags, the vocabulary and the API transition are built as planned above, with the look Michael approved from screenshots. Folds are kept per tab and no longer forget a removed project's choice, since a stale ID in a tab's storage harms nothing. The same journal has the details.
+
 ## Deferred and why
 
 Multiple simultaneous selections would require rules for conflicting stars and attention settings. Saved layouts and separate histories would add state to manage for little gain today. Workspace names can be visible during demos, so omit a presentation mode. Cross-environment membership belongs with the [central application](central-application.md) when a tab can reach more than one environment.

@@ -7,7 +7,7 @@
 // Claude-settings override, since this suite is about the file and no file;
 // the scratch HOME keeps the operator's settings out instead. the activations
 // it runs are the ones it writes and approves through the service, in its
-// own scratch workspace.
+// own scratch mega.
 //
 // what it checks: the environment's disclosure, closed, saying where it
 // comes from and whether it is approved; the unapproved state and its
@@ -99,7 +99,7 @@ check((await facts.textContent()).startsWith(started.fingerprint) && (await fact
 const envMark = page.locator('form.reply .control-bar .env-mark')
 check((await envMark.count()) === 0, 'while nothing needs attention, the control bar shows nothing for the environment')
 const resolved = (await projectOf(A.id)).environment.resolved
-check(resolved.changed.includes('MEGA_MARKER') && !JSON.stringify(resolved).includes('alpha-check-marker'), 'the resolution on the workspace read carries names, not values')
+check(resolved.changed.includes('MEGA_MARKER') && !JSON.stringify(resolved).includes('alpha-check-marker'), 'the resolution on the state read carries names, not values')
 
 // a changed file: both versions side by side, refused on Send and Start, and
 // the running conversation marked on the control bar as started in an older

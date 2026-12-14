@@ -40,7 +40,7 @@ import { readFileSync, renameSync } from 'node:fs'
 import { reconnectable, suite } from './lib/mega.mjs'
 
 const t = await suite('rail')
-const { url, check, until, api, convOf, workspace } = t
+const { url, check, until, api, convOf, readState } = t
 
 const rand = () => Math.random().toString(16).slice(2, 6)
 const reg = async (name) => t.register(name, t.checkout(`${name}-${rand()}`))
@@ -376,7 +376,7 @@ for (const scheme of ['light', 'dark']) {
     // and the rail still there. the first opened is read, so the second
     // press opens what was second.
     const count = rail.locator('.rail-count')
-    const shown = (await workspace()).needs_you
+    const shown = (await readState()).needs_you
     check((await count.evaluate((e) => e.tagName)) === 'BUTTON' && (await count.textContent()) === String(shown.length), `while something waits the count is a control: ${await count.getAttribute('title')}`)
     await count.click()
     await until('the first opened', async () => rp.url().endsWith(`#/c/${shown[0]}`))

@@ -1,11 +1,11 @@
 // times of day on the page are said in the zone the service runs in, the
-// workspace's time_zone, not the browser's own: a hardened browser may tell
+// state's time_zone, not the browser's own: a hardened browser may tell
 // the page it is in UTC, hours off the operator's clock. until the
-// workspace has named a zone, or where it names none, the browser's is used.
+// state has named a zone, or where it names none, the browser's is used.
 
 let zone: string | undefined
 
-// setZone takes the service's zone, as the workspace names it. a name this
+// setZone takes the service's zone, as the state names it. a name this
 // browser cannot format in is passed over for the browser's own.
 export function setZone(name: string | undefined) {
   if (name === zone) {

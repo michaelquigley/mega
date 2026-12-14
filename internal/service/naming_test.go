@@ -26,8 +26,8 @@ func TestTypesAndWorkingContextsSetAtLaunchAreHeldAcrossARestart(t *testing.T) {
 		t.Errorf("after a restart: types %q, contexts %q", got.Types, got.WorkingContexts)
 	}
 	// review is no type the config names, and is kept all the same.
-	if ws := workspaceOf(t, r.svc); len(ws.Conversations) != 1 || !slices.Contains(ws.Conversations[0].Types, "review") {
-		t.Errorf("the workspace read: %+v", ws.Conversations)
+	if ws := stateOf(t, r.svc); len(ws.Conversations) != 1 || !slices.Contains(ws.Conversations[0].Types, "review") {
+		t.Errorf("the state read: %+v", ws.Conversations)
 	}
 }
 
@@ -139,7 +139,7 @@ func TestARegistryOfNamedConversationsIsNotConverted(t *testing.T) {
 	}
 	names := map[string]string{named.ID: "implementer", copied.ID: "search"}
 	titles := map[string]string{named.ID: "search · implementer", copied.ID: "search · search"}
-	for _, conv := range workspaceOf(t, r.svc).Conversations {
+	for _, conv := range stateOf(t, r.svc).Conversations {
 		if conv.Name != names[conv.ID] || conv.Title() != titles[conv.ID] {
 			t.Errorf("%s: name %q, called %q", conv.ID, conv.Name, conv.Title())
 		}
@@ -161,12 +161,12 @@ func TestNamesAreTrimmedEmptiesDroppedAndRepeatsKeptOnce(t *testing.T) {
 	}
 }
 
-func TestTheWorkspaceReadCarriesTheConfigsTypes(t *testing.T) {
+func TestTheStateReadCarriesTheConfigsTypes(t *testing.T) {
 	svc := tempService(t)
 	svc.mu.Lock()
 	svc.types = []string{"design", "review"}
 	svc.mu.Unlock()
-	if ws := workspaceOf(t, svc); !slices.Equal(ws.Types, []string{"design", "review"}) {
+	if ws := stateOf(t, svc); !slices.Equal(ws.Types, []string{"design", "review"}) {
 		t.Errorf("types: %q", ws.Types)
 	}
 }

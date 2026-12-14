@@ -42,15 +42,15 @@ type trayUI interface {
 }
 
 // gate is the part of the service the tray drives: the shutdown gate and the
-// workspace it reads.
+// state it reads.
 type gate interface {
-	Workspace() (service.Workspace, error)
+	State() (service.State, error)
 	ArmShutdown() error
 	CancelShutdown() error
 	ShutDown() error
 }
 
-// trayState is what the tray shows for a workspace: the needs-you icon and a
+// trayState is what the tray shows for mega's state: the needs-you icon and a
 // count while the needs-you list is not empty, otherwise the mark and "mega";
 // and the gate item's label, which cancels while the gate is armed.
 type trayState struct {
@@ -60,7 +60,7 @@ type trayState struct {
 	gateLabel string
 }
 
-func stateOf(ws service.Workspace) trayState {
+func stateOf(ws service.State) trayState {
 	s := trayState{needsYou: len(ws.NeedsYou), armed: ws.Gate.Armed, tooltip: trayTitle, gateLabel: gateArmLabel}
 	switch {
 	case s.needsYou == 1:
@@ -81,14 +81,14 @@ func (s trayState) icon() []byte {
 	return trayIconPNG
 }
 
-// trayFollower keeps the tray in step with the workspace. show applies what
+// trayFollower keeps the tray in step with mega's state. show applies what
 // changed since the last call, and nothing when nothing did.
 type trayFollower struct {
 	ui    trayUI
 	shown *trayState
 }
 
-func (f *trayFollower) show(ws service.Workspace) {
+func (f *trayFollower) show(ws service.State) {
 	next := stateOf(ws)
 	prev := f.shown
 	if prev == nil || (prev.needsYou > 0) != (next.needsYou > 0) {
@@ -105,17 +105,17 @@ func (f *trayFollower) show(ws service.Workspace) {
 	f.shown = &next
 }
 
-// follow shows the workspace now and after every change the service
+// follow shows the state now and after every change the service
 // announces, until done closes. the service's own subscription is the
 // source, so the tray never says more than the service has confirmed. a
 // subscription the service drops for falling behind is taken again. a read
 // the closed service refuses leaves the tray as it was.
 func (f *trayFollower) follow(svc interface {
-	Workspace() (service.Workspace, error)
+	State() (service.State, error)
 	Subscribe() *service.Subscription
 }, done <-chan struct{}) {
 	show := func() {
-		if ws, err := svc.Workspace(); err == nil {
+		if ws, err := svc.State(); err == nil {
 			f.show(ws)
 		}
 	}
@@ -123,7 +123,7 @@ func (f *trayFollower) follow(svc interface {
 		sub := svc.Subscribe()
 		show()
 		for update := range sub.Updates() {
-			if update.WorkspaceChanged {
+			if update.StateChanged {
 				show()
 			}
 		}
@@ -145,7 +145,7 @@ type trayActions struct {
 // onGateItem arms "shut down when idle" and opens the page, so the operator
 // sees what it waits for; while the gate is armed the item cancels it.
 func (a trayActions) onGateItem() {
-	ws, err := a.gate.Workspace()
+	ws, err := a.gate.State()
 	if err != nil {
 		// closed; the stop under way ends the tray.
 		return
@@ -165,7 +165,7 @@ func (a trayActions) onGateItem() {
 
 // onQuit goes through the gate, so a stray click can never interrupt an
 // agent. it arms the gate and asks to shut down, which the service accepts
-// only if the workspace is idle at that moment, and then the daemon's
+// only if every agent is idle at that moment, and then the daemon's
 // orderly stop ends the tray. otherwise the gate stays armed and the page
 // opens on what it waits for. either way dfw is told not to quit: the page
 // keeps being served until the orderly stop is done.

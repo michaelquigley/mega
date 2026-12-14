@@ -64,7 +64,7 @@ func TestOnlyOfferedModesAreAccepted(t *testing.T) {
 	}
 	_, err := r.svc.StartConversation(r.project.ID, model.HarnessCodex, "", "one", LaunchChoice{PermissionMode: "auto"})
 	wantCode(t, err, CodeInvalid)
-	if n := len(workspaceOf(t, r.svc).Conversations); n != 0 {
+	if n := len(stateOf(t, r.svc).Conversations); n != 0 {
 		t.Errorf("refused launches left %d conversations", n)
 	}
 
@@ -270,7 +270,7 @@ func TestChoiceWithoutARuntimeIsStoredForTheNextLaunch(t *testing.T) {
 	}
 	var announced bool
 	for len(sub.Updates()) > 0 {
-		if update := <-sub.Updates(); update.WorkspaceChanged {
+		if update := <-sub.Updates(); update.StateChanged {
 			announced = true
 		}
 	}

@@ -115,7 +115,7 @@ export const filter = {
     set({ ...current, types: offered.filter((t) => pressed.includes(t)) })
   },
   clear: () => set(none),
-  // keep drops a pressed type the config no longer names, once the workspace
+  // keep drops a pressed type the config no longer names, once the state
   // has said which it names.
   keep(offered: string[]) {
     if (current.types.some((type) => !offered.includes(type))) {

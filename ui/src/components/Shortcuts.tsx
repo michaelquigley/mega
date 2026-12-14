@@ -2,7 +2,7 @@ import { replyShortcut } from './InputPanel'
 import { PopOut } from './PopOut'
 import { panelShortcut } from './SidePanel'
 import { filterShortcut } from '../filter'
-import { tagsShortcut } from '../tags'
+import { switcherShortcut } from '../workspaces'
 
 // the keys mega handles, as the shortcut reference lists them, grouped by
 // where they work. each entry says what its handler does and when it does
@@ -19,7 +19,7 @@ const groups = (): { where: string; note?: string; keys: { keys: string; does: s
       { keys: 'Ctrl+/', does: 'Open the next conversation the needs-you list shows, except in a dialog' },
       { keys: panelShortcut, does: 'Show or hide the side panel' },
       { keys: filterShortcut, does: 'Put the cursor in the side panel’s filter, opening the panel first, except in a dialog; Escape there clears the filter' },
-      { keys: tagsShortcut, does: 'Open or close the side panel’s tags, opening the panel first, except in a dialog or while no project holds a tag' },
+      { keys: switcherShortcut, does: 'Open or close the workspace switcher, on the panel or beside the rail, except in a dialog' },
       { keys: replyShortcut, does: 'Put the cursor in the open conversation’s reply box, except in a dialog' },
     ],
   },

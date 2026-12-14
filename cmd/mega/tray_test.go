@@ -94,16 +94,16 @@ func trayService(t *testing.T) (*service.Service, *harnesstest.Harness, model.Pr
 	rt.Emit(&model.Event{Kind: model.EventRuntime, Status: model.StatusStarted, Facts: &model.RuntimeFacts{Session: rt.NativeID()}})
 	rt.Emit(&model.Event{Kind: model.EventAssistant, Text: "done", NativeID: "a-1"})
 	rt.Emit(&model.Event{Kind: model.EventTurnEnd, Status: model.TurnSuccess})
-	if err := svc.Read(conv.ID, workspaceOf(t, svc).Conversations[0].LastSeq); err != nil {
+	if err := svc.Read(conv.ID, readState(t, svc).Conversations[0].LastSeq); err != nil {
 		t.Fatal(err)
 	}
 	return svc, fake, project, conv
 }
 
-// workspaceOf reads the workspace, which only a closed service refuses.
-func workspaceOf(t testing.TB, svc *service.Service) service.Workspace {
+// readState reads mega's state, which only a closed service refuses.
+func readState(t testing.TB, svc *service.Service) service.State {
 	t.Helper()
-	ws, err := svc.Workspace()
+	ws, err := svc.State()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func requested(svc *service.Service) bool {
 	}
 }
 
-// Quit on an idle workspace begins the orderly stop and opens nothing; dfw is
+// Quit with every agent idle begins the orderly stop and opens nothing; dfw is
 // told not to quit, so the page is served until the stop is done.
 func TestQuitOnAnIdleWorkspaceShutsDown(t *testing.T) {
 	svc, _, _, _ := trayService(t)
@@ -146,8 +146,8 @@ func TestQuitWhileBusyArmsTheGate(t *testing.T) {
 	if actions.onQuit() {
 		t.Error("Quit let dfw quit with a turn in flight")
 	}
-	if requested(svc) || !workspaceOf(t, svc).Gate.Armed || opened != 1 {
-		t.Errorf("busy: shutdown requested %v, armed %v, page opened %d", requested(svc), workspaceOf(t, svc).Gate.Armed, opened)
+	if requested(svc) || !readState(t, svc).Gate.Armed || opened != 1 {
+		t.Errorf("busy: shutdown requested %v, armed %v, page opened %d", requested(svc), readState(t, svc).Gate.Armed, opened)
 	}
 	if rt.Interrupts() != 0 || rt.Closed() {
 		t.Error("Quit interrupted or released the runtime")
@@ -166,12 +166,12 @@ func TestGateItemArmsAndCancels(t *testing.T) {
 	opened := 0
 	actions := trayActions{gate: svc, open: func() { opened++ }}
 	actions.onGateItem()
-	if !workspaceOf(t, svc).Gate.Armed || opened != 1 || requested(svc) {
-		t.Fatalf("arm: armed %v, opened %d", workspaceOf(t, svc).Gate.Armed, opened)
+	if !readState(t, svc).Gate.Armed || opened != 1 || requested(svc) {
+		t.Fatalf("arm: armed %v, opened %d", readState(t, svc).Gate.Armed, opened)
 	}
 	actions.onGateItem()
-	if workspaceOf(t, svc).Gate.Armed || opened != 1 {
-		t.Errorf("cancel: armed %v, opened %d", workspaceOf(t, svc).Gate.Armed, opened)
+	if readState(t, svc).Gate.Armed || opened != 1 {
+		t.Errorf("cancel: armed %v, opened %d", readState(t, svc).Gate.Armed, opened)
 	}
 }
 
@@ -205,7 +205,7 @@ func TestTrayFollowsNeedsYouAndTheGate(t *testing.T) {
 	}
 	wait("nothing waiting", trayIconPNG, "mega", gateArmLabel)
 	_, _, _, before := ui.last()
-	workspaceOf(t, svc) // reads change nothing on the tray.
+	readState(t, svc) // reads change nothing on the tray.
 	if _, _, _, after := ui.last(); after != before {
 		t.Error("a read re-sent the tray")
 	}
@@ -232,7 +232,7 @@ func TestTrayFollowsNeedsYouAndTheGate(t *testing.T) {
 	rt.Emit(&model.Event{Kind: model.EventTurnEnd, Status: model.TurnSuccess})
 	// settled, the reply is unread: it still needs the operator.
 	wait("settled, unread", trayIconNeedsYouPNG, "mega: 1 needs you", gateArmLabel)
-	ws := workspaceOf(t, svc)
+	ws := readState(t, svc)
 	if err := svc.Read(conv.ID, ws.Conversations[0].LastSeq); err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestTrayStateWording(t *testing.T) {
 		n    int
 		want string
 	}{{0, "mega"}, {1, "mega: 1 needs you"}, {3, "mega: 3 need you"}} {
-		ws := service.Workspace{NeedsYou: make([]string, c.n)}
+		ws := service.State{NeedsYou: make([]string, c.n)}
 		if got := stateOf(ws).tooltip; got != c.want {
 			t.Errorf("%d waiting: %q, want %q", c.n, got, c.want)
 		}

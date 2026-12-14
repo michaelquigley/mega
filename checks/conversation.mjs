@@ -17,7 +17,7 @@
 // reads only what was missed; that read, failed, is named and tried again on
 // the same connection, and brings what the page missed; a held, then failed, opening read names the
 // request, its time, the attempt and the error, and lands on the retry; the
-// connecting view names a failing workspace read. and the column: the
+// connecting view names a failing state read. and the column: the
 // conversation's 960px column centred in its pane, with the panel open and
 // collapsed to the rail, its header, history, input panel, show-earlier bar,
 // newer-activity control and the shutdown banner sharing it; the project page
@@ -85,7 +85,7 @@ import { footStatus, reconnectable, suite, tested } from './lib/mega.mjs'
 // hardened browser reports; every time the page says is the service's.
 const serviceZone = 'Asia/Kolkata'
 const t = await suite('conversation', { tz: serviceZone })
-const { url, port, check, must, until, api, convOf, workspace } = t
+const { url, port, check, must, until, api, convOf, readState } = t
 
 // two conversations, launched and released, then made long while the service
 // is stopped.
@@ -557,7 +557,7 @@ check(
 )
 check(older.title?.includes("expects Claude Code '2.1.318' or later, so some calls may fail"), `and its title says what the agent sdk expects: "${older.title}"`)
 await lineShot('start-older')
-check((await workspace()).conversations.filter((c) => c.name?.startsWith('version ')).every((c) => c.state === 'running'), 'none of them was refused for its version')
+check((await readState()).conversations.filter((c) => c.name?.startsWith('version ')).every((c) => c.state === 'running'), 'none of them was refused for its version')
 rmSync(versionFile)
 await page.evaluate((id) => {
   location.hash = `#/c/${id}`
@@ -628,7 +628,7 @@ await openMcpItem('3 MCP servers, 1 failed')
 check((await mcpMark.count()) === 1, 'the open list and the menu item follow the change, and the failed server keeps the mark')
 await page.keyboard.press('Escape')
 await until('the turn read', async () => !(await convOf(M)).turn_active && (await convOf(M)).attention === 'idle')
-check(!(await workspace()).needs_you.includes(M), 'a failed server is not attention: the conversation is idle and not in needs-you')
+check(!(await readState()).needs_you.includes(M), 'a failed server is not attention: the conversation is idle and not in needs-you')
 
 // a codex conversation: its own servers, with descriptions, and its own
 // sign-in.
@@ -703,7 +703,7 @@ check(
 )
 await until('the context turn read', async () => !(await convOf(M)).turn_active && (await convOf(M)).attention === 'idle')
 const heldContext = (await convOf(M)).context
-check(heldContext.tokens === 82000 && heldContext.window === 200000 && heldContext.percent === 41 && heldContext.compact_at === 167000 && heldContext.auto_compact === true && !(await workspace()).needs_you.includes(M), 'the workspace read carries it, and it is not attention')
+check(heldContext.tokens === 82000 && heldContext.window === 200000 && heldContext.percent === 41 && heldContext.compact_at === 167000 && heldContext.auto_compact === true && !(await readState()).needs_you.includes(M), 'the state read carries it, and it is not attention')
 await page.locator('form.reply .control-bar').screenshot({ path: `${t.dir}/shots/context-claude.png` })
 
 // released, the servers go with the runtime, and so does the mark.
@@ -714,7 +714,7 @@ await api('POST', `/api/conversations/${M}/release`)
 await until('released', async () => (await convOf(M)).state === 'none' && (await mcpMark.count()) === 0)
 await openMcpItem('MCP servers: not running')
 await page.keyboard.press('Escape')
-check((await convOf(M)).mcp === undefined, 'released, the menu item says not running, the mark goes, and the workspace read carries no servers')
+check((await convOf(M)).mcp === undefined, 'released, the menu item says not running, the mark goes, and the state read carries no servers')
 const releasedTitle = await contextItem.getAttribute('title')
 check(
   (await meterSays(41, 'context 41% of 200k')) && releasedTitle.includes(', and the runtime has stopped since.') && JSON.stringify((await convOf(M)).context) === JSON.stringify(heldContext),
@@ -754,7 +754,7 @@ check(true, `the footer names what it waits for: "${await footer.getAttribute('t
 await t.start()
 await page.locator('.side-foot .stream-connected').waitFor({ timeout: 30000 })
 await modalPage.locator('.side-foot .stream-connected').waitFor({ timeout: 30000 })
-check((await openMcp.count()) === 1 && (await modalNotice.count()) === 0, 'the MCP dialog stays open and its last-known notice clears when the workspace catches up')
+check((await openMcp.count()) === 1 && (await modalNotice.count()) === 0, 'the MCP dialog stays open and its last-known notice clears when mega’s state catches up')
 await modalPage.close()
 await until('the reconnect read', async () => reads.some((u) => /events\?since=\d+$/.test(u)))
 // the stop recorded the runtime's release, which the page may have been given
@@ -842,17 +842,17 @@ await page.waitForFunction(inView, `turn ${genA.turns}`, { timeout: 30000, polli
 await page.unroute('**/events?turns=10')
 check(true, 'and the tail lands after the retry')
 
-// connecting says what it waits for: a workspace read that fails.
+// connecting says what it waits for: a state read that fails.
 const fresh = await t.page()
-await fresh.route('**/api/workspace', (route) => route.abort('connectionrefused'))
+await fresh.route('**/api/state', (route) => route.abort('connectionrefused'))
 await fresh.goto(`${url}/`)
 const waits = fresh.locator('.waiting-list li')
 await until('the connecting view on its third attempt', async () =>
-  (await waits.allTextContents()).some((w) => /^GET \/api\/workspace · \d+s · attempt [3-9] · last error: /.test(w)),
+  (await waits.allTextContents()).some((w) => /^GET \/api\/state · \d+s · attempt [3-9] · last error: /.test(w)),
 )
 check(true, `the connecting view names the read, attempts and error: ${JSON.stringify(await waits.allTextContents())}`)
 check(centred(await column(fresh, '.unknown')), 'the connecting view is centred in the pane')
-check((await fresh.locator('.stale-bar').count()) === 0, 'retrying a first read never labels the unknown workspace as last known')
+check((await fresh.locator('.stale-bar').count()) === 0, 'retrying a first read never labels the unknown state as last known')
 await t.shot(fresh, 'connecting')
 
 // the project page is centred the same way.

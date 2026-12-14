@@ -26,8 +26,8 @@ func TestTheEnvironmentOnTheWire(t *testing.T) {
 	}
 	env := func() map[string]any {
 		t.Helper()
-		_, workspace := f.do(t, http.MethodGet, "/api/workspace", "")
-		return workspace["projects"].([]any)[0].(map[string]any)["environment"].(map[string]any)
+		_, state := f.do(t, http.MethodGet, "/api/state", "")
+		return state["projects"].([]any)[0].(map[string]any)["environment"].(map[string]any)
 	}
 	e := env()
 	file := e["file"].(map[string]any)
@@ -69,9 +69,9 @@ func TestTheEnvironmentOnTheWire(t *testing.T) {
 	if status != http.StatusOK || res["values"].(map[string]any)["MEGA_MARKER"] != "wire-value-5d1e" {
 		t.Errorf("resolve with values: %d %v", status, res)
 	}
-	// the resolution's names are on the workspace read; its values are not.
+	// the resolution's names are on the state read; its values are not.
 	if e := env(); fmt.Sprint(e["resolved"].(map[string]any)["changed"]) != "[MEGA_MARKER]" || strings.Contains(fmt.Sprint(e["resolved"]), "wire-value-5d1e") {
-		t.Errorf("the workspace's resolution: %v", e["resolved"])
+		t.Errorf("the state read.s resolution: %v", e["resolved"])
 	}
 
 	// a launch records names and a fingerprint, shown on the conversation.

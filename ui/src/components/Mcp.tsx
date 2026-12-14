@@ -7,7 +7,7 @@ import { Dialog } from './Dialog'
 // McpPanel lists the conversation's MCP servers, opened from the More menu on
 // the control bar: each with its status and its error, and its tools on
 // expansion; a server that needs signing in says where that is done. it
-// reads the list when it opens and again whenever the workspace read's
+// reads the list when it opens and again whenever the state read's
 // summary changes while it is open. it is read only, and never attention.
 export function McpPanel({ conversation, onClose }: { conversation: Conversation; onClose: () => void }) {
   const [read, setRead] = useState<ConversationMcp | null>(null)
