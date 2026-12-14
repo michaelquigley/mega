@@ -6,7 +6,7 @@ import { DialogStaleNotice } from './DialogStaleNotice'
 
 interface RegisterProjectDialogProps {
   // the tab's named workspace as the dialog opens, which the project joins
-  // as it is registered, or null for All projects, where it starts alone.
+  // as it is registered, or null for all projects, where it starts alone.
   // the dialog keeps the one it opened with: a workspace deleted meanwhile
   // is refused by the service, never turned into a registration into All
   // projects.
@@ -177,7 +177,7 @@ export function RegisterProjectDialog({ workspace: opened, onClose, onRegistered
           <IconButton icon="close" label="Cancel" onClick={onClose} />
         </div>
         <DialogStaleNotice />
-        {workspace && <p className="muted register-joins">The project joins {workspace.name} and All projects.</p>}
+        {workspace && <p className="muted register-joins">The project joins {workspace.name} and all projects.</p>}
         <label>
           Checkout
           <input

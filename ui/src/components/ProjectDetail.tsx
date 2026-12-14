@@ -18,7 +18,7 @@ interface ProjectDetailProps {
   // the project, with its star in the tab's workspace.
   project: Project
   // the tab's named workspace, whose star the page's star is, or null for
-  // All projects, where it is the project's own; and every named workspace,
+  // all projects, where it is the project's own; and every named workspace,
   // for the project's memberships.
   workspace: Workspace | null
   workspaces: Workspace[]
@@ -113,7 +113,7 @@ export function ProjectDetail({ project, workspace, workspaces, conversations, s
           <IconButton
             className="star"
             icon={project.starred ? 'star' : 'star_border'}
-            label={`${project.starred ? 'Unstar' : 'Star'} ${project.name} in ${workspace?.name ?? 'All projects'}`}
+            label={`${project.starred ? 'Unstar' : 'Star'} ${project.name} in ${workspace?.name ?? 'all projects'}`}
             aria-pressed={project.starred}
             onClick={() => void attempt(() => (workspace ? starInWorkspace(workspace.id, project.id, !project.starred) : starProject(project.id, !project.starred)))}
           />

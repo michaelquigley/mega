@@ -445,7 +445,7 @@ func TestWorkspacesRoundTrip(t *testing.T) {
 		t.Errorf("workspaces = %+v", doc.Workspaces)
 	}
 	if doc.Projects[0].Starred || !doc.Projects[1].Starred {
-		t.Errorf("the stars of All projects moved: %+v", doc.Projects)
+		t.Errorf("the stars of all projects moved: %+v", doc.Projects)
 	}
 }
 

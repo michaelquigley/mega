@@ -1,5 +1,5 @@
 // the tab's address says what it shows: the workspace in the query,
-// ?workspace=<id>, none for All projects, and the selected project or
+// ?workspace=<id>, none for all projects, and the selected project or
 // conversation, or a workspace's own page, in the hash, so a reload, a
 // bookmark or a second tab opens the same place. folds and filters are kept
 // out of it.
@@ -38,7 +38,7 @@ export function select(selection: Selection) {
   window.location.hash = hashOf(selection)
 }
 
-// the workspace the address names, or null for All projects.
+// the workspace the address names, or null for all projects.
 export function addressedWorkspace(): string | null {
   return new URLSearchParams(window.location.search).get('workspace') || null
 }

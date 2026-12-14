@@ -9,7 +9,7 @@ type Project struct {
 	ID       string
 	Name     string
 	Checkout string
-	// Starred is the project's star in All projects, which puts it in the
+	// Starred is the project's star in all projects, which puts it in the
 	// starred group at the top of the tree there; its star in a named
 	// workspace is that workspace's (Member). a registry written before stars
 	// reads as unstarred, and an unstarred project writes no field.

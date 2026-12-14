@@ -15,7 +15,7 @@ import (
 // one project, and is applied to what the registry holds when it is written,
 // so two pages changing different memberships from the same earlier read both
 // land. which workspace a page shows is the page's own and never reaches the
-// service. All projects is not stored: its members are the registered
+// service. all projects is not stored: its members are the registered
 // projects and its stars are theirs (UpdateProject).
 
 // WorkspaceChange is what an update of a named workspace changes; a nil field
@@ -77,7 +77,7 @@ func (s *Service) UpdateWorkspace(id string, change WorkspaceChange) (model.Work
 
 // DeleteWorkspace removes a named workspace with its memberships, stars and
 // settings. its projects, their conversations and the native sessions are
-// left alone, and stay in All projects.
+// left alone, and stay in all projects.
 func (s *Service) DeleteWorkspace(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -174,7 +174,7 @@ func noWorkspace(id string) error {
 	return newError(CodeNotFound, fmt.Sprintf("no workspace '%s'", id))
 }
 
-// workspaceName trims a name and refuses an empty one or All projects.
+// workspaceName trims a name and refuses an empty one or all projects.
 func workspaceName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {

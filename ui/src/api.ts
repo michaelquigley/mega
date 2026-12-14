@@ -81,7 +81,7 @@ export const getFolders = (path: string) => request<Folders>('GET', `/api/folder
 export const renameProject = (id: string, name: string) =>
   request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { name })
 
-// a star in All projects is the project's own: the service writes it, and
+// a star in all projects is the project's own: the service writes it, and
 // every browser learns of it through the stream's state_changed.
 export const starProject = (id: string, starred: boolean) =>
   request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { starred })

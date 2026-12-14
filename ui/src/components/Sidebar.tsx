@@ -346,7 +346,7 @@ export function Sidebar(props: SidebarProps) {
           </ul>
         ))}
         {!unknown && outside > 0 && (
-          <p className="muted waiting-outside" title={`${outside} waiting in projects outside this workspace; switch to All projects to see them`}>
+          <p className="muted waiting-outside" title={`${outside} waiting in projects outside this workspace; switch to all projects to see them`}>
             {outside} more elsewhere
           </p>
         )}

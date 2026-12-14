@@ -55,7 +55,7 @@ func registerIn(t *testing.T, svc *Service, name, workspaceID string) model.Proj
 }
 
 // a name is trimmed, required, distinct among the named workspaces ignoring
-// case, and never All projects; a rename may keep the workspace's own name in
+// case, and never all projects; a rename may keep the workspace's own name in
 // another case. a new workspace is empty and counts what waits outside it.
 func TestWorkspaceNames(t *testing.T) {
 	svc := tempService(t)
@@ -164,7 +164,7 @@ func TestWorkspaceStarsAreIndependent(t *testing.T) {
 		t.Errorf("a star in music reached hq: %q", got)
 	}
 	if stateOf(t, svc).Projects[0].Starred {
-		t.Error("a star in music reached All projects")
+		t.Error("a star in music reached all projects")
 	}
 	if _, err := svc.UpdateProject(shared.ID, star(true)); err != nil {
 		t.Fatal(err)
@@ -173,7 +173,7 @@ func TestWorkspaceStarsAreIndependent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !stateOf(t, svc).Projects[0].Starred {
-		t.Error("taking the star in music took the star in All projects")
+		t.Error("taking the star in music took the star in all projects")
 	}
 	if got := members(namedOf(t, svc, music.ID)); got != shared.ID {
 		t.Errorf("music: %q", got)
@@ -267,7 +267,7 @@ func TestRegisterIntoAWorkspace(t *testing.T) {
 
 // removing a project from mega takes its memberships, in every workspace, in
 // the same write; deleting a workspace takes its memberships, stars and
-// settings and leaves the projects, their stars in All projects and in other
+// settings and leaves the projects, their stars in all projects and in other
 // workspaces, and their conversations.
 func TestRemovalInBothDirections(t *testing.T) {
 	r := newRig(t)

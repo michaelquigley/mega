@@ -23,7 +23,7 @@ interface SwitcherProps {
 
 // WorkspaceSwitcher is the side panel's line above the needs-you list, and
 // the rail's glyph at its head: the tab's workspace, which opens the list of
-// them, All projects first and the named workspaces by name, the current one
+// them, all projects first and the named workspaces by name, the current one
 // checked, then Manage workspace and New workspace. each choice is a link
 // to the workspace's address, so a middle or modified press opens it in a
 // new tab with nothing selected, and an ordinary press switches in place.
@@ -107,7 +107,7 @@ export function WorkspaceSwitcher({ workspaces, view, rail, open, onOpenChange, 
 
 // Unavailable is the main column for an address naming a workspace this mega
 // does not hold, a deleted one or a stale bookmark: it says so and offers the
-// switcher, and never shows All projects in its place.
+// switcher, and never shows all projects in its place.
 export function Unavailable({ onChoose }: { onChoose: () => void }) {
   return (
     <section className="workspace-empty" role="status">
@@ -186,7 +186,7 @@ export function NewWorkspace({ onCreated, onCancel }: { onCreated: (workspace: W
 // name, each with its checkout, whether it is a member, and its star here,
 // offered only beside a member. every change is saved at once, as one
 // command for one project, and the page shows what the service confirmed;
-// a refusal is said under the head. All projects holds every project, so
+// a refusal is said under the head. all projects holds every project, so
 // only its stars change. a named workspace can be deleted, which leaves its
 // projects and their conversations in mega.
 export function ManageWorkspace({ state, view, onDeleted }: { state: State; view: View; onDeleted: () => void }) {

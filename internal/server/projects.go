@@ -160,7 +160,7 @@ type createProjectRequest struct {
 	WorkspaceID string `dd:",+omitempty"`
 }
 
-// updateProjectRequest changes a project's name, its star in All projects,
+// updateProjectRequest changes a project's name, its star in all projects,
 // or both; a field left out is left as it is.
 type updateProjectRequest struct {
 	Name    *string `dd:",+omitempty"`

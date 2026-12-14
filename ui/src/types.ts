@@ -4,7 +4,7 @@ export interface Project {
   id: string
   name: string
   checkout: string
-  // the project's star in All projects, whose starred projects form their
+  // the project's star in all projects, whose starred projects form their
   // own group at the top of the tree; a named workspace has its own.
   starred: boolean
   untrusted: boolean

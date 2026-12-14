@@ -9,7 +9,7 @@ import (
 // to. it is never stored: its membership is the registered projects, and its
 // stars are each project's own (Project.Starred). no named workspace may take
 // the name, in any case.
-const AllProjects = "All projects"
+const AllProjects = "all projects"
 
 // Workspace is a named grouping of projects, the structure above a project: a
 // project may be admitted to several, and a page shows one at a time. it is

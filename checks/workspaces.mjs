@@ -4,7 +4,7 @@
 //
 // three named workspaces, music, hq and demo, over five projects: atlas in
 // music and hq, starred only in music; tune in music alone; memo in hq
-// alone; stage in demo alone; and loose, in none, which only All projects
+// alone; stage in demo alone; and loose, in none, which only all projects
 // shows. chorus, in tune, and notes, in memo, wait on a request each.
 //
 // it covers the switcher on the panel and beside the rail, its order, its
@@ -17,9 +17,9 @@
 // "Show activity outside this workspace" on and off, in the needs-you list,
 // Ctrl+/, the rail, the tab's title and mark, and an armed shutdown waiting
 // on a project outside; the management page, membership, stars and the
-// option saved at once, All projects' stars alone changeable, a rename and a
+// option saved at once, all projects' stars alone changeable, a rename and a
 // delete; a new workspace, blank, and its empty displays; registration into
-// the tab's workspace and into All projects; Project settings' Workspaces
+// the tab's workspace and into all projects; Project settings' Workspaces
 // boxes and its star; a second browser following each change; a shared
 // conversation staying open on a switch, an excluded one leaving the pane,
 // and output on it left unread; a draft kept in its tab while another tab
@@ -161,14 +161,14 @@ await until('the tab title', async () => (await tabNow(page)).title.startsWith('
 const tab = await tabNow(page)
 check(tab.title === 'music · (2) mega · workspaces-check' && tab.icon === needsYouMark, `the tab's title leads with music and counts everything waiting, outside too, with the gold mark: "${tab.title}"`)
 
-// the switcher: All projects first, the named by name, music checked, each a
+// the switcher: all projects first, the named by name, music checked, each a
 // link to its address; then Manage and New.
 await face(page).click()
 await pop(page).waitFor()
 const listed = await choicesOf(page)
 check(
-  JSON.stringify(listed.map((c) => c.name)) === '["All projects","demo","hq","music"]' && JSON.stringify(listed.map((c) => c.current)) === '[false,false,false,true]',
-  `the switcher lists All projects, then demo, hq and music by name, music checked: ${JSON.stringify(listed)}`,
+  JSON.stringify(listed.map((c) => c.name)) === '["all projects","demo","hq","music"]' && JSON.stringify(listed.map((c) => c.current)) === '[false,false,false,true]',
+  `the switcher lists all projects, then demo, hq and music by name, music checked: ${JSON.stringify(listed)}`,
 )
 check(
   JSON.stringify(listed.map((c) => c.href)) === JSON.stringify(['/', `/?workspace=${demo.id}`, `/?workspace=${hq.id}`, `/?workspace=${music.id}`]),
@@ -439,22 +439,22 @@ check(JSON.stringify((await rows()).map((r) => r.name)) === '["atlas","loose","m
 await page.getByRole('button', { name: 'Star loose in hq' }).click()
 await until('loose starred in hq', async () => (await memberOf(hq, loose))?.starred === true)
 await until('the watcher stars it', async () => JSON.stringify(await starredShown(watcher)) === '["loose"]')
-check(!(await readState()).projects.find((p) => p.id === loose.id).starred, 'its star is hq’s alone, not All projects’, and the watcher shows it starred')
+check(!(await readState()).projects.find((p) => p.id === loose.id).starred, 'its star is hq’s alone, not all projects’, and the watcher shows it starred')
 await page.getByRole('checkbox', { name: 'Include loose' }).click()
 await until('loose leaves', async () => (await memberOf(hq, loose)) === undefined)
 await until('the watcher drops loose', async () => JSON.stringify(await shownProjects(watcher)) === '["atlas","memo"]')
 await until('its star gone', async () => (await page.getByRole('button', { name: /^(Star|Unstar) loose in hq$/ }).count()) === 0)
 check(true, 'unchecked, loose leaves, its star goes with it, and the watcher drops it')
 
-// All projects' page: membership fixed, its stars the projects' own.
+// all projects' page: membership fixed, its stars the projects' own.
 await page.goto(at(null, '#/w'))
-await page.locator('.workspace-page h1', { hasText: /^All projects$/ }).waitFor()
+await page.locator('.workspace-page h1', { hasText: /^all projects$/ }).waitFor()
 const allBoxes = await page.locator('.workspace-list input[type=checkbox]').evaluateAll((bs) => bs.map((b) => b.checked && b.disabled))
-check(allBoxes.length === 5 && allBoxes.every(Boolean) && (await page.getByText('Every registered project appears here.').count()) === 1 && (await page.getByRole('button', { name: 'Delete workspace' }).count()) === 0, 'All projects’ page holds every project, its boxes fixed, with no option and no delete')
-await page.getByRole('button', { name: 'Star stage in All projects' }).click()
+check(allBoxes.length === 5 && allBoxes.every(Boolean) && (await page.getByText('Every registered project appears here.').count()) === 1 && (await page.getByRole('button', { name: 'Delete workspace' }).count()) === 0, 'all projects’ page holds every project, its boxes fixed, with no option and no delete')
+await page.getByRole('button', { name: 'Star stage in all projects' }).click()
 await until('stage starred', async () => (await readState()).projects.find((p) => p.id === stage.id).starred === true)
 check((await memberOf(demo, stage)).starred === false, 'a star there is the project’s own, and demo’s stays as it was')
-await page.getByRole('button', { name: 'Unstar stage in All projects' }).click()
+await page.getByRole('button', { name: 'Unstar stage in all projects' }).click()
 await until('stage unstarred', async () => (await readState()).projects.find((p) => p.id === stage.id).starred === false)
 
 // Project settings: a box for each named workspace, and the page's star
@@ -472,11 +472,11 @@ await until('atlas out of demo', async () => (await memberOf(demo, atlas)) === u
 check(true, 'a box there joins and leaves at once')
 await page.getByRole('button', { name: 'Star atlas in hq' }).click()
 await until('atlas starred in hq', async () => (await memberOf(hq, atlas)).starred === true)
-check((await memberOf(music, atlas)).starred === true && !(await readState()).projects.find((p) => p.id === atlas.id).starred, 'the page’s star is hq’s: music’s and All projects’ stay as they were')
+check((await memberOf(music, atlas)).starred === true && !(await readState()).projects.find((p) => p.id === atlas.id).starred, 'the page’s star is hq’s: music’s and all projects’ stay as they were')
 await page.getByRole('button', { name: 'Unstar atlas in hq' }).click()
 await until('atlas unstarred in hq', async () => (await memberOf(hq, atlas)).starred === false)
 
-// registration: into the tab's workspace, and into All projects alone.
+// registration: into the tab's workspace, and into all projects alone.
 const registerInto = async (name) => {
   await page.getByRole('button', { name: 'Register a project' }).click()
   const d = page.locator('dialog[open].register-dialog')
@@ -494,13 +494,13 @@ const registerInto = async (name) => {
 await page.goto(at(demo.id))
 const props = await registerInto('props')
 await until('props in demo', async () => JSON.stringify(await shownProjects(page)) === '["props","stage"]')
-check(props.note === 'The project joins demo and All projects.' && (await memberOf(demo, props.project)) !== undefined, `registered on demo, the dialog says it joins demo and All projects, and it does: "${props.note}"`)
+check(props.note === 'The project joins demo and all projects.' && (await memberOf(demo, props.project)) !== undefined, `registered on demo, the dialog says it joins demo and all projects, and it does: "${props.note}"`)
 await page.goto(at(null))
 const spare = await registerInto('spare')
-check(spare.note === null && (await readState()).workspaces.every((w) => !w.members.some((m) => m.project_id === spare.project.id)), 'registered on All projects, it says nothing of a workspace and joins none')
+check(spare.note === null && (await readState()).workspaces.every((w) => !w.members.some((m) => m.project_id === spare.project.id)), 'registered on all projects, it says nothing of a workspace and joins none')
 // the dialog keeps the workspace it opened with: deleted from elsewhere
 // while it is open, Register is refused and nothing is registered, never a
-// registration into All projects alone.
+// registration into all projects alone.
 const fleeting = await made('fleeting')
 await page.goto(at(fleeting.id))
 await until('on fleeting', async () => (await faceName(page)) === 'fleeting')
@@ -514,7 +514,7 @@ await orphanDialog.getByRole('textbox', { name: 'Name' }).fill('orphan')
 must((await api('DELETE', `/api/workspaces/${fleeting.id}`)).status === 204, 'fleeting deleted from elsewhere')
 await until('the tab finds it unavailable', async () => (await faceName(page)) === 'Workspace unavailable')
 const orphanNote = orphanDialog.locator('.register-joins')
-check((await orphanNote.count()) === 1 && (await orphanNote.textContent()) === 'The project joins fleeting and All projects.', 'the open dialog still says the workspace it opened with')
+check((await orphanNote.count()) === 1 && (await orphanNote.textContent()) === 'The project joins fleeting and all projects.', 'the open dialog still says the workspace it opened with')
 await orphanDialog.getByRole('button', { name: 'Register', exact: true }).click()
 await until('the dialog answered', async () => (await orphanDialog.count()) === 0 || (await orphanDialog.locator('.error').count()) === 1)
 check(
@@ -584,13 +584,13 @@ await page.getByRole('button', { name: 'Delete workspace' }).click()
 check((await page.locator('.workspace-page .danger').textContent()).includes('Its projects and their conversations stay in mega.'), 'Delete asks first')
 await page.getByRole('button', { name: 'Delete the workspace' }).click()
 await until('blank gone', async () => !(await readState()).workspaces.some((w) => w.id === blank.id))
-await until('this tab on All projects', async () => page.url() === at(null) && (await faceName(page)) === 'All projects')
-check(true, 'confirmed, blank is deleted and the deleting tab returns to All projects')
+await until('this tab on all projects', async () => page.url() === at(null) && (await faceName(page)) === 'all projects')
+check(true, 'confirmed, blank is deleted and the deleting tab returns to all projects')
 await until('the watcher unavailable', async () => (await watcher.locator('.workspace-empty h1').textContent().catch(() => '')) === 'Workspace unavailable')
 check((await shownProjects(watcher)).length === 0 && (await faceName(watcher)) === 'Workspace unavailable', 'a second tab on it says Workspace unavailable, and shows no project')
 
 // bookmarks: after a rename, the same address opens the renamed workspace;
-// after a delete, unavailable, never All projects.
+// after a delete, unavailable, never all projects.
 await page.goto(at(music.id, '#/w'))
 await page.getByRole('button', { name: 'Rename the workspace' }).first().click()
 await page.getByRole('textbox', { name: 'Workspace name' }).fill('studio')
@@ -608,7 +608,7 @@ await pop(watcher).waitFor()
 check((await pop(watcher).getByRole('button', { name: 'Manage workspace' }).count()) === 0 && JSON.stringify((await choicesOf(watcher)).map((c) => c.current)) === '[false,false,false,false]', 'Choose a workspace opens the switcher, with nothing checked and no Manage')
 await watcher.keyboard.press('Escape')
 const unavailableRegister = watcher.getByRole('button', { name: 'Register a project (this workspace is unavailable)' })
-check((await unavailableRegister.count()) === 1 && (await unavailableRegister.isDisabled()), 'an unavailable workspace offers Register disabled, saying why, so nothing registers into All projects alone from it')
+check((await unavailableRegister.count()) === 1 && (await unavailableRegister.isDisabled()), 'an unavailable workspace offers Register disabled, saying why, so nothing registers into all projects alone from it')
 
 // a membership removed from another browser takes an open conversation out
 // of the pane, and its new output stays unread.

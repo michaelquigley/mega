@@ -273,7 +273,7 @@ type ProjectChange struct {
 	Starred *bool
 }
 
-// UpdateProject changes a project's display name, its star in All projects,
+// UpdateProject changes a project's display name, its star in all projects,
 // or both, in one registry write. a star is state like the name: written
 // only here, the same in every browser, and in memory only once the write is
 // confirmed.

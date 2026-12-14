@@ -711,7 +711,7 @@ export function App() {
         waiting={[streamWaiting, stateWaiting].filter((wait) => wait !== null)}
         onRegister={() => {
           // an unavailable workspace offers no Register: a project registered
-          // there would silently join All projects alone.
+          // there would silently join all projects alone.
           if (!view.unavailable) {
             setRegistering(true)
           }

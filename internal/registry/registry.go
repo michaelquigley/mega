@@ -24,7 +24,7 @@ type Document struct {
 	Projects      []model.Project
 	Conversations []model.Conversation
 	// Workspaces are the named workspaces, in the order they were created.
-	// All projects is not among them: its members are Projects. a registry
+	// all projects is not among them: its members are Projects. a registry
 	// written before workspaces reads as none, and none writes no field.
 	Workspaces []model.Workspace `dd:",+omitempty"`
 }

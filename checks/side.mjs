@@ -220,7 +220,7 @@ const pageStar = () => page.locator('.detail .project-title .star')
 const pressStar = async (name, label) => {
   await row(name).locator('.project-item').click()
   await until(`${name}'s page`, async () => (await page.locator('.detail h1').textContent()) === name)
-  await page.locator('.detail .project-title').getByRole('button', { name: `${label} ${name} in All projects` }).click()
+  await page.locator('.detail .project-title').getByRole('button', { name: `${label} ${name} in all projects` }).click()
 }
 const treeStars = (p) => p.locator('nav.sidebar .projects').getByRole('button', { name: /^(Un)?star / }).count()
 await row('gamma').hover()
@@ -229,7 +229,7 @@ await pressStar('gamma', 'Star')
 await until('gamma starred', async () => JSON.stringify(await starredNames(page)) === '["gamma"]')
 await until('gamma unfolded', async () => (await children('gamma').count()) === 1)
 check((await names())[0] === 'gamma' && !((gamma.id) in (await choices())), 'a star on the page moves the project to the starred group, first, and with no choice it is unfolded')
-check((await pageStar().getAttribute('aria-pressed')) === 'true' && (await pageStar().getAttribute('aria-label')) === 'Unstar gamma in All projects', 'the page\'s toggle shows it pressed, and offers the unstar')
+check((await pageStar().getAttribute('aria-pressed')) === 'true' && (await pageStar().getAttribute('aria-label')) === 'Unstar gamma in all projects', 'the page\'s toggle shows it pressed, and offers the unstar')
 await row('gamma').hover()
 check((await treeStars(page)) === 0 && (await page.locator('nav.sidebar .star').count()) === 0, 'a starred project\'s row has no star either, and nor does any other')
 await until('the other page sees it', async () => JSON.stringify(await starredNames(other)) === '["gamma"]')
@@ -253,7 +253,7 @@ check(true, "a second page's rail follows the unstar from the stream alone")
 // a refused star: the service refuses a change that names nothing, and the
 // page says so; the toggle keeps the confirmed state.
 await page.route('**/api/projects/*', (route) => (route.request().method() === 'PATCH' ? route.continue({ postData: '{}' }) : route.continue()), { times: 1 })
-await page.locator('.detail .project-title').getByRole('button', { name: 'Star gamma in All projects' }).click()
+await page.locator('.detail .project-title').getByRole('button', { name: 'Star gamma in all projects' }).click()
 const starRefusal = page.locator('.detail > .error')
 await until('the star refused', async () => (await starRefusal.count()) === 1)
 check(

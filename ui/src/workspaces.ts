@@ -1,5 +1,5 @@
 // workspaces: the tab shows one workspace at a time, the one its address
-// names (selection.ts), or All projects, every registered project, when it
+// names (selection.ts), or all projects, every registered project, when it
 // names none. what the tab shows of this mega is worked out here, once, from
 // the confirmed state and the address, and the side panel, the rail, the
 // main column, ctrl+/ and the tab's title all read it. a workspace is
@@ -8,7 +8,7 @@
 import type { Conversation, Project, State, Workspace } from './types'
 import type { Selection } from './selection'
 
-export const allProjects = 'All projects'
+export const allProjects = 'all projects'
 
 // switcherShortcut opens the workspace switcher, as its control's title says.
 export const switcherShortcut = 'Ctrl+|'
@@ -21,14 +21,14 @@ export function isSwitcherKey(event: KeyboardEvent): boolean {
 
 // View is what the tab shows of this mega.
 export interface View {
-  // the workspace the address names, null for All projects.
+  // the workspace the address names, null for all projects.
   id: string | null
   // that workspace, while it exists.
   workspace: Workspace | null
   // the address names a workspace this mega does not hold: deleted, or never
-  // there. nothing is shown, never All projects in its place.
+  // there. nothing is shown, never all projects in its place.
   unavailable: boolean
-  // what the switcher and the tab's title call it: its name, All projects,
+  // what the switcher and the tab's title call it: its name, all projects,
   // or Workspace unavailable.
   name: string
   // the projects shown, in the state's order, each with its star here.
@@ -36,7 +36,7 @@ export interface View {
   // the waiting conversations in those projects, in the service's order.
   waiting: string[]
   // how many wait in projects outside, counted only while the workspace
-  // shows activity outside it; 0 in All projects, which has no outside.
+  // shows activity outside it; 0 in all projects, which has no outside.
   outside: number
 }
 
@@ -95,8 +95,9 @@ export function kept(state: State | null, id: string | null, selection: Selectio
   return shown(viewOf(state, id), state?.conversations ?? [], selection)
 }
 
-// workspaceOrder is the switcher's list: All projects first, as null, then
-// the named workspaces by name.
+// workspaceOrder is the named workspaces by name, the same name in another
+// case by id; the switcher lists them after all projects, which it adds
+// itself, and Project settings lists them alone.
 export function workspaceOrder(workspaces: Workspace[]): Workspace[] {
   return [...workspaces].sort((a, b) => {
     const left = a.name.toLowerCase()
