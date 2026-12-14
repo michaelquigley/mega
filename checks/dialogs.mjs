@@ -32,7 +32,7 @@ import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { seedThreads } from '../internal/harness/codex/fake/threads.mjs'
 import { seedSessions } from '../internal/harness/pi/fake/sessions.mjs'
-import { suite } from './lib/mega.mjs'
+import { roomOK, rowRoom, suite } from './lib/mega.mjs'
 
 const t = await suite('dialogs', { projectsRoot: '~/Repos', searchDirs: ['~/Screenshots'] })
 const { url, check, until, api, convOf, readState } = t
@@ -197,6 +197,8 @@ await box.press('ArrowUp')
 const last = list.getByRole('option', { selected: true })
 check((await text(last)) === 'notes 29.md' && (await box.getAttribute('aria-activedescendant')) === (await last.getAttribute('id')) && await fits(),
   'Up wraps to the last path, in view and named by the prompt')
+const pathRooms = await Promise.all((await list.getByRole('option').all()).map(rowRoom))
+check(pathRooms.every((r) => roomOK(r) && r.scrolls), `the scrolling path list gives each row's highlight 10px either side, its scroll bar at the edge: ${JSON.stringify(pathRooms[0])}`)
 await box.press('Enter')
 const first = 'Read @"notes 29.md" '
 check((await box.inputValue()) === first && await focus() && !(await list.isVisible()), 'Enter picks for Claude, quoting whitespace and keeping focus')

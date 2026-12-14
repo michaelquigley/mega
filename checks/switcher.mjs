@@ -7,7 +7,8 @@
 // project's active conversations as the unfolded tree shows them with no
 // filter: those with no working context, then each context's under its
 // heading with the Guide, those at rest too, and the tree's left-off arrows. the
-// selected conversation is highlighted. the panel stays collapsed and the
+// selected conversation is highlighted, and every row's highlight has 10px
+// from either inside edge, scrolling too. the panel stays collapsed and the
 // selection and a draft stay as they were until a row is pressed; a row
 // pressed closes the pop-out and opens its conversation, one the expanded
 // panel's filter hides included. a conversation on two contexts has a row
@@ -26,7 +27,7 @@
 //   switcher-busy-{light,dark}.png   a busier project
 //   switcher-empty-{light,dark}.png  a project with none
 //   switcher-short.png               the busier one on a short window
-import { suite } from './lib/mega.mjs'
+import { roomOK, rowRoom, suite } from './lib/mega.mjs'
 
 const t = await suite('switcher', { types: ['design', 'planning', 'implementation', 'review'] })
 const { url, check, until, api, convOf } = t
@@ -110,6 +111,9 @@ for (const scheme of ['light', 'dark']) {
   await ring('mega').click()
   await popOut.waitFor()
   await p.waitForTimeout(200)
+  // every row's highlight, the selected one's shown, has 10px either side.
+  const rooms = await Promise.all((await popOut.locator('.ring-rows .tree-item').all()).map(rowRoom))
+  check(rooms.length > 0 && rooms.every(roomOK) && (await popOut.locator('.ring-rows .tree-item[aria-current="true"]').count()) === 1, `${scheme}: each row's highlight has 10px either side, the selected one's shown: ${JSON.stringify(rooms)}`)
   await p.screenshot({ path: `${shots}/switcher-${scheme}.png`, clip: await clip() })
   await ring('ranger').click()
   await popOut.getByRole('link', { name: 'ranger' }).waitFor()
@@ -343,6 +347,8 @@ await sp.screenshot({ path: `${t.dir}/shots/switcher-short.png` })
 const list = short.locator('.ring-rows')
 const shortBox = await short.boundingBox()
 check(shortBox.y >= 0 && shortBox.y + shortBox.height <= 420 && (await list.evaluate((l) => l.scrollHeight > l.clientHeight)), `on a short window the pop-out stays inside it and its rows scroll: ${JSON.stringify(shortBox)}`)
+const shortRooms = await Promise.all((await short.locator('.ring-rows .tree-item').all()).map(rowRoom))
+check(shortRooms.every((r) => roomOK(r) && r.scrolls), `scrolling, each row still has 10px either side, inside what scrolls, its scroll bar at the edge: ${JSON.stringify(shortRooms[0])}`)
 const headTop = (await short.locator('.pop-out-head').boundingBox()).y
 await short.locator('.tree-item').last().scrollIntoViewIfNeeded()
 const lastRow = await short.locator('.tree-item').last().boundingBox()

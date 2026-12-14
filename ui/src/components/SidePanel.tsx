@@ -23,8 +23,10 @@ interface SidePanelProps {
   needsYou: string[]
   outside: number
   shows: (projectId: string) => boolean
-  // the named workspaces, for the switcher, and what its choices do.
+  // the named workspaces, for the switcher, and what its choices do; and
+  // which workspaces need the operator, for its open list alone.
   workspaces: Workspace[]
+  needs: ReadonlySet<string | null>
   onSwitch: (id: string | null) => void
   onManage: () => void
   onNew: () => void
@@ -207,6 +209,8 @@ export function SidePanel(props: SidePanelProps) {
     <WorkspaceSwitcher
       workspaces={props.workspaces}
       view={props.view}
+      needs={props.needs}
+      stale={props.stale}
       rail={collapsed}
       open={switcherOpen}
       onOpenChange={setSwitcherOpen}

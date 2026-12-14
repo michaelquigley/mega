@@ -73,6 +73,32 @@ export async function until(what, pred, ms = 20000) {
   throw new Error(`timed out waiting for ${what}${last ? ` (last error: ${last.message})` : ''}`)
 }
 
+// rowRoom is the room either side of a pop-out menu's row, to the inside
+// edge of what scrolls it, or of the menu where nothing in it scrolls, which the menus share, 10px (index.css); whether
+// that scrolls now; and how far its right edge sits from the menu's inside
+// edge, 0 when a scroll bar would be at the menu's edge, past the room.
+export function rowRoom(row) {
+  return row.evaluate((r) => {
+    // what scrolls the row inside the menu, or the menu itself.
+    const menu = r.closest('.pop-out-panel, .menu, .path-list')
+    let scroller = r.parentElement
+    while (scroller !== menu && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+    const box = r.getBoundingClientRect()
+    const s = scroller.getBoundingClientRect()
+    const m = menu.getBoundingClientRect()
+    const inner = s.left + scroller.clientLeft
+    return {
+      left: Math.round(box.left - inner),
+      right: Math.round(inner + scroller.clientWidth - box.right),
+      scrolls: scroller.scrollHeight > scroller.clientHeight,
+      edge: scroller === menu ? 0 : Math.round(m.right - menu.clientLeft - s.right),
+    }
+  })
+}
+
+// the room every pop-out menu's rows share.
+export const roomOK = (room) => room.left === 10 && room.right === 10 && room.edge === 0
+
 // both footers give the connection glyph its state as an accessible name.
 export async function footStatus(page) {
   return page.locator('.side-foot .stream[role="img"]').evaluateAll(([status]) =>

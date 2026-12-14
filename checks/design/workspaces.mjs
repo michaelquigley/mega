@@ -10,13 +10,38 @@ try {
   const errors = []
   p.on('pageerror', e => errors.push(e.message))
   p.setDefaultTimeout(3000)
-  await p.goto(new URL('../../work/mega-workspaces.html', import.meta.url).href)
+  await p.goto(new URL('../../work/mega-workspaces.html#switcher', import.meta.url).href)
   await p.evaluate(() => document.fonts.ready)
   const click = action => p.locator('[data-do="'+action+'"]').first().click()
+  const checkMenu = async (page, current) => {
+    const menu = page.locator('.menu')
+    const rows = await menu.locator('a').evaluateAll(links => links.map(a => {
+      const panel = a.parentElement
+      const left = a.getBoundingClientRect().left - panel.getBoundingClientRect().left - panel.clientLeft
+      return {
+        name: a.textContent,
+        marked: !!a.querySelector('[role="img"][aria-label="Needs you"]'),
+        checked: a.matches('[aria-current=true]') && !!a.querySelector('.end svg'),
+        left, right: panel.clientWidth - left - a.offsetWidth,
+        label: a.querySelector('.cut').getBoundingClientRect().left,
+      }
+    }))
+    assert.deepEqual(rows.map(r => r.name), ['all projects','demo','hq','music'])
+    assert.deepEqual(rows.filter(r => r.marked).map(r => r.name), ['all projects','hq','music'])
+    assert.deepEqual(rows.filter(r => r.checked).map(r => r.name), [current])
+    assert.ok(rows.every(r => r.left === 10 && r.right === 10 && r.label === rows[0].label))
+    const actions = await menu.locator('.actions button').evaluateAll(buttons => buttons.map(b => ({
+      name: b.getAttribute('aria-label'), title: b.title, text: b.textContent, top: b.getBoundingClientRect().top,
+    })))
+    assert.deepEqual(actions.map(b => b.name), ['Manage workspace','New workspace'])
+    assert.ok(actions.every(b => b.name === b.title && !b.text && b.top === actions[0].top))
+  }
   const shot = async name => {
     assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth && document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth))
     await p.screenshot({ path: join(tmpdir(), name+'.png') })
   }
+  await checkMenu(p, 'music')
+  await p.keyboard.press('Escape')
   await shot('workspaces')
   assert.equal(await p.locator('.outside').innerText(),'2 more elsewhere')
   await click('outside')
@@ -26,6 +51,7 @@ try {
   await click('member:frame')
   assert.equal(await p.locator('[data-do="project:frame"]').count(),1)
   await click('menu')
+  await checkMenu(p, 'music')
   await shot('expanded')
   const [other] = await Promise.all([p.context().waitForEvent('page'),p.locator('[data-do="switch:demo"]').click({button:'middle'})])
   await other.waitForSelector('.switch')
@@ -34,6 +60,10 @@ try {
   assert.equal(await other.locator('.outside').count(),0)
   await other.reload()
   assert.equal(await other.locator('.switch').innerText(),'demo')
+  await other.locator('.switch').click()
+  await checkMenu(other, 'demo')
+  await other.keyboard.press('Escape')
+  assert.equal(await other.locator('.menu, .outside').count(),0)
   await other.goto(new URL('../../work/mega-workspaces.html?workspace=gone', import.meta.url).href)
   assert.equal(await other.locator('h1').innerText(),'Workspace unavailable')
   assert.equal(await other.locator('.project').count(),0)
@@ -45,6 +75,7 @@ try {
   await click('theme')
   await click('rail')
   await p.keyboard.press('Control+Shift+Backslash')
+  await checkMenu(p, 'hq')
   await shot('rail')
   await click('switch:music')
   await click('project:archive')

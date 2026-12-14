@@ -10,6 +10,10 @@ import { PopOut } from './PopOut'
 interface SwitcherProps {
   workspaces: Workspace[]
   view: View
+  // the workspaces whose needs-you lists hold anything (needing), marked in
+  // the list while it is open, and whether the state is last known.
+  needs: ReadonlySet<string | null>
+  stale: boolean
   // on the rail: a glyph alone, its list beside the rail; else a line with
   // the workspace's name, its list below it.
   rail: boolean
@@ -23,14 +27,21 @@ interface SwitcherProps {
 
 // WorkspaceSwitcher is the side panel's line above the needs-you list, and
 // the rail's glyph at its head: the tab's workspace, which opens the list of
-// them, all projects first and the named workspaces by name, the current one
-// checked, then Manage workspace and New workspace. each choice is a link
+// them, all projects first and the named workspaces by name, each that needs
+// the operator marked with the square for waiting at its left, the current
+// one checked at its right, then Manage workspace and New workspace as two
+// glyphs side by side. the marks are only in the open list: closed, the
+// switcher says nothing of other workspaces. each choice is a link
 // to the workspace's address, so a middle or modified press opens it in a
 // new tab with nothing selected, and an ordinary press switches in place.
-export function WorkspaceSwitcher({ workspaces, view, rail, open, onOpenChange, onSwitch, onManage, onNew }: SwitcherProps) {
+export function WorkspaceSwitcher({ workspaces, view, needs, stale, rail, open, onOpenChange, onSwitch, onManage, onNew }: SwitcherProps) {
   const label = `${view.name}. Switch workspace (${switcherShortcut})`
   const choice = (id: string | null, name: string) => {
     const current = id === view.id
+    // the square, said as the choice's description; a quiet row keeps its
+    // place empty, so the names line up.
+    const needed = needs.has(id)
+    const needsText = stale ? 'Last known: needs you' : 'Needs you'
     const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
         return
@@ -43,7 +54,8 @@ export function WorkspaceSwitcher({ workspaces, view, rail, open, onOpenChange, 
     }
     return (
       <li key={id ?? ''}>
-        <a className="workspace-choice" href={workspaceHref(id)} aria-current={current ? 'true' : undefined} onClick={onClick}>
+        <a className="workspace-choice" href={workspaceHref(id)} aria-current={current ? 'true' : undefined} aria-description={needed ? needsText : undefined} onClick={onClick}>
+          <span className="workspace-needs">{needed && <span className={`mark mark-needs-you${stale ? ' mark-stale' : ''}`} title={needsText} aria-hidden="true" />}</span>
           <span className="workspace-choice-name">{name}</span>
           {current && <Icon name="check" />}
         </a>
@@ -77,29 +89,23 @@ export function WorkspaceSwitcher({ workspaces, view, rail, open, onOpenChange, 
       </ul>
       <div className="workspace-actions">
         {!view.unavailable && (
-          <button
-            type="button"
-            className="workspace-action"
+          <IconButton
+            icon="settings"
+            label="Manage workspace"
             onClick={() => {
               onOpenChange(false)
               onManage()
             }}
-          >
-            <Icon name="settings" />
-            Manage workspace
-          </button>
+          />
         )}
-        <button
-          type="button"
-          className="workspace-action"
+        <IconButton
+          icon="add"
+          label="New workspace"
           onClick={() => {
             onOpenChange(false)
             onNew()
           }}
-        >
-          <Icon name="add" />
-          New workspace
-        </button>
+        />
       </div>
     </PopOut>
   )

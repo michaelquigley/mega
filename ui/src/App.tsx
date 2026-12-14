@@ -24,7 +24,7 @@ import { productName } from './brand'
 import { waitingLabel, type Waiting } from './waiting'
 import { dialogOpen, popOutOpen, useDialogOpen, usePopOutOpen } from './modal'
 import { defaultTypes, heldContexts } from './naming'
-import { kept, shown, viewOf } from './workspaces'
+import { kept, needing, shown, viewOf } from './workspaces'
 
 // how many turns a conversation opens with, and how many more Show earlier adds.
 const TURNS = 10
@@ -693,6 +693,7 @@ export function App() {
       <SidePanel
         view={view}
         workspaces={state?.workspaces ?? []}
+        needs={needing(state)}
         onSwitch={onSwitch}
         onManage={onManage}
         onNew={() => select({ kind: 'new-workspace', id: '' })}

@@ -106,7 +106,7 @@ Where things go:
     - **an update behind the same path, with mega running:** Claude Code found through `bin/claude`, a link the check moves to a new build, and Codex and pi as packages whose programs the check replaces in place with the modification time npm's tarballs carry. The open version panel follows all three within seconds, with no restart and no reload, and so does the first page.
 
   It prints the words each step showed, so its output is a record of what a newcomer reads. It saves `shots/{empty,empty-dark,register,register-refused,project,launch-missing,restarted,versions-newer,versions-older}.png`.
-- **`dialogs.mjs`** (80 steps) covers Register, New conversation and Adopt. Its config names `~/Repos`, in its scratch `HOME`, as the projects root and `~/Screenshots` for path search. It checks the following:
+- **`dialogs.mjs`** (81 steps) covers Register, New conversation and Adopt. Its config names `~/Repos`, in its scratch `HOME`, as the projects root and `~/Screenshots` for path search. It checks the following:
   - the register dialog's folder picker:
     - the field starting at the root;
     - folders only, a git checkout marked, and no dot-folder, file or link leading out;
@@ -120,6 +120,7 @@ Where things go:
     - a name changed by hand kept;
     - a picked folder registered with its name, and a path outside the root typed in full registered too.
   - the opening prompt's `@` list, saved as `shots/opening-paths.png`. With twenty paths, it checks that Ctrl+Enter sends no request while Launch waits for models and the list stays above the prompt when the models arrive. Up wraps to the last choice in view, Enter inserts Claude's quoted mention and Escape closes the list before the dialog. In a narrow window it checks a click, a switch to Codex that keeps the earlier pick, a bare absolute path from the named directory, and the actual prompt launched with Ctrl+Enter while the list is open.
+  - the opening prompt's `@` list, scrolling, giving each row's highlight 10px from either inside edge, its scroll bar at the edge;
   - the adopt dialog, over sessions of each harness's fake, made by launching and removing conversations, with one still held. At 700, 1280 and 1920 pixels:
     - the dialog wide and most of the window's height;
     - each harness's control with its mark and count;
@@ -150,7 +151,7 @@ Where things go:
   - the override;
   - values only on request;
   - a project with no file.
-- **`panel.mjs`** (168 steps): the input panel. Its config names `~/Sandbox` and `~/Screenshots`, in its scratch `HOME`, beyond the checkout. It checks the following:
+- **`panel.mjs`** (170 steps): the input panel. Its config names `~/Sandbox` and `~/Screenshots`, in its scratch `HOME`, beyond the checkout. It checks the following:
   - the reply box resting at one line with the cursor in it when the page loads on a conversation, and its title naming Ctrl+Space;
   - focus alone leaving it at one line, the first character opening it to its height, and a draft opening it on focus;
   - the line above the panel staying put as the box opens and closes, and a view at the bottom staying there;
@@ -167,6 +168,7 @@ Where things go:
   - Ctrl+Enter sending, closing the box and going to the end, following the reply;
   - a refused send keeping the box open, focused and with its draft;
   - Send and Start disabled with the reason while a shutdown is armed or the checkout is missing, the shutdown's first, and the More menu's Start disabled with the same reason;
+  - the More menu's items and the reply's `@` list each giving a row's highlight 10px from either inside edge;
   - the More menu's Start enabled when the control is, with Release disabled while there is no runtime;
   - Start on a released conversation, the menu's Start then disabled and Release enabled; and, released again, Start pressed in the More menu, the runtime running with nothing sent and the menu closed;
   - the header keeping identity only: the harness and version in words, and no model, effort or permission mode;
@@ -388,12 +390,13 @@ Where things go:
     - the project's rows with the marker saved as `shots/last-instructed.png`;
   - the mega's name, `side-check`, as the config sets it: on `GET /api/version` with where it came from, in the tab title, in the footer beside the connection status, in the version panel, and in the rail's title;
   - then, restarted with no name in the config, the machine's hostname in the same places. These steps compare it without printing it, and nothing is saved after them.
-- **`switcher.mjs`** (38 steps): the conversation switcher on the rail, a ring's pop-out. Four starred projects: `mega`, five conversations, one on two contexts and one at rest; `ranger`, twelve over three contexts and none, with background work, an error, a row of glyphs alone and two at rest; `grimoire`, two; and `quiet`, none. It checks the following:
+- **`switcher.mjs`** (41 steps): the conversation switcher on the rail, a ring's pop-out. Four starred projects: `mega`, five conversations, one on two contexts and one at rest; `ranger`, twelve over three contexts and none, with background work, an error, a row of glyphs alone and two at rest; `grimoire`, two; and `quiet`, none. It checks the following:
   - hovering a ring opens nothing; pressing it opens the pop-out, named for its project, beside the rail with its heading level with the ring, the ring keeping its title and accessible name, and the selection, a draft in the reply box and the collapsed panel left as they were;
   - its rows against a grouping the suite works out from the state read: those with no working context, then each context in the order the project's conversations first name it, those at rest included, both of the busier project's marked idle with no harness running; the Guide beside a context's rows; a row of glyphs alone titled with its types;
   - the heading, the project's name, a link to the project's page, which it opens with the panel collapsed;
   - a press outside, the same ring, the close button and Escape each closing it, Escape giving the focus back to the ring, with the selection and draft untouched; another ring switching projects in one press, one pop-out open;
   - the last-instructed arrow in each group, including the pair without a context and a shared conversation marked under only one of its two headings. A row hidden by the tree filter keeps its arrow in the pop-out.
+  - each row's highlight 10px from either inside edge, in each palette and, at 420px tall, scrolling, its scroll bar at the edge;
   - the current conversation highlighted; a conversation on two contexts with a row under each, either opening it and closing the pop-out;
   - an empty project's pop-out with its link and "No active conversations";
   - the keys: Enter on a ring opening it, Tab reaching the link, the close button and the rows, one stop at the current conversation, Down and End moving between rows, and Enter opening one with the cursor in its reply box;
@@ -422,9 +425,9 @@ Where things go:
   - the combined glyphs, in a starred project of their own: design with planning one brain and all three one Godzilla, in either order, each named by every type in it; any other set, a type of the operator's own among them, a glyph each; the filter's toggles and the change dialog's still each type alone, a pressed type matching whatever the glyph; and implementation added in the dialog turning the brain into Godzilla. The Guide beside each heading's rows is checked by `project.mjs`.
 
   It saves the panel as `shots/tree-{light,dark}-{280,200}.png` and filtered by a working context as `shots/tree-filter-{light,dark}.png`. `shots/tree-keys-{light,dark}.png` has the keys on a row that is not the selected one, `shots/tree-controls-{light,dark}-{280,200}.png` a type pressed and the pointer over Register, `shots/tree-rail-{light,dark}.png` the rail, `shots/tree-empty-{light,dark}.png` the panel with no project yet, and `shots/tree-left-off.png` the fourth project's arrows.
-- **`workspaces.mjs`** (114 steps): workspaces. Three named workspaces, `music`, `hq` and `demo`, over five projects: `atlas` in music and hq, starred only in music; `tune` in music alone; `memo` in hq alone; `stage` in demo alone; and `loose` in none. A conversation in tune and one in memo each wait on a request. It checks the following:
+- **`workspaces.mjs`** (130 steps): workspaces. Three named workspaces, `music`, `hq` and `demo`, over five projects: `atlas` in music and hq, starred only in music; `tune` in music alone; `memo` in hq alone; `stage` in demo alone; and `loose` in none. A conversation in tune and one in memo each wait on a request. It checks the following:
   - music: its two projects, atlas starred there, the switcher naming it, the needs-you list holding tune's conversation with a muted line counting memo's, nothing selected by an address naming only the workspace, and the tab's title led by music, counting everything, with the gold mark;
-  - the switcher: all projects, then demo, hq and music by name, music checked, each a link to its workspace's address with nothing selected, then Manage workspace and New workspace; a Ctrl+press opening demo in a new tab with nothing selected, this tab left as it was; an ordinary press switching in place to hq, keeping a conversation atlas shares open, and closing the list;
+  - the switcher, on the panel and beside the rail in each palette: all projects, then demo, hq and music by name, music checked, all projects, hq and music marked by the square for waiting in its colour, described "Needs you", demo not, the names and the squares' places each in one line, each row's highlight 10px from either inside edge, and Manage workspace and New workspace as two glyphs side by side and centred, each titled and named by its action; each choice a link to its workspace's address with nothing selected; Manage opening music's page and New the page that makes one, each closing the list; a Ctrl+press opening demo in a new tab with nothing selected, this tab left as it was; an ordinary press switching in place to hq, keeping a conversation atlas shares open, and closing the list;
   - hq, which stars nothing: its projects with no starred group, the rail ringing every project in it, with its count, "+1" and both in the title; music chosen from the rail's switcher, the rail staying collapsed, its one starred project ringed; Back and Forward following the address between them;
   - folds by workspace, in a tab of their own: atlas folded in music and unfolded in hq, the reverse of its stars, each recorded for its workspace and kept on return and after a reload with nothing selected; all projects at its own default, its choice its own, and a fresh tab starting from the stars with no choice; a link to a conversation in atlas revealing atlas only in the workspace it opens, recording nothing; the conversation carried to hq from the panel, and another from the rail with the panel opened after, staying in the pane with atlas still folded in hq; against a page that reveals a carried conversation's project, it fails;
   - Ctrl+| from the page, with the focus in the list, again to close with the focus back on the switcher, from the reply box typing nothing into the draft, from the rail beside it, and nothing with a dialog open;
@@ -434,6 +437,7 @@ Where things go:
   - demo's first paint: from the first mutation to settled, the panel and the rail drawing only demo's project, and the tab's title led by demo;
   - "Show activity outside this workspace" on for a new workspace, then off: the line gone in a second browser and the tab counting music alone; with the only request outside music, "nothing waiting.", the tab neither counting it nor gold, the rail's count 0 with no "+N"; on again, the rail's "+1" and its title, the line, the tab counting and gold; and Ctrl+/ opening nothing;
   - an armed shutdown waiting on that request: music's banner counting it, naming nothing and saying one conversation waits in another workspace, the rail's gate saying the same, and hq's banner naming it;
+  - which workspaces need the operator, in a tab on demo with its option off: no square while nothing waits; unread output in atlas marking music and hq, which share it, and all projects while the list stays open, the panel still showing demo alone, and read in another tab, the squares going with the list still open; a request in loose marking all projects alone; and the closed switcher, on the panel and the rail, the line, the rail's count and the tab giving none of it away; without the shared room the list's steps fail;
   - hq's management page: every project by name with its checkout, its members checked and starrable, "2 of 5"; a box joining loose at once with the rows in place and a second browser following; its star hq's alone; unchecked, loose leaving with its star;
   - all projects' page: every project, boxes fixed, no option and no delete, a star there the project's own;
   - Project settings: a box for each named workspace by name, joining and leaving at once, and the page's star the tab's workspace's;

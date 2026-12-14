@@ -62,7 +62,7 @@ The first page says what mega found: each harness with its version, or why it ca
    - **Ctrl+/** opens the next conversation waiting on you that the side panel shows, except while a dialog is open.
    - **Ctrl+'** shows and hides the side panel.
    - **Ctrl+\`** puts the cursor in the side panel's filter, which narrows the projects by what a conversation is called, its types, its working contexts or its project's name; Escape there clears it.
-   - **Ctrl+|** opens the workspace switcher at the top of the side panel. A workspace is a set of projects you name, such as `music` or `hq`, which a tab shows alone, the needs-you list included; all projects shows them all. New workspace and Manage workspace are in the switcher, and each project's settings say which workspaces it is in.
+   - **Ctrl+|** opens the workspace switcher at the top of the side panel. A workspace is a set of projects you name, such as `music` or `hq`, which a tab shows alone, the needs-you list included; all projects shows them all. New workspace and Manage workspace are in the switcher, and each project's settings say which workspaces it is in. The open switcher marks every workspace with something waiting on you, whatever its "Show activity outside this workspace" setting says.
 
 To copy a path or URL from a message, press the copy icon beside the link or image label. Local paths appear in the message with any line number the agent gave.
 

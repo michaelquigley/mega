@@ -58,7 +58,7 @@
 // Re-activate and a prompt going through, and an archived one removed.
 import { mkdirSync, renameSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { suite } from './lib/mega.mjs'
+import { roomOK, rowRoom, suite } from './lib/mega.mjs'
 
 // ~/Sandbox and ~/Screenshots, in the suite's scratch HOME, are named beyond
 // the checkout for the @ search, in that order.
@@ -1218,6 +1218,8 @@ check(
 check(atClaude.value === 'look at @"~/Sandbox/shot one.png" ', `for claude, the pick is a mention as the list shows it, quoted for its space: "${atClaude.value}"`)
 await box.fill('look at @~/Sa')
 await until('the list again', async () => (await list.getByRole('option').count()) > 0)
+const replyPathRooms = await Promise.all((await list.getByRole('option').all()).map(rowRoom))
+check(replyPathRooms.every(roomOK), `the reply's path list gives each row's highlight 10px either side: ${JSON.stringify(replyPathRooms[0])}`)
 await list.screenshot({ path: `${t.dir}/shots/path-search-outside.png` })
 await box.fill('look at @~/Private')
 await until('the search settled', async () => (await list.locator('.path-note').count()) === 1)
@@ -1274,6 +1276,8 @@ check(
 )
 const items = async () => page.locator('.menu [role^=menuitem]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
 const activeItems = await items()
+const moreRooms = await Promise.all((await page.locator('.menu [role^=menuitem]').all()).map(rowRoom))
+check(moreRooms.length > 0 && moreRooms.every(roomOK), `the More menu gives each item's highlight 10px either side: ${JSON.stringify(moreRooms[0])}`)
 check(activeItems.indexOf('Archive') + 1 === activeItems.indexOf('Remove from mega'), `Archive sits just before "Remove from mega": ${JSON.stringify(activeItems)}`)
 await page.keyboard.press('Escape')
 

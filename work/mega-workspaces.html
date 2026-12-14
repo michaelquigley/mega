@@ -73,12 +73,16 @@ footer .stamp{font-size:11px}
 .ring{width:20px;height:20px;border-radius:50%;border:3px solid var(--line);margin:4px}
 .ring.read{border-color:var(--accent)}.ring.ask{border-color:var(--waiting);background:none}
 .rail footer{display:grid;gap:12px}
-.menu{position:fixed;left:8px;top:52px;width:min(264px,95vw);border:1px solid var(--line);padding:10px;background:var(--bg);box-shadow:0 5px 18px #0002;border-radius:6px;z-index:5;max-height:calc(100dvh - 60px);overflow:auto}
+.menu{position:fixed;left:8px;top:52px;width:min(264px,95vw);border:1px solid var(--line);padding:8px 10px;background:var(--bg);box-shadow:0 5px 18px #0002;border-radius:6px;z-index:5;max-height:calc(100dvh - 60px);overflow:auto}
 .rail + .menu{top:7px;left:50px;width:min(264px,calc(100vw - 58px))}
-.menu .row{margin:0 0 5px 6px}
-.menu :is(a,button:not(.close)){display:flex;width:100%;gap:9px}
-.menu .actions{margin-top:7px;padding-top:6px;border-top:1px solid var(--line)}
-.menu a svg{color:var(--accent)}
+.menu .row{margin:0 0 4px 2px}
+.menu a{display:flex;width:100%;gap:8px;min-height:28px;padding:2px 7px}
+.menu a:focus-visible{outline-offset:-2px}
+.menu .signal{width:11px;flex:none}
+.menu a svg{color:var(--accent);display:block}
+.menu .actions{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.menu button{justify-content:center;width:32px;height:28px}
+.menu button svg{width:18px;height:18px}
 main{min-width:0;flex:1;overflow:auto;container-type:inline-size}
 article{max-width:1008px;padding:28px 24px 44px;margin:auto}
 article .stamp{font-size:12px}
@@ -146,7 +150,7 @@ const projects=[
  ['zodiac','idle','bootstrap','format_list_bulleted']
 ]
 const w=Object.assign(Object.create(null),{
- all:{name:'All projects',members:projects.map(p=>p[0]),stars:['mega','ranger','baab']},
+ all:{name:'all projects',members:projects.map(p=>p[0]),stars:['mega','ranger','baab']},
  music:{name:'music',members:['archive','baab','glassmemphis','punchbuggy'],stars:['baab','glassmemphis'],outside:true},
  demo:{name:'demo',members:['frame','metawoo'],stars:['frame'],outside:false},
  hq:{name:'hq',members:['archive','mega','ranger','terminus','zodiac'],stars:['mega','ranger'],outside:true}
@@ -154,7 +158,7 @@ const w=Object.assign(Object.create(null),{
 const app=document.querySelector('#app')
 const url=new URL(location.href)
 let id=url.searchParams.get('workspace')||'music', page=url.search?'home':'manage'
-let rail=innerWidth<=680, menu=false, editing=false, deleting=false, filter='', project='', serial=0
+let rail=innerWidth<=680, menu=url.hash==='#switcher', editing=false, deleting=false, filter='', project='', serial=0
 const folds={}
 const mark=s=>s==='run'?'<span class="run">∞</span>':'<span class="dot '+s+'"></span>'
 const button=(action,label,glyph,word='',cls='')=>'<button type="button" class="'+cls+'" data-do="'+action+'" aria-label="'+safe(label)+'" title="'+safe(label)+'">'+icon(glyph)+safe(word)+'</button>'
@@ -162,13 +166,17 @@ const check=v=>v?' checked':''
 const has=(s,p)=>s?.members.includes(p)
 const star=(s,p)=>button('star:'+p,(s.stars.includes(p)?'Unstar ':'Star ')+p+' in '+s.name,s.stars.includes(p)?'star':'star_border','',s.stars.includes(p)?'on':'')
 const spaces=()=>Object.keys(w).filter(k=>k!=='all').sort((a,b)=>w[a].name.localeCompare(w[b].name))
+const waiting=projects.filter(([,a])=>['ask','read'].includes(a))
 function picker(){
- const rows=['all',...spaces()].map(k=>'<a class="'+(k===id?'chosen':'')+'" href="?workspace='+k+'" data-do="switch:'+k+'"><span class="cut">'+safe(w[k].name)+'</span><span class="end">'+(k===id?icon('check'):'')+'</span></a>').join('')
- return '<div class="menu"><div class="row"><h2>Workspaces</h2>'+button('menu','Close','close','','end close')+'</div>'+rows+'<div class="actions">'+(w[id]?button('manage','Manage workspace','settings','Manage workspace'):'')+button('new','New workspace','add','New workspace')+'</div></div>'
+ const rows=['all',...spaces()].map(k=>{
+  const needed=waiting.some(([p])=>has(w[k],p))
+  const square=needed?'<span class="dot ask" role="img" aria-label="Needs you" title="Needs you"></span>':''
+  return '<a '+(k===id?'class="chosen" aria-current="true" ':'')+'href="?workspace='+k+'" data-do="switch:'+k+'"><span class="signal">'+square+'</span><span class="cut">'+safe(w[k].name)+'</span><span class="end">'+(k===id?icon('check'):'')+'</span></a>'
+ }).join('')
+ return '<div class="menu"><div class="row"><h2>Workspaces</h2>'+button('menu','Close workspaces','close','','end')+'</div>'+rows+'<div class="actions">'+(w[id]?button('manage','Manage workspace','settings'):'')+button('new','New workspace','add')+'</div></div>'
 }
 function navigation(s){
  const inside=projects.filter(([p])=>has(s,p))
- const waiting=projects.filter(([,a])=>['ask','read'].includes(a))
  const local=waiting.filter(([p])=>has(s,p))
  const outside=s?.outside?waiting.length-local.length:0
  const primary=inside.filter(([p])=>s.stars.includes(p))

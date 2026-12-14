@@ -4,17 +4,27 @@ mega is a project-oriented workspace for working directly with a gang of heterog
 
 ## Current assignment
 
-The first slice is built: the environment service alone on `fortyfive`, reached on localhost, with Claude and Codex adapters and attention, and pi, the third harness, built on 2026-11-16. Michael is now using it daily, and work proceeds in polish rounds driven by what he finds: batches of related items on one surface, each reviewed by terminus to `clean` against the canon rubric before handoff, with the same stop-and-ask rule for anything that needs a decision. Look-and-feel items go straight into a batch; a discovery that changes what mega should do is ruled on its card first, and is written into `docs/current/design.md` in the change that builds it. Everything `docs/current/design.md` says mega leaves out stays out, and what a roadmap card defers stays deferred; new ideas go to the roadmap, not into a batch.
+The first slice runs the environment service alone on `fortyfive`, reached on localhost, with Claude and Codex adapters and attention. The third harness, pi, was built on 2026-11-16. Michael uses mega daily. What he finds drives polish rounds, each a batch of related items on one surface. Stop and ask when a decision is needed. Look-and-feel items go straight into a batch. If a discovery changes what mega should do, settle it on its card first and update `docs/current/design.md` in the change that builds it. Everything the design leaves out stays out, and what a roadmap card defers stays deferred. New ideas go to the roadmap.
 
 From 2026-11-13 the work in front was the epic for an external operator installing mega: anyone other than Michael running their own mega. Its card was closed on 2026-11-18, and at least two external operators now run it. One deferral was lifted by his decision of 2026-11-13: pi came into scope, and its adapter is built (`docs/current/mega.md`, "The pi adapter").
 
 From 2026-11-19 to 2026-11-30 the work in front was the epic that simplified the core: a sequence of small pieces that made the core smaller so that whole kinds of fault have nowhere to live. It closed with the first tag, `v0.1.0`. Its rulings are in `docs/research/simplify-the-core-inventory.md`. From `v0.1.0`, a change to what the registry or a log holds owes a conversion or a stated rule.
 
-The work in front is now new user-facing features, taken from the roadmap. The full-tree terminus passes are stopped for now, by Michael's decision of 2026-12-02, after pass 9 came back `clean`; terminus still reviews each batch. The rules for working a finding stand: a batch fixes only what it changed, a fix needs a fault an operator could hit, and a second finding in one function stops the fixing. A finding on code a batch did not change is listed at handoff with no question to Michael, and gets a card only when an operator would meet the fault in ordinary use. When the same fault turns up on one surface after another, it is a family: it gets one card for its root cause, with its instances listed there, and is not fixed a surface at a time.
+The work in front is now new user-facing features, taken from the roadmap. Michael stopped full-tree Terminus passes on 2026-12-02 after pass 9 came back `clean`.
 
 New functionality comes before the last corner case. Mega is early, and staying nimble and simple matters more than closing every gap: fix a defect when an operator meets it in ordinary use and the fix is small, and leave off the board one that needs a mechanism or a proof larger than itself.
 
 Read the most recent entries in `docs/journal/` on arrival. The investigation that produced the capability report is complete; do not reopen it unless a change contradicts a recorded observation, in which case record the new observation with its version.
+
+## Terminus review
+
+Run Terminus against the canon rubric for each batch before handoff. Bring findings that need Michael's judgment together, with the proposed resolutions, before fixing them. A second finding in the same function stops the fixing. Bring it back to Michael for a design decision.
+
+- **Scope.** A batch fixes only what it changed. List findings on unchanged code at handoff without asking Michael, even when the file changed elsewhere. Open a card only for a fault an operator would meet in ordinary use. When the same fault appears on several surfaces, stop fixing individual instances and list them on one card for the root cause.
+- **Blocking findings.** Identify the fault an operator could hit and how the batch introduced it. If the evidence falls short, explain why and propose a veto to Michael.
+- **Advisories are optional.** Take one only when it materially improves the work. A small fix alone is no reason to take it.
+- **Vetoes stand.** A repeat of the same finding, even under a new ID, needs no further decision unless new evidence changes the case.
+- **When to stop.** Rerun Terminus after substantive fixes. Cosmetic, naming and documentation corrections alone need no further round. Hand off when each blocking finding in scope has been fixed or vetoed by Michael. Report the actual verdict and any vetoes, even when the verdict is `not_clean`.
 
 ## Working rules
 

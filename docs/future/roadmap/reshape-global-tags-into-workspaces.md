@@ -90,6 +90,8 @@ The launcher can meet an older mega still running. In `cmd/mega/startup.go`, hav
 
 **Follow-up, 2026-12-14.** Folds are kept by workspace within the tab, and a conversation carried over a switch leaves the destination's tree alone, as ruled below. The [journal](../../journal/2026-12-14.md) has the details.
 
+**Follow-up, 2026-12-14, pop-out menus.** The shared row margins, the switcher's two glyphs and its squares for the workspaces that need the operator are built as ruled below. The same journal has the details.
+
 ## Follow-up, 2026-12-14. Project folds within a tab
 
 Trying stage 2, Michael found that expanding a project in one workspace expanded it everywhere it appeared. He wants to come back to each tree as he left it. Within a tab, remember project folds separately for each workspace, including `all projects`. A reload keeps those choices. A fresh tab starts with the defaults from each workspace's stars.
@@ -99,6 +101,19 @@ Opening a conversation from Needs you, Ctrl+/ or a link still reveals its projec
 In `ui/src/prefs.ts` use the workspace ID and project ID together for both the explicit choices in `sessionStorage` and the temporary expansions in memory. `SidePanel` already has `view.id`. It stays mounted when the rail replaces `Sidebar`, so it can distinguish a new selection from the same conversation carried over a switch. Leave the filter, panel width and panel collapse alone. No service change.
 
 In `checks/workspaces.mjs`, fold atlas in music and unfold it in hq, the reverse of its star defaults. Check both on return and after reload with no conversation selected. Check that `all projects` and a fresh tab are independent. Exercise the maps switch above from both the panel and rail, and check that following a link still reveals atlas only where opened.
+
+## Follow-up, 2026-12-14. Pop-out menus and workspace attention
+
+[Try the switcher](../../../work/mega-workspaces.html#switcher). In music, the check and the square can appear together. Switch to demo, which hides outside activity, and open the list again. The squares still show where to go.
+
+- **Row margins.** Leave 10px between either end of a highlighted row and the inside edge of the menu, as in the rail's ring pop-out. Share the `padding-inline` rule in `ui/src/index.css` across the ring, the workspace list on the panel and rail, the reply bar's More menu and the `@` path picker. Keep the scroll bar at the edge. The gap between the pop-out and its button stays as it is. Plan limits and Keyboard shortcuts have no selectable rows.
+- **One row of actions.** Under the divider, centre the settings and plus glyphs side by side. Use `IconButton` for the tooltips and accessible names “Manage workspace” and “New workspace”. Manage still acts on the current workspace and is absent when that workspace is unavailable.
+- **Which workspaces need me?** Put one waiting square to the left of each name whose Needs you list has anything in it. Use the existing square and waiting colour, with “Needs you” as the accessible description. Leave its space empty on quiet rows so names line up. Keep the current check on the right and the order unchanged. No counts, project names or conversation titles in the menu.
+- **Only while open.** Opening the switcher explicitly asks about all workspaces, even with “Show activity outside this workspace” off. Closing it leaves the usual outside indicators governed by that option. Keep the marks current while open and follow the panel's last-known treatment when stale.
+
+Use the complete state already in the browser. In `ui/src/workspaces.ts` map `state.needs_you` to the set of projects that need attention. This includes both pending requests and unread output. A named workspace qualifies if any member is in that set. A shared project can light up several rows. Mark `all projects` whenever anything waits, including a project in no named workspace. Pass the result to `WorkspaceSwitcher` without broadening the conversations shown in the panel. No new read or service change.
+
+In `checks/workspaces.mjs` check both placements and palettes, aligned names and marks, the current check, and both glyphs' titles, accessible names and actions. Replace the old assertion on the two visible labels. With outside activity off, open the menu and check that a shared project's unread output marks both workspaces and `all projects`. Clear it from another tab and watch the marks update without closing the menu. Check a pending request in a project with no named workspace, and that the closed switcher gives nothing away. Measure both sides of the row highlights in the affected suites, including a scrolling list.
 
 ## Deferred and why
 

@@ -8,7 +8,9 @@
 // shows. chorus, in tune, and notes, in memo, wait on a request each.
 //
 // it covers the switcher on the panel and beside the rail, its order, its
-// check and its links, an ordinary press switching in place and a modified
+// check and its links, its squares for the workspaces that need the
+// operator, only while it is open and whatever the option, its rows' room
+// and its two glyphs, an ordinary press switching in place and a modified
 // one opening the workspace in a new tab with nothing selected, Back
 // following the address; folds kept by workspace, all projects and a fresh
 // tab apart, a link revealing its project only where it opens and a
@@ -35,7 +37,7 @@
 //   workspace-rail-{light,dark}.png       the rail on music
 //   workspace-rail-switcher-{light,dark}.png  the switcher open beside it
 //   workspace-200.png                     the switcher at 200px, a long name
-import { suite } from './lib/mega.mjs'
+import { roomOK, rowRoom, suite } from './lib/mega.mjs'
 
 const t = await suite('workspaces', { megaName: 'workspaces-check' })
 const { url, check, must, until, api, convOf, readState } = t
@@ -75,7 +77,7 @@ const chorus = await conversation(tune, 'chorus')
 const verse = await conversation(tune, 'verse')
 const notes = await conversation(memo, 'notes')
 const rehearsal = await conversation(stage, 'rehearsal')
-await conversation(loose, 'odds')
+const odds = await conversation(loose, 'odds')
 const prompt = async (id, text) => must((await api('POST', `/api/conversations/${id}/prompt`, { text })).status === 202, `prompting ${id} with ${JSON.stringify(text)}`)
 await prompt(chorus, 'ask')
 await prompt(notes, 'ask')
@@ -119,10 +121,71 @@ const expand = async (p) => {
 }
 const memberOf = async (w, p) => (await readState()).workspaces.find((x) => x.id === w.id)?.members.find((m) => m.project_id === p.id)
 const needsYouMark = 'data:image/svg+xml,' + encodeURIComponent(await (await fetch(`${url}/favicon-needs-you.svg`)).text())
+// the open list as it shows: each row's name, its square and what it says,
+// where the name and the square sit, its check, the room either side of its
+// highlight, and the two glyphs under the divider; and the colour for
+// waiting, from a request's square made for the purpose.
+const menuNow = async (p) => {
+  const rows = await pop(p)
+    .locator('.workspace-choice')
+    .evaluateAll((as) =>
+      as.map((a) => {
+        const square = a.querySelector('.workspace-needs .mark-needs-you')
+        const name = a.querySelector('.workspace-choice-name')
+        return {
+          name: name.textContent,
+          square: !!square,
+          title: square?.getAttribute('title') ?? null,
+          description: a.getAttribute('aria-description'),
+          colour: square ? getComputedStyle(square).backgroundColor : null,
+          checked: !!a.querySelector('.workspace-choice-name ~ .icon'),
+          current: a.getAttribute('aria-current') === 'true',
+          nameX: Math.round(name.getBoundingClientRect().left),
+          slotX: Math.round(a.querySelector('.workspace-needs').getBoundingClientRect().left),
+        }
+      }),
+    )
+  const rooms = await Promise.all((await pop(p).locator('.workspace-choice').all()).map(rowRoom))
+  const actions = await pop(p)
+    .locator('.workspace-actions button')
+    .evaluateAll((bs) => {
+      const line = bs[0].parentElement.getBoundingClientRect()
+      return bs.map((b) => {
+        const r = b.getBoundingClientRect()
+        return { name: b.getAttribute('aria-label'), title: b.getAttribute('title'), words: b.innerText.trim(), top: Math.round(r.top), left: r.left - line.left, right: line.right - r.right }
+      })
+    })
+  const waiting = await p.evaluate(() => {
+    const s = document.createElement('span')
+    s.className = 'mark mark-request'
+    document.body.append(s)
+    const colour = getComputedStyle(s).backgroundColor
+    s.remove()
+    return colour
+  })
+  return { rows, rooms, actions, waiting }
+}
+const marked = (menu) => menu.rows.filter((r) => r.square).map((r) => r.name)
+// the list's look, whatever is marked: the names and the squares' places
+// each in one line, a square only where its row says "Needs you", in the
+// colour for waiting, the current one alone checked, 10px either side of
+// every highlight, and Manage and New as two glyphs, named and titled,
+// side by side and centred.
+const menuLooks = (menu, current) =>
+  new Set(menu.rows.map((r) => r.nameX)).size === 1 &&
+  new Set(menu.rows.map((r) => r.slotX)).size === 1 &&
+  menu.rows.every((r) => (r.square ? r.title === 'Needs you' && r.description === 'Needs you' && r.colour === menu.waiting : r.description === null)) &&
+  JSON.stringify(menu.rows.filter((r) => r.checked || r.current).map((r) => r.name)) === JSON.stringify([current]) &&
+  menu.rows.find((r) => r.name === current).checked &&
+  menu.rooms.every(roomOK) &&
+  JSON.stringify(menu.actions.map((a) => [a.name, a.title, a.words])) === '[["Manage workspace","Manage workspace",""],["New workspace","New workspace",""]]' &&
+  menu.actions[0].top === menu.actions[1].top &&
+  Math.abs(menu.actions[0].left - menu.actions[1].right) <= 1
 const tabNow = (p) => p.evaluate(() => ({ title: document.title, icon: document.querySelector('link[rel="icon"]').getAttribute('href') }))
 
 // the screenshots, each palette: the management page, the panel, the
 // switcher open on it, the rail, and the switcher beside the rail.
+const menus = []
 for (const colorScheme of ['light', 'dark']) {
   const p = await t.page({ width: 1280, height: 760, colorScheme })
   await open(p, at(music.id, '#/w'))
@@ -134,18 +197,28 @@ for (const colorScheme of ['light', 'dark']) {
   await p.locator('.side').screenshot({ path: `${t.dir}/shots/workspace-panel-${colorScheme}.png` })
   await switchKey(p)
   await pop(p).waitFor()
+  menus.push({ where: `panel, ${colorScheme}`, menu: await menuNow(p) })
   await p.screenshot({ path: `${t.dir}/shots/workspace-switcher-${colorScheme}.png`, clip: { x: 0, y: 0, width: 640, height: 440 } })
   await p.keyboard.press('Escape')
   await collapse(p)
   await p.screenshot({ path: `${t.dir}/shots/workspace-rail-${colorScheme}.png`, clip: { x: 0, y: 0, width: 480, height: 440 } })
   await rail(p).locator('.rail-switch').click()
   await pop(p).waitFor()
+  menus.push({ where: `rail, ${colorScheme}`, menu: await menuNow(p) })
   await p.screenshot({ path: `${t.dir}/shots/workspace-rail-switcher-${colorScheme}.png`, clip: { x: 0, y: 0, width: 480, height: 440 } })
   await p.keyboard.press('Escape')
   await expand(p)
   await p.close()
 }
 check(true, 'the management page, the panel, the rail and the switcher on each saved in both palettes')
+// chorus waits in music and notes in hq: their rows and all projects are
+// marked, demo is not, on the panel and beside the rail, in each palette.
+for (const { where, menu } of menus) {
+  check(
+    JSON.stringify(marked(menu)) === '["all projects","hq","music"]' && menuLooks(menu, 'music'),
+    `${where}: all projects, hq and music marked, demo not; names and squares aligned, music checked, 10px either side, Manage and New as two glyphs: ${JSON.stringify(menu)}`,
+  )
+}
 
 const page = await t.page({ width: 1280, height: 900 })
 
@@ -176,12 +249,14 @@ check(
   JSON.stringify(listed.map((c) => c.href)) === JSON.stringify(['/', `/?workspace=${demo.id}`, `/?workspace=${hq.id}`, `/?workspace=${music.id}`]),
   `each choice links to its workspace's address, with nothing selected: ${JSON.stringify(listed.map((c) => c.href))}`,
 )
-check(
-  JSON.stringify(await pop(page).locator('.workspace-action').allTextContents()) === '["Manage workspace","New workspace"]',
-  'after the list, Manage workspace and New workspace',
-)
-await page.keyboard.press('Escape')
-await until('closed', async () => (await pop(page).count()) === 0)
+// its two glyphs act, each closing the list: Manage on music's own page, New
+// on the page that makes one.
+await pop(page).getByRole('button', { name: 'Manage workspace' }).click()
+await until("music's page", async () => page.url() === at(music.id, '#/w') && (await pop(page).count()) === 0)
+await face(page).click()
+await pop(page).getByRole('button', { name: 'New workspace' }).click()
+await until('the page that makes one', async () => page.url() === at(music.id, '#/w/new') && (await pop(page).count()) === 0)
+check(true, "after the list, Manage workspace opens music's page and New workspace the page that makes one, each closing the list")
 
 // a modified press opens the workspace in a new tab, with nothing selected,
 // and this tab stays where it was.
@@ -500,6 +575,60 @@ await until('hq names notes', async () => JSON.stringify(await banner.locator('u
 check(true, 'on hq, the banner names notes')
 must((await api('POST', '/api/shutdown/cancel')).status < 300, 'shutdown cancelled')
 await until('the banner gone', async () => (await banner.count()) === 0)
+
+// the open list asks about every workspace, in a tab on demo with its
+// option off: with nothing waiting, no square; maps' unread output marks
+// music and hq, which share atlas, and all projects, while it stays open,
+// and read in another tab, the squares go; a request in loose, in no named
+// workspace, marks all projects alone. closed, the switcher, the panel and
+// the rail say nothing of any of it.
+must((await api('PATCH', `/api/workspaces/${demo.id}`, { show_outside: false })).status === 200, 'demo shows nothing outside it')
+await answer(notes)
+await until('nothing waits', async () => (await readState()).needs_you.length === 0)
+const ap = await t.page({ width: 1280, height: 900 })
+await open(ap, at(demo.id))
+await until('demo in its tab', async () => JSON.stringify(await shownProjects(ap)) === '["stage"]')
+await face(ap).click()
+await pop(ap).waitFor()
+const quiet = await menuNow(ap)
+check(marked(quiet).length === 0 && menuLooks(quiet, 'demo'), `with nothing waiting, no row is marked, and the names still line up: ${JSON.stringify(quiet.rows)}`)
+await prompt(maps, 'echo\nnew output in atlas')
+await t.idle(maps)
+await until('maps unread marks music, hq and all projects', async () => JSON.stringify(marked(await menuNow(ap))) === '["all projects","hq","music"]')
+const lit = await menuNow(ap)
+check(
+  menuLooks(lit, 'demo') && (await outsideLine(ap).count()) === 0 && (await ap.locator('.needs-you').getByText('nothing waiting.').count()) === 1,
+  `with demo's option off, the open list marks music and hq, which share atlas, and all projects, for maps' unread output; the panel still shows demo alone: ${JSON.stringify(lit.rows)}`,
+)
+const reader = await t.page({ width: 1280, height: 900 })
+await open(reader, at(music.id, `#/c/${maps}`))
+await until('maps read in the other tab', async () => (await readState()).needs_you.length === 0)
+await until('the squares go', async () => marked(await menuNow(ap)).length === 0)
+check((await pop(ap).count()) === 1, 'read in another tab, the squares go while the list stays open')
+await reader.close()
+await prompt(odds, 'ask')
+await until('odds waiting', async () => (await convOf(odds)).pending.length === 1)
+await until('all projects alone marked', async () => JSON.stringify(marked(await menuNow(ap))) === '["all projects"]')
+check(true, 'a request in loose, in no named workspace, marks all projects alone')
+await ap.keyboard.press('Escape')
+await until('the list closed', async () => (await pop(ap).count()) === 0)
+const closedSays = async () => ({
+  marks: await ap.locator('.workspace-line .mark, .workspace-line [aria-description], nav.rail .rail-switch .mark').count(),
+  outside: await outsideLine(ap).count(),
+  title: (await tabNow(ap)).title,
+})
+const closedPanel = await closedSays()
+await collapse(ap)
+const closedRail = { ...(await closedSays()), rail: await railNow(ap) }
+check(
+  closedPanel.marks === 0 && closedPanel.outside === 0 && closedPanel.title === 'demo · mega · workspaces-check' && closedRail.marks === 0 && closedRail.rail.count === '0' && closedRail.rail.more === null,
+  `closed, the switcher gives nothing away, on the panel or the rail, nor do the line, the rail's count or the tab: ${JSON.stringify([closedPanel, closedRail])}`,
+)
+await ap.close()
+await answer(odds)
+await prompt(notes, 'ask')
+await until('notes waiting again', async () => JSON.stringify((await readState()).needs_you) === JSON.stringify([notes]))
+must((await api('PATCH', `/api/workspaces/${demo.id}`, { show_outside: true })).status === 200, 'demo shows what waits outside it again')
 
 // management: hq's page, every project by name with its checkout, two of
 // five; a box joins and leaves, a star only beside a member, each saved at

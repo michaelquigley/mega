@@ -95,6 +95,29 @@ export function kept(state: State | null, id: string | null, selection: Selectio
   return shown(viewOf(state, id), state?.conversations ?? [], selection)
 }
 
+// needing is the workspaces whose needs-you list holds anything, by id, null
+// for all projects: the projects of what waits, a request or unread output
+// alike, and each named workspace with any of them as a member, so a shared
+// project marks every workspace it is in; all projects whenever anything
+// waits, in a project of no named workspace too. it is for the switcher's
+// list, which asks about every workspace whatever the tab's workspace shows
+// of activity outside it, and widens nothing the panel shows.
+export function needing(state: State | null): ReadonlySet<string | null> {
+  const found = new Set<string | null>()
+  if (!state || state.needs_you.length === 0) {
+    return found
+  }
+  found.add(null)
+  const projectOf = new Map(state.conversations.map((c) => [c.id, c.project_id]))
+  const waiting = new Set(state.needs_you.map((id) => projectOf.get(id)))
+  for (const workspace of state.workspaces) {
+    if (workspace.members.some((m) => waiting.has(m.project_id))) {
+      found.add(workspace.id)
+    }
+  }
+  return found
+}
+
 // workspaceOrder is the named workspaces by name, the same name in another
 // case by id; the switcher lists them after all projects, which it adds
 // itself, and Project settings lists them alone.

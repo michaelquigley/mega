@@ -6,7 +6,7 @@ CHANGE: **The HTTP API reads mega's state at `GET /api/state`, in place of `GET 
 
 CHANGE: **The HTTP API replaces a conversation's `label` with `types` and `working_contexts` and renames a shutdown blocker's `name` to `title`.** Send each list in full and use `title` for display because a conversation's `name` can now be empty.
 
-FEATURE: workspaces. A named workspace is a set of projects you choose, such as `music` or `hq`, and a tab shows one at a time, its needs-you list, Ctrl+/ and the rail included; all projects shows them all. Pick one from the switcher at the top of the side panel, or with Ctrl+|; make one from New workspace, and choose its projects and their stars on its own page or in each project's settings. A project can be in several, starred in some and not others, and each workspace keeps its own folds in a tab, so you come back to each tree as you left it. Each workspace has its own address, so you can bookmark one or open it in another tab. "Show activity outside this workspace" counts what waits elsewhere; with it off, the tab counts the workspace alone. A workspace only changes what a tab shows: shutdown still waits for every project, and the tray counts everything.
+FEATURE: workspaces. A named workspace is a set of projects you choose, such as `music` or `hq`, and a tab shows one at a time, its needs-you list, Ctrl+/ and the rail included; all projects shows them all. Pick one from the switcher at the top of the side panel, or with Ctrl+|; make one from New workspace, and choose its projects and their stars on its own page or in each project's settings. A project can be in several, starred in some and not others, and each workspace keeps its own folds in a tab, so you come back to each tree as you left it. Each workspace has its own address, so you can bookmark one or open it in another tab. The open switcher marks each workspace with anything waiting for you. "Show activity outside this workspace" counts what waits elsewhere; with it off, the tab counts the workspace alone. A workspace only changes what a tab shows: shutdown still waits for every project, and the tray counts everything.
 
 CHANGE: workspaces replace project tags, which this build drops: a registry's `tags` are ignored and gone at its next write, with nothing to convert. Your existing stars become the stars of all projects. A build from before workspaces drops them from the registry the first time it writes it, so going back to one loses every named workspace.
 
@@ -70,6 +70,8 @@ FEATURE: a conversation can hold types, such as design, planning or implementati
 CHANGE: in the side panel, the needs-you list stays at the top and the footer at the bottom, and the projects scroll between them. The needs-you list takes up to a third of the panel and scrolls within itself past that, its heading counts what waits, and a conversation opened by a click or Ctrl+/ is brought into view in each list.
 
 CHANGE: the tested ranges now reach Claude Code 2.1.346, Codex 0.177.3 and pi 1.10.0, so mega no longer calls those builds newer than it was tested with.
+
+CHANGE: the More menu and the `@` path list leave the same room either side of a highlighted row as the rail's pop-out.
 
 ## v0.1.1
 
