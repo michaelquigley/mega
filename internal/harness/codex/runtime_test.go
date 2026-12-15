@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -433,6 +434,43 @@ func TestStartRequestsCarryNoPermissionOverride(t *testing.T) {
 			if _, ok := p[key]; ok {
 				t.Errorf("%T sends %s", params, key)
 			}
+		}
+	}
+}
+
+// a start and a resume each report a read-only sandbox from the type codex
+// names, and only that one: a sandbox that is missing, has no type or is of a
+// kind mega does not know says nothing. the summary keeps codex's own words.
+func TestAReadOnlySandboxIsReported(t *testing.T) {
+	for _, tc := range []struct {
+		sandbox  string
+		readOnly bool
+		summary  string
+	}{
+		{`{"type":"readOnly","networkAccess":false}`, true, "approval on-request, sandbox readOnly"},
+		{`{"type":"workspaceWrite"}`, false, "approval on-request, sandbox workspaceWrite"},
+		{`{"type":"dangerFullAccess"}`, false, "approval on-request, sandbox dangerFullAccess"},
+		{`{"type":"readOnlyish"}`, false, "approval on-request, sandbox readOnlyish"},
+		{`{"type":7}`, false, "approval on-request"},
+		{`{}`, false, "approval on-request"},
+		{`null`, false, "approval on-request"},
+		{"", false, ""},
+	} {
+		for _, native := range []string{"", "t-1"} {
+			h := fakeHarness(t, "start")
+			t.Setenv(fakeSandbox, tc.sandbox)
+			sink := &recordingSink{}
+			rt, err := h.Launch(harness.Spec{Env: os.Environ(), Find: os.Environ(), Cwd: t.TempDir(), NativeID: native, Idle: native != ""}, sink)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sink.mu.Lock()
+			facts := sink.events[0].Facts
+			sink.mu.Unlock()
+			if facts.SandboxReadOnly != tc.readOnly || facts.PermissionMode != tc.summary {
+				t.Errorf("sandbox %s, native id %q: read-only %v, summary %q", tc.sandbox, native, facts.SandboxReadOnly, facts.PermissionMode)
+			}
+			_ = rt.Close()
 		}
 	}
 }

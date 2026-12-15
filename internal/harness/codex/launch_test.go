@@ -18,6 +18,9 @@ const (
 	// fakeMCPList is a file holding the mcpServerStatus/list reply, for mode
 	// "mcp".
 	fakeMCPList = "MEGA_FAKE_APP_SERVER_MCP_LIST"
+	// fakeSandbox is the sandbox the thread reports in mode "start", as JSON;
+	// unset, the reply has none.
+	fakeSandbox = "MEGA_FAKE_APP_SERVER_SANDBOX"
 )
 
 // TestMain lets the test binary stand in for `codex app-server` when the
@@ -104,7 +107,11 @@ func fakeAppServer(mode string) {
 						fmt.Printf(`{"method":"mcpServer/startupStatus/updated","params":{"name":%q,"status":"starting","error":null,"failureReason":null,"threadId":"t-1"}}`+"\n", server)
 					}
 				}
-				fmt.Printf(`{"id":%v,"result":{"thread":{"id":"t-1","cliVersion":"0.166.0"},"model":%q,"reasoningEffort":"high","cwd":"/f"}}`+"\n", frame["id"], running)
+				sandbox := ""
+				if reported := os.Getenv(fakeSandbox); reported != "" {
+					sandbox = `,"approvalPolicy":"on-request","sandbox":` + reported
+				}
+				fmt.Printf(`{"id":%v,"result":{"thread":{"id":"t-1","cliVersion":"0.166.0"},"model":%q,"reasoningEffort":"high","cwd":"/f"%s}}`+"\n", frame["id"], running, sandbox)
 				if mode == "mcp" {
 					fmt.Println(`{"method":"mcpServer/startupStatus/updated","params":{"name":"fixture","status":"ready","error":null,"failureReason":null,"threadId":"t-1"}}`)
 				}

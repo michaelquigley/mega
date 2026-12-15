@@ -167,6 +167,9 @@ export interface Conversation {
   // the running mode, as the runtime last reported or mega last confirmed
   // it.
   permission_mode?: string
+  // the running harness reported a read-only sandbox (codex); absent
+  // otherwise, and with no runtime.
+  sandbox_read_only?: boolean
   // the request: what every launch (and, for codex, every prompt) passes.
   // concrete from creation; effort_choice is absent only for a model that
   // takes no effort level (or, rarely, one still to be chosen), and

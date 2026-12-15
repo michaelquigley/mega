@@ -29,6 +29,9 @@ const (
 	// fixture's list was read whole at every page size tried. observed, not
 	// promised (capability report, 2026-11-26).
 	listSort = "updated_at"
+	// sandboxReadOnly is the type codex reports for its read-only sandbox
+	// (0.166.0 schema, SandboxPolicy).
+	sandboxReadOnly = "readOnly"
 )
 
 // Config locates the codex executable.
@@ -104,12 +107,13 @@ func (h *Harness) Launch(spec harness.Spec, sink harness.Sink) (harness.Runtime,
 		Status: model.StatusStarted,
 		Origin: model.OriginManaged,
 		Facts: &model.RuntimeFacts{
-			Session:        started.Thread.ID,
-			Model:          started.Model,
-			Version:        started.Thread.CliVersion,
-			PermissionMode: permissionSummary(started),
-			Effort:         started.ReasoningEffort,
-			Cwd:            started.Cwd,
+			Session:         started.Thread.ID,
+			Model:           started.Model,
+			Version:         started.Thread.CliVersion,
+			PermissionMode:  permissionSummary(started),
+			SandboxReadOnly: started.Sandbox["type"] == sandboxReadOnly,
+			Effort:          started.ReasoningEffort,
+			Cwd:             started.Cwd,
 		},
 		Text: instructionSummary(started.InstructionSources),
 	})

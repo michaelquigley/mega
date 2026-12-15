@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: while Codex runs in a read-only sandbox, a crossed-out pencil on the control bar says so, since editing the checkout may then need your approval. It shows from the moment the runtime starts, before any prompt. mega changes nothing about the sandbox.
+
 ## v0.1.2
 
 CHANGE: **The HTTP API reads mega's state at `GET /api/state`, in place of `GET /api/workspace`, and the stream announces a change with `state_changed`, in place of `workspace_changed`.** Reload any open mega tab after restarting mega on this build: a page from an earlier build cannot read the new route and shows nothing until it is reloaded. Named workspaces are under `/api/workspaces`, and `POST /api/projects` takes an optional `workspace_id`. A project's `tags`, which only untagged builds since `v0.1.1` had, are gone with nothing to convert, and `PATCH /api/projects/{id}` no longer takes `add_tags` or `remove_tags`.

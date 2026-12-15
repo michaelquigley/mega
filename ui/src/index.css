@@ -590,9 +590,9 @@ pre {
   white-space: nowrap;
 }
 
-/* the environment, only when it needs attention: the notice tone, its words
-   in its name and title. */
-.env-mark {
+/* a read-only sandbox, and the environment when it needs attention: the
+   notice tone, the words in the mark's name and title. */
+.bar-mark {
   align-items: center;
   background: var(--notice-bg);
   border: 1px solid var(--notice-line);
@@ -605,9 +605,15 @@ pre {
   white-space: nowrap;
 }
 
-.env-mark .icon svg {
+.bar-mark .icon svg {
   height: 15px;
   width: 15px;
+}
+
+/* a glyph alone, as tall as the environment's mark beside it. */
+.read-only-mark {
+  min-height: calc(1lh + 2px);
+  padding-inline: 4px;
 }
 
 /* a server that failed or needs signing in marks the More button, so it is

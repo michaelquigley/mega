@@ -73,6 +73,26 @@ func TestStartResumesTheExactSessionIdleWithoutReadingHistory(t *testing.T) {
 	}
 }
 
+// what a runtime reported of its sandbox is known only while mega holds that
+// runtime: with supervision lost, nothing is said of it, though its start
+// stays in the log.
+func TestALostRuntimesSandboxIsNotKept(t *testing.T) {
+	r := newRig(t)
+	conv := r.start("one")
+	rt := r.fake.Last()
+	rt.Emit(&model.Event{Kind: model.EventRuntime, Status: model.StatusStarted, Facts: &model.RuntimeFacts{Session: rt.NativeID(), SandboxReadOnly: true}})
+	if f := r.view(conv.ID).Facts; f == nil || !f.SandboxReadOnly {
+		t.Fatalf("while it runs: %+v", f)
+	}
+	r.restart()
+	if view := r.view(conv.ID); view.State != model.RuntimeUnsupervised || view.Facts != nil {
+		t.Errorf("with supervision lost: state %q, facts %+v", view.State, view.Facts)
+	}
+	if !startedFacts(t, r, conv.ID).SandboxReadOnly {
+		t.Error("the recorded start lost what was reported")
+	}
+}
+
 // a start is refused for an unsupervised conversation, which Resume settles
 // first; it launches nothing.
 func TestStartIsRefusedForAnUnsupervisedConversation(t *testing.T) {

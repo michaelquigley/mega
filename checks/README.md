@@ -23,7 +23,7 @@ Where things go:
 
 ## What each suite covers
 
-- **`conversation.mjs`** (214 steps) covers the conversation view, including long conversations and layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
+- **`conversation.mjs`** (232 steps) covers the conversation view, including long conversations and layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
   - opening reads only the tail: ten turns, at the newest reply, saying how much is earlier;
   - Show earlier and Show all, each holding the view;
   - the native events toggle refetching what is shown;
@@ -95,8 +95,14 @@ Where things go:
     - no citation on the streaming reply or its block, which keeps its Copy, and the citation once it lands; none on an action's command, input or output, or on a question's row; the other copies unchanged;
     - a reply whose first thing is a fence: its block's Copy and Copy with citation, and the message's own citation, each taking a real click with the pointer over the message;
     - the paste: a reply's citation pasted with Ctrl+V into another conversation's reply box, a line typed after it and sent, showing the credit, the quote and the typed line outside it; then a block's, showing a quote holding a code block.
+  - a read-only sandbox, which the fake Codex reports when its environment's `FAKE_CODEX_SANDBOX` names one:
+    - the crossed-out pencil on the control bar after a Start with no prompt, with one sentence as its title and accessible name, and no action;
+    - `sandbox_read_only` on the conversation read, and nothing new in the header;
+    - the glyph after the buttons and beside the environment's mark, wide and narrow, light and dark, with nothing clipped or overlapping;
+    - no glyph in a workspace-write sandbox, in one mega does not know, or on release, and none when the conversation is started again in workspace-write;
+    - kept under the last-known bar while the service is gone, and gone once the conversation is back with supervision lost.
 
-  It saves the centred conversation as `shots/centred-{light,dark}-{panel,rail}.png`, the answered question's row with its copy controls as `shots/question-row-copy.png`, the MCP list as `shots/mcp-claude.png`, the control bar with its context use as `shots/context-claude.png`, a turn at rest, hovered and mismatched as `shots/turn-{rest,hover,mismatch}.png`, the start lines as `shots/start-{tested,newer,older}.png`, each harness's expanded command and input as `shots/action-{claude,codex,pi}{,-input}.png`, a reply holding blocks, hovered, with its three controls and each block's two, as `shots/citation-{light,dark}.png`, and a fence-only reply, at rest and hovered, as `shots/citation-fence-{light,dark}{,-hover}.png`.
+  It saves the centred conversation as `shots/centred-{light,dark}-{panel,rail}.png`, the answered question's row with its copy controls as `shots/question-row-copy.png`, the MCP list as `shots/mcp-claude.png`, the control bar with its context use as `shots/context-claude.png`, a turn at rest, hovered and mismatched as `shots/turn-{rest,hover,mismatch}.png`, the start lines as `shots/start-{tested,newer,older}.png`, each harness's expanded command and input as `shots/action-{claude,codex,pi}{,-input}.png`, a reply holding blocks, hovered, with its three controls and each block's two, as `shots/citation-{light,dark}.png`, and a fence-only reply, at rest and hovered, as `shots/citation-fence-{light,dark}{,-hover}.png`, and the read-only glyph as `shots/read-only-bar{,-environment}-{light,dark}.png` and `shots/read-only-{wide,narrow}-{light,dark}.png`.
 - **`firstrun.mjs`** (64 steps): the first run on a machine that has never had mega, with no harness installed, then with Claude Code and Codex. It is a bare suite: no fakes, no Claude settings, a config naming no harness path, and no harness on any `PATH` it gives. Claude Code's default, the bare name `claude`, is on no `PATH`, and the scratch `HOME` has no build in the installer's versions folder; Codex's and pi's, bare names, are on no `PATH`. It checks the following:
   - the start-up log's line for each harness, Claude Code, Codex and pi, saying it cannot run and why, Claude Code's naming the versions folder it looked in;
   - the first page of a mega with no project, light and dark: each harness missing with its reason and the config file mega read, the register control named in words, and the control carrying a word;

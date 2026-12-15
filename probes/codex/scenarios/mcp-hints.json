@@ -1,0 +1,3 @@
+[
+  "Call lookup on the hints MCP server exactly once. Use no other tools. Return its text, or DECLINED if refused. Do not retry."
+]

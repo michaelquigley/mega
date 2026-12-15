@@ -21,6 +21,7 @@ import deleteIcon from '@material-design-icons/svg/filled/delete.svg?raw'
 import doneAll from '@material-design-icons/svg/filled/done_all.svg?raw'
 import download from '@material-design-icons/svg/filled/download.svg?raw'
 import edit from '@material-design-icons/svg/filled/edit.svg?raw'
+import editOff from '@material-design-icons/svg/filled/edit_off.svg?raw'
 import errorOutline from '@material-design-icons/svg/filled/error_outline.svg?raw'
 import expandMore from '@material-design-icons/svg/filled/expand_more.svg?raw'
 import formatQuote from '@material-design-icons/svg/filled/format_quote.svg?raw'
@@ -101,6 +102,7 @@ const icons = {
   done_all: doneAll,
   download,
   edit,
+  edit_off: editOff,
   error_outline: errorOutline,
   expand_more: expandMore,
   format_list_bulleted: formatListBulleted,

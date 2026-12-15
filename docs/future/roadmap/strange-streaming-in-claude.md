@@ -7,6 +7,8 @@ tags: [defect, spike]
 
 i've noticed several times now that when claude starts streaming text, the output in the ui seems to start from some strange starting point... or it otherwise starts showing inaccurate text. when the agent is done, the text snaps into the correct shape.
 
+update 20261215: i figured out when this happens... if i switch to a conversation in the middle of it streaming, the results start streaming in the middle. once the message is complete, the entirety is displayed.
+
 ## the look, 2026-12-02
 
 Michael, 2026-12-02: yes to a look now. This section is the plan for it; there is no work order. Find out what he is seeing, show it in a check that fails, and fix it if the fix is small. The journal of 2026-11-30 said a look was starting, and nothing records one.

@@ -49,6 +49,9 @@ type conversationView struct {
 	Model          string `dd:",+omitempty"`
 	Version        string `dd:",+omitempty"`
 	PermissionMode string `dd:",+omitempty"`
+	// SandboxReadOnly says the running harness reported a read-only sandbox
+	// (codex); absent otherwise, and with no runtime.
+	SandboxReadOnly bool `dd:",+omitempty"`
 	// PermissionModeChoice, ModelChoice and EffortChoice are the request:
 	// what every launch (and, for codex, every prompt) passes. they are
 	// concrete; EffortChoice is empty only for a model that takes no effort
@@ -144,7 +147,7 @@ func newConversationView(conv service.ConversationView) *conversationView {
 	}
 	if conv.Facts != nil {
 		view.Model, view.Version, view.PermissionMode = conv.Facts.Model, conv.Facts.Version, conv.Facts.PermissionMode
-		view.Effort = conv.Facts.Effort
+		view.Effort, view.SandboxReadOnly = conv.Facts.Effort, conv.Facts.SandboxReadOnly
 	}
 	if e := conv.Environment; e != nil {
 		view.Environment = &runtimeEnvironmentView{Source: e.Source, Activation: e.Activation, Changed: append([]string{}, e.Changed...), Fingerprint: e.Fingerprint}

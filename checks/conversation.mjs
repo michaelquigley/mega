@@ -87,7 +87,11 @@
 // quote and a typed line outside it, and a quote holding a code block. it
 // saves a reply with blocks, hovered, as shots/citation-{light,dark}.png,
 // and a fence-only reply, at rest and hovered, as
-// shots/citation-fence-{light,dark}{,-hover}.png.
+// shots/citation-fence-{light,dark}{,-hover}.png. and a codex read-only
+// sandbox: the glyph on the control bar from a start with no prompt, its one
+// sentence, its place beside the environment's mark, wide and narrow, and
+// none for another sandbox, on release or with supervision lost; saved as
+// shots/read-only-*.png.
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { seedExchange } from '../shim/claude/fake/sessionStore.mjs'
@@ -1551,5 +1555,119 @@ const blockShape = await pastedBlock.locator('.markdown').evaluate((markdown) =>
 check(JSON.stringify(blockShape) === JSON.stringify({ children: ['P', 'BLOCKQUOTE'], language: 'go', code: 'func main() {}\n' }),
   `a block's citation, sent, shows as a quote holding a code block: ${JSON.stringify(blockShape)}`)
 await t.idle(scratch)
+
+// a read-only sandbox, as codex reports it: a glyph on the control bar while
+// that runtime is supervised, with one sentence as its name and title. the
+// fake codex reports the sandbox its environment names, so the project's
+// override is how this section chooses one.
+const S = await t.register('sandbox', t.checkout('sandbox'), { override: false })
+const reportSandbox = async (type) => {
+  const r = await api('PUT', `/api/projects/${S.id}/environment/override`, { activate: `export FAKE_CODEX_SANDBOX=${type}` })
+  must(r.status === 200, `the fake codex's next start reports the sandbox "${type}"`)
+}
+const boxed = (await t.launch(S.id, 'codex', 'hello', { name: 'sandbox' })).id
+await t.idle(boxed)
+const released = async () => {
+  await api('POST', `/api/conversations/${boxed}/release`)
+  await until('the sandbox conversation released', async () => (await convOf(boxed)).state === 'none')
+}
+const readOnlyWords = 'Codex is running read-only. Editing this checkout may need your approval.'
+const boxPage = await t.page({ width: 1280, height: 700 })
+const boxBar = boxPage.locator('form.reply .control-bar')
+const readOnlyMark = boxBar.locator('.read-only-mark')
+const olderEnvironment = boxBar.locator('.env-mark')
+const runtimeState = boxPage.locator('.conversation-head .state')
+const startBox = async () => {
+  await boxBar.getByRole('button', { name: 'Start the runtime on this session, sending nothing', exact: true }).click()
+  await until('the sandbox conversation started', async () => (await convOf(boxed)).state === 'running')
+  await until('the page showing it running', async () => (await runtimeState.textContent()) === 'Running')
+}
+await boxPage.goto(`${url}/#/c/${boxed}`)
+await until('the sandbox conversation shown', async () => (await runtimeState.textContent()) === 'Running')
+check((await readOnlyMark.count()) === 0 && !(await convOf(boxed)).sandbox_read_only, 'a codex runtime in a workspace-write sandbox shows no read-only glyph')
+await released()
+await reportSandbox('readOnly')
+const turnsBefore = (await api('GET', `/api/conversations/${boxed}/events?since=0`)).body.events.filter((ev) => ev.kind === 'turn_end').length
+await startBox()
+await readOnlyMark.waitFor()
+const boxEvents = (await api('GET', `/api/conversations/${boxed}/events?since=0`)).body.events
+check(boxEvents.at(-1).status === 'started' && boxEvents.filter((ev) => ev.kind === 'turn_end').length === turnsBefore && !(await convOf(boxed)).turn_active, 'started read-only with no prompt, the glyph shows before any turn')
+check((await boxBar.getByRole('img', { name: readOnlyWords, exact: true }).count()) === 1 && (await readOnlyMark.getAttribute('title')) === readOnlyWords && (await readOnlyMark.textContent()) === '', `its accessible name and its title are the one sentence: "${await readOnlyMark.getAttribute('title')}"`)
+const editOff = /<path d="([^"]+)"/.exec(readFileSync(join(t.repo, 'ui/node_modules/@material-design-icons/svg/filled/edit_off.svg'), 'utf8'))[1]
+check((await readOnlyMark.locator('svg path').getAttribute('d')) === editOff && (await readOnlyMark.locator('button, a, [tabindex]').count()) === 0 && (await readOnlyMark.evaluate((e) => e.tagName === 'SPAN' && e.tabIndex === -1)), 'it is the crossed-out pencil, with no action')
+check((await convOf(boxed)).sandbox_read_only === true && (await readOnlyMark.isVisible()) && !/read-only/i.test(await boxPage.locator('.conversation-head').textContent()), 'the conversation read says read-only, the glyph is in view, and the header says nothing of it')
+
+// the project's environment changes while it runs: the environment's mark
+// joins the glyph, wide and narrow, in both palettes. the side panel is
+// folded, so the narrow pane is the window's.
+await reportSandbox('workspaceWrite')
+await olderEnvironment.waitFor()
+await boxPage.getByRole('button', { name: /^Collapse the side panel/ }).click()
+await boxPage.getByRole('button', { name: /^Expand the side panel/ }).waitFor()
+const barFit = () => boxBar.evaluate((bar) => {
+  const boxes = [...bar.querySelectorAll('.bar-start > *, .bar-identity, .bar-end > *')].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0)
+  const edge = bar.getBoundingClientRect()
+  const [glyph, environment] = ['.read-only-mark', '.env-mark'].map((s) => bar.querySelector(s).getBoundingClientRect())
+  return {
+    inside: boxes.every((b) => b.left >= edge.left && b.right <= edge.right && b.top >= edge.top && b.bottom <= edge.bottom) && edge.right <= innerWidth && edge.bottom <= innerHeight,
+    apart: boxes.every((a, i) => boxes.every((b, j) => i >= j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)),
+    beside: glyph.right < environment.left && Math.abs(glyph.top - environment.top) < 0.5 && Math.abs(glyph.height - environment.height) < 0.5,
+    afterButtons: [...bar.querySelectorAll('.bar-start button')].every((b) => b.getBoundingClientRect().right <= glyph.left),
+    glyph: [glyph.width, glyph.height],
+    environment: [environment.width, environment.height],
+  }
+})
+for (const colorScheme of ['light', 'dark']) {
+  await boxPage.emulateMedia({ colorScheme })
+  for (const [size, width] of [['wide', 1280], ['narrow', 420]]) {
+    await boxPage.setViewportSize({ width, height: 700 })
+    const fit = await barFit()
+    check(fit.inside && fit.apart && fit.beside && fit.afterButtons, `${size} and ${colorScheme}, the glyph sits after the buttons and beside the environment's mark, at its height, with nothing clipped or overlapping: ${JSON.stringify(fit)}`)
+    await t.shot(boxPage, `read-only-${size}-${colorScheme}`)
+  }
+}
+await boxPage.emulateMedia({ colorScheme: 'light' })
+await boxPage.setViewportSize({ width: 1280, height: 700 })
+// the bar close up, once its model reads by name; with the environment's
+// mark here, and alone below.
+const closeUp = async (name) => {
+  for (const colorScheme of ['light', 'dark']) {
+    const close = await t.page({ width: 1280, height: 700, colorScheme, scale: 2 })
+    await close.goto(`${url}/#/c/${boxed}`)
+    const closeBar = close.locator('form.reply .control-bar')
+    await closeBar.locator('.read-only-mark').waitFor()
+    await closeBar.getByText('Fake Large', { exact: true }).first().waitFor()
+    await closeBar.screenshot({ path: join(t.dir, 'shots', `${name}-${colorScheme}.png`) })
+    await close.close()
+  }
+}
+await closeUp('read-only-bar-environment')
+
+// released, it goes at once; started again in a workspace-write sandbox, it
+// stays gone, and so it does for a sandbox mega does not know.
+await released()
+await until('the glyph gone on release', async () => (await readOnlyMark.count()) === 0)
+check((await runtimeState.textContent()) !== 'Running', 'released, the glyph is gone')
+await startBox()
+check((await readOnlyMark.count()) === 0 && !(await convOf(boxed)).sandbox_read_only, 'the same conversation started in a workspace-write sandbox shows none')
+await released()
+await reportSandbox('somethingNew')
+await startBox()
+check((await readOnlyMark.count()) === 0 && !(await convOf(boxed)).sandbox_read_only, 'a sandbox mega does not know shows none')
+
+// the service gone, the glyph is last known with the rest of the page; back
+// with the conversation unsupervised, it is gone.
+await released()
+await reportSandbox('readOnly')
+await startBox()
+await readOnlyMark.waitFor()
+await closeUp('read-only-bar')
+await t.stop()
+await boxPage.locator('.stale-bar').waitFor()
+check((await readOnlyMark.count()) === 1 && (await boxPage.locator('.stale-bar').textContent()).includes('Everything shown is last known.'), 'with the service gone, the glyph stays, under the bar saying everything shown is last known')
+rewriteConversation(boxed, (row) => row.replace(/runtime: none/, 'runtime: unsupervised'))
+await t.start()
+await until('the sandbox conversation unsupervised', async () => (await runtimeState.textContent()) === 'Supervision lost')
+check((await readOnlyMark.count()) === 0 && !(await convOf(boxed)).sandbox_read_only, 'with supervision lost, the glyph is gone')
 
 await t.done()

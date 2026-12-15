@@ -501,6 +501,49 @@ func TestStartOnTheWire(t *testing.T) {
 	}
 }
 
+// a read-only sandbox the runtime reported is on the conversation while that
+// runtime is supervised: it goes with a release, the next start reports its
+// own, and one that says nothing shows nothing.
+func TestAReadOnlySandboxOnTheWire(t *testing.T) {
+	f := start(t)
+	id, rt := f.startConversation(t)
+	path := "/api/conversations/" + id
+	shown := func() any { return f.conversation(t, id)["sandbox_read_only"] }
+	if got := shown(); got != nil {
+		t.Errorf("before the runtime reports: %v", got)
+	}
+	rt.Emit(&model.Event{Kind: model.EventRuntime, Status: model.StatusStarted, Facts: &model.RuntimeFacts{Session: rt.NativeID(), PermissionMode: "its own words", SandboxReadOnly: true}})
+	if got := f.conversation(t, id); got["sandbox_read_only"] != true || got["permission_mode"] != "its own words" {
+		t.Errorf("running read-only: %v", got)
+	}
+	// a later report of the model keeps it.
+	rt.Emit(&model.Event{Kind: model.EventRuntime, Status: model.StatusModelChanged, Facts: &model.RuntimeFacts{Model: "another"}})
+	if got := shown(); got != true {
+		t.Errorf("after a model report: %v", got)
+	}
+	if status, _ := f.do(t, http.MethodPost, path+"/release", ""); status != http.StatusAccepted {
+		t.Fatalf("release: %d", status)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for f.conversation(t, id)["state"] != "none" {
+		if time.Now().After(deadline) {
+			t.Fatal("the runtime never stopped")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := shown(); got != nil {
+		t.Errorf("released: %v", got)
+	}
+	if status, body := f.do(t, http.MethodPost, path+"/start", ""); status != http.StatusAccepted {
+		t.Fatalf("start: %d %v", status, body)
+	}
+	next := f.fake.Last()
+	next.Emit(&model.Event{Kind: model.EventRuntime, Status: model.StatusStarted, Facts: &model.RuntimeFacts{Session: rt.NativeID(), PermissionMode: "its own words"}})
+	if got := f.conversation(t, id); got["state"] != "running" || got["sandbox_read_only"] != nil {
+		t.Errorf("started again with another sandbox: %v", got)
+	}
+}
+
 // the gate's endpoints: arm, cancel and shut down, with their refusal codes,
 // the gate on the state read, and the loopback guard in front.
 func TestShutdownGateOnTheWire(t *testing.T) {

@@ -88,6 +88,9 @@ const heldWhileStale = "Held until the page has caught up with mega: what it sho
 // the service refuses them then, and Deny and Dismiss stay live.
 const heldWhileStopping = 'The turn is stopping, so answers that would let work go on are held. Deny or Dismiss can still be pressed.'
 
+// codex alone reports a sandbox, so the words name it.
+const readOnly = 'Codex is running read-only. Editing this checkout may need your approval.'
+
 // the words the header used for a runtime started in an older environment.
 const staleEnvironment = 'started in an older environment: the project’s has changed since, and the next start picks it up'
 
@@ -701,6 +704,11 @@ export function InputPanel(props: InputPanelProps) {
               )}
               {hasRuntime && (active || pending.length > 0) && (
                 <IconButton icon="stop" label="Interrupt" disabled={busy} onClick={() => void attempt(() => interruptConversation(conversation.id))} />
+              )}
+              {conversation.sandbox_read_only && (
+                <span className="bar-mark read-only-mark" role="img" aria-label={readOnly} title={readOnly}>
+                  <Icon name="edit_off" />
+                </span>
               )}
               {environmentNote && (
                 <span className="bar-mark env-mark" role="img" aria-label={environmentNote} title={environmentNote}>

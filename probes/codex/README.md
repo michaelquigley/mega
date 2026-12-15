@@ -110,3 +110,24 @@ The summary names the servers called `fixture`, `project` and `broken`, and coun
 ## Context use and plan limits (2026-11-30)
 
 `node usage.mjs --cwd DIR --log logs/x.jsonl [--idle SECONDS]` runs on a private app-server and declines every server request. It asks `account/rateLimits/read` before any thread exists, starts a new thread, and waits `--idle` seconds (5 by default). It then sends one prompt for a long reply with no commands, and reads the limits again when the first message delta arrives and after `turn/completed`, with `account/usage/read` for the thread. A second app-server then resumes the thread and sends no turn, for `--idle` seconds. It costs one model turn. It records every `thread/tokenUsage/updated` and `account/rateLimits/updated` and when each came. The log holds every frame whole, figures included. The summary on stdout holds shapes only (`../common/shape.mjs`), the windows named by their length, a timeline, and relations computed from the figures. `node usage.mjs --summarize logs/x.jsonl` prints the summary again from a log, with no app-server. Logs are `logs/usage-*`.
+
+## Approval requests (2026-12-15, codex-cli 0.177.3)
+
+From the repository root, `python3 probes/codex/approvals.py DATA` reads a mega data directory offline and prints counts only. Requires Python 3.11+ and PyYAML. Use a private copy or a directory the operator has asked to survey. `--before 2026-12-15T11:14:00-05:00` was the cutoff for the [December survey](../../docs/journal/2026-12-15.md). Removing a conversation also removes it from a later survey. A request joins the turn ending at the next `turn_end`. An answered request need not have been allowed.
+
+For the two app-server probes, set `MEGA_E2E_CODEX_FIXTURE` to the disposable Codex checkout and `scratch` to a new private directory under `/tmp`. Use the installed login. The direct assessments and model turns use the account. Keep the frame logs private and remove scratch after inspecting them.
+
+```sh
+export XDG_STATE_HOME="$scratch/state" XDG_CONFIG_HOME="$scratch/config" XDG_DATA_HOME="$scratch/data"
+node probes/codex/reviewer.mjs
+for hints in defaults read; do
+  node probes/codex/probe.mjs run --cwd "$MEGA_E2E_CODEX_FIXTURE" \
+    --start-json '{"ephemeral":true}' --turns probes/codex/scenarios/mcp-hints.json \
+    --config "mcp_servers.hints.command=\"node\",mcp_servers.hints.args=[\"$PWD/probes/codex/hints.mjs\"],mcp_servers.hints.env.HINTS=\"$hints\"" \
+    --log "$scratch/$hints.jsonl" --timeout-ms 90000
+done
+```
+
+`reviewer.mjs` asks `thread/guardianReview` for four assessments, each on a new ephemeral thread with a synthetic instruction. The proposed commands are data. No actor turn or actual permission request runs. This tests judgment on examples, leaving live routing untested.
+
+The second probe takes two turns on separate ephemeral threads. Each gets the same constant lookup tool through a process-local MCP definition. Only the four annotations change. The driver declines every MCP elicitation. Compare the reviewer, sandbox and policy in each start, the approval requests and the completed `mcpToolCall` for `hints/lookup`. No request alone proves nothing unless the tool ran and returned its marker.

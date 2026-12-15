@@ -90,6 +90,10 @@ type RuntimeFacts struct {
 	Model          string `dd:",+omitempty"`
 	Version        string `dd:",+omitempty"`
 	PermissionMode string `dd:",+omitempty"`
+	// SandboxReadOnly says the harness reported that it runs in a read-only
+	// sandbox (codex does; the others report no sandbox). false is any other
+	// report, or none.
+	SandboxReadOnly bool `dd:",+omitempty"`
 	// Effort is the effort level the harness reports, where it reports one
 	// (codex does; claude does not).
 	Effort string `dd:",+omitempty"`
