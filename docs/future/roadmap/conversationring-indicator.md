@@ -1,6 +1,6 @@
 ---
 title: conversation/ring indicator
-state: researching
+state: evaluating
 created: 2026-12-15
 tags: [enhancement]
 ---
@@ -16,3 +16,9 @@ The ruling of 2026-12-12 stands: a ring whose pop-out is open has the same fill.
 The mark is the ring's, never a segment's, since a conversation at rest has no segment. A project with no ring on the rail has nothing to mark.
 
 The guide says a ring has the fill while its pop-out is open, and changes with the build.
+
+## Built, 2026-12-15
+
+Built in `827ba37` with [(rail) ring ordering](rail-ring-ordering.md), as one batch on the rail. The rail fills the ring of the project the tree would mark something in: an active conversation's row, or the project's own page. The [switcher suite](../../../checks/switcher.mjs) checks the fill for an open conversation, for a project's page, around an idle dot, with another project's pop-out open and with its own, and that nothing is filled with an archived conversation open or with nothing open. The filled ring also has `aria-current`, as a selected row does.
+
+To judge in use: whether two rings filled at once reads clearly while another project's pop-out is open. If it does not, the bar in the sketch is the next thing to try. Every check ran in Chromium, so LibreWolf is still to see.
