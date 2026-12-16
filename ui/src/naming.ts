@@ -87,6 +87,11 @@ export function contextGroups(all: Conversation[], shown: Conversation[] = all, 
   return { unheaded, headings: [...groups].filter(([, held]) => held.length > 0).map(([context, held]) => ({ context, held })) }
 }
 
+// inRowOrder is the conversations of those groups as their rows run, top to
+// bottom, each once, at the first of its rows: the order a project's ring
+// takes its segments in, so the ring matches its pop-out.
+export const inRowOrder = ({ unheaded, headings }: ContextGroups): Conversation[] => [...new Set([...unheaded, ...headings.flatMap(({ held }) => held)])]
+
 // unsaid is the working contexts a conversation's title does not say: those
 // after the first, which the title leads with.
 export const unsaid = (conversation: Conversation): string[] => conversation.working_contexts.slice(1)

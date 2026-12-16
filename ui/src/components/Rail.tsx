@@ -8,7 +8,7 @@ import { ProjectRing } from './AttentionMark'
 import { ringTitle } from '../attention'
 import { missingReason } from '../checkout'
 import { Icon } from './Icon'
-import { contextGroups, rowName } from '../naming'
+import { contextGroups, inRowOrder, rowName } from '../naming'
 import { lastInstructed } from '../instructed'
 import { oneStop, onRowKey } from '../rows'
 import { PopOut } from './PopOut'
@@ -39,8 +39,10 @@ interface RailProps {
 // Rail is the collapsed side panel: the workspace switcher's glyph, how many
 // conversations in the tab's workspace need the operator, a ring for each
 // project starred there in tree order, and the footer. a ring has a segment
-// for each of the project's conversations that is not at rest; with no
-// project starred, every project in the workspace has one. the count is what
+// for each of the project's conversations that is not at rest, in the order of
+// its pop-out's rows; with no project starred, every project in the workspace
+// has one. the ring of the project the operator is in has the selection's
+// fill, as an open pop-out's ring has. the count is what
 // the needs-you list shows, the workspace's alone; while it counts
 // something, pressing it opens the next waiting conversation, as Ctrl+/ does.
 // pressing a ring opens a pop-out beside it of its project's active
@@ -87,6 +89,10 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
     onBlur: (event: FocusEvent<HTMLElement>) => oneStop(event.currentTarget),
   }
   const leftOff = lastInstructed(conversations)
+  // the project whose ring is filled: the one the tree would mark something
+  // in, its own row or an active conversation's. an archived conversation is
+  // not among conversations, so one open fills nothing.
+  const openProject = selection?.kind === 'project' ? selection.id : selection?.kind === 'conversation' ? conversations.find((c) => c.id === selection.id)?.project_id : undefined
   const row = (project: Project, context: string | null, conversation: Conversation) => {
     const current = selection?.kind === 'conversation' && selection.id === conversation.id
     return (
@@ -135,8 +141,10 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
           const inProject = conversations.filter((c) => c.project_id === project.id)
           const missing = missingReason(project)
           const title = missing ? `${ringTitle(project.name, inProject, stale)}. ${missing}` : ringTitle(project.name, inProject, stale)
-          // its rows as the tree's, unfolded and unfiltered (contextGroups).
-          const { unheaded, headings } = contextGroups(inProject)
+          // its rows as the tree's, unfolded and unfiltered (contextGroups),
+          // which the ring's segments follow.
+          const groups = contextGroups(inProject)
+          const { unheaded, headings } = groups
           return (
             <li key={project.id}>
               <PopOut
@@ -144,7 +152,7 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
                   className: `rail-mark${project.checkout_missing ? ' checkout-missing' : ''}`,
                   content: (
                     <>
-                      <ProjectRing conversations={inProject} stale={stale} />
+                      <ProjectRing conversations={inRowOrder(groups)} stale={stale} />
                       {missing && (
                         <span className="rail-missing">
                           <Icon name="error_outline" />
@@ -154,6 +162,7 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
                   ),
                 }}
                 label={title}
+                current={project.id === openProject}
                 title={`Conversations in ${project.name}`}
                 heading={
                   // the hash is set here, in the press, as a row's is, so no

@@ -5,10 +5,12 @@
 // what it checks, in each palette: the rail holds a ring for each starred
 // project, in tree order, and none for a project that is not starred; a
 // ring has a segment for each of its project's conversations not at rest,
-// in the project's order, each in its mark's colour, and none for one at
-// rest; one segment is one unbroken ring; a project of only conversations
-// at rest shows the idle dot; ten conversations make ten segments and a
-// title with the counts; a missing checkout is the tree's glyph at the
+// each in its mark's colour, and none for one at rest, in the order of its
+// pop-out's rows, a conversation on two working contexts at its first row;
+// the first segment ends at the top and the rest follow clockwise; one
+// segment is one unbroken ring; a project of only conversations at rest
+// shows the idle dot; ten conversations make ten segments and a title with
+// the counts; a missing checkout is the tree's glyph at the
 // ring's lower right, its reason in the title; only working and background
 // work move, solid while they breathe; still, on a stale page and under
 // reduced motion, they are dashes, and a stale ring is dimmed and titled
@@ -37,7 +39,7 @@
 //   rings-sheet-{light,dark}.png the rail's frames
 //   stale-{light,dark}-{open,collapsed}.png the page-wide bar at 200px and on the rail
 import { readFileSync, renameSync } from 'node:fs'
-import { reconnectable, suite } from './lib/mega.mjs'
+import { reconnectable, ringPlaced, ringPlaces, suite } from './lib/mega.mjs'
 
 const t = await suite('rail')
 const { url, check, until, api, convOf, readState } = t
@@ -49,13 +51,14 @@ const soloP = await reg('solo')
 const quietP = await reg('quiet')
 const manyP = await reg('many')
 const trioP = await reg('trio')
+const groupedP = await reg('grouped')
 const gonePath = t.checkout(`gone-${rand()}`)
 const goneP = await t.register('gone', gonePath)
 // not starred, so not on the rail.
 const otherP = await reg('other')
-for (const p of [ringP, soloP, quietP, manyP, trioP, goneP]) await api('PATCH', `/api/projects/${p.id}`, { starred: true })
+for (const p of [ringP, soloP, quietP, manyP, trioP, groupedP, goneP]) await api('PATCH', `/api/projects/${p.id}`, { starred: true })
 
-const L = async (p, name, text) => (await t.launch(p.id, 'claude', text, { name })).id
+const L = async (p, name, text, working_contexts = []) => (await t.launch(p.id, 'claude', text, { name, working_contexts })).id
 const readOf = async (id) => {
   const c = await convOf(id)
   await api('POST', `/api/conversations/${id}/read`, { seq: c.last_seq })
@@ -76,13 +79,21 @@ const tWork = await L(trioP, 't-working', 'tool 600000')
 const tUnread = await L(trioP, 't-unread', 'echo\nhello')
 const tLive = await L(trioP, 't-live', 'echo\nhello')
 const tRest = await L(trioP, 't-rest', 'echo\nhello')
+// grouped: on working contexts, so its rows are in another order than the
+// project's: scratch, then alpha's design, build and shared, then beta's
+// review and shared again.
+const pDesign = await L(groupedP, 'p-design', 'echo\nhello', ['alpha'])
+const pScratch = await L(groupedP, 'p-scratch', 'echo\nhello')
+const pReview = await L(groupedP, 'p-review', 'ask', ['beta'])
+const pBuild = await L(groupedP, 'p-build', 'tool 600000', ['alpha'])
+const pShared = await L(groupedP, 'p-shared', 'die\nbye', ['beta', 'alpha'])
 // many: ten, half unread and half working.
 for (let i = 0; i < 10; i++) await L(manyP, `m-${i}`, i % 2 ? 'tool 600000' : 'echo\nhello')
 await L(goneP, 'g-working', 'tool 600000')
 const oUnread = await L(otherP, 'o-unread', 'echo\nhello')
 
-for (const id of [rUnread, rLive, rRest, qRest, tUnread, tLive, tRest, oUnread]) await t.idle(id)
-for (const id of [rLive, rRest, qRest, tLive, tRest]) await readOf(id)
+for (const id of [rUnread, rLive, rRest, qRest, tUnread, tLive, tRest, pDesign, pScratch, oUnread]) await t.idle(id)
+for (const id of [rLive, rRest, qRest, tLive, tRest, pDesign]) await readOf(id)
 for (const id of [rRest, qRest, tRest]) await api('POST', `/api/conversations/${id}/release`)
 await until('the background job alone', async () => {
   const c = await convOf(rBg)
@@ -102,6 +113,10 @@ await until(
   },
   60000,
 )
+await until('each state in grouped', async () => {
+  const states = await Promise.all([pDesign, pScratch, pReview, pBuild, pShared].map(convOf))
+  return states.map((c) => c.attention).join() === 'idle,unread,request,running,error' && states[0].state === 'running'
+}, 60000)
 renameSync(gonePath, `${gonePath}-away`)
 
 const collapsed = () => localStorage.setItem('mega.panelCollapsed', 'true')
@@ -189,9 +204,13 @@ for (const scheme of ['light', 'dark']) {
   await footer.getByRole('button', { name: /^Collapse the side panel/ }).click()
 
   const marks = await rail.locator('.rail-mark').evaluateAll((ms) => ms.map((m) => m.getAttribute('aria-label').split(':')[0]))
-  check(JSON.stringify(marks) === '["gone","many","quiet","ring","solo","trio"]', `${scheme}: a ring for each starred project, in tree order, and none for one not starred: ${JSON.stringify(marks)}`)
+  check(JSON.stringify(marks) === '["gone","grouped","many","quiet","ring","solo","trio"]', `${scheme}: a ring for each starred project, in tree order, and none for one not starred: ${JSON.stringify(marks)}`)
   const ringSegments = await segmentsOf(ringOf('ring'))
-  check(JSON.stringify(ringSegments) === '["ring-working","ring-request","ring-error","ring-unread","ring-background","ring-live"]', `${scheme}: a segment for each conversation not at rest, in the project's order, none for the one at rest: ${JSON.stringify(ringSegments)}`)
+  check(JSON.stringify(ringSegments) === '["ring-working","ring-request","ring-error","ring-unread","ring-background","ring-live"]', `${scheme}: a segment for each conversation not at rest, in the order of its rows, none for the one at rest: ${JSON.stringify(ringSegments)}`)
+  const groupedSegments = await segmentsOf(ringOf('grouped'))
+  check(JSON.stringify(groupedSegments) === '["ring-unread","ring-live","ring-working","ring-error","ring-request"]', `${scheme}: with working contexts, a ring's segments follow its rows as grouped, not the project's order, one on two contexts at its first row: ${JSON.stringify(groupedSegments)}`)
+  const places = Object.fromEntries(await Promise.all(['trio', 'grouped', 'ring', 'many'].map(async (name) => [name, await ringPlaces(ringOf(name))])))
+  check(Object.values(places).map((p) => p.length).join() === '3,5,6,10' && Object.values(places).every(ringPlaced), `${scheme}: the first segment ends at the top and the rest follow clockwise, three being left, right and bottom: ${JSON.stringify(places)}`)
   const ringTitle = await ringOf('ring').getAttribute('title')
   check(ringTitle === 'ring: 1 waiting for your answer, 1 ended in an error, 1 unread, 2 working, 1 idle with the harness running', `${scheme}: the ring's title says each state, most urgent first: "${ringTitle}"`)
   check(JSON.stringify(await segmentsOf(ringOf('trio'))) === '["ring-working","ring-unread","ring-live"]' && (await ringOf('trio').getAttribute('title')) === 'trio: 1 unread, 1 working, 1 idle with the harness running', `${scheme}: trio's ring, working beside unread`)
@@ -244,7 +263,7 @@ for (const scheme of ['light', 'dark']) {
 
   // a stale page: every ring dimmed and still, its title last known.
   await stream.drop()
-  await until('the rings last known', async () => (await rail.locator('.rail-mark[aria-label^="Last known: "]').count()) === 6)
+  await until('the rings last known', async () => (await rail.locator('.rail-mark[aria-label^="Last known: "]').count()) === 7)
   const staleDrawn = await drawn(rail)
   const dimmed = await rail.locator('.rail-projects .ring').evaluateAll((rs) => rs.every((r) => r.classList.contains('mark-stale') && Number(getComputedStyle(r).opacity) < 1))
   check(dimmed && staleDrawn.every((s) => !s.moving && s.dashed === breathing(s.kind)), `${scheme}: on a stale page every ring is dimmed and still, working and background work dashed`)
@@ -366,6 +385,13 @@ for (const scheme of ['light', 'dark']) {
   for (const p of [zp, pp, sheet]) await p.close()
 
   if (scheme === 'dark') {
+    // the pop-out's rows, each once, are the ring's segments in order.
+    await ringOf('grouped').click()
+    const grouped = rp.getByRole('dialog', { name: 'Conversations in grouped' })
+    await grouped.waitFor()
+    const rows = await grouped.locator('[data-conversation]').evaluateAll((lis) => lis.map((li) => li.dataset.conversation))
+    check(JSON.stringify(rows) === JSON.stringify([pScratch, pDesign, pBuild, pShared, pReview, pShared]), 'the grouped ring’s pop-out lists its rows in the order of its segments, the shared conversation again under its second context')
+    await rp.keyboard.press('Escape')
     // a ring pressed: its pop-out, whose heading opens its project's page,
     // and the rail still there.
     await ringOf('quiet').click()
@@ -416,8 +442,8 @@ check(actions.map(({ name }) => name).join('|') === expected.join('|')
   && statusBox.y >= actions.at(-1).bottom && aboutBox.y >= statusBox.y + statusBox.height
   && Math.abs(panelBox.y + panelBox.height - aboutBox.y - aboutBox.height - 10) <= 1,
 'the rail has five centered controls in order, with status and About below them at its foot')
-check(await projects.locator('.rail-mark').count() === 24 && (await last.boundingBox()).y >= listBox.y + listBox.height,
-  '24 starred projects overflow the list above the footer')
+check(await projects.locator('.rail-mark').count() === 25 && (await last.boundingBox()).y >= listBox.y + listBox.height,
+  '25 starred projects overflow the list above the footer')
 await last.scrollIntoViewIfNeeded()
 const lastBox = await last.boundingBox()
 check(await projects.evaluate((list) => list.scrollTop > 0)

@@ -3480,9 +3480,10 @@ dialog.adopt-dialog .actions {
 /* a ring's pop-out (Rail.tsx): the project's name, a link to its page, over
    its active conversations as the tree's 24px rows. a
    long list scrolls under the heading. the ring whose pop-out is open has
-   the selection's fill. */
-.rail .rail-mark[aria-expanded='true'],
-.rail .rail-mark[aria-expanded='true']:hover {
+   the selection's fill, and so does the ring of the project the operator is
+   in, under the pointer and with focus too. */
+.rail .rail-mark:is([aria-expanded='true'], [aria-current='true']),
+.rail .rail-mark:is([aria-expanded='true'], [aria-current='true']):is(:hover, :focus-visible) {
   background: var(--selected);
 }
 

@@ -96,6 +96,21 @@ export function rowRoom(row) {
   })
 }
 
+// ringPlaces is where the middle of each of a ring's segments sits, in the
+// order drawn, as a share of the circle clockwise from the top: 0.25 is the
+// right, 0.75 the left. ringOrder is where n segments sit when the first ends
+// at the top and the rest follow clockwise.
+export function ringPlaces(ring) {
+  return ring.locator('path.ring-segment').evaluateAll((paths) =>
+    paths.map((path) => {
+      const { x, y } = path.getPointAtLength(path.getTotalLength() / 2)
+      return Number(((Math.atan2(x - 11, 11 - y) / (2 * Math.PI) + 1) % 1).toFixed(3))
+    }),
+  )
+}
+export const ringOrder = (n) => Array.from({ length: n }, (_, i) => Number((((i - 0.5) / n + 1) % 1).toFixed(3)))
+export const ringPlaced = (places) => places.length > 1 && ringOrder(places.length).every((at, i) => Math.abs(at - places[i]) < 0.005)
+
 // the room every pop-out menu's rows share.
 export const roomOK = (room) => room.left === 10 && room.right === 10 && room.edge === 0
 

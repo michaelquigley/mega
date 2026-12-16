@@ -24,6 +24,7 @@ export function PopOut({
   side,
   word,
   pressed,
+  current,
   className,
   open: given,
   onOpenChange,
@@ -45,6 +46,8 @@ export function PopOut({
   // a word beside the item's glyph, and whether the item shows as pressed.
   word?: ReactNode
   pressed?: boolean
+  // whether a face stands for where the page is, as a selected row does.
+  current?: boolean
   className?: string
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -163,7 +166,7 @@ export function PopOut({
   return (
     <span className={`pop-out${className ? ` ${className}` : ''}`} ref={wrapRef}>
       {face !== undefined ? (
-        <button type="button" title={label} aria-label={label} className={face.className} {...item}>
+        <button type="button" title={label} aria-label={label} aria-current={current ? 'true' : undefined} className={face.className} {...item}>
           {face.content}
         </button>
       ) : (

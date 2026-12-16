@@ -153,7 +153,7 @@ const RADIUS = 8.5
 const GAP = 3
 
 // arc is the path of a segment, clockwise from the top, as fractions of the
-// circle.
+// circle; one below zero is left of the top.
 function arc(from: number, to: number): string {
   const at = (f: number) => {
     const a = 2 * Math.PI * f - Math.PI / 2
@@ -163,8 +163,10 @@ function arc(from: number, to: number): string {
 }
 
 // ProjectRing is a project's mark on the rail: a ring with a segment for
-// each of its conversations that is not at rest, in the project's order of
-// conversations, each in its mark's colour; only working breathes.
+// each of its conversations that is not at rest, in the order given, the
+// pop-out's rows top to bottom (inRowOrder), each in its mark's colour; only
+// working breathes. the first segment ends at the top and the rest follow
+// clockwise, so the first two sit either side of the top, left then right.
 // a project with none shows the small idle dot. a stale ring
 // is only last known: dimmed, and never moving. what it says is the title of
 // the control around it (ringTitle).
@@ -181,7 +183,7 @@ export function ProjectRing({ conversations, stale }: { conversations: Conversat
       {segments.length === 1 ? (
         <circle className={`ring-segment ring-${segments[0]}`} cx={RING / 2} cy={RING / 2} r={RADIUS} />
       ) : (
-        segments.map((segment, i) => <path key={i} className={`ring-segment ring-${segment}`} d={arc(i * share + gap / 2, (i + 1) * share - gap / 2)} />)
+        segments.map((segment, i) => <path key={i} className={`ring-segment ring-${segment}`} d={arc((i - 1) * share + gap / 2, i * share - gap / 2)} />)
       )}
     </svg>
   )

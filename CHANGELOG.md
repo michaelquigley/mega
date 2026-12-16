@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+CHANGE: a ring on the collapsed rail now reads in the order its pop-out lists the conversations, starting just left of the top and running clockwise, so with two conversations the first is on the left. The ring of the project you are in is filled, so you can see where you are with the panel collapsed.
+
 FEATURE: while Codex runs in a read-only sandbox, a crossed-out pencil on the control bar says so, since editing the checkout may then need your approval. It shows from the moment the runtime starts, before any prompt. mega changes nothing about the sandbox.
 
 ## v0.1.2

@@ -19,15 +19,19 @@
 // the cursor in its reply box, as opening a conversation does. output that
 // arrives behind it is not read while it is open: closed, the read is
 // posted; left for another conversation, the one left keeps it unread. an empty project's pop-out has
-// its link and says so. a long list on a short window scrolls under the
+// its link and says so. the ring of the project the page is in has the
+// selection's fill, with an active conversation of it open or its own page,
+// never an archived one, and so has a ring whose pop-out is open, so two are filled
+// while another project's is open. a long list on a short window scrolls under the
 // heading.
 //
 // what it saves, for an eye to judge, in shots/:
 //   switcher-{light,dark}.png        a project of five, beside the rail
 //   switcher-busy-{light,dark}.png   a busier project
 //   switcher-empty-{light,dark}.png  a project with none
+//   switcher-rail-{light,dark}.png   the rail alone, the open one's ring filled
 //   switcher-short.png               the busier one on a short window
-import { roomOK, rowRoom, suite } from './lib/mega.mjs'
+import { ringPlaced, ringPlaces, roomOK, rowRoom, suite } from './lib/mega.mjs'
 
 const t = await suite('switcher', { types: ['design', 'planning', 'implementation', 'review'] })
 const { url, check, until, api, convOf } = t
@@ -92,6 +96,19 @@ await until(
   60000,
 )
 
+// the projects whose rings have the selection's fill, a hover's wash not
+// counted, and those marked as where the page is.
+const railMarks = (rail) =>
+  rail.evaluate((r) => {
+    const probe = document.createElement('span')
+    probe.style.background = 'var(--selected)'
+    r.append(probe)
+    const fill = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    const marks = [...r.querySelectorAll('.rail-mark')]
+    const names = (held) => marks.filter(held).map((m) => m.getAttribute('aria-label').split(':')[0]).join()
+    return { filled: names((m) => getComputedStyle(m).backgroundColor === fill), current: names((m) => m.getAttribute('aria-current') === 'true') }
+  })
 const collapsed = () => localStorage.setItem('mega.panelCollapsed', 'true')
 const shots = `${t.dir}/shots`
 
@@ -108,9 +125,17 @@ for (const scheme of ['light', 'dark']) {
     return { x: 0, y: 0, width: Math.ceil(box.x + box.width + 16), height: Math.max(360, Math.ceil(box.y + box.height + 16)) }
   }
 
+  const closed = await railMarks(rail)
+  check(closed.filled === 'mega' && closed.current === 'mega', `${scheme}: the open conversation's project has the only filled ring: ${JSON.stringify(closed)}`)
+  const pair = await ringPlaces(ring('grimoire'))
+  check(pair.length === 2 && ringPlaced(pair), `${scheme}: two segments are left and right, the first on the left: ${JSON.stringify(pair)}`)
+  await rail.screenshot({ path: `${shots}/switcher-rail-${scheme}.png` })
+
   await ring('mega').click()
   await popOut.waitFor()
   await p.waitForTimeout(200)
+  const own = await railMarks(rail)
+  check(own.filled === 'mega' && own.current === 'mega', `${scheme}: its own pop-out open changes nothing on the rail: ${JSON.stringify(own)}`)
   // every row's highlight, the selected one's shown, has 10px either side.
   const rooms = await Promise.all((await popOut.locator('.ring-rows .tree-item').all()).map(rowRoom))
   check(rooms.length > 0 && rooms.every(roomOK) && (await popOut.locator('.ring-rows .tree-item[aria-current="true"]').count()) === 1, `${scheme}: each row's highlight has 10px either side, the selected one's shown: ${JSON.stringify(rooms)}`)
@@ -118,6 +143,8 @@ for (const scheme of ['light', 'dark']) {
   await ring('ranger').click()
   await popOut.getByRole('link', { name: 'ranger' }).waitFor()
   await p.waitForTimeout(200)
+  const both = await railMarks(rail)
+  check(both.filled === 'mega,ranger' && both.current === 'mega', `${scheme}: another project's pop-out open fills its ring too, the open conversation's still filled: ${JSON.stringify(both)}`)
   await p.screenshot({ path: `${shots}/switcher-busy-${scheme}.png`, clip: await clip() })
   await ring('quiet').click()
   await popOut.getByRole('link', { name: 'quiet' }).waitFor()
@@ -249,6 +276,23 @@ await ring('mega').click()
 await popOut.getByRole('link', { name: 'mega' }).click()
 await until("mega's page", async () => page.url().endsWith(`#/p/${mega.id}`) && !(await shown()))
 check((await rail.count()) === 1 && (await page.locator('.project-page h1').textContent()) === 'mega', 'the heading opens the project’s page and leaves the panel collapsed')
+const onPage = await railMarks(rail)
+check(onPage.filled === 'mega' && onPage.current === 'mega', `a project's own page fills its ring, with no conversation open: ${JSON.stringify(onPage)}`)
+await page.goto(`${url}/#/p/${quiet.id}`)
+await until("quiet's page", async () => (await page.locator('.project-page h1').textContent()) === 'quiet')
+const onQuiet = await railMarks(rail)
+check(onQuiet.filled === 'quiet' && onQuiet.current === 'quiet', `and the fill follows to another's, an idle dot's included: ${JSON.stringify(onQuiet)}`)
+await ring('quiet').focus()
+await page.keyboard.press('Tab')
+await page.keyboard.press('Shift+Tab')
+check((await ring('quiet').evaluate((r) => r.matches(':focus-visible'))) && (await railMarks(rail)).filled === 'quiet', 'the fill holds with the keys on the ring')
+await page.goto(`${url}/#/w`)
+await until('no project open', async () => (await page.locator('.project-page').count()) === 0 && (await page.locator('.conversation-head').count()) === 0)
+await page.locator('main, .main').first().hover()
+const nowhere = await railMarks(rail)
+check(nowhere.filled === '' && nowhere.current === '', `with neither a conversation nor a project's page open, no ring is filled: ${JSON.stringify(nowhere)}`)
+await page.goto(`${url}/#/p/${mega.id}`)
+await until("mega's page again", async () => (await page.locator('.project-page h1').textContent()) === 'mega')
 
 // an empty project has its link, and says so.
 await ring('quiet').click()
@@ -358,5 +402,16 @@ check(
   'the last row scrolls into view with the heading in place',
 )
 await sp.close()
+
+// an archived conversation is outside the side panel and the rail, so one
+// open fills no ring.
+const ap = await t.page({ width: 1280, height: 800, init: collapsed })
+const archived = await api('POST', `/api/conversations/${rOld}/archive`)
+if (archived.status !== 204) throw new Error(`archiving: ${archived.status} ${JSON.stringify(archived.body)}`)
+await ap.goto(`${url}/#/c/${rOld}`)
+await ap.locator('.archived-bar').waitFor()
+const onArchived = await railMarks(ap.locator('nav.rail'))
+check(onArchived.filled === '' && onArchived.current === '', `an archived conversation open fills no ring: ${JSON.stringify(onArchived)}`)
+await ap.close()
 
 await t.done()
