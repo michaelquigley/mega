@@ -38,8 +38,8 @@
 //   anything     a reply of "ok"
 // turn/interrupt resolves a pending elicitation and ends the turn interrupted.
 // each turn/steer received is appended to steers.jsonl beside threads.json.
-// the sandbox: a thread reports the type FAKE_CODEX_SANDBOX names, which a
-// project's environment can set, or workspaceWrite.
+// FAKE_CODEX_SANDBOX selects a scenario for start and resume. Only the
+// fake needs to know how Codex spells each sandbox type.
 // thread/resume with no turn/start holds the thread idle until a prompt, as
 // codex does, so a start with no prompt needs nothing more.
 //
@@ -185,7 +185,16 @@ const announceStartup = () => {
 }
 
 const thread = (tid) => ({ id: tid, cliVersion: 'fake', cwd: process.cwd(), preview: '', createdAt: 0, updatedAt: 0, turns: [] })
-const started = (tid) => ({ thread: thread(tid), model: runModel, reasoningEffort: runEffort, cwd: process.cwd(), approvalPolicy: 'on-request', sandbox: { type: process.env.FAKE_CODEX_SANDBOX || 'workspaceWrite' }, instructionSources: [] })
+const sandboxType = () => {
+  switch (process.env.FAKE_CODEX_SANDBOX) {
+    case undefined:
+    case 'writable': return 'workspaceWrite'
+    case 'read-only': return 'readOnly'
+    case 'unknown': return 'somethingNew'
+    default: throw new Error('unknown FAKE_CODEX_SANDBOX scenario')
+  }
+}
+const started = (tid) => ({ thread: thread(tid), model: runModel, reasoningEffort: runEffort, cwd: process.cwd(), approvalPolicy: 'on-request', sandbox: { type: sandboxType() }, instructionSources: [] })
 
 const ask = (method, params) =>
   new Promise((resolve) => {

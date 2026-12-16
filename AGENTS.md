@@ -20,6 +20,8 @@ Read the most recent entries in `docs/journal/` on arrival. The investigation th
 
 Run Terminus against the canon rubric for each batch before handoff. Bring findings that need Michael's judgment together, with the proposed resolutions, before fixing them. A second finding in the same function stops the fixing. Bring it back to Michael for a design decision.
 
+When waiting for a batch review, prefer `terminus review --kind working-tree`. It returns the findings in one invocation. Read the verdict even on exit 0. An explicit kind keeps a clean checkout from triggering a full review. For a background review, keep Codex's normal approval for `collect_review`. The tool can also list and fetch other projects' reviews.
+
 - **Scope.** A batch fixes only what it changed. List findings on unchanged code at handoff without asking Michael, even when the file changed elsewhere. Open a card only for a fault an operator would meet in ordinary use. When the same fault appears on several surfaces, stop fixing individual instances and list them on one card for the root cause.
 - **Blocking findings.** Identify the fault an operator could hit and how the batch introduced it. If the evidence falls short, explain why and propose a veto to Michael.
 - **Advisories are optional.** Take one only when it materially improves the work. A small fix alone is no reason to take it.
@@ -31,6 +33,8 @@ Run Terminus against the canon rubric for each batch before handoff. Bring findi
 - Michael commits; agents do not. Leave changes in the working tree and hand off.
 - Go for the service and the UI server, using `github.com/michaelquigley/df/dl` for logging and `github.com/michaelquigley/df/dd` for YAML/JSON. TypeScript only in the UI; the Claude shim is JavaScript, run by Node.
 - Preserve native permission behavior. Never weaken a harness's permissions, set trust flags on Michael's behalf, or bypass an approval to make a test pass.
+- If Codex reports read-only and the task needs writes, flag it early so Michael can correct the launch. Leave the sandbox, reviewer and grants to the operator.
+- For a Go build cache write failure, try `GOCACHE` under the batch's private scratch directory. For browser checks, prepare the build inside the sandbox when possible. Run suites that are ready together on the same build. If loopback is blocked, request the specific run. The [trial](probes/codex/shell-checks.md) shows the split. Keep screenshots and diagnostics through review, then clean up the batch's scratch as below.
 - Test against disposable repositories and newly created sessions only. Do not alter, adopt, interrupt, or delete real-work sessions. The fixtures live under `/home/michael/Repos/q/research/roundhouse-fixtures/`.
 - Do not upgrade harnesses, change global configuration, or expose network listeners beyond loopback without Michael's approval.
 - Michael runs his own mega on the default port and the default data directory: 6342 since 2026-11-18, and 8470 on any of his megas not yet restarted on a build with that default. Scratch runs, browser scripts and e2e use another port and a `--data` directory under scratch, never his service or his data. Leave his processes alone.

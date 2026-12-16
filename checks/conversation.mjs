@@ -1558,12 +1558,11 @@ await t.idle(scratch)
 
 // a read-only sandbox, as codex reports it: a glyph on the control bar while
 // that runtime is supervised, with one sentence as its name and title. the
-// fake codex reports the sandbox its environment names, so the project's
-// override is how this section chooses one.
+// project's override chooses the fake codex's scenario for the next start.
 const S = await t.register('sandbox', t.checkout('sandbox'), { override: false })
-const reportSandbox = async (type) => {
-  const r = await api('PUT', `/api/projects/${S.id}/environment/override`, { activate: `export FAKE_CODEX_SANDBOX=${type}` })
-  must(r.status === 200, `the fake codex's next start reports the sandbox "${type}"`)
+const sandboxScenario = async (scenario) => {
+  const r = await api('PUT', `/api/projects/${S.id}/environment/override`, { activate: `export FAKE_CODEX_SANDBOX=${scenario}` })
+  must(r.status === 200, `the fake codex's next start uses the "${scenario}" sandbox scenario`)
 }
 const boxed = (await t.launch(S.id, 'codex', 'hello', { name: 'sandbox' })).id
 await t.idle(boxed)
@@ -1573,6 +1572,7 @@ const released = async () => {
 }
 const readOnlyWords = 'Codex is running read-only. Editing this checkout may need your approval.'
 const boxPage = await t.page({ width: 1280, height: 700 })
+const boxStream = await reconnectable(boxPage)
 const boxBar = boxPage.locator('form.reply .control-bar')
 const readOnlyMark = boxBar.locator('.read-only-mark')
 const olderEnvironment = boxBar.locator('.env-mark')
@@ -1586,7 +1586,7 @@ await boxPage.goto(`${url}/#/c/${boxed}`)
 await until('the sandbox conversation shown', async () => (await runtimeState.textContent()) === 'Running')
 check((await readOnlyMark.count()) === 0 && !(await convOf(boxed)).sandbox_read_only, 'a codex runtime in a workspace-write sandbox shows no read-only glyph')
 await released()
-await reportSandbox('readOnly')
+await sandboxScenario('read-only')
 const turnsBefore = (await api('GET', `/api/conversations/${boxed}/events?since=0`)).body.events.filter((ev) => ev.kind === 'turn_end').length
 await startBox()
 await readOnlyMark.waitFor()
@@ -1595,12 +1595,12 @@ check(boxEvents.at(-1).status === 'started' && boxEvents.filter((ev) => ev.kind 
 check((await boxBar.getByRole('img', { name: readOnlyWords, exact: true }).count()) === 1 && (await readOnlyMark.getAttribute('title')) === readOnlyWords && (await readOnlyMark.textContent()) === '', `its accessible name and its title are the one sentence: "${await readOnlyMark.getAttribute('title')}"`)
 const editOff = /<path d="([^"]+)"/.exec(readFileSync(join(t.repo, 'ui/node_modules/@material-design-icons/svg/filled/edit_off.svg'), 'utf8'))[1]
 check((await readOnlyMark.locator('svg path').getAttribute('d')) === editOff && (await readOnlyMark.locator('button, a, [tabindex]').count()) === 0 && (await readOnlyMark.evaluate((e) => e.tagName === 'SPAN' && e.tabIndex === -1)), 'it is the crossed-out pencil, with no action')
-check((await convOf(boxed)).sandbox_read_only === true && (await readOnlyMark.isVisible()) && !/read-only/i.test(await boxPage.locator('.conversation-head').textContent()), 'the conversation read says read-only, the glyph is in view, and the header says nothing of it')
+check((await convOf(boxed)).sandbox_read_only === true && (await readOnlyMark.isVisible()) && !/read-only/i.test(await boxPage.locator('.conversation-head').innerText()), 'the conversation read says read-only, the glyph is in view, and the header says nothing of it')
 
 // the project's environment changes while it runs: the environment's mark
 // joins the glyph, wide and narrow, in both palettes. the side panel is
 // folded, so the narrow pane is the window's.
-await reportSandbox('workspaceWrite')
+await sandboxScenario('writable')
 await olderEnvironment.waitFor()
 await boxPage.getByRole('button', { name: /^Collapse the side panel/ }).click()
 await boxPage.getByRole('button', { name: /^Expand the side panel/ }).waitFor()
@@ -1651,22 +1651,24 @@ check((await runtimeState.textContent()) !== 'Running', 'released, the glyph is 
 await startBox()
 check((await readOnlyMark.count()) === 0 && !(await convOf(boxed)).sandbox_read_only, 'the same conversation started in a workspace-write sandbox shows none')
 await released()
-await reportSandbox('somethingNew')
+await sandboxScenario('unknown')
 await startBox()
 check((await readOnlyMark.count()) === 0 && !(await convOf(boxed)).sandbox_read_only, 'a sandbox mega does not know shows none')
 
-// the service gone, the glyph is last known with the rest of the page; back
-// with the conversation unsupervised, it is gone.
+// lose contact while read-only is still the last state the page has seen.
+// a graceful stop alone can let the page see the release before it disconnects.
 await released()
-await reportSandbox('readOnly')
+await sandboxScenario('read-only')
 await startBox()
 await readOnlyMark.waitFor()
 await closeUp('read-only-bar')
-await t.stop()
+await boxStream.drop()
 await boxPage.locator('.stale-bar').waitFor()
-check((await readOnlyMark.count()) === 1 && (await boxPage.locator('.stale-bar').textContent()).includes('Everything shown is last known.'), 'with the service gone, the glyph stays, under the bar saying everything shown is last known')
+check((await readOnlyMark.isVisible()) && (await boxPage.locator('.stale-bar').textContent()).includes('Everything shown is last known.'), 'losing contact while read-only keeps the glyph visible under the last-known bar')
+await t.stop()
 rewriteConversation(boxed, (row) => row.replace(/runtime: none/, 'runtime: unsupervised'))
 await t.start()
+await boxStream.catchUp()
 await until('the sandbox conversation unsupervised', async () => (await runtimeState.textContent()) === 'Supervision lost')
 check((await readOnlyMark.count()) === 0 && !(await convOf(boxed)).sandbox_read_only, 'with supervision lost, the glyph is gone')
 

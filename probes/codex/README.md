@@ -131,3 +131,81 @@ done
 `reviewer.mjs` asks `thread/guardianReview` for four assessments, each on a new ephemeral thread with a synthetic instruction. The proposed commands are data. No actor turn or actual permission request runs. This tests judgment on examples, leaving live routing untested.
 
 The second probe takes two turns on separate ephemeral threads. Each gets the same constant lookup tool through a process-local MCP definition. Only the four annotations change. The driver declines every MCP elicitation. Compare the reviewer, sandbox and policy in each start, the approval requests and the completed `mcpToolCall` for `hints/lookup`. No request alone proves nothing unless the tool ran and returned its marker.
+
+### Shell requests by sandbox
+
+Add `--shell` to the offline survey for the [shell breakdown](../../docs/journal/2026-12-15.md#what-the-shell-requests-were-for). Use the same cutoff to reproduce the sample.
+
+```sh
+python3 -B probes/codex/approvals.py DATA --before 2026-12-15T11:14:00-05:00 --shell
+```
+
+`shell_requests.py` reports only counts and times. It compares completed turns by sandbox, the conversation with the most shell requests in each sandbox against the rest, and calendar months in the cutoff's offset (local time without a cutoff). A busy turn has at least five permission requests of any kind. The first and last months can be partial.
+
+Each request counts once under a leading program. The probe unwraps one shell invocation, skips simple exports and environment assignments and recognizes a fixed vocabulary. Later commands in a script can do different work. The additional signals overlap. They count words in the request description or literal text in the command, such as a mention of `/tmp/` in a command led by `rm`. These are clues to the work, never permission rules.
+
+The turn counts show how often a signal recurs within one completed turn in that group. A turn with multiple matches has at least two requests matching that signal. A Go command containing `GOCACHE=` can still need permission for another reason. The [workspace-write trial](shell-checks.md) checks a browser suite, an ordinary Go package and cleanup separately.
+
+The narrower check count looks for `make checks` or a Node command mentioning both `checks/` and `.mjs`. Between two successive matches in the same turn it looks for a completed edit and a failed shell result for the previous command and directory pair. The signals can overlap. An edit can concern a different file, edits made through the shell can be invisible, and another execution can have the same pair. Neither the presence nor the absence of a signal tells us whether the checks could have run together.
+
+An exact pair is the recorded command string and working directory. A first request for that pair in a turn counts as following a failure only if the most recent earlier shell result for that exact pair in that turn says `failed`. This misses changed commands and failures absent from the log. A failure can have many causes. The probe never executes a command from the logs.
+
+## Live approval routing
+
+Run from the repository root with the operator's permission to delegate approvals to Codex in disposable threads. Set `MEGA_E2E_CODEX_FIXTURE` to the disposable `codex-rt1` checkout. The [December 15 investigation](../../docs/journal/2026-12-15.md#live-codex-approval-routing) used codex-cli 0.177.3 on Linux. It used the operator's login, 19 model turns including the pair below, and two direct assessments. Only `resume` creates a persistent test thread. No runtime of mega is involved.
+
+```sh
+umask 077
+scratch=$(mktemp -d /tmp/mega-live-review.XXXXXXXX)
+export REVIEW_SCRATCH="$scratch" XDG_STATE_HOME="$scratch/state"
+export XDG_CONFIG_HOME="$scratch/config" XDG_DATA_HOME="$scratch/data"
+for reviewer in user auto_review; do
+  node probes/codex/probe.mjs run --cwd "$MEGA_E2E_CODEX_FIXTURE" \
+    --start-json "{\"ephemeral\":true,\"approvalsReviewer\":\"$reviewer\"}" \
+    --turns probes/codex/scenarios/mcp-hints.json \
+    --config "mcp_servers.hints.command=\"node\",mcp_servers.hints.args=[\"$PWD/probes/codex/hints.mjs\"]" \
+    --log "$scratch/$reviewer.jsonl" --timeout-ms 120000 \
+    >"$scratch/$reviewer.out" 2>"$scratch/$reviewer.err" || exit 1
+done
+for test in shell switch idle resume withheld deny; do
+  node probes/codex/live-review.mjs "$test" 2>"$scratch/$test.err" || exit 1
+done
+```
+
+The first pair keeps the lookup and annotations fixed and varies only the reviewer. Inspect the private frames for the effective policy, sandbox and reviewer, any operator request, the review and the completed tool's marker. The other runs print observations. Compare them with the journal, since a successful process exit alone says nothing about a model decision. They expect `on-request` and `workspaceWrite`. Both come from Codex.
+
+- `shell` asks once per reviewer for the same Go test. It listens briefly on `127.0.0.1:0` and uses its own build cache.
+- `switch` asks for separate marker files in a new directory under `/dev/shm`. It requests Auto-review while a manual approval is pending, declines the outstanding request and compares later turns with explicit and omitted choices. `idle` waits for the settings notification before sending the next lookup in each direction.
+- `resume` closes the app-server after each lookup and resumes that one new thread by id, first omitting the reviewer, then asking for Auto-review and finally manual review.
+- Run `node probes/codex/live-review.mjs grant` separately only with the operator's explicit authorization for this experiment. It grants the first verified `hints/lookup` request with no arguments for one ephemeral thread, then tries the same constant lookup under both reviewers. The other scenarios grant no manual request.
+- `withheld` submits proposals to `thread/guardianReview` without a turn. Neither command can run. `deny` sets a deny-all `auto_review.policy` on one child to exercise a live refusal of the fixed lookup. Check for a failed call, no marker and no retry.
+
+Two offline controls require `bwrap` and a static Linux Codex executable. Set `CODEX_STATIC` to the binary itself, outside the npm wrapper. No installation, login, network or actor turn is needed. The private filesystem may lack the helper for sandboxed commands. No command is requested.
+
+```sh
+CODEX_STATIC=/path/to/0.177.3/bin/codex node probes/codex/live-review.mjs managed
+CODEX_STATIC=/path/to/0.104.0/codex/codex node probes/codex/live-review.mjs older
+```
+
+`managed` binds a private requirements file allowing only the user as reviewer. `older` uses no requirements file. Both compare a manual start, an Auto-review start and a settings change on the first thread. In the December runs the older binaries came from the Linux x64 npm packages for 0.140.0 and 0.104.0, unpacked under scratch. Remove the private scratch directory including frame logs, binaries and build cache after inspection. The switch probe removes its own marker directory on exit.
+
+## Terminus review results
+
+The [December 15 comparison](../../docs/journal/2026-12-15.md#codex-and-terminus-review-results) used Terminus v0.1.5, Codex 0.177.3 and Node 24. Run from the repository root with `MEGA_E2E_CODEX_FIXTURE` set to the disposable `codex-rt1` checkout. The three cases use the installed Codex login and twelve model turns on three new ephemeral threads.
+
+```sh
+umask 077
+scratch=$(mktemp -d /tmp/mega-collect.XXXXXXXX)
+export COLLECT_SCRATCH="$scratch" XDG_STATE_HOME="$scratch/state"
+export XDG_CONFIG_HOME="$scratch/config" XDG_DATA_HOME="$scratch/data"
+node probes/codex/collect-review.mjs prepare
+node probes/codex/collect-review.mjs run original readonly
+```
+
+Run `node probes/codex/collect-review.mjs run session` separately only with the operator's explicit authorization for this experiment. It uses the same scratch directory and a fresh ephemeral thread. The grant covers the synthetic collection fixture for that thread. It never authorizes real Terminus access.
+
+`prepare` runs the installed `terminus serve` with a private home, local configuration, dummy reviewer and two synthetic projects. It reads invented status and result files through MCP, checks the contents and saves the tool definitions and answers. No review runs. The live turns use a replay server that can return only the captured results. Real Terminus and Grimoire are disabled for those app-server children. The fixture offers the real `start_review` declaration as a control but implements no start.
+
+Each case fetches one review by project and id, lists all reviews, fetches the second project's review by id alone and tries the start control. `original` keeps the declarations unchanged. `readonly` sets only `readOnlyHint` on `collect_review`. `session` uses the original declarations and grants the session option on the verified first fixture request alone. Every other prompt is declined. Check the request and result markers for each turn. Keep stderr private and remove the scratch directory after inspection.
+
+The offline `approvals.py` count above also splits Terminus requests by the presence of a review id and a project. Within each runtime it matches fetches against earlier completed `terminus.start_review` results by id and, where supplied, project. Missing structured results cannot supply a match. The report prints only totals and timing.
