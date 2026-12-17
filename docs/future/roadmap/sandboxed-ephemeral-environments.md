@@ -23,7 +23,7 @@ Today every agent runs as the operator, on the operator's machine, in the operat
 
 - **What crosses into a sandbox and what never does.** Logins are the hard case: a harness needs one, and a sandbox is where it is least safe to put one.
 - **What comes back out.** A branch, a change, a transcript. An ephemeral environment that takes its conversation with it has lost the record.
-- **Reaching it.** Over the overlay, with no published port, which is `central-application`'s subject and stands on `the-orchestration-framework-is-extracted`.
+- **Reaching it.** The [central application](central-application.md) starts with direct QUIC. [Connecting over zrok](central-application-over-zrok.md) covers the case where a sandbox has no direct route to central. Neither requires a published port on the sandbox.
 - **Keeping it friction-free.** The operator should not have to think about where an agent runs in order to talk to it.
 
 ## depends on

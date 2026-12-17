@@ -23,7 +23,7 @@ Three tools now start, prompt, watch and stop coding harnesses, each in its own 
 ## what the extraction has to settle
 
 - **Where the line falls.** Adapters alone, or adapters with the lifecycle, the request model and the event log. The second is what makes a second consumer cheap, and is much more to pull out.
-- **What "overlay-native" asks of it.** An environment that runs harnesses and is reached over the overlay, not over a local port. That is the next direction, `central-application`, and this card is what it stands on.
+- **What "overlay-native" asks of it.** An environment that runs harnesses and is reached over the overlay. The [central application](central-application.md) starts with direct QUIC. [Connecting over zrok](central-application-over-zrok.md) carries the overlay work.
 - **The Claude bridge.** One adapter runs through a Node program beside the binary. A framework others build on has to carry that, which "first tagged release" (a card closed on 2026-12-08) meets first.
 - **Mercurius and terminus as its first other users.** Their reviewers become harness runs like any other, restartable and observable, which is also what the hub epic asks of them.
 
@@ -45,4 +45,4 @@ It moves four things each adapter does for itself into one place under `internal
 
 ## depends on
 
-Nothing built yet. It is the first of the directions because the next two rest on it.
+No prerequisite. The [central application](central-application.md) can use mega's existing service before this extraction. [Sandboxed environments](sandboxed-ephemeral-environments.md) still list the framework as a dependency.

@@ -1,5 +1,5 @@
 building:
-  - codex-approval-policy.md
+  - central-application.md
 horizon:
   - t3-code.md
   - strange-streaming-in-claude.md
@@ -24,9 +24,8 @@ horizon:
   - working-contexts-from-rangers-items.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - queued-operator-messages.md
   - mega-installs-without-its-checkout.md
-  - central-application.md
+  - queued-operator-messages.md
   - the-incubator.md
   - conversation-summarizer.md
   - dfw-window-mode.md
