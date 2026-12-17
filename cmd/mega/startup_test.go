@@ -252,16 +252,16 @@ func TestServeEndsOnAnAcceptedShutdown(t *testing.T) {
 }
 
 func TestLogPathFromEnv(t *testing.T) {
-	if got, err := logPathFromEnv("/tmp/state", "/home/example"); err != nil || got != "/tmp/state/mega/mega.log" {
+	if got, err := logPathFromEnv(logFileName, "/tmp/state", "/home/example"); err != nil || got != "/tmp/state/mega/mega.log" {
 		t.Errorf("absolute XDG_STATE_HOME: %q, %v", got, err)
 	}
 	want := filepath.Join("/home/example", ".local", "state", "mega", "mega.log")
 	for _, xdg := range []string{"", "relative"} {
-		if got, err := logPathFromEnv(xdg, "/home/example"); err != nil || got != want {
+		if got, err := logPathFromEnv(logFileName, xdg, "/home/example"); err != nil || got != want {
 			t.Errorf("XDG_STATE_HOME %q: %q, %v", xdg, got, err)
 		}
 	}
-	if _, err := logPathFromEnv("", ""); err == nil {
+	if _, err := logPathFromEnv(logFileName, "", ""); err == nil {
 		t.Error("the fallback needs HOME")
 	}
 }

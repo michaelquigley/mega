@@ -11,12 +11,12 @@ This describes what exists now: the whole first slice, whose work order was reti
 One Go binary, `mega`, in the module `github.com/michaelquigley/mega`, with `github.com/michaelquigley/df/dl` for logging and `df/dd` for YAML and JSON. The name is lowercase `mega` everywhere, the page's title included; "metawoo mega" appears only in the README's first sentence, never in the running interface. The tagline, "build your constellation", is provisional and kept in one constant on each side, `tagline` in `cmd/mega/main.go` (the root command's help, the launcher's comment) and in `ui/src/brand.ts`, beside `productName`, which the page's title and its notifications use. Changing the tagline is those two lines, and the prose that quotes it. The name stays out of data and identifiers, except the binary and the XDG directory names, which follow one constant. TypeScript appears only in the UI; the Claude shim is JavaScript, run by Node. The project was called roundhouse until 2026-11-11.
 
 ```text
-cmd/mega/          cobra root; serve (the default) and version
-internal/config/         mega.yaml; defaults; path expansion
+cmd/mega/          cobra root; serve (the default), central and version
+internal/config/         mega.yaml and central.yaml; defaults; path expansion
 internal/model/          Project, Workspace, Conversation, Event, Request, attention, MCP servers, context use; no I/O, no protocol
 internal/registry/       registry.yaml, ids, the synced atomic write, the data-directory lock
 internal/events/         the per-conversation event log
-internal/durable/        SyncDir and a parent-syncing MkdirAll
+internal/durable/        SyncDir, a parent-syncing MkdirAll, and the synced write-and-rename
 internal/environ/        .mega/environment.yaml, the scrubbed base, resolution through the operator's shell
 internal/harness/        the Harness, Runtime and Sink interfaces, and a fake for tests
 internal/harness/claude/ the shim process, its protocol, mapping, history, discovery, trust
@@ -27,6 +27,7 @@ internal/harness/pi/     the `pi --mode rpc` child, JSONL, mapping, extension di
 internal/snapshot/       the configuration snapshot store
 internal/service/        the single authority: registry, logs, runtimes, pending sets, attention
 internal/server/         the HTTP API, the stream, the embedded UI
+internal/central/        the central application: its record, the login, browser sessions, its HTTP surface
 internal/link/           HTTP over the streams of one QUIC connection, for the central application;
                          tested against the real API, and reached by no command yet
 shim/claude/             the Node shim, its pinned SDK, its test, and a fake shim for browser checks
@@ -40,7 +41,7 @@ checks/                  the browser checks, one suite a file, their runner and 
                          and their pinned Playwright
 ```
 
-Dependencies point inward. `server` depends on `service`; `service` on `harness`, `registry`, `events` and `model`; the adapters on `model` and `harness` only; `registry` and `events` on `durable`; `model` on nothing. Everything protocol-shaped (SDK messages, JSON-RPC methods, the shim's frames) lives inside its adapter package or the shim. `link` depends on nothing of mega's and carries no state.
+Dependencies point inward. `server` depends on `service`; `service` on `harness`, `registry`, `events` and `model`; the adapters on `model` and `harness` only; `registry` and `events` on `durable`; `model` on nothing. Everything protocol-shaped (SDK messages, JSON-RPC methods, the shim's frames) lives inside its adapter package or the shim. `link` depends on nothing of mega's and carries no state. `central` depends on `registry`, for its lock and ids, and on `durable`, and never on `service`.
 
 ## Running it
 
@@ -135,6 +136,58 @@ types:
 ### The log file
 
 At start-up mega logs its own `PATH`, once, and the shell and timeout project environments resolve through. Its own `PATH` reaches nothing it starts in a project's name. When `serve`, `daemon` or the bare form runs with no terminal on stdout, as when the launcher starts the daemon, `dl` output is appended as JSON lines to `$XDG_STATE_HOME/mega/mega.log` (for an absolute `XDG_STATE_HOME`), else `~/.local/state/mega/mega.log`. The directory is private (`0700`) and the file `0600`. "No terminal" means no real TTY: `/dev/null` counts as none. On a terminal, output goes there as before. `mega version` prints the path. The file is capped at start-up: one larger than 10 MB is renamed to `mega.log.1`, replacing any earlier one, and a fresh `mega.log` begins. A running mega's log grows until its next start.
+
+### Central
+
+`mega central` runs the central application, the one page a browser will use for several machines. So far it signs the operator in and shows an empty Environments page. No machine can enroll yet. It is the same binary as the service and a separate process: it runs no environment service, looks for no harness or project, takes no snapshot and has no tray. A standalone mega is unaffected by it, and one machine can run both.
+
+It reads `central.yaml` and nothing of `mega.yaml`:
+
+| Item | Default | Override |
+| --- | --- | --- |
+| Config file | `$XDG_CONFIG_HOME/mega/central.yaml` | `--config`, which must exist |
+| Data directory | `$XDG_DATA_HOME/mega/central/` | `data` in the config, then `--data` |
+| Listener for the HTTPS proxy | `127.0.0.1:6345` | `listen` in the config, then `--listen`, loopback only |
+| Where browsers reach it | none, required | `origin`, an `https` address with no path |
+| Where environments will connect, over UDP | none, required | `quic.listen` |
+| Certificate chain and private key for that | none, required | `quic.certificate` and `quic.key` |
+
+```yaml
+origin: https://mega.hq.example
+quic:
+  listen: 0.0.0.0:6345
+  certificate: /etc/letsencrypt/live/mega.hq.example/fullchain.pem
+  key: /etc/letsencrypt/live/mega.hq.example/privkey.pem
+```
+
+The certificate and key are read at start, and a pair that cannot be used stops it. Nothing listens on `quic.listen` yet.
+
+Browsers reach it through a proxy on the same machine that ends HTTPS, such as nginx. The proxy must pass the browser's `Host` and `Origin` on unchanged and allow WebSocket upgrades. The checks use a small Node proxy in its place. nginx itself has not been tried.
+
+**The login.** `mega central password` sets up the one username and password, changes them, or resets them. It prompts, with the password unseen and asked twice. Central must be stopped, since both hold `<data>/lock`, and central refuses to start until a login exists. A username is 1 to 64 characters and a password 8 to 256. Setting the login signs every browser out.
+
+**Central's record** is `<data>/record.yaml`, holding the account and the browser sessions. It is written as the registry is, to a synced temporary file renamed into place, and a failed write ends central the same way. A record with another version, or one that is damaged, is refused at start. The password is kept as a salted Argon2id hash (19 MiB, two iterations, one lane) beside the parameters that made it.
+
+**Browser sessions.** Signing in sets a cookie, `__Host-mega`: a random 32-byte secret, `Secure`, `HttpOnly`, `SameSite=Strict`. The record keeps only its SHA-256. A session lasts seven days from the sign-in, however much it is used, and outlives a restart of the browser or of central. Expired ones leave the record at the next sign-in or sign-out. Signing in again from a browser replaces its session. After ten refused sign-ins within a minute, every attempt is refused until the oldest is a minute old. The count is for everyone together, so someone else's bad guesses can hold up a sign-in. A browser already signed in is unaffected.
+
+| Route | Who | Result |
+| --- | --- | --- |
+| `GET /api/session` | anyone | `{signed_in}`, and when signed in the session's `id` and `csrf` |
+| `POST /api/session` | anyone, from the page | `{username, password}` as JSON; the same body as above, and the cookie. 401 `refused`, 429 `too_many` |
+| `DELETE /api/session` | signed in | 204, the session ended and its sockets closed |
+| `GET /api/stream` | signed in | the WebSocket: `{session}` first, then heartbeats |
+
+Every other `/api/` path is 401 `signed_out` without a session and 404 with one. The page and its assets are public. Every request must name the configured host. A change or a WebSocket upgrade must also name the configured origin. Every change but the sign-in itself must carry the session's `csrf` token in `Mega-CSRF`. No header a proxy adds is taken as an identity. Every API answer is `no-store` except a request refused for its host or origin, which says nothing private.
+
+**The page.** Central serves the same interface with a mark in its head (`ui.Central`). With the mark, `ui/src/main.tsx` starts `Central` instead of `App`, which reads the session's status first and starts nothing else until someone is signed in.
+
+**The same sign-in across a reconnect.** The page holds the session's `id`, which tells one sign-in from another and grants nothing.
+- A socket is registered under the lock that ends sessions, after its session is checked again. One whose session has ended closes with nothing said.
+- The first message on a socket names the session it is under. `useStream` counts the socket as open only when that is the page's own.
+- When the socket is lost, the page asks for the session's status before it reconnects. A read that fails, or is not whole within 20 seconds, says nothing either way: the page stays up and asks again on the usual backoff.
+- When the sign-in has ended or been replaced, the page clears what it kept for the tab and loads afresh at the same address, which drops its drafts and any late answer. The fresh page shows the login, or runs under the new sign-in.
+
+With no terminal it logs to `central.log`, beside `mega.log`. The log names a session by its `id`, and never holds a username, password, cookie or token.
 
 ## Data
 
@@ -1037,7 +1090,7 @@ PNG renderings of both states, for the daemon's tray and desktop integration, ar
 ## Not built, and what to watch
 
 - Refinements named but not built: SQLite if queries outgrow scanning a file (the registry stays a readable file regardless); contract-first generation of the API and its TypeScript types once the surface settles; one shared Codex app-server per environment, which would also allow live `codex --remote` attach.
-- On the roadmap, `docs/future/roadmap/`, and not built: per-turn runtimes, suspension, the re-entry briefing, the central application, and more than one environment. The UI has no side-by-side view, no themes beyond its light and dark palettes, and no mobile layout.
+- On the roadmap, `docs/future/roadmap/`, and not built: per-turn runtimes, suspension, the re-entry briefing, more than one environment, and the rest of the central application, which so far only signs the operator in (Central, above). The UI has no side-by-side view, no themes beyond its light and dark palettes, and no mobile layout.
 - Each Codex conversation costs an app-server process. That is fine for a handful; the shared server is the answer when it is not.
 - A version change shows in the conversation header, which carries the harness version each runtime reported at its start.
 - Mega does not support working a session in a terminal while a conversation holds it. The rule for the operator is to leave the session alone outside mega to keep it intact inside mega. Nothing detects a terminal holding a session, and resuming a Claude session that a terminal still has open forks its transcript silently.
@@ -1046,7 +1099,7 @@ PNG renderings of both states, for the daemon's tray and desktop integration, ar
 
 `make test` runs the shim's protocol test against a fake SDK, the Go unit tests, and the UI lint and build. It never starts a browser.
 
-`make checks` runs the browser checks in `checks/`, each suite a Playwright script against its own scratch service, using `shim/claude/fake/shim.mjs` in place of the shim so they cost no model turns. It is its own target, run by hand, and `checks/README.md` says what each suite covers. The suites are `conversation`, `dialogs`, `environment`, `firstrun`, `panel`, `readme`, `requests`, `shutdown` and `side`; `make checks SUITE=<name>` runs one. Playwright is pinned in `checks/package.json`, and `make checks-browser` installs its Chromium once. A missing browser stops the run with that command and exit status 3, before any service starts. `checks/lib/mega.mjs` is the plumbing every suite shares. It builds or takes the binary and empties the suite's scratch directory under `$TMPDIR/mega-checks/<suite>`. It writes a config pointing at the fakes, with `environment.shell` `/bin/bash`. It starts the service on 18470 (or `MEGA_CHECK_PORT`, never 6342, the default, nor 8470, the old one, which a mega not yet restarted may still serve) with `HOME` and the XDG directories in scratch, and stops it with SIGINT. Its scratch `HOME` has a `.profile` putting the check's `node` on `PATH`. Since project environments resolve through a login shell from that `HOME`, no project reads the operator's shell start-up files or Claude settings. Each project it registers gets an override activation setting `CLAUDE_CONFIG_DIR` to scratch, unless the suite tests the project's environment itself. The scratch Claude settings, there and in the scratch `HOME`, name `effortLevel: medium` and nothing else, so a new Claude conversation copies the list's default model, `medium` and the manual mode. Every wait is on a condition, checked every 50 ms, never a delay. `checks/lib/gen.mjs` appends seeded, generated turns to a scratch log for the long-conversation steps. `checks/lib/scene.mjs` appends hand-written turns for the README's picture, which `make readme-image` makes from the `readme` suite. A scene's tool calls carry the message the fake shim sends for one, built by the shim's own helper, `shim/claude/fake/messages.mjs`, so the Claude protocol stays with the shim.
+`make checks` runs the browser checks in `checks/`, each suite a Playwright script against its own scratch service, using `shim/claude/fake/shim.mjs` in place of the shim so they cost no model turns. It is its own target, run by hand, and `checks/README.md` says what each suite covers. The suites are `central`, `conversation`, `dialogs`, `environment`, `firstrun`, `panel`, `readme`, `requests`, `shutdown` and `side`; `make checks SUITE=<name>` runs one. Playwright is pinned in `checks/package.json`, and `make checks-browser` installs its Chromium once. A missing browser stops the run with that command and exit status 3, before any service starts. `checks/lib/mega.mjs` is the plumbing every suite shares. It builds or takes the binary and empties the suite's scratch directory under `$TMPDIR/mega-checks/<suite>`. It writes a config pointing at the fakes, with `environment.shell` `/bin/bash`. It starts the service on 18470 (or `MEGA_CHECK_PORT`, never 6342, the default, nor 8470, the old one, which a mega not yet restarted may still serve) with `HOME` and the XDG directories in scratch, and stops it with SIGINT. Its scratch `HOME` has a `.profile` putting the check's `node` on `PATH`. Since project environments resolve through a login shell from that `HOME`, no project reads the operator's shell start-up files or Claude settings. Each project it registers gets an override activation setting `CLAUDE_CONFIG_DIR` to scratch, unless the suite tests the project's environment itself. The scratch Claude settings, there and in the scratch `HOME`, name `effortLevel: medium` and nothing else, so a new Claude conversation copies the list's default model, `medium` and the manual mode. Every wait is on a condition, checked every 50 ms, never a delay. `checks/lib/gen.mjs` appends seeded, generated turns to a scratch log for the long-conversation steps. `checks/lib/scene.mjs` appends hand-written turns for the README's picture, which `make readme-image` makes from the `readme` suite. A scene's tool calls carry the message the fake shim sends for one, built by the shim's own helper, `shim/claude/fake/messages.mjs`, so the Claude protocol stays with the shim.
 
 The fake shim speaks the same frames as the shim, acts on the text of each prompt (`burst`, `drip`, `ask`, `askq`, an `AskUserQuestion` question with two choices, `echo`, `stream`, `tool`, a Bash call that runs for a while before its result, `ask2`, two permission requests at once, `hold`, a turn that starts and says nothing until it is interrupted, `die`, a reply and then an exit with status 1 in the middle of the turn, `deaf`, a reply and then a turn whose interrupt is never answered, so a release closes it unended, `output N`, a Bash call whose result is N lines, and `background N MS`, N backgrounded Bash calls, job i finishing after i×MS with the frames Claude sends and a woken turn, `busy`, a sentence, three tool calls, a reply with a code block, then a permission request, and `actions`, a Bash command of several lines longer than an action's summary keeps, an Edit, and a Bash call that fails), and records its sessions in the directory it runs in; its header says how to set one up. For Codex, `internal/harness/codex/fake/codex` stands in for `codex app-server` when a scratch service's `codex.binary` points at it. It speaks the subset of the app-server protocol the adapter uses, with the frames codex-cli 0.166.0 sends, and acts on the turn's text: `mcp TEXT` raises an MCP tool approval, `form` a typed form, `actions` a long command, a file change and a command that fails, `background MS` a command left running as a terminal session that completes MS after its turn, `askq` a question in the agent's message whose turn waits for a steer, which it answers and then ends the turn, `askq lose` the same question with the fake exiting on the steer without replying, `late-search` a reply of `ok` and its turn's end, then a web search of that turn reported after its end, `late-stream` streaming text for the turn before and for its own while its own turn waits to be interrupted, and anything else replies `ok`. It appends each `turn/steer` it receives to `steers.jsonl` beside its thread store. It pages `thread/list` as 0.166.0 does: at most 100 a page, and under `created_at`, its default, a cursor of the last thread's second that skips the rest of that second. It lists two models and a hidden one, names `fake-large` at `medium` in `config/read`, and reports a turn's model or effort override with `thread/settings/updated`. The fake shim lists `default`, `fake-opus`, `fake-sonnet` and an effortless `fake-haiku`, reports the resolved model in `system/init`, and answers `set_model` (refusing an id it does not offer) and `set_effort`. Its `fallback MODEL` turn reports MODEL in that turn's `system/init` in place of the model requested, as Claude falling back to another model would, so a turn's line can be seen to name both. It sends no `system/init` until a prompt starts a turn, as Claude does, and run with `--idle` it reports `ready` instead, as the shim does. It reports the Claude Code version a file named `claude-version` in its directory holds, else `fake`, so a check can start a runtime inside or outside the tested range. The fake Codex is laid out as a whole package, with `codex-package.json` and a `codex-code-mode-host` beside it, and answers `--version` with the manifest's version, 0.166.0. `internal/harness/claude/fakebuild` stands in for a native Claude Code build: built into a versions folder, it answers `--version` with the version its file is named for, links followed, so one run through a link says the build the link names, and nothing else.
 

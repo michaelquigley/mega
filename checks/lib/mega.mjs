@@ -565,8 +565,12 @@ export async function suite(name, { bare = false, tz, searchDirs = [], megaName 
   // tells a page it is in UTC does.
   // scale draws the page at that many device pixels to one, for a
   // screenshot of something small enough to need a closer look.
-  const page = async ({ width = 1280, height = 900, colorScheme = 'light', init, initArg, timezoneId, scale } = {}) => {
-    const ctx = await browser.newContext({ viewport: { width, height }, colorScheme, ...(timezoneId ? { timezoneId } : {}), ...(scale ? { deviceScaleFactor: scale } : {}) })
+  // fixtureTLS accepts the certificate a suite made for itself (lib/front.mjs).
+  // beside opens another tab of that page's browser, with its cookies.
+  const page = async ({ width = 1280, height = 900, colorScheme = 'light', init, initArg, timezoneId, scale, fixtureTLS = false, beside } = {}) => {
+    const ctx = beside
+      ? beside.context()
+      : await browser.newContext({ viewport: { width, height }, colorScheme, ignoreHTTPSErrors: fixtureTLS, ...(timezoneId ? { timezoneId } : {}), ...(scale ? { deviceScaleFactor: scale } : {}) })
     if (init) await ctx.addInitScript(init, initArg)
     const p = await ctx.newPage()
     pages.push(p)
@@ -578,6 +582,8 @@ export async function suite(name, { bare = false, tz, searchDirs = [], megaName 
       const u = r.url()
       // any mega a suite starts serves on loopback; firstrun starts more
       // than one, on ports of their own.
+      // the central suite's HTTPS front end is on localhost.
+      if (/^(https|wss):\/\/localhost:/.test(u)) return
       if (!u.startsWith('http://127.0.0.1:') && !u.startsWith('ws://127.0.0.1:') && !u.startsWith('data:')) offsite.push(u)
     })
     return p

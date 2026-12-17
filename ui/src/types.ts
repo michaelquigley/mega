@@ -463,6 +463,8 @@ export interface ConversationEvent {
 }
 
 export interface StreamFrame {
+  // from central alone, on a socket's first message: the sign-in it is under.
+  session?: string
   heartbeat?: string
   state_changed?: boolean
   conversation_id?: string

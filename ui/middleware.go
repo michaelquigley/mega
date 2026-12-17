@@ -2,6 +2,7 @@
 package ui
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"net/http"
@@ -13,18 +14,35 @@ import (
 // requests pass through to the handler, everything else is served from the
 // embedded dist tree with fallback to index.html.
 func Middleware(handler http.Handler) http.Handler {
+	return embedded(handler, func(index []byte) []byte { return index })
+}
+
+// Central is Middleware for the central application: the same interface,
+// whose page carries the mark that has it ask who is signed in before it
+// starts. ui/src/main.tsx reads it.
+func Central(handler http.Handler) http.Handler {
+	return embedded(handler, centralIndex)
+}
+
+func centralIndex(index []byte) []byte {
+	return bytes.Replace(index, []byte("</head>"), []byte(`<meta name="mega-central"></head>`), 1)
+}
+
+func embedded(handler http.Handler, index func([]byte) []byte) http.Handler {
 	staticFS, err := fs.Sub(FS, "dist")
 	if err != nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		})
 	}
-	return newStaticHandler(handler, staticFS)
+	return newStaticHandler(handler, staticFS, index)
 }
 
-func newStaticHandler(apiHandler http.Handler, staticFS fs.FS) http.Handler {
+// newStaticHandler serves staticFS, with its index.html as index makes it.
+func newStaticHandler(apiHandler http.Handler, staticFS fs.FS, index func([]byte) []byte) http.Handler {
 	fileServer := http.FileServer(http.FS(staticFS))
 	indexHTML, indexErr := fs.ReadFile(staticFS, "index.html")
+	indexHTML = index(indexHTML)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {

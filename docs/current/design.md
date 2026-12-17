@@ -54,6 +54,8 @@ This buys a lot for very little. There is no reconciliation between peers: after
 
 **Adapters** use supported structured interfaces and keep native semantics. The Claude shim carries no policy, so SDK version bumps stay inside it. Adapters account for native configuration loading, trust, tools, permissions, and interruptions rather than assuming programmatic mode equals a terminal launch, and native settings are inherited rather than silently stripped. No silent weakening of permissions as an integration convenience. The permission mode is the operator's choice per conversation and is kept with it, and mega never offers or passes a bypass mode.
 
+**The central application** is begun. It will show the projects of several environments in one page, and its design is [`docs/future/central-application.md`](../future/central-application.md). What exists is the sign-in and an empty Environments page ([Central](mega.md#central)). It is a separate process, and a standalone mega is the same with or without it. The loopback page needs no login because only its own machine reaches it. Central is reached over a network, so nothing but its login page works without one. There is one account, set from the machine central runs on, since whoever can run commands there already holds its record. A page belongs to one sign-in: it comes back from a lost connection as it was only if that sign-in still stands, and otherwise everything it held goes.
+
 ## When things stop
 
 What each stop does is in [Conversations and runtimes](mega.md#conversations-and-runtimes). What follows is what mega will not claim, and why.

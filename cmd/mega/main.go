@@ -37,9 +37,11 @@ func init() {
 		// the commands that serve log to a file when no terminal sees them.
 		switch cmd {
 		case rootCmd, serveCmd, daemonCmd:
-			initLogging(true)
+			initLogging(logFileName)
+		case centralCmd:
+			initLogging(centralLogFileName)
 		default:
-			initLogging(false)
+			initLogging("")
 		}
 	}
 }

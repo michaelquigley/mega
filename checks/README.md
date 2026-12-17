@@ -23,6 +23,20 @@ Where things go:
 
 ## What each suite covers
 
+- **`central.mjs`** (50 steps): central's page, from signing in to signing out. A central of the suite's own runs beside its standalone mega, behind an HTTPS proxy (`lib/front.mjs`) with a certificate made for the run. They take the two ports above the suite's own, refused as `firstrun`'s are. It checks the following:
+  - the standalone page opening directly, at the start and the end, unmarked and never asking for a session;
+  - central refusing to start with no login; the login set, refused while central runs, and changed, from the command line;
+  - a signed-out browser shown the login, having asked for nothing but the session's status and opened no socket; a wrong password refused in words;
+  - the empty Environments page after signing in, the cookie's attributes and seven days, and a second tab signed in as it opens;
+  - the same pages coming back under the same sign-in after a lost connection and after central restarts;
+  - a status read whose body never comes, given up after 20 seconds with the page still up. This step waits those 20 seconds;
+  - signing out in one tab: both tabs at the login, each a fresh page with nothing kept, the cookie gone and no socket open;
+  - signing out in one tab while the other's upgrade is held at the proxy: that socket hears no message. The narrower case, after central has accepted the cookie and before it registers the socket, is a Go test (`TestSigningOutDuringAReconnect`);
+  - a replaced sign-in, met when the socket closes and met in the new socket's first message: a fresh page under the new one;
+  - a session running out with its page open, and a password change signing the page out;
+  - `central.log`, apart from `mega.log`, holding no password, username, cookie or token.
+
+  It saves `shots/{login,login-dark,refused,environments,environments-dark}.png`.
 - **`conversation.mjs`** (232 steps) covers the conversation view, including long conversations and layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
   - opening reads only the tail: ten turns, at the newest reply, saying how much is earlier;
   - Show earlier and Show all, each holding the view;
@@ -522,5 +536,7 @@ The rules:
 - Drive the fakes by the text of each prompt. The fake shim's verbs are in its header, and the fake Codex's in its own; a verb a suite needs is added there.
 - Only data goes in scratch. A suite never writes outside its scratch directory, apart from what the service writes there for it.
 - Say at the top of the file what the suite checks, and add it to the list above.
+
+`lib/front.mjs` is the HTTPS proxy the central suite puts where nginx would be. It makes its own certificate with `openssl`, can drop every connection, and can hold one status read or one upgrade on its way. A page opened with `fixtureTLS` accepts that certificate, and `beside` opens another tab of the same browser.
 
 `lib/gen.mjs` appends generated turns to a scratch conversation's log, for a suite that needs a long conversation. It is seeded, so the same seed writes the same conversation.

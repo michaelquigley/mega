@@ -114,34 +114,13 @@ func (r *Registry) Update(fn func(*Document) error) error {
 	return nil
 }
 
-// replace writes doc to a synced temporary file and renames it over the
-// registry. the caller syncs the directory.
+// replace writes doc over the registry. the caller syncs the directory.
 func (r *Registry) replace(doc *Document) error {
 	body, err := dd.UnbindYAML(doc)
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(r.path)
-	if err := durable.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, filepath.Base(r.path)+".tmp-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(body); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), r.path)
+	return durable.Replace(r.path, body)
 }
 
 // NewID mints an identifier that is safe to use as a directory name.

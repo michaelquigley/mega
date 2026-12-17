@@ -3,8 +3,9 @@ import type { StreamFrame } from './types'
 import type { Waiting } from './waiting'
 
 const HEARTBEAT_TIMEOUT_MS = 50_000
-const RECONNECT_MIN_MS = 500
+export const RECONNECT_MIN_MS = 500
 const RECONNECT_MAX_MS = 8_000
+export const nextBackoff = (backoff: number) => Math.min(backoff * 2, RECONNECT_MAX_MS)
 
 export type StreamState = 'connecting' | 'connected' | 'disconnected'
 
@@ -54,6 +55,16 @@ export const connectionLabels = {
   unreadable: 'Read failed, retrying',
 }
 
+// StreamSession is the sign-in a page on central runs under, as the stream
+// needs it.
+export interface StreamSession {
+  id: string
+  // stands asks central whether this browser is still signed in under id. it
+  // fails when central cannot be asked, which says nothing either way.
+  stands: () => Promise<boolean>
+  onEnded: () => void
+}
+
 // useStream keeps one WebSocket to the service. onOpen fires on every connection,
 // because whatever happened while disconnected can only be recovered by re-reading
 // confirmed state; the service never replays on its own. onClose fires when a
@@ -61,10 +72,17 @@ export const connectionLabels = {
 // waiting says, while there is no connection, what the page is waiting for:
 // the stream's address, since when, how many attempts, and how the last one
 // ended.
+//
+// on central's page, session is the sign-in the page runs under, and the
+// stream serves no other: a socket counts as open only once its first message
+// names that sign-in, and a lost one is not reopened until central says the
+// sign-in still stands. once it does not, onEnded fires, and nothing after it.
+// session must be the same object on every render.
 export function useStream(
   onOpen: () => void,
   onFrame: (frame: StreamFrame) => void,
   onClose: () => void,
+  session?: StreamSession,
 ): { state: StreamState; waiting: Waiting | null } {
   const [state, setState] = useState<StreamState>('connecting')
   const [waiting, setWaiting] = useState<Waiting | null>(null)
@@ -91,18 +109,35 @@ export function useStream(
       socket = current
       attempts++
       setWaiting({ what: `the stream at ${address}`, since, attempts, error: lastError })
-      current.onopen = () => {
+      let identified = session === undefined
+      const opened = () => {
         backoff = RECONNECT_MIN_MS
         attempts = 0
         lastError = null
-        armWatchdog()
         setState('connected')
         setWaiting(null)
         onOpen()
       }
-      current.onmessage = (message) => {
+      current.onopen = () => {
         armWatchdog()
-        onFrame(JSON.parse(message.data as string) as StreamFrame)
+        if (identified) {
+          opened()
+        }
+      }
+      current.onmessage = (message) => {
+        if (stopped) {
+          return
+        }
+        armWatchdog()
+        const frame = JSON.parse(message.data as string) as StreamFrame
+        if (identified) {
+          onFrame(frame)
+        } else if (frame.session === session?.id) {
+          identified = true
+          opened()
+        } else {
+          end()
+        }
       }
       current.onclose = (closed) => {
         window.clearTimeout(watchdog)
@@ -117,19 +152,58 @@ export function useStream(
         setWaiting({ what: `the stream at ${current.url}`, since, attempts: Math.max(attempts, 1), error: lastError })
         onClose()
         setState('disconnected')
-        reconnectTimer = window.setTimeout(connect, backoff)
-        backoff = Math.min(backoff * 2, RECONNECT_MAX_MS)
+        if (session) {
+          check(session)
+        } else {
+          later(connect)
+        }
       }
     }
 
-    connect()
-    return () => {
+    const later = (next: () => void) => {
+      reconnectTimer = window.setTimeout(next, backoff)
+      backoff = nextBackoff(backoff)
+    }
+
+    const check = (session: StreamSession) => {
+      session.stands().then(
+        (stands) => {
+          if (stopped) {
+            return
+          }
+          if (stands) {
+            later(connect)
+          } else {
+            end()
+          }
+        },
+        (failure: unknown) => {
+          if (stopped) {
+            return
+          }
+          attempts++
+          lastError = failure instanceof Error ? failure.message : String(failure)
+          setWaiting({ what: `central at ${window.location.host}`, since, attempts, error: lastError })
+          later(() => check(session))
+        },
+      )
+    }
+
+    const stop = () => {
       stopped = true
       window.clearTimeout(reconnectTimer)
       window.clearTimeout(watchdog)
       socket?.close()
     }
-  }, [onOpen, onFrame, onClose])
+
+    const end = () => {
+      stop()
+      session?.onEnded()
+    }
+
+    connect()
+    return stop
+  }, [onOpen, onFrame, onClose, session])
 
   return { state, waiting }
 }

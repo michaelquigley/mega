@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: the start of a central application, one page for several machines. `mega central` serves a login and an empty Environments page behind your own HTTPS proxy, and `mega central password` sets the login. Machines cannot join it yet. A mega running by itself is unchanged.
+
 CHANGE: a ring on the collapsed rail now reads in the order its pop-out lists the conversations, starting just left of the top and running clockwise, so with two conversations the first is on the left. The ring of the project you are in is filled, so you can see where you are with the panel collapsed.
 
 FEATURE: while Codex runs in a read-only sandbox, a crossed-out pencil on the control bar says so, since editing the checkout may then need your approval. It shows from the moment the runtime starts, before any prompt. mega changes nothing about the sandbox.

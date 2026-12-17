@@ -76,7 +76,7 @@ Install pi as [pi.dev](https://pi.dev) says, and set up its model in pi itself. 
 
 ## What to expect
 
-- **Loopback only, and no login of its own.** mega listens on `127.0.0.1` and refuses anything else. Anyone who can reach its port can drive your agents, so never expose it to a network. To reach it from another machine, go through something that authenticates you first, such as an ssh tunnel or a private share closed to your own account.
+- **Loopback only, and no login of its own.** mega listens on `127.0.0.1` and refuses anything else. Anyone who can reach its port can drive your agents, so never expose it to a network. To reach it from another machine, go through something that authenticates you first, such as an ssh tunnel or a private share closed to your own account. The central application, `mega central`, does have a login, but it is only begun and does nothing else yet ([the guide](docs/current/mega.md#central)).
 - **Your own logins.** Each harness runs as you, with your login, settings and permission rules.
 - **Permissions as each harness has them.** mega never relaxes a harness's permissions, never accepts a trust dialog for you, and never approves anything for you. Every approval waits for your answer.
 - **What mega stores, and where:**

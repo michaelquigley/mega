@@ -30,7 +30,7 @@ func versionCmd() *cobra.Command {
 	run := cmd.Run
 	cmd.Run = func(c *cobra.Command, args []string) {
 		run(c, args)
-		if path, err := logPath(); err == nil {
+		if path, err := logPath(logFileName); err == nil {
 			fmt.Printf("log file, when serving with no terminal: %s\n", path)
 		}
 		printName()
@@ -133,7 +133,7 @@ func about(cfg *config.Config, claudeHarness *claude.Harness) server.About {
 	if build.CGO == "1" {
 		a.Go += " (cgo)"
 	}
-	if path, err := logPath(); err == nil {
+	if path, err := logPath(logFileName); err == nil {
 		a.LogFile = path
 	} else {
 		a.LogFile = fmt.Sprintf("unknown: %v", err)

@@ -14,7 +14,7 @@ func TestStaticHandler(t *testing.T) {
 	handler := newStaticHandler(api, fstest.MapFS{
 		"index.html":    {Data: []byte("<html>index</html>")},
 		"assets/app.js": {Data: []byte("console.log(1)")},
-	})
+	}, func(index []byte) []byte { return index })
 	for _, tc := range []struct {
 		path   string
 		status int
@@ -34,5 +34,18 @@ func TestStaticHandler(t *testing.T) {
 		if tc.body != "" && rec.Body.String() != tc.body {
 			t.Errorf("%s: body = %q", tc.path, rec.Body.String())
 		}
+	}
+}
+
+// central's page is the standalone one with its mark, which the page looks
+// for before it starts.
+func TestCentralMarksThePage(t *testing.T) {
+	handler := newStaticHandler(http.NotFoundHandler(), fstest.MapFS{
+		"index.html": {Data: []byte("<html><head><title>mega</title></head></html>")},
+	}, centralIndex)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if want := `<html><head><title>mega</title><meta name="mega-central"></head></html>`; rec.Body.String() != want {
+		t.Errorf("body = %q, want %q", rec.Body.String(), want)
 	}
 }

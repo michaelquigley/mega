@@ -9,10 +9,27 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown, onResponse?: (response: Response) => void): Promise<T> {
+// the token central wants with every change, which belongs to the sign-in
+// this page runs under (central.ts). a standalone mega has none.
+let csrf = ''
+export const setCsrf = (token: string) => {
+  csrf = token
+}
+
+export async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  onResponse?: (response: Response) => void,
+  init?: RequestInit,
+): Promise<T> {
   const response = await fetch(path, {
+    ...init,
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers: {
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(csrf ? { 'Mega-CSRF': csrf } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   onResponse?.(response)

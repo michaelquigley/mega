@@ -38,6 +38,7 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
+  - codex-approval-policy.md
   - rail-ring-ordering.md
   - conversationring-indicator.md
   - copy-with-citation.md

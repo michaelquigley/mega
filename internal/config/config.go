@@ -143,7 +143,7 @@ func Load(configPath, dataOverride, listenOverride string) (*Config, error) {
 		}
 		cfg.File, cfg.FileRead = configPath, true
 	} else {
-		defaultPath, err := defaultConfigPath()
+		defaultPath, err := defaultConfigPath(configFileName)
 		if err != nil {
 			return nil, err
 		}
@@ -218,15 +218,20 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("path_search: '%s' is not absolute; name a directory from / or ~/", dir)
 		}
 	}
-	host, _, err := net.SplitHostPort(c.Listen)
+	return checkLoopback(c.Listen)
+}
+
+// checkLoopback refuses a listen address the network could reach.
+func checkLoopback(listen string) error {
+	host, _, err := net.SplitHostPort(listen)
 	if err != nil {
-		return fmt.Errorf("listen '%s': %w", c.Listen, err)
+		return fmt.Errorf("listen '%s': %w", listen, err)
 	}
 	if host == "localhost" {
 		return nil
 	}
 	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
-		return fmt.Errorf("listen '%s' is not a loopback address", c.Listen)
+		return fmt.Errorf("listen '%s' is not a loopback address", listen)
 	}
 	return nil
 }
@@ -302,12 +307,12 @@ func (c *Config) EventLogPath(conversationID string) string {
 	return filepath.Join(c.Data, conversationDir, conversationID, "events.jsonl")
 }
 
-func defaultConfigPath() (string, error) {
+func defaultConfigPath(name string) (string, error) {
 	base, err := xdgDir("XDG_CONFIG_HOME", ".config")
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, appName, configFileName), nil
+	return filepath.Join(base, appName, name), nil
 }
 
 func defaultDataDir() (string, error) {

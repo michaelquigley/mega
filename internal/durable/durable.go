@@ -56,3 +56,32 @@ func missing(path string) ([]string, error) {
 		}
 	}
 }
+
+// Replace writes body to a synced temporary file beside path and renames it
+// over path, so a reader finds the old contents or the new and never part of
+// either. the file is private to its owner. the directory's entry is not
+// synced: until the caller does that (SyncDir), a crash may bring the old
+// file back.
+func Replace(path string, body []byte) error {
+	dir := filepath.Dir(path)
+	if err := MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(body); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
