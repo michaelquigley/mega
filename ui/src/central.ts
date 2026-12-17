@@ -18,7 +18,11 @@ interface SessionStatus {
   csrf?: string
 }
 
-const STATUS_TIMEOUT_MS = 20_000
+// READ_TIMEOUT_MS is how long central has to answer a read in full.
+const READ_TIMEOUT_MS = 20_000
+
+const read = <T>(path: string) =>
+  request<T>('GET', path, undefined, undefined, { cache: 'no-store', signal: AbortSignal.timeout(READ_TIMEOUT_MS) })
 
 function loginOf(status: SessionStatus): Login | null {
   if (status.signed_in === false) {
@@ -31,13 +35,45 @@ function loginOf(status: SessionStatus): Login | null {
 }
 
 // readLogin asks central who this browser is signed in as now, null for no
-// one. a failure says nothing either way. the timeout covers the body too.
-export const readLogin = async () =>
-  loginOf(await request<SessionStatus>('GET', '/api/session', undefined, undefined, { cache: 'no-store', signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) }))
+// one. a failure says nothing either way.
+export const readLogin = async () => loginOf(await read<SessionStatus>('/api/session'))
 
 export const signIn = async (username: string, password: string) => loginOf(await request<SessionStatus>('POST', '/api/session', { username, password }))
 
 export const signOut = () => request<void>('DELETE', '/api/session')
+
+// CentralState is what central knows. enroll_at is what a machine is given to
+// reach it ('mega enroll'), and protocol what it speaks with machines.
+export interface CentralState {
+  enroll_at: string
+  protocol: number
+  environments: Environment[]
+}
+
+// Environment is one enrolled machine. connected says only that its link to
+// central is up. mismatched is the protocol it speaks, when that keeps it out.
+export interface Environment {
+  id: string
+  name: string
+  connected: boolean
+  mismatched?: number
+}
+
+export const readState = () => read<CentralState>('/api/state')
+
+// Invitation is a name central is holding, the id the machine that takes it
+// up will have, and the token it needs, which is in no other answer.
+export interface Invitation {
+  id: string
+  name: string
+  token: string
+}
+
+const environmentPath = (id: string) => `/api/environments/${encodeURIComponent(id)}`
+
+export const addEnvironment = (name: string) => request<Invitation>('POST', '/api/environments', { name })
+export const renameEnvironment = (id: string, name: string) => request<void>('PATCH', environmentPath(id), { name })
+export const revokeEnvironment = (id: string) => request<void>('DELETE', environmentPath(id))
 
 // startFresh leaves the page a sign-in has ended under for a new one at the
 // same address, which asks who is signed in now. what the old page held, its

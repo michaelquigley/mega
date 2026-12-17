@@ -97,7 +97,7 @@ func (s *session) answer(requestID, decision string) string {
 func (s *session) post(answer *answerBody) string {
 	s.t.Helper()
 	if s.api == nil {
-		s.api = httptest.NewServer(server.New(s.svc, server.About{Version: "e2e", Developer: true}).Handler())
+		s.api = httptest.NewServer(server.New(s.svc, server.About{Version: "e2e", Developer: true}).Handler(nil))
 		s.t.Cleanup(s.api.Close)
 	}
 	body, err := dd.UnbindJSON(answer)

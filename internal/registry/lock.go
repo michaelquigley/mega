@@ -40,8 +40,7 @@ func AcquireLock(path string) (*Lock, error) {
 		if errors.Is(err, syscall.EWOULDBLOCK) {
 			// the holder wrote where it serves; empty from an instance that
 			// predates the record.
-			holder, _ := io.ReadAll(io.LimitReader(f, 512))
-			return nil, &LockedError{Dir: filepath.Dir(path), Holder: strings.TrimSpace(string(holder))}
+			return nil, &LockedError{Dir: filepath.Dir(path), Holder: readHolder(f)}
 		}
 		return nil, fmt.Errorf("locking '%s': %w", path, err)
 	}
@@ -76,6 +75,23 @@ func (l *Lock) Record(holder string) error {
 		return err
 	}
 	return l.file.Sync()
+}
+
+// Holder is the address recorded in the lock file at path by the last
+// instance to hold it, or nothing. it is only a claim: that instance may be
+// gone.
+func Holder(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	return readHolder(f)
+}
+
+func readHolder(f *os.File) string {
+	holder, _ := io.ReadAll(io.LimitReader(f, 512))
+	return strings.TrimSpace(string(holder))
 }
 
 // Release gives the hold up.

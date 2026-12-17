@@ -53,7 +53,7 @@ func startWith(t *testing.T, heartbeat time.Duration) *fixture {
 // listen serves the complete surface on loopback TCP, as mega does.
 func (f *fixture) listen(t *testing.T, srv *Server) {
 	t.Helper()
-	ts := httptest.NewServer(srv.Handler())
+	ts := httptest.NewServer(srv.Handler(func() (string, error) { return "", nil }))
 	t.Cleanup(func() {
 		f.svc.Close()
 		ts.Close()

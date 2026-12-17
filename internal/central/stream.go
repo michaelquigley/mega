@@ -15,6 +15,11 @@ type sessionFrame struct {
 	Session string
 }
 
+// changedFrame tells a page to read central's state again.
+type changedFrame struct {
+	StateChanged bool
+}
+
 type heartbeatFrame struct {
 	Heartbeat time.Time
 }
@@ -31,7 +36,8 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, session Session)
 	s.upgraded()
 	// the session may have ended since the cookie was checked; then the
 	// socket closes with nothing said.
-	if !s.sessions.register(conn, session) {
+	changed, ok := s.sessions.register(conn, session)
+	if !ok {
 		return
 	}
 	defer s.sessions.unregister(conn)
@@ -66,6 +72,10 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, session Session)
 			return
 		case <-expired.C:
 			return
+		case <-changed:
+			if !writeFrame(conn, &changedFrame{StateChanged: true}) {
+				return
+			}
 		case now := <-ticker.C:
 			if err := conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(streamWriteWait)); err != nil {
 				return

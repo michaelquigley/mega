@@ -2,11 +2,9 @@ package central
 
 import (
 	"crypto/hmac"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -38,14 +36,22 @@ type sessions struct {
 	attempt  sync.Mutex
 	failures []time.Time
 
-	// mu covers the store and the sockets together: a socket is registered
-	// only while its session stands, and ending a session takes every socket
-	// registered under it. nothing is written to a socket under it.
+	// mu covers the record's sessions and the sockets together: a socket is
+	// registered only while its session stands, and ending a session takes
+	// every socket registered under it. nothing is written to a socket under
+	// it.
 	mu      sync.Mutex
 	store   *Store
-	sockets map[*websocket.Conn]string // the id of the session each is under
-	exit    func(error)
+	sockets map[*websocket.Conn]socket
 	now     func() time.Time
+}
+
+// socket is one open stream: the id of the session it is under, and changed,
+// which holds one notice while the stream has yet to tell its page that
+// central's state changed.
+type socket struct {
+	session string
+	changed chan struct{}
 }
 
 // signIn checks a login and starts a session, returning the secret for the
@@ -58,20 +64,17 @@ func (s *sessions) signIn(username, password, presented string) (Session, string
 	if len(s.failures) >= maxFailures {
 		return Session{}, "", errTooMany
 	}
-	s.mu.Lock()
 	account := s.store.Account()
-	s.mu.Unlock()
 	if !account.matches(username, password) {
 		s.failures = append(s.failures, s.now())
 		return Session{}, "", errBadSignIn
 	}
 	s.failures = nil
 
-	random := make([]byte, 32)
-	if _, err := rand.Read(random); err != nil {
-		return Session{}, "", fmt.Errorf("reading random bytes: %w", err)
+	secret, err := newSecret()
+	if err != nil {
+		return Session{}, "", err
 	}
-	secret := hex.EncodeToString(random)
 	session := Session{ID: registry.NewID(), Digest: digestOf(secret), Expires: s.now().Add(sessionLength).UTC().Truncate(time.Second)}
 	if err := s.change(digestOf(presented), &session); err != nil {
 		return Session{}, "", err
@@ -104,12 +107,11 @@ func (s *sessions) change(ended string, added *Session) error {
 	})
 	if err != nil {
 		s.mu.Unlock()
-		s.exit(err)
 		return err
 	}
 	var closing []*websocket.Conn
-	for conn, id := range s.sockets {
-		if id == endedID {
+	for conn, held := range s.sockets {
+		if held.session == endedID {
 			closing = append(closing, conn)
 			delete(s.sockets, conn)
 		}
@@ -130,7 +132,7 @@ func (s *sessions) find(secret string) (Session, bool) {
 
 // standing is the unexpired session with digest. mu is held.
 func (s *sessions) standing(digest string) (Session, bool) {
-	for _, held := range s.store.doc.Sessions {
+	for _, held := range s.store.Document().Sessions {
 		if held.Digest == digest && s.now().Before(held.Expires) {
 			return held, true
 		}
@@ -138,16 +140,31 @@ func (s *sessions) standing(digest string) (Session, bool) {
 	return Session{}, false
 }
 
-// register puts an upgraded socket under its session, or reports that the
-// session ended since the request was let in.
-func (s *sessions) register(conn *websocket.Conn, session Session) bool {
+// register puts an upgraded socket under its session and returns where it
+// hears of changes, or reports that the session ended since the request was
+// let in.
+func (s *sessions) register(conn *websocket.Conn, session Session) (<-chan struct{}, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.standing(session.Digest); !ok {
-		return false
+		return nil, false
 	}
-	s.sockets[conn] = session.ID
-	return true
+	changed := make(chan struct{}, 1)
+	s.sockets[conn] = socket{session: session.ID, changed: changed}
+	return changed, true
+}
+
+// announce has every open page told that central's state changed. it waits on
+// none of them: one already due a notice needs no second.
+func (s *sessions) announce() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, held := range s.sockets {
+		select {
+		case held.changed <- struct{}{}:
+		default:
+		}
+	}
 }
 
 func (s *sessions) unregister(conn *websocket.Conn) {

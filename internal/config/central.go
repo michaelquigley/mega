@@ -16,8 +16,14 @@ const (
 	centralConfigFile = "central.yaml"
 	centralDataDir    = "central"
 	centralRecordFile = "record.yaml"
-	// beside the environment service's 6342, so one machine can run both.
+	// beside the environment service's 6342, so one machine can run both, and
+	// unassigned by IANA as that is.
 	defaultCentralListen = "127.0.0.1:6345"
+
+	// EnrollPort is the UDP port environments connect to central at unless
+	// 'mega enroll' is given another. browsers never use it: the same number
+	// over TCP is only where central listens for the HTTPS proxy.
+	EnrollPort = "6345"
 )
 
 // Central is the central application's configuration, a file of its own.
@@ -119,7 +125,19 @@ func browserOrigin(origin string) (string, error) {
 	return "https://" + strings.TrimSuffix(strings.ToLower(u.Host), ":443"), nil
 }
 
-// RecordPath is central's one document: its account and browser sessions.
+// EnrollAt is what an operator gives 'mega enroll' to reach this central:
+// the origin's host, and the UDP port where it is not the default.
+func (c *Central) EnrollAt() string {
+	origin, _ := url.Parse(c.Origin)
+	host := origin.Hostname()
+	if _, port, _ := net.SplitHostPort(c.Quic.Listen); port != EnrollPort {
+		return net.JoinHostPort(host, port)
+	}
+	return host
+}
+
+// RecordPath is central's one document: its account, browser sessions and
+// enrolled environments.
 func (c *Central) RecordPath() string {
 	return filepath.Join(c.Data, centralRecordFile)
 }

@@ -18,6 +18,8 @@ const (
 	configFileName  = appName + ".yaml"
 	registryFile    = "registry.yaml"
 	lockFile        = "lock"
+	enrollmentFile  = "enrollment.yaml"
+	enrollLockFile  = "enroll.lock"
 	conversationDir = "conversations"
 	// 6342, MEGA on a telephone keypad, unassigned by IANA. it was 8470
 	// until 2026-11-18, which IANA assigns to another protocol and NetFoundry's
@@ -300,6 +302,19 @@ func (c *Config) RegistryPath() string {
 // directory's only writer.
 func (c *Config) LockPath() string {
 	return filepath.Join(c.Data, lockFile)
+}
+
+// EnrollmentPath is this installation's place at a central application:
+// where, as which environment, and the credential. there is none until 'mega
+// enroll'.
+func (c *Config) EnrollmentPath() string {
+	return filepath.Join(c.Data, enrollmentFile)
+}
+
+// EnrollLockPath is held by a 'mega enroll' while it runs, so two cannot
+// cross. the service does not need it.
+func (c *Config) EnrollLockPath() string {
+	return filepath.Join(c.Data, enrollLockFile)
 }
 
 // EventLogPath is the append-only event history of one conversation.

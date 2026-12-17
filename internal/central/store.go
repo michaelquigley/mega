@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/michaelquigley/df/dd"
@@ -24,6 +26,8 @@ type Document struct {
 	// Account is the one login, nil until 'mega central password' sets it up.
 	Account  *Account
 	Sessions []Session
+	// Environments are the machines enrolled, in the order they joined.
+	Environments []Environment
 }
 
 // Account is the operator's login.
@@ -42,15 +46,32 @@ type Session struct {
 	Expires time.Time
 }
 
+// Environment is one machine's enrollment.
+type Environment struct {
+	// ID is minted with the token it enrolled by and never changes or comes back. Name is the
+	// operator's, distinct among the environments whatever its case.
+	ID   string
+	Name string
+	// Digest is the SHA-256 of the credential the machine holds, which is
+	// kept nowhere here.
+	Digest string
+}
+
 // syncDir is a variable so a test can force the failure that leaves the file
 // changed.
 var syncDir = durable.SyncDir
 
-// Store is central's document on disk. it is not safe for concurrent use:
-// its one caller serializes access.
+// Store is central's document on disk, and its one writer: updates are
+// applied one at a time, each to what the one before it left.
 type Store struct {
 	path string
-	doc  *Document
+	// failed ends a running central at the first write that fails. it is
+	// called before any other update can begin, so nothing is written over a
+	// record whose contents are not known. nil outside a running central.
+	failed func(error)
+
+	mu  sync.Mutex
+	doc *Document // replaced whole by an update, never changed in place
 }
 
 // Open reads the document at path. a missing file is an empty document, and
@@ -86,23 +107,54 @@ func (d *Document) check() error {
 		}
 	}
 	for i, s := range d.Sessions {
-		if digest, err := hex.DecodeString(s.Digest); s.ID == "" || err != nil || len(digest) != 32 || s.Expires.IsZero() {
+		if s.ID == "" || !isDigest(s.Digest) || s.Expires.IsZero() {
 			return fmt.Errorf("browser session %d is incomplete", i+1)
+		}
+	}
+	for i, e := range d.Environments {
+		if e.ID == "" || e.Name == "" || !isDigest(e.Digest) {
+			return fmt.Errorf("environment %d is incomplete", i+1)
+		}
+		if slices.ContainsFunc(d.Environments[:i], func(o Environment) bool { return o.ID == e.ID || strings.EqualFold(o.Name, e.Name) }) {
+			return fmt.Errorf("environment %d repeats another's id or name", i+1)
 		}
 	}
 	return nil
 }
 
+func isDigest(s string) bool {
+	digest, err := hex.DecodeString(s)
+	return err == nil && len(digest) == 32
+}
+
+// Document is what the record holds now, to read and not to change.
+func (s *Store) Document() *Document {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.doc
+}
+
 // Account is the login, or nil when none is set up.
-func (s *Store) Account() *Account { return s.doc.Account }
+func (s *Store) Account() *Account { return s.Document().Account }
 
 // Update applies fn to a copy of the current document and writes the result.
 // what callers read only advances once the file and the directory naming it
-// are synced. an error may leave the file holding the change or not, so
-// central stops serving on one.
+// are synced. an error may leave the file holding the change or not, so a
+// running central ends on one.
 func (s *Store) Update(fn func(*Document)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	err := s.write(fn)
+	if err != nil && s.failed != nil {
+		s.failed(err)
+	}
+	return err
+}
+
+func (s *Store) write(fn func(*Document)) error {
 	next := *s.doc
 	next.Sessions = slices.Clone(s.doc.Sessions)
+	next.Environments = slices.Clone(s.doc.Environments)
 	fn(&next)
 	body, err := dd.UnbindYAML(&next)
 	if err != nil {

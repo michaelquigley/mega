@@ -86,7 +86,9 @@ The words mega's documents, cards and interface use, and what each one means her
 ## Running mega
 
 - **Service.** The mega process. **Daemon** is the same process run from the tray; the **launcher** is the desktop entry that starts it.
-- **Central.** The central application, `mega central`: a process of its own that a browser signs in to, which will show the projects of several environments in one page. So far it has the login and an empty Environments page. A mega used by itself is **standalone**.
+- **Central.** The central application, `mega central`: a process of its own that a browser signs in to, which will show the projects of several environments in one page. So far it has the login and the Environments page. A mega used by itself is **standalone**.
+- **Enrollment.** A machine's place at one central: the ID and credential it was given for a single-use **token**. Central calls the machine an environment, by the name the operator chose. **Revoking** makes central forget it.
+- **Link.** The one connection an enrolled machine opens to central. **Connected** says the link is up. **Live**, not shown yet, will also mean central has the machine's current state.
 - **Sign-in.** One browser's login to central, for seven days or until it signs out. Central's record calls it a browser **session**. Not a native session, which is a harness's.
 - **The gate.** "Shut down when idle": once armed, no new work can start, and the shutdown is offered when every agent is at rest.
 - **Operator.** The person using mega. There is one.

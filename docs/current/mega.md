@@ -11,7 +11,7 @@ This describes what exists now: the whole first slice, whose work order was reti
 One Go binary, `mega`, in the module `github.com/michaelquigley/mega`, with `github.com/michaelquigley/df/dl` for logging and `df/dd` for YAML and JSON. The name is lowercase `mega` everywhere, the page's title included; "metawoo mega" appears only in the README's first sentence, never in the running interface. The tagline, "build your constellation", is provisional and kept in one constant on each side, `tagline` in `cmd/mega/main.go` (the root command's help, the launcher's comment) and in `ui/src/brand.ts`, beside `productName`, which the page's title and its notifications use. Changing the tagline is those two lines, and the prose that quotes it. The name stays out of data and identifiers, except the binary and the XDG directory names, which follow one constant. TypeScript appears only in the UI; the Claude shim is JavaScript, run by Node. The project was called roundhouse until 2026-11-11.
 
 ```text
-cmd/mega/          cobra root; serve (the default), central and version
+cmd/mega/          cobra root; serve (the default), central, enroll and version
 internal/config/         mega.yaml and central.yaml; defaults; path expansion
 internal/model/          Project, Workspace, Conversation, Event, Request, attention, MCP servers, context use; no I/O, no protocol
 internal/registry/       registry.yaml, ids, the synced atomic write, the data-directory lock
@@ -27,9 +27,12 @@ internal/harness/pi/     the `pi --mode rpc` child, JSONL, mapping, extension di
 internal/snapshot/       the configuration snapshot store
 internal/service/        the single authority: registry, logs, runtimes, pending sets, attention
 internal/server/         the HTTP API, the stream, the embedded UI
-internal/central/        the central application: its record, the login, browser sessions, its HTTP surface
-internal/link/           HTTP over the streams of one QUIC connection, for the central application;
-                         tested against the real API, and reached by no command yet
+internal/central/        the central application: its record, the login, browser sessions, the environments
+                         enrolled and connected, its HTTP surface
+internal/enrollment/     a machine's side of belonging to a central: enrollment.yaml, the exchange that
+                         earns it, and the one connection held to central
+internal/link/           HTTP over the streams of one QUIC connection, between a machine and central, and
+                         the exchange that opens it
 shim/claude/             the Node shim, its pinned SDK, its test, and a fake shim for browser checks
 ui/                      the Vite, React and TypeScript UI, with no state library and plain CSS;
                          react-markdown and remark-gfm, pinned, render message text;
@@ -41,7 +44,7 @@ checks/                  the browser checks, one suite a file, their runner and 
                          and their pinned Playwright
 ```
 
-Dependencies point inward. `server` depends on `service`; `service` on `harness`, `registry`, `events` and `model`; the adapters on `model` and `harness` only; `registry` and `events` on `durable`; `model` on nothing. Everything protocol-shaped (SDK messages, JSON-RPC methods, the shim's frames) lives inside its adapter package or the shim. `link` depends on nothing of mega's and carries no state. `central` depends on `registry`, for its lock and ids, and on `durable`, and never on `service`.
+Dependencies point inward. `server` depends on `service`; `service` on `harness`, `registry`, `events` and `model`; the adapters on `model` and `harness` only; `registry` and `events` on `durable`; `model` on nothing. Everything protocol-shaped (SDK messages, JSON-RPC methods, the shim's frames) lives inside its adapter package or the shim. `link` depends on nothing of mega's and carries no state. `central` depends on `link`, on `registry`, for its lock and ids, and on `durable`, and never on `service`. `enrollment` depends on `link` and `durable`, and is handed the API to serve.
 
 ## Running it
 
@@ -105,7 +108,7 @@ types:
 
 `serve` reports either refusal and exits non-zero. The daemon instead hands over when the other instance answers as mega, as the desktop launcher does when mega is already up. That holds on the port, by the same probe, and on the data directory, by probing the address its holder recorded. The daemon opens that instance's page, logs that it did, waits up to two seconds for the opener, and exits 0. A port held by something that is not mega, a recorded holder that does not answer, or a page that cannot be opened is refused as before. So is a mega that has closed and not yet stopped, since it refuses the state read the probe makes. A launcher from before 2026-12-13 asks only the older route, so it does not recognise a newer mega.
 
-`serve` and `daemon` share this start-up, in `cmd/mega/startup.go`, and one orderly stop: every runtime released and waited for, each conversation recorded with no runtime, subscriptions closed. They differ only in who serves and how the end is announced.
+`serve` and `daemon` share this start-up, in `cmd/mega/startup.go`, and one orderly stop: every runtime released and waited for, each conversation recorded with no runtime, subscriptions closed. A connection to central is closed last. They differ only in who serves and how the end is announced.
 
 ### The daemon
 
@@ -139,7 +142,7 @@ At start-up mega logs its own `PATH`, once, and the shell and timeout project en
 
 ### Central
 
-`mega central` runs the central application, the one page a browser will use for several machines. So far it signs the operator in and shows an empty Environments page. No machine can enroll yet. It is the same binary as the service and a separate process: it runs no environment service, looks for no harness or project, takes no snapshot and has no tray. A standalone mega is unaffected by it, and one machine can run both.
+`mega central` runs the central application, the one page a browser will use for several machines. So far it signs the operator in, and machines enroll and stay connected. It shows none of their projects yet. It is the same binary as the service and a separate process: it runs no environment service, looks for no harness or project, takes no snapshot and has no tray. A standalone mega is unaffected by it, and one machine can run both.
 
 It reads `central.yaml` and nothing of `mega.yaml`:
 
@@ -149,7 +152,7 @@ It reads `central.yaml` and nothing of `mega.yaml`:
 | Data directory | `$XDG_DATA_HOME/mega/central/` | `data` in the config, then `--data` |
 | Listener for the HTTPS proxy | `127.0.0.1:6345` | `listen` in the config, then `--listen`, loopback only |
 | Where browsers reach it | none, required | `origin`, an `https` address with no path |
-| Where environments will connect, over UDP | none, required | `quic.listen` |
+| Where environments connect, over UDP | none, required | `quic.listen` |
 | Certificate chain and private key for that | none, required | `quic.certificate` and `quic.key` |
 
 ```yaml
@@ -160,13 +163,13 @@ quic:
   key: /etc/letsencrypt/live/mega.hq.example/privkey.pem
 ```
 
-The certificate and key are read at start, and a pair that cannot be used stops it. Nothing listens on `quic.listen` yet.
+The certificate and key are read at start, and a pair that cannot be used stops it, as does a `quic.listen` that cannot be bound. `mega enroll` uses UDP port 6345 unless told otherwise. IANA lists 6345 as unassigned. Central's listener for the HTTPS proxy has the same number over TCP, and the two do not meet. A renewed certificate is taken up by restarting central.
 
 Browsers reach it through a proxy on the same machine that ends HTTPS, such as nginx. The proxy must pass the browser's `Host` and `Origin` on unchanged and allow WebSocket upgrades. The checks use a small Node proxy in its place. nginx itself has not been tried.
 
 **The login.** `mega central password` sets up the one username and password, changes them, or resets them. It prompts, with the password unseen and asked twice. Central must be stopped, since both hold `<data>/lock`, and central refuses to start until a login exists. A username is 1 to 64 characters and a password 8 to 256. Setting the login signs every browser out.
 
-**Central's record** is `<data>/record.yaml`, holding the account and the browser sessions. It is written as the registry is, to a synced temporary file renamed into place, and a failed write ends central the same way. A record with another version, or one that is damaged, is refused at start. The password is kept as a salted Argon2id hash (19 MiB, two iterations, one lane) beside the parameters that made it.
+**Central's record** is `<data>/record.yaml`, holding the account, the browser sessions and the enrolled environments. It is written as the registry is, to a synced temporary file renamed into place, and a failed write ends central the same way. A record with another version, or one that is damaged, is refused at start. The password is kept as a salted Argon2id hash (19 MiB, two iterations, one lane) beside the parameters that made it.
 
 **Browser sessions.** Signing in sets a cookie, `__Host-mega`: a random 32-byte secret, `Secure`, `HttpOnly`, `SameSite=Strict`. The record keeps only its SHA-256. A session lasts seven days from the sign-in, however much it is used, and outlives a restart of the browser or of central. Expired ones leave the record at the next sign-in or sign-out. Signing in again from a browser replaces its session. After ten refused sign-ins within a minute, every attempt is refused until the oldest is a minute old. The count is for everyone together, so someone else's bad guesses can hold up a sign-in. A browser already signed in is unaffected.
 
@@ -175,7 +178,11 @@ Browsers reach it through a proxy on the same machine that ends HTTPS, such as n
 | `GET /api/session` | anyone | `{signed_in}`, and when signed in the session's `id` and `csrf` |
 | `POST /api/session` | anyone, from the page | `{username, password}` as JSON; the same body as above, and the cookie. 401 `refused`, 429 `too_many` |
 | `DELETE /api/session` | signed in | 204, the session ended and its sockets closed |
-| `GET /api/stream` | signed in | the WebSocket: `{session}` first, then heartbeats |
+| `GET /api/state` | signed in | `{enroll_at, protocol, environments}`: what `mega enroll` is given, the protocol central speaks, and each environment's `id`, `name`, `connected`, and `mismatched`, the protocol that keeps it out |
+| `POST /api/environments` | signed in | `{name}`; 201 with `{id, name, token}`, the `id` the machine will have, and the one answer a token is in. 409 `conflict` for a name in use |
+| `PATCH /api/environments/{id}` | signed in | `{name}`; 204 |
+| `DELETE /api/environments/{id}` | signed in | 204, the enrollment revoked |
+| `GET /api/stream` | signed in | the WebSocket: `{session}` first, then `{state_changed}` when the state should be read again, and heartbeats |
 
 Every other `/api/` path is 401 `signed_out` without a session and 404 with one. The page and its assets are public. Every request must name the configured host. A change or a WebSocket upgrade must also name the configured origin. Every change but the sign-in itself must carry the session's `csrf` token in `Mega-CSRF`. No header a proxy adds is taken as an identity. Every API answer is `no-store` except a request refused for its host or origin, which says nothing private.
 
@@ -187,7 +194,39 @@ Every other `/api/` path is 401 `signed_out` without a session and 404 with one.
 - When the socket is lost, the page asks for the session's status before it reconnects. A read that fails, or is not whole within 20 seconds, says nothing either way: the page stays up and asks again on the usual backoff.
 - When the sign-in has ended or been replaced, the page clears what it kept for the tab and loads afresh at the same address, which drops its drafts and any late answer. The fresh page shows the login, or runs under the new sign-in.
 
-With no terminal it logs to `central.log`, beside `mega.log`. The log names a session by its `id`, and never holds a username, password, cookie or token.
+With no terminal it logs to `central.log`, beside `mega.log`. The log names a session by its `id`, and never holds a username, password, cookie, token or credential.
+
+### Enrolling a machine
+
+A machine joins from its own side. In central, **Add environment** takes a name and shows a command and a token. On the machine, run the command and paste the token at its prompt.
+
+```text
+mega enroll mega.hq.example
+```
+
+The host is the one in central's `origin`, and its certificate must be valid for that name by the machine's own trusted roots. The name must resolve to an IPv4 address that reaches central over UDP, whatever browsers use. Add the UDP port where it is not 6345. `mega enroll` takes `--config` and `--data` as `serve` does, and writes to that data directory. mega need not be running. If it is, it connects at once. If it is not, or cannot be shown to have taken the enrollment up, the command says so, and mega connects when it next starts.
+
+**What enrolling allows.** Central can ask the machine for anything its own page can, apart from the page itself and the enrollment reload. So whoever can sign in to central will be able to drive the machine's agents, as whoever reaches its loopback port can now. Central makes no request of it yet. The loopback page works as before, with or without central.
+
+**The token** is 32 random bytes, good once and for ten minutes. Central holds only its SHA-256, in memory, so a restart voids it. A name belongs to one environment or one unused token, whatever its case, and is at most 64 characters. Adding the same name again before its token is used replaces the token.
+
+**The enrollment** gives the machine an ID that never changes and a credential of its own. Central's record keeps the ID, the name and the credential's SHA-256. The machine keeps `<data>/enrollment.yaml`, private to the operator, with `version`, `central`, `environment` and `credential`. The registry and the logs are unchanged. A machine with no such file dials nothing. One that cannot be read is logged, and mega runs without central.
+
+- **Already enrolled.** The command refuses without `--replace`. The old environment stays listed at its central until it is revoked there.
+- **The reply is lost,** or the credential cannot be saved. The command says which, and to revoke the environment if it is listed and add it again. It never repeats the exchange. Any other failure leaves the machine as it was.
+- **Two at once.** `<data>/enroll.lock` keeps two `mega enroll` apart.
+
+**The running mega** is asked with `POST /api/enrollment/reload`, at the address its lock file records. The request carries nothing, and the answer is `{environment}`, the ID now in use, which tells the command it reached the right mega.
+
+**The connection** is one QUIC connection, opened by the machine (`internal/enrollment/connector.go`). `serve` and `daemon` share it. When it cannot be made, or drops, the machine waits half a second, then one, two, four and eight seconds, and then tries every eight. A connection starts the waits over. Each reason is logged once, not at every attempt. When central stops, its machines hear at once. If central or the network vanishes, the other end notices within 30 seconds.
+
+- **The first exchange.** The machine opens one stream and sends its protocol version with its token, or its ID and credential. Central answers with its own version. These messages keep their form whatever the protocol becomes: a four-byte length and JSON of at most 4 KB, in ten seconds. After that central opens every stream, and each carries one request.
+- **Another protocol.** Where the versions differ, nothing else happens. The machine's log and central's page say both versions and which side to update. An unused token stays good, an enrollment stands, and the machine keeps trying. `link.Version` is the number, now 1. It goes up only with a change that keeps two builds from working together.
+- **A second connection** for the same enrollment takes the first one's place.
+
+**The Environments page** shows each machine as Connected, Offline, or not connected for its protocol. Connected speaks only of the connection. **Live** is kept for when central also has the machine's state. While the page has lost central, it says everything shown is last known and marks each machine so. Renaming changes the name alone.
+
+**Revoking** works whether or not the machine is connected. Central forgets it and closes its connection. When the machine next tries, central refuses the credential, and the machine stops trying until it is enrolled again or mega restarts. Nothing on the machine is touched. Enrolled again, under the same name or another, it is a new environment.
 
 ## Data
 
@@ -531,6 +570,7 @@ Everything is JSON, and the API's own keys are `snake_case`. A request's payload
 | `POST /api/conversations/{id}/resume` | | 202. Acknowledges lost supervision. |
 | `POST /api/conversations/{id}/start` | | 202; the runtime starts on the conversation's session with no prompt |
 | `POST /api/conversations/{id}/read` | `{seq}` | 202 |
+| `POST /api/enrollment/reload` | | 200 with `{environment}`, after `enrollment.yaml` is read again (Enrolling a machine, above); on the loopback listener alone, never over the link to central |
 | `POST /api/shutdown/arm` | | 202; arms "shut down when idle" |
 | `POST /api/shutdown/cancel` | | 202; lifts the gate; `unavailable` once a shutdown was accepted |
 | `POST /api/shutdown` | | 202, then the orderly stop and exit 0; `conflict` unless armed and idle |
@@ -1090,7 +1130,7 @@ PNG renderings of both states, for the daemon's tray and desktop integration, ar
 ## Not built, and what to watch
 
 - Refinements named but not built: SQLite if queries outgrow scanning a file (the registry stays a readable file regardless); contract-first generation of the API and its TypeScript types once the surface settles; one shared Codex app-server per environment, which would also allow live `codex --remote` attach.
-- On the roadmap, `docs/future/roadmap/`, and not built: per-turn runtimes, suspension, the re-entry briefing, more than one environment, and the rest of the central application, which so far only signs the operator in (Central, above). The UI has no side-by-side view, no themes beyond its light and dark palettes, and no mobile layout.
+- On the roadmap, `docs/future/roadmap/`, and not built: per-turn runtimes, suspension, the re-entry briefing, more than one environment in a page, and the rest of the central application, which so far signs the operator in and holds its machines' connections (Central, above). The UI has no side-by-side view, no themes beyond its light and dark palettes, and no mobile layout.
 - Each Codex conversation costs an app-server process. That is fine for a handful; the shared server is the answer when it is not.
 - A version change shows in the conversation header, which carries the harness version each runtime reported at its start.
 - Mega does not support working a session in a terminal while a conversation holds it. The rule for the operator is to leave the session alone outside mega to keep it intact inside mega. Nothing detects a terminal holding a session, and resuming a Claude session that a terminal still has open forks its transcript silently.

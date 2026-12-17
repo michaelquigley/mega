@@ -40,10 +40,35 @@ func New(svc *service.Service, about About) *Server {
 	return &Server{svc: svc, about: about, heartbeat: defaultHeartbeat, zone: timeZone(os.LookupEnv, time.Now())}
 }
 
-// Handler returns the complete HTTP surface: API and stream under /api/, the
-// embedded UI behind everything else, and the loopback guard in front of both.
-func (s *Server) Handler() http.Handler {
-	return guard(slowRequests(ui.Middleware(s.api()), slowAfter, logSlow))
+// Handler returns the complete local surface: API and stream under /api/, the
+// embedded UI behind everything else, and the loopback guard in front of
+// both. reload answers 'mega enroll', which only this machine may ask.
+func (s *Server) Handler(reload func() (string, error)) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/", s.api())
+	mux.HandleFunc("POST /api/enrollment/reload", func(w http.ResponseWriter, r *http.Request) {
+		environment, err := reload()
+		if err != nil {
+			dl.Errorf("reloading the enrollment: %v", err)
+			writeJSON(w, r, http.StatusInternalServerError, &errorBody{Code: "internal", Message: "the enrollment was not taken up; mega's log says why"})
+			return
+		}
+		writeJSON(w, r, http.StatusOK, &Reloaded{Environment: environment})
+	})
+	return guard(slowRequests(ui.Middleware(mux), slowAfter, logSlow))
+}
+
+// Reloaded answers a reload with the environment this installation is now
+// enrolled as, empty for none.
+type Reloaded struct {
+	Environment string
+}
+
+// LinkHandler returns what central may ask over the link: the API and the
+// stream. the page and what only this machine may ask are not in it, nor is
+// the loopback guard, since nothing but central can open a stream there.
+func (s *Server) LinkHandler() http.Handler {
+	return slowRequests(s.api(), slowAfter, logSlow)
 }
 
 func (s *Server) api() http.Handler {

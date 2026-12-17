@@ -4152,9 +4152,11 @@ kbd {
 
 /* central's Environments page, its own controls in its heading. */
 .central-page {
+  grid-column: 1 / -1;
   margin: 0 auto;
   max-width: 960px;
   padding: 24px 32px;
+  width: 100%;
 }
 
 .central-page header {
@@ -4165,4 +4167,55 @@ kbd {
 
 .central-page h1 {
   margin: 0 auto 0 0;
+}
+
+/* the enrolled machines, each with its standing and its controls on one
+   line, and under it what a revocation asks first. */
+.environment-list {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+}
+
+.environment-list li {
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+}
+
+.environment-row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.environment-name {
+  flex: 0 1 30%;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.environment-standing {
+  flex: 1;
+  margin: 0;
+}
+
+.environment-revoke p {
+  margin: 6px 0 8px;
+}
+
+/* a line to copy to the machine: a command or its token, whole. */
+.enroll-line {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.enroll-line code {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  flex: 1;
+  overflow-wrap: anywhere;
+  padding: 6px 8px;
 }

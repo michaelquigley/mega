@@ -23,7 +23,7 @@ Where things go:
 
 ## What each suite covers
 
-- **`central.mjs`** (50 steps): central's page, from signing in to signing out. A central of the suite's own runs beside its standalone mega, behind an HTTPS proxy (`lib/front.mjs`) with a certificate made for the run. They take the two ports above the suite's own, refused as `firstrun`'s are. It checks the following:
+- **`central.mjs`** (77 steps): central's page, from signing in to signing out, and two machines enrolling with it. A central of the suite's own runs beside its standalone mega, behind an HTTPS proxy (`lib/front.mjs`) with a certificate made for the run. The two machines are megas of their own. All four take the ports above the suite's own, refused as `firstrun`'s are. It checks the following:
   - the standalone page opening directly, at the start and the end, unmarked and never asking for a session;
   - central refusing to start with no login; the login set, refused while central runs, and changed, from the command line;
   - a signed-out browser shown the login, having asked for nothing but the session's status and opened no socket; a wrong password refused in words;
@@ -34,9 +34,15 @@ Where things go:
   - signing out in one tab while the other's upgrade is held at the proxy: that socket hears no message. The narrower case, after central has accepted the cookie and before it registers the socket, is a Go test (`TestSigningOutDuringAReconnect`);
   - a replaced sign-in, met when the socket closes and met in the new socket's first message: a fresh page under the new one;
   - a session running out with its page open, and a password change signing the page out;
-  - `central.log`, apart from `mega.log`, holding no password, username, cookie or token.
+  - a machine enrolled with `mega enroll` while its mega runs, and one before its mega starts, each shown connected in both tabs; a token refused a second time, and a name in use refused in words. The machines trust the run's certificate through `SSL_CERT_FILE`, so it is the system's roots that are used;
+  - the connection lost while a token is up: the same page afterwards, with the token still there, and no token in browser storage;
+  - a machine renamed, and central restarted with both coming back by themselves, the page saying meanwhile that all of it is last known;
+  - a machine revoked while stopped, and turned away when it starts, and one revoked while connected, whose own page still works;
+  - how a machine of a newer and of an older protocol is shown, from a state read made up for it. The exchange itself is a Go test (`TestAnotherProtocolIsTurnedAway`);
+  - the suite's own mega, never enrolled, having tried no central;
+  - `central.log`, apart from `mega.log`, holding no password, username, cookie, token or credential, and neither machine's log holding a token or credential.
 
-  It saves `shots/{login,login-dark,refused,environments,environments-dark}.png`.
+  It saves `shots/{login,login-dark,refused,environments,environments-dark,add,token,joined,two,two-dark,last-known,revoke,mismatched}.png`.
 - **`conversation.mjs`** (232 steps) covers the conversation view, including long conversations and layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
   - opening reads only the tail: ten turns, at the newest reply, saying how much is earlier;
   - Show earlier and Show all, each holding the view;

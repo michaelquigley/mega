@@ -14,10 +14,12 @@ import (
 	"time"
 
 	"github.com/michaelquigley/df/dl"
+	"github.com/quic-go/quic-go"
 	"github.com/spf13/cobra"
 
 	"github.com/michaelquigley/mega/internal/central"
 	"github.com/michaelquigley/mega/internal/config"
+	"github.com/michaelquigley/mega/internal/link"
 	"github.com/michaelquigley/mega/internal/registry"
 )
 
@@ -76,28 +78,36 @@ func runCentral(_ *cobra.Command, _ []string) error {
 		}
 	}()
 
-	dl.Infof("central is listening on 'http://%s', for browsers at '%s'", inst.listener.Addr(), cfg.Origin)
+	served := make(chan struct{})
+	go func() {
+		defer close(served)
+		inst.central.ServeEnvironments(ctx, inst.environments)
+	}()
+	dl.Infof("central is listening on 'http://%s', for browsers at '%s', and on UDP '%s' for environments", inst.listener.Addr(), cfg.Origin, inst.environments.Addr())
 	if err := inst.server.Serve(inst.listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("serving: %w", err)
 	}
 	<-shutdownDone
+	// every environment is told, so each starts trying again at once.
+	<-served
 	return nil
 }
 
-// centralInstance is a started central: its bound listener, its hold on the
-// data directory, and the HTTP server not yet serving.
+// centralInstance is a started central: its two bound listeners, its hold on
+// the data directory, and what serves, not yet serving.
 type centralInstance struct {
-	listener net.Listener
-	lock     *registry.Lock
-	server   *http.Server
+	listener     net.Listener
+	environments *quic.Listener
+	lock         *registry.Lock
+	central      *central.Server
+	server       *http.Server
 }
 
 // startCentral brings central up to the point of serving. it starts no
 // environment service and looks for no harness or project.
 func startCentral(cfg *config.Central) (*centralInstance, error) {
-	// the certificate is for the environments' listener, which opens once
-	// environments can enroll; a pair that cannot be used is said now.
-	if _, err := tls.LoadX509KeyPair(cfg.Quic.Certificate, cfg.Quic.Key); err != nil {
+	certificate, err := tls.LoadX509KeyPair(cfg.Quic.Certificate, cfg.Quic.Key)
+	if err != nil {
 		return nil, fmt.Errorf("loading quic.certificate and quic.key, named in '%s': %w", cfg.File, err)
 	}
 	listener, err := net.Listen("tcp", cfg.Listen)
@@ -113,21 +123,29 @@ func startCentral(cfg *config.Central) (*centralInstance, error) {
 		return nil, err
 	}
 	inst := &centralInstance{listener: listener, lock: lock}
+	started := false
+	defer func() {
+		if !started {
+			inst.release()
+			listener.Close()
+		}
+	}()
 	if err := lock.Record("http://" + listener.Addr().String()); err != nil {
 		dl.Warnf("recording this central in '%s': %v", cfg.LockPath(), err)
 	}
 	if store.Account() == nil {
-		inst.release()
-		listener.Close()
 		return nil, errors.New("central has no login yet; run 'mega central password' on this machine, with the same --config and --data, to set one up")
 	}
-	srv, err := central.New(store, central.Options{Origin: cfg.Origin, Exit: exitCentral})
+	inst.central, err = central.New(store, central.Options{Origin: cfg.Origin, EnrollAt: cfg.EnrollAt(), Exit: exitCentral})
 	if err != nil {
-		inst.release()
-		listener.Close()
 		return nil, err
 	}
-	inst.server = &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	inst.server = &http.Server{Handler: inst.central.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	inst.environments, err = link.Listen(cfg.Quic.Listen, &tls.Config{Certificates: []tls.Certificate{certificate}})
+	if err != nil {
+		return nil, fmt.Errorf("binding quic.listen '%s' (UDP), from '%s': %w", cfg.Quic.Listen, cfg.File, err)
+	}
+	started = true
 	return inst, nil
 }
 

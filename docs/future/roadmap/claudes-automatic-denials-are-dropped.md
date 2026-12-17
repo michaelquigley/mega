@@ -1,6 +1,6 @@
 ---
 title: claude's automatic denials are dropped
-state: inbox
+state: researching
 created: 2026-12-17
 tags: [defect]
 log:

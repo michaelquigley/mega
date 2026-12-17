@@ -1,6 +1,6 @@
 ---
 title: new conversation on rail pop-out
-state: inbox
+state: researching
 created: 2026-12-17
 ---
 

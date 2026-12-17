@@ -1,6 +1,6 @@
 ---
 title: connect an environment to central over zrok
-state: inbox
+state: horizon
 created: 2026-12-16
 tags: [feature]
 ---

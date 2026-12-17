@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ApiError, setCsrf } from '../api'
 import { productName } from '../brand'
-import { readLogin, signIn, signOut, startFresh, type Login } from '../central'
+import { readLogin, signIn, startFresh, type Login } from '../central'
 import { asSentence } from '../harnesses'
-import { palette } from '../prefs'
-import { nextBackoff, RECONNECT_MIN_MS, useStream, type StreamSession, type StreamState } from '../stream'
-import { IconButton } from './Icon'
+import { nextBackoff, RECONNECT_MIN_MS } from '../stream'
+import { Environments } from './Environments'
 
 const messageOf = (failure: unknown) => (failure instanceof Error ? failure.message : String(failure))
 
@@ -111,71 +110,6 @@ function SignIn({ onSignedIn }: { onSignedIn: (login: Login | null) => void }) {
           Sign in
         </button>
       </form>
-    </main>
-  )
-}
-
-const nothing = () => {}
-
-// the link between this browser and central, which is all this page can say
-// of it: Live is kept for a machine.
-const linkLabels: Record<StreamState, string> = {
-  connecting: 'Connecting to central',
-  connected: 'Connected to central',
-  disconnected: 'Reconnecting to central',
-}
-
-// Environments is the first page after signing in: the machines central
-// knows, none until they can enroll.
-function Environments({ login, onEnded }: { login: Login; onEnded: () => void }) {
-  const session = useMemo<StreamSession>(
-    () => ({ id: login.id, stands: async () => (await readLogin())?.id === login.id, onEnded }),
-    [login, onEnded],
-  )
-  const { state } = useStream(nothing, nothing, nothing, session)
-  const shownPalette = useSyncExternalStore(palette.subscribe, palette.get)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const leave = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      await signOut()
-      onEnded()
-    } catch (failure) {
-      // a refusal here is a sign-in that has ended already or been replaced.
-      if (failure instanceof ApiError && (failure.code === 'signed_out' || failure.code === 'forbidden')) {
-        onEnded()
-        return
-      }
-      setError(`Signing out failed: ${messageOf(failure)}`)
-      setBusy(false)
-    }
-  }
-
-  return (
-    <main className="central-page">
-      <header>
-        <h1>Environments</h1>
-        <span className="muted" role="status">
-          {linkLabels[state]}
-        </span>
-        <IconButton
-          icon={shownPalette === 'dark' ? 'light_mode' : 'dark_mode'}
-          label={shownPalette === 'dark' ? 'Switch to the light palette' : 'Switch to the dark palette'}
-          onClick={palette.toggle}
-        />
-        <button type="button" disabled={busy} onClick={leave}>
-          Sign out
-        </button>
-      </header>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <p className="muted">No environments yet.</p>
     </main>
   )
 }

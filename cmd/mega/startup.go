@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
@@ -16,6 +17,7 @@ import (
 	"github.com/michaelquigley/df/dl"
 
 	"github.com/michaelquigley/mega/internal/config"
+	"github.com/michaelquigley/mega/internal/enrollment"
 	"github.com/michaelquigley/mega/internal/environ"
 	"github.com/michaelquigley/mega/internal/harness"
 	"github.com/michaelquigley/mega/internal/harness/claude"
@@ -47,6 +49,9 @@ type instance struct {
 	svc      *service.Service
 	server   *http.Server
 	url      string
+	// central is this mega's connection to the central application it is
+	// enrolled at. with no enrollment it dials nothing.
+	central *enrollment.Connector
 }
 
 // start brings mega up to the point of serving: the port, the lock, the
@@ -124,25 +129,38 @@ func start(cfg *config.Config) (*instance, error) {
 	dl.Debugf("claude: node='%s' shim='%s' executable='%s'", cfg.Claude.Node, cfg.Claude.Shim, cfg.Claude.Executable)
 	dl.Debugf("codex: binary='%s'", cfg.Codex.Binary)
 	dl.Infof("project environments resolve through '%s', within %s", resolver.Shell, resolver.Timeout)
+	srv := server.New(svc, about(cfg, claudeHarness))
+	connector := enrollment.NewConnector(cfg.EnrollmentPath(), srv.LinkHandler(), centralRoots)
+	if _, err := connector.Reload(); err != nil {
+		// the work here needs no central, so mega starts without it.
+		dl.Errorf("not connecting to central: %v", err)
+	}
 	return &instance{
 		cfg:      cfg,
 		listener: listener,
 		lock:     lock,
 		svc:      svc,
-		server:   &http.Server{Handler: server.New(svc, about(cfg, claudeHarness)).Handler(), ReadHeaderTimeout: 10 * time.Second},
+		server:   &http.Server{Handler: srv.Handler(connector.Reload), ReadHeaderTimeout: 10 * time.Second},
 		url:      url,
+		central:  connector,
 	}, nil
 }
 
+// centralRoots are what central's certificate is verified against, nil for
+// the system's. a test sets its own.
+var centralRoots *x509.CertPool
+
 // stop is the orderly stop a signal, a shutdown from the page, or the tray's
 // Quit with every agent idle all run: every runtime released and waited for,
-// each conversation recorded with no runtime, subscriptions closed. the HTTP
+// each conversation recorded with no runtime, subscriptions closed, and then
+// the connection to central, which is not made again. the local HTTP
 // server is left to the caller, so a page asking keeps its answer.
 func (i *instance) stop() {
 	ctx, cancel := context.WithTimeout(context.Background(), releaseTimeout)
 	defer cancel()
 	i.svc.Shutdown(ctx)
 	i.svc.Close()
+	i.central.Close()
 }
 
 // exitAtFailedWrite ends mega at the first write to the record that fails,

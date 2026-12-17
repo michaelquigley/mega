@@ -55,7 +55,7 @@ func startLinked(t *testing.T, onScan func(string, int64)) *linked {
 	t.Helper()
 	f, srv := build(t, onScan)
 	l := &linked{fixture: f, central: linktest.Listen(t), wide: make(chan *wideWrite, 8), arrivals: make(map[string]int)}
-	api := srv.api()
+	api := srv.LinkHandler()
 	l.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		l.active.Add(1)
 		defer l.active.Add(-1)

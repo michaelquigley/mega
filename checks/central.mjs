@@ -1,5 +1,5 @@
 // browser check: central's page, from signing in to signing out, behind an
-// HTTPS front end.
+// HTTPS front end, and two machines enrolling with it.
 //
 //   make checks SUITE=central
 //
@@ -31,11 +31,20 @@
 // - a password change from the command line, refused while central runs; once
 //   made, the page signed in before shows the login, the old password is
 //   refused and the new one taken;
+// - two megas of the suite's own enrolling with the page's tokens and 'mega
+//   enroll', one while it runs and one before it starts, with a connection
+//   lost while a token is up; a name refused, a machine renamed, and central
+//   restarted with both coming back;
+// - a machine stopped, revoked while away and turned away on its return, and
+//   one revoked while connected, its own page still working. a machine of
+//   another protocol is shown from a state read made up for it;
+// - the suite's standalone mega, never enrolled, having dialed nothing;
 // - central's log, a file of its own, holding no password, username, cookie
 //   or token;
 // - no page errors and nothing fetched off loopback.
 //
-// it saves shots/{login,login-dark,refused,environments,environments-dark}.png.
+// it saves shots/{login,login-dark,refused,environments,environments-dark,
+// add,token,joined,two,two-dark,last-known,revoke,mismatched}.png.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -44,8 +53,8 @@ import { checkPort, requireScratchPort, suite, until } from './lib/mega.mjs'
 
 const centralPort = checkPort() + 1
 const frontPort = checkPort() + 2
-await requireScratchPort(centralPort)
-await requireScratchPort(frontPort)
+const machinePorts = { fortyfive: checkPort() + 3, twentytwo: checkPort() + 4 }
+for (const port of [centralPort, frontPort, ...Object.values(machinePorts)]) await requireScratchPort(port)
 
 const t = await suite('central')
 const { check, must } = t
@@ -293,11 +302,146 @@ check(await soon(() => a.getByRole('alert').isVisible()), 'the old password is r
 await signIn(a, 'another check password')
 check(await soon(() => live(a)), 'the new one is taken')
 
+// the machines: megas as the suite's own is, each with its data, log and
+// trust in this run's certificate.
+const machine = (name) => {
+  const at = join(t.dir, name)
+  mkdirSync(at)
+  const settings = join(at, 'mega.yaml')
+  writeFileSync(
+    settings,
+    readFileSync(join(t.dir, 'mega.yaml'), 'utf8')
+      .replace(/^listen: .*$/m, `listen: 127.0.0.1:${machinePorts[name]}`)
+      .replace(/^data: .*$/m, `data: ${join(at, 'data')}`)
+      .replace(/^name: .*$/m, `name: ${name}`),
+  )
+  const its = { ...env, XDG_STATE_HOME: join(at, 'state'), SSL_CERT_FILE: cert }
+  let running = null
+  process.on('exit', () => running?.kill('SIGKILL'))
+  const url = `http://127.0.0.1:${machinePorts[name]}`
+  return {
+    url,
+    log: () => readFileSync(join(at, 'state/mega/mega.log'), 'utf8'),
+    credential: () => /^credential: (\S+)$/m.exec(readFileSync(join(at, 'data/enrollment.yaml'), 'utf8'))[1],
+    start: async () => {
+      running = spawn(t.bin, ['--config', settings], { env: its, stdio: 'ignore' })
+      await until(`${name} to answer`, async () => (await fetch(`${url}/api/state`)).ok)
+    },
+    stop: async () => {
+      const gone = new Promise((r) => running.once('exit', r))
+      running.kill('SIGINT')
+      await gone
+      running = null
+    },
+    // the command as the page gives it, with the token pasted at its prompt.
+    enroll: (command, token) => spawnSync(t.bin, [...command.split(' ').slice(1), '--config', settings], { env: its, input: `${token}\n`, encoding: 'utf8' }),
+  }
+}
+const dialog = a.getByRole('dialog')
+const row = (page, name) => page.getByRole('list', { name: 'Environments' }).getByRole('listitem').filter({ hasText: name })
+const shows = (page, name, standing) => soon(() => row(page, name).getByText(standing, { exact: true }).isVisible(), 30000)
+const tokens = []
+const add = async (name) => {
+  await a.getByRole('button', { name: 'Add an environment' }).click()
+  await dialog.getByLabel('Name').fill(name)
+  if (tokens.length === 0) await t.shot(a, 'add')
+  await dialog.getByRole('button', { name: 'Get a token' }).click()
+  await dialog.locator('.enroll-line').first().waitFor()
+  const [command, token] = await dialog.locator('.enroll-line code').allTextContents()
+  tokens.push(token)
+  return { command, token }
+}
+const beside = await t.page({ beside: a })
+await beside.goto(origin)
+must(await soon(() => live(beside)), 'a second tab is open on the Environments page')
+
+const fortyfive = machine('fortyfive')
+const twentytwo = machine('twentytwo')
+await fortyfive.start()
+let given = await add('fortyfive')
+check(given.command === `mega enroll localhost:${centralPort}` && /^[0-9a-f]{64}$/.test(given.token), `adding a machine shows the command to run there (${given.command}) and a token`)
+await t.shot(a, 'token')
+const said = fortyfive.enroll(given.command, given.token)
+must(said.status === 0, `mega enroll takes the token${said.status === 0 ? '' : `: ${said.stdout}${said.stderr}`}`)
+check(said.stdout.includes("enrolled as 'fortyfive'") && said.stdout.includes('the running mega has the credential'), 'and the mega running there takes the enrollment up')
+check(await soon(() => dialog.getByText('fortyfive has joined.').isVisible()), 'the dialog says the machine has joined, its token gone')
+await t.shot(a, 'joined')
+await dialog.getByRole('button', { name: 'Close' }).click()
+check((await shows(a, 'fortyfive', 'Connected')) && (await shows(beside, 'fortyfive', 'Connected')), 'and both tabs show it connected')
+const used = twentytwo.enroll(given.command, given.token)
+check(used.status === 1 && `${used.stdout}${used.stderr}`.includes('has been used'), 'the token is refused a second time')
+
+await a.getByRole('button', { name: 'Add an environment' }).click()
+await dialog.getByLabel('Name').fill('FortyFive')
+await dialog.getByRole('button', { name: 'Get a token' }).click()
+check(await soon(() => dialog.getByRole('alert').getByText("There is already an environment named 'fortyfive'.").isVisible()), 'a name in use is refused in words')
+await dialog.getByRole('button', { name: 'Close' }).click()
+given = await add('twentytwo')
+await mark(a)
+proxy.lose()
+check(await soon(() => dialog.getByText('Everything shown is last known.').isVisible()), 'with the connection lost, the open dialog says so')
+proxy.restore()
+check((await soon(async () => (await live(a)) && !(await dialog.getByText('Everything shown is last known.').isVisible()), 20000)) && (await same(a)) && (await dialog.getByText(given.token).isVisible()), 'and once it is back the page is where it was, the token still up')
+const unstarted = twentytwo.enroll(given.command, given.token)
+check(unstarted.status === 0 && unstarted.stdout.includes('when it next starts'), 'a machine whose mega is stopped enrolls, to connect when it starts')
+await soon(() => dialog.getByText('twentytwo has joined.').isVisible())
+await dialog.getByRole('button', { name: 'Close' }).click()
+check(await shows(a, 'twentytwo', 'Offline'), 'and is offline until then')
+await twentytwo.start()
+check((await shows(a, 'twentytwo', 'Connected')) && (await shows(a, 'fortyfive', 'Connected')), 'two machines are connected')
+await t.shot(a, 'two')
+await a.emulateMedia({ colorScheme: 'dark' })
+await t.shot(a, 'two-dark')
+await a.emulateMedia({ colorScheme: 'light' })
+const stored = await a.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href]))
+check(tokens.every((token) => !stored.includes(token)), 'no token is kept in browser storage or the address')
+
+await a.getByRole('button', { name: 'Rename twentytwo' }).click()
+await a.getByLabel('Environment name').fill('the other desk')
+await a.getByRole('button', { name: 'Rename twentytwo' }).click()
+check((await shows(a, 'the other desk', 'Connected')) && (await shows(beside, 'the other desk', 'Connected')), 'a machine is renamed in both tabs, still connected')
+await stop()
+check((await soon(() => a.locator('.stale-bar').getByText('Everything shown is last known.').isVisible())) && (await shows(a, 'fortyfive', 'Last known: Connected')), 'with central stopped, the page says it is last known, and so does each machine')
+await t.shot(a, 'last-known')
+await start()
+check((await shows(a, 'fortyfive', 'Connected')) && (await shows(a, 'the other desk', 'Connected')), 'central restarted, both machines come back by themselves')
+
+// revoked while away, and while connected.
+await twentytwo.stop()
+check(await shows(a, 'the other desk', 'Offline'), 'a machine whose mega stops is offline')
+await a.getByRole('button', { name: 'Revoke the other desk' }).click()
+await t.shot(a, 'revoke')
+await a.getByRole('button', { name: 'Revoke the enrollment of the other desk' }).click()
+check(await soon(async () => (await row(a, 'the other desk').count()) === 0 && (await row(beside, 'the other desk').count()) === 0), 'revoked while offline, it is gone from both tabs')
+await twentytwo.start()
+check(await soon(() => twentytwo.log().includes('it was revoked there')), 'and is turned away when it returns')
+const credentials = { 'a credential': fortyfive.credential(), "a revoked machine's credential": twentytwo.credential() }
+await a.getByRole('button', { name: 'Revoke fortyfive' }).click()
+await a.getByRole('button', { name: 'Revoke the enrollment of fortyfive' }).click()
+check(await soon(() => a.getByText('No environments yet.').isVisible()), 'a connected machine is revoked too')
+check(await soon(() => fortyfive.log().includes('it was revoked there')), 'and learns of it')
+const own = await t.page()
+await own.goto(fortyfive.url)
+check(await soon(() => own.getByText('mega runs Claude Code, Codex and pi').isVisible()), 'its own page still works')
+check([fortyfive, twentytwo].every((m) => [...tokens, ...Object.values(credentials)].every((secret) => !m.log().includes(secret))), "neither machine's log holds a token or a credential")
+
+// a machine of another protocol, which no build here is.
+await beside.route('**/api/state', (route) =>
+  route.fulfill({ json: { enroll_at: 'localhost', protocol: 2, environments: [{ id: 'a', name: 'fortyfive', connected: false, mismatched: 3 }, { id: 'b', name: 'twentytwo', connected: false, mismatched: 1 }] } }),
+)
+await beside.reload()
+check(await shows(beside, 'fortyfive', 'Not connected. It speaks protocol 3 and central speaks 2. Update central.'), 'a machine ahead of central is shown with central to update')
+check(await shows(beside, 'twentytwo', 'Not connected. It speaks protocol 1 and central speaks 2. Update mega on twentytwo.'), 'and one behind with itself')
+await t.shot(beside, 'mismatched')
+await fortyfive.stop()
+await twentytwo.stop()
+check(!readFileSync(join(t.dir, 'xdg/state/mega/mega.log'), 'utf8').includes('central at') && fortyfive.log().includes('central at'), "the suite's standalone mega, never enrolled, has tried no central")
+
 // what central logged.
 const log = earlyLog()
 const last = (await a.context().cookies())[0].value
 const token = (await (await a.context().request.get(`${origin}/api/session`)).json()).csrf
-const secrets = { password, 'the new password': 'another check password', username, 'a cookie': cookie.value, 'the last cookie': last, 'a token': token }
+const secrets = { password, 'the new password': 'another check password', username, 'a cookie': cookie.value, 'the last cookie': last, 'a token': token, ...Object.fromEntries(tokens.map((value, i) => [`enrollment token ${i + 1}`, value])), ...credentials }
 const logged = Object.entries(secrets).filter(([, value]) => !value || log.includes(value)).map(([what]) => what)
 check(log.includes('signed in') && logged.length === 0, `central's log has its sign-ins and none of their secrets${logged.length ? `: ${logged.join(', ')}` : ''}`)
 check(existsSync(join(t.dir, 'xdg/state/mega/mega.log')), "beside the standalone mega's own")

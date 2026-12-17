@@ -2,6 +2,7 @@ package central
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,13 +95,15 @@ func TestADamagedRecordIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		"empty":                "",
-		"not yaml":             "version: [",
-		"cut short":            string(good[:len(good)/2]),
-		"another version":      strings.Replace(string(good), "version: 1", "version: 2", 1),
-		"no hash":              "version: 1\naccount:\n  username: operator\n",
-		"cheap hash":           strings.Replace(string(good), "memory: 19456", "memory: 8", 1),
-		"session not a digest": "version: 1\nsessions:\n  - id: a\n    digest: zz\n    expires: 2026-12-17T00:00:00Z\n",
+		"empty":                      "",
+		"not yaml":                   "version: [",
+		"cut short":                  string(good[:len(good)/2]),
+		"another version":            strings.Replace(string(good), "version: 1", "version: 2", 1),
+		"no hash":                    "version: 1\naccount:\n  username: operator\n",
+		"cheap hash":                 strings.Replace(string(good), "memory: 19456", "memory: 8", 1),
+		"session not a digest":       "version: 1\nsessions:\n  - id: a\n    digest: zz\n    expires: 2026-12-17T00:00:00Z\n",
+		"environment with no digest": "version: 1\nenvironments:\n  - id: a\n    name: fortyfive\n",
+		"two of one name":            fmt.Sprintf("version: 1\nenvironments:\n  - id: a\n    name: fortyfive\n    digest: %[1]s\n  - id: b\n    name: FortyFive\n    digest: %[1]s\n", digestOf("a")),
 	} {
 		path := filepath.Join(t.TempDir(), "record.yaml")
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
@@ -155,5 +158,36 @@ func TestAnInterruptedWriteKeepsTheLastConfirmedRecord(t *testing.T) {
 	}
 	if len(store.doc.Sessions) != 0 {
 		t.Error("memory advanced past an unconfirmed write")
+	}
+}
+
+// a running central is ended before an update waiting behind the failed one
+// can touch the record.
+func TestNothingIsWrittenAfterAFailedWrite(t *testing.T) {
+	store := testStore(t)
+	syncDir = func(string) error { return errors.New("input/output error") }
+	t.Cleanup(func() { syncDir = durable.SyncDir })
+	waiting, ran, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var early bool
+	store.failed = func(error) {
+		store.failed = nil
+		go func() {
+			defer close(done)
+			close(waiting)
+			_ = store.Update(func(*Document) { close(ran) })
+		}()
+		<-waiting
+		select {
+		case <-ran:
+			early = true
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	if err := store.Update(func(*Document) {}); err == nil {
+		t.Fatal("the write did not fail")
+	}
+	<-done
+	if early {
+		t.Error("an update went ahead while central was being ended")
 	}
 }

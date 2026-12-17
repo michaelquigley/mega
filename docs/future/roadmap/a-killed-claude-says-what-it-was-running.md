@@ -1,6 +1,6 @@
 ---
 title: a killed claude says what it was running
-state: inbox
+state: researching
 created: 2026-12-17
 tags: [enhancement, spike]
 log:

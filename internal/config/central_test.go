@@ -47,6 +47,13 @@ func TestCentralsDefaults(t *testing.T) {
 	if cfg.Origin != "https://mega.hq.example" || cfg.Data != filepath.Join(home, "c") || cfg.Quic.Certificate != filepath.Join(home, "chain.pem") {
 		t.Errorf("from the file: %+v", cfg)
 	}
+	// what the page tells a machine to enroll at.
+	for listen, want := range map[string]string{"127.0.0.1:16345": "mega.hq.example:16345", "0.0.0.0:6345": "mega.hq.example", ":6345": "mega.hq.example"} {
+		cfg.Quic.Listen = listen
+		if got := cfg.EnrollAt(); got != want {
+			t.Errorf("with quic.listen %s a machine enrolls at %s, want %s", listen, got, want)
+		}
+	}
 	if cfg, err = LoadCentral(cfg.File, "/elsewhere", "127.0.0.1:9"); err != nil || cfg.Data != "/elsewhere" || cfg.Listen != "127.0.0.1:9" {
 		t.Errorf("the flags: %+v, %v", cfg, err)
 	}
