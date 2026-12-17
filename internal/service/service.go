@@ -44,6 +44,10 @@ type Options struct {
 	// state read carries to the page. the service holds no conversation
 	// to them.
 	Types []string
+	// OnScan, when a test sets it, runs at each event a history read passes,
+	// before the read moves on. it is called with no lock held, so it may
+	// block to hold the read open.
+	OnScan func(conversationID string, seq int64)
 	// Exit ends the process at the first write to the record, the registry
 	// or an event log, that fails, given why. it does not return. required.
 	Exit func(reason error)
@@ -88,6 +92,8 @@ type Service struct {
 	// failRecord, when a test sets it, runs before each event is appended and
 	// fails the append with what it returns. it runs under s.mu.
 	failRecord func(*model.Event) error
+	// onScan is Options.OnScan.
+	onScan func(conversationID string, seq int64)
 	// exit ends the process at a failed write (Options.Exit).
 	exit func(reason error)
 	// shutdownDone: an orderly Shutdown has finished, which Close announces.
@@ -151,6 +157,7 @@ func New(reg *registry.Registry, opts Options) (*Service, error) {
 	}
 	s := &Service{
 		exit:        opts.Exit,
+		onScan:      opts.OnScan,
 		reg:         reg,
 		isUntrusted: opts.IsUntrusted,
 		logPath:     opts.EventLogPath,

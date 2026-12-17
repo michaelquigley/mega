@@ -14,6 +14,7 @@ import (
 
 	"github.com/michaelquigley/df/dd"
 	"github.com/michaelquigley/df/dl"
+	"golang.org/x/sys/unix"
 
 	"github.com/michaelquigley/mega/internal/durable"
 	"github.com/michaelquigley/mega/internal/model"
@@ -202,19 +203,21 @@ func (l *Log) Since(seq int64) ([]*model.Event, error) {
 // first, keeping only those keep accepts when it is not nil. to of zero or
 // less reads to the newest event. it seeks to the index's nearest point at or
 // before from, so it parses only what it returns and at most one stretch
-// between points before it.
+// between points before it. what it covers is fixed before it reads, and it
+// reads without the log's lock: an append never waits for it, and one made
+// meanwhile is not in what it returns.
 func (l *Log) Range(from, to int64, keep func(*model.Event) bool) ([]*model.Event, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if to <= 0 || to > l.last {
-		to = l.last
+	in, err := l.admit(from, to)
+	if err != nil {
+		return nil, fmt.Errorf("reading event log '%s': %w", l.path, err)
 	}
-	if from > to || l.file == nil {
+	if in == nil {
 		return nil, nil
 	}
+	defer in.file.Close()
 	var found []*model.Event
-	err := scan(l.file, l.index.seek(from), l.size, func(ev *model.Event, _ int64) bool {
-		if ev.Seq > to {
+	err = scan(in.file, in.start, in.end, func(ev *model.Event, _ int64) bool {
+		if ev.Seq > in.to {
 			return false
 		}
 		if ev.Seq >= from && (keep == nil || keep(ev)) {
@@ -226,6 +229,38 @@ func (l *Log) Range(from, to int64, keep func(*model.Event) bool) ([]*model.Even
 		return nil, fmt.Errorf("reading event log '%s': %w", l.path, err)
 	}
 	return found, nil
+}
+
+// stretch is what one read covers, fixed when the log admits it: the bytes
+// from start to end, through seq to, on a handle of its own.
+type stretch struct {
+	file       *os.File
+	start, end int64
+	to         int64
+}
+
+// admit fixes what a read of from through to covers, nil when that is
+// nothing. the handle is a second one to the file the log has open, not the
+// path opened again, so a read once admitted finishes against that file though
+// the log is closed or removed meanwhile. the caller closes it. a closed log
+// admits no read.
+func (l *Log) admit(from, to int64) (*stretch, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.closed {
+		return nil, os.ErrClosed
+	}
+	if to <= 0 || to > l.last {
+		to = l.last
+	}
+	if from > to || l.file == nil {
+		return nil, nil
+	}
+	fd, err := unix.FcntlInt(l.file.Fd(), unix.F_DUPFD_CLOEXEC, 0)
+	if err != nil {
+		return nil, os.NewSyscallError("fcntl", err)
+	}
+	return &stretch{file: os.NewFile(uintptr(fd), l.path), start: l.index.seek(from), end: l.size, to: to}, nil
 }
 
 // TurnsBefore returns the seq where the n-th turn before seq starts, how many

@@ -6,6 +6,8 @@ CHANGE: a ring on the collapsed rail now reads in the order its pop-out lists th
 
 FEATURE: while Codex runs in a read-only sandbox, a crossed-out pencil on the control bar says so, since editing the checkout may then need your approval. It shows from the moment the runtime starts, before any prompt. mega changes nothing about the sandbox.
 
+FIX: reading a long conversation's history no longer holds up the rest of mega. While the read ran, about a third of a second for a 39 MiB history, prompts, answers and live updates in every conversation could wait for it.
+
 ## v0.1.2
 
 CHANGE: **The HTTP API reads mega's state at `GET /api/state`, in place of `GET /api/workspace`, and the stream announces a change with `state_changed`, in place of `workspace_changed`.** Reload any open mega tab after restarting mega on this build: a page from an earlier build cannot read the new route and shows nothing until it is reloaded. Named workspaces are under `/api/workspaces`, and `POST /api/projects` takes an optional `workspace_id`. A project's `tags`, which only untagged builds since `v0.1.1` had, are gone with nothing to convert, and `PATCH /api/projects/{id}` no longer takes `add_tags` or `remove_tags`.

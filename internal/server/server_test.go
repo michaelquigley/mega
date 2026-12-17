@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/michaelquigley/mega/internal/environ"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"github.com/michaelquigley/mega/internal/environ"
 	"github.com/michaelquigley/mega/internal/harness"
 	"github.com/michaelquigley/mega/internal/harness/harnesstest"
 	"github.com/michaelquigley/mega/internal/model"
@@ -24,8 +24,13 @@ import (
 	"github.com/michaelquigley/mega/internal/service"
 )
 
+// fixture is a real service over a disposable registry and a fake harness.
+// client and dialer reach it at url, over loopback TCP or over a link
+// (startLinked).
 type fixture struct {
 	url      string
+	client   *http.Client
+	dialer   *websocket.Dialer
 	svc      *service.Service
 	fake     *harnesstest.Harness
 	regPath  string
@@ -38,6 +43,26 @@ func start(t *testing.T) *fixture {
 }
 
 func startWith(t *testing.T, heartbeat time.Duration) *fixture {
+	t.Helper()
+	f, srv := build(t, nil)
+	srv.heartbeat = heartbeat
+	f.listen(t, srv)
+	return f
+}
+
+// listen serves the complete surface on loopback TCP, as mega does.
+func (f *fixture) listen(t *testing.T, srv *Server) {
+	t.Helper()
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(func() {
+		f.svc.Close()
+		ts.Close()
+	})
+	f.url, f.client, f.dialer = ts.URL, http.DefaultClient, websocket.DefaultDialer
+}
+
+// build makes the service and its server, not yet reachable.
+func build(t *testing.T, onScan func(string, int64)) (*fixture, *Server) {
 	t.Helper()
 	regPath := filepath.Join(t.TempDir(), "registry.yaml")
 	reg, err := registry.Load(regPath)
@@ -54,19 +79,13 @@ func startWith(t *testing.T, heartbeat time.Duration) *fixture {
 		// bash from a base with a temporary HOME: no start-up file of the
 		// operator's is read.
 		Resolver: noProfile(service.DefaultResolver([]string{"HOME=" + t.TempDir(), "SHELL=/bin/bash"})),
+		OnScan:   onScan,
 		Exit:     func(reason error) { panic(reason) }, // no write fails here
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := New(svc, testAbout)
-	srv.heartbeat = heartbeat
-	ts := httptest.NewServer(srv.Handler())
-	t.Cleanup(func() {
-		svc.Close()
-		ts.Close()
-	})
-	return &fixture{url: ts.URL, svc: svc, fake: fake, regPath: regPath, checkout: t.TempDir()}
+	return &fixture{svc: svc, fake: fake, regPath: regPath, checkout: t.TempDir()}, New(svc, testAbout)
 }
 
 func (f *fixture) do(t *testing.T, method, path, body string) (int, map[string]any) {
@@ -75,7 +94,7 @@ func (f *fixture) do(t *testing.T, method, path, body string) (int, map[string]a
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := f.client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +295,7 @@ func dialStream(t *testing.T, f *fixture) *websocket.Conn {
 	t.Helper()
 	url := "ws" + strings.TrimPrefix(f.url, "http") + "/api/stream"
 	header := http.Header{"Origin": {f.url}}
-	conn, resp, err := websocket.DefaultDialer.Dial(url, header)
+	conn, resp, err := f.dialer.Dial(url, header)
 	if err != nil {
 		status := 0
 		if resp != nil {

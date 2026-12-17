@@ -843,9 +843,11 @@ func (s *Service) History(conversationID string, q HistoryQuery) (History, error
 	if h.Through < h.From {
 		return h, nil
 	}
-	var keep func(*model.Event) bool
-	if !q.Native {
-		keep = func(ev *model.Event) bool { return ev.Kind != model.EventNative }
+	keep := func(ev *model.Event) bool {
+		if s.onScan != nil {
+			s.onScan(conversationID, ev.Seq)
+		}
+		return q.Native || ev.Kind != model.EventNative
 	}
 	h.Events, err = l.log.Range(h.From, h.Through, keep)
 	return h, err

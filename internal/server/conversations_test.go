@@ -28,13 +28,19 @@ func (f *fixture) startConversation(t *testing.T) (string, *harnesstest.Runtime)
 	if status != http.StatusCreated {
 		t.Fatalf("create project: %d %v", status, project)
 	}
-	path := fmt.Sprintf("/api/projects/%s/conversations", project["id"])
-	status, conv := f.do(t, http.MethodPost, path, jsonBody(map[string]string{"harness": "claude", "prompt": "Reply with ALPHA"}))
+	return f.launch(t, project["id"].(string), "Reply with ALPHA")
+}
+
+// launch starts a conversation in a project through the API.
+func (f *fixture) launch(t *testing.T, projectID, prompt string) (string, *harnesstest.Runtime) {
+	t.Helper()
+	path := fmt.Sprintf("/api/projects/%s/conversations", projectID)
+	status, conv := f.do(t, http.MethodPost, path, jsonBody(map[string]string{"harness": "claude", "prompt": prompt}))
 	if status != http.StatusCreated {
 		t.Fatalf("start conversation: %d %v", status, conv)
 	}
 	// starting until the runtime reports the session it holds.
-	if conv["state"] != "starting" || conv["turn_active"] != true || conv["name"] != "Reply with ALPHA" {
+	if conv["state"] != "starting" || conv["turn_active"] != true || conv["name"] != prompt {
 		t.Errorf("conversation = %v", conv)
 	}
 	return conv["id"].(string), f.fake.Last()
