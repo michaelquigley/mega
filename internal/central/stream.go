@@ -7,17 +7,32 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/michaelquigley/df/dd"
 	"github.com/michaelquigley/df/dl"
+
+	"github.com/michaelquigley/mega/internal/service"
 )
 
 // sessionFrame is the first message on every stream: the id of the session
-// the socket was let in under. a page acts on nothing until it is its own.
+// the socket was let in under, and this run of central. a page acts on
+// nothing until the session is its own.
 type sessionFrame struct {
 	Session string
+	Run     string
 }
 
 // changedFrame tells a page to read central's state again.
 type changedFrame struct {
 	StateChanged bool
+}
+
+var changed = &changedFrame{StateChanged: true}
+
+// ownedFrame is a machine's own update, or that it is no longer live. both
+// carry the generation it was in, or is in from now (machine.generation).
+type ownedFrame struct {
+	service.Update
+	Owner      string
+	Generation int64
+	Withdrawn  bool `dd:",+omitempty"`
 }
 
 type heartbeatFrame struct {
@@ -36,12 +51,12 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, session Session)
 	s.upgraded()
 	// the session may have ended since the cookie was checked; then the
 	// socket closes with nothing said.
-	changed, ok := s.sessions.register(conn, session)
+	frames, ok := s.sessions.register(conn, session)
 	if !ok {
 		return
 	}
 	defer s.sessions.unregister(conn)
-	if !writeFrame(conn, &sessionFrame{Session: session.ID}) {
+	if !writeFrame(conn, &sessionFrame{Session: session.ID, Run: s.run}) {
 		return
 	}
 
@@ -72,8 +87,8 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, session Session)
 			return
 		case <-expired.C:
 			return
-		case <-changed:
-			if !writeFrame(conn, &changedFrame{StateChanged: true}) {
+		case frame := <-frames:
+			if !writeFrame(conn, frame) {
 				return
 			}
 		case now := <-ticker.C:

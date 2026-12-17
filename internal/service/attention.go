@@ -1,11 +1,6 @@
 package service
 
-import (
-	"cmp"
-	"slices"
-
-	"github.com/michaelquigley/mega/internal/model"
-)
+import "github.com/michaelquigley/mega/internal/model"
 
 // Read moves the conversation's reading position to seq, never back and never
 // past its last event. it acknowledges what was read and nothing more: a
@@ -35,31 +30,12 @@ func (s *Service) Read(conversationID string, seq int64) error {
 	})
 }
 
-// needsYou orders the conversations waiting on the operator: every one with a
-// pending request, then every one with unread output, each oldest first by the
-// time of the fact that put it there.
+// needsYou is the conversations waiting on the operator, in the order to take
+// them (model.NeedsYou).
 func needsYou(conversations []ConversationView) []string {
-	var waiting []ConversationView
+	all := make([]model.Attending, 0, len(conversations))
 	for _, conv := range conversations {
-		if conv.Attention == model.AttentionRequest || conv.Attention == model.AttentionUnread {
-			waiting = append(waiting, conv)
-		}
+		all = append(all, model.Attending{ID: conv.ID, Attention: conv.Attention, At: conv.AttentionAt})
 	}
-	slices.SortStableFunc(waiting, func(a, b ConversationView) int {
-		if a.Attention != b.Attention {
-			if a.Attention == model.AttentionRequest {
-				return -1
-			}
-			return 1
-		}
-		if c := a.AttentionAt.Compare(b.AttentionAt); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.ID, b.ID)
-	})
-	ids := make([]string, 0, len(waiting))
-	for _, conv := range waiting {
-		ids = append(ids, conv.ID)
-	}
-	return ids
+	return model.NeedsYou(all)
 }

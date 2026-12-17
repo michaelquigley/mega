@@ -7,14 +7,14 @@ import (
 	"time"
 )
 
-// timeZone names the time zone the service runs in, as the IANA database
+// TimeZone names the time zone the service runs in, as the IANA database
 // names it, such as America/New_York, so the page formats every time in the
 // operator's zone even where the browser reports another: a hardened browser
 // may tell a page it is in UTC. it is TZ when set, else the zone the
 // /etc/localtime link names, else /etc/timezone; a name is kept only where
 // it loads and agrees with the local offset now. empty when none can be
 // named, and the page then formats in the browser's own zone.
-func timeZone(getenv func(string) (string, bool), now time.Time) string {
+func TimeZone(getenv func(string) (string, bool), now time.Time) string {
 	var candidates []string
 	if tz, ok := getenv("TZ"); ok {
 		tz = strings.TrimPrefix(tz, ":")

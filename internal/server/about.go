@@ -34,8 +34,8 @@ type About struct {
 	LogFile    string
 	LogsToFile bool
 	// ClaudeSDK is the Agent SDK version installed beside the shim, or why it
-	// could not be read.
-	ClaudeSDK string
+	// could not be read. absent at central, which runs none.
+	ClaudeSDK string `dd:",+omitempty"`
 	// Interface is the identity of the embedded interface (ui.Build).
 	Interface string
 	// Name is what this mega is called (config.MegaName), and NameFrom where
@@ -52,7 +52,7 @@ type versionView struct {
 	// Tested is each harness's tested range, by name (harness.Tested).
 	Tested map[string]string
 	// Harnesses is what the start-up check found; absent until it has run.
-	Harnesses []*harnessStatusView `dd:",+omitempty"`
+	Harnesses []*HarnessStatusView `dd:",+omitempty"`
 	// Snapshots is where the configuration snapshots are and when the newest
 	// was taken, by name and time only; absent when none are kept.
 	Snapshots *snapshotsView `dd:",+omitempty"`

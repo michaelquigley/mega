@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
 	"github.com/quic-go/quic-go"
 
 	"github.com/michaelquigley/mega/internal/durable"
@@ -29,19 +28,17 @@ type hub struct {
 	*rig
 	at       *linktest.Central
 	protocol int
+	pace     pace
 	browser  browser
 	stop     func()
 }
 
-func newHub(t *testing.T, store *Store) *hub {
+func newHub(t *testing.T, store *Store, changes ...func(*hub)) *hub {
 	t.Helper()
-	return newHubSpeaking(t, store, link.Version)
-}
-
-// newHubSpeaking is a central of a build that speaks another protocol.
-func newHubSpeaking(t *testing.T, store *Store, protocol int) *hub {
-	t.Helper()
-	h := &hub{at: linktest.Listen(t), protocol: protocol}
+	h := &hub{at: linktest.Listen(t), protocol: link.Version, pace: pace{answer: linktest.Wait, silence: linktest.Wait, first: 5 * time.Millisecond, last: 20 * time.Millisecond}}
+	for _, change := range changes {
+		change(h)
+	}
 	h.serve(t, store)
 	return h
 }
@@ -50,7 +47,7 @@ func (h *hub) serve(t *testing.T, store *Store) {
 	t.Helper()
 	h.rig = newRig(t, store)
 	h.server.environments.now = h.server.sessions.now
-	h.server.protocol = h.protocol
+	h.server.protocol, h.server.pace = h.protocol, h.pace
 	h.browser = h.signIn(browser{})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -120,31 +117,36 @@ func (h *hub) enroll(token string) (*enrollment.Enrollment, error) {
 	return e, err
 }
 
-// machine is an environment's service, as far as central can tell.
-type machine struct {
+// joined is an environment's service, as far as central can tell.
+type joined struct {
 	*enrollment.Connector
 	enrolled *enrollment.Enrollment
 	path     string
 }
 
-func (h *hub) join(name string) *machine {
+func (h *hub) join(name string) *joined {
+	h.t.Helper()
+	return h.joinServing(name, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, name) }))
+}
+
+func (h *hub) joinServing(name string, handler http.Handler) *joined {
 	h.t.Helper()
 	e, err := h.enroll(h.token(name))
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	return h.start(e, name)
+	return h.start(e, handler)
 }
 
 // start runs the machine's service from what enrolling saved, answering
-// central with its name.
-func (h *hub) start(e *enrollment.Enrollment, name string) *machine {
+// central with handler.
+func (h *hub) start(e *enrollment.Enrollment, handler http.Handler) *joined {
 	h.t.Helper()
-	m := &machine{enrolled: e, path: filepath.Join(h.t.TempDir(), "enrollment.yaml")}
+	m := &joined{enrolled: e, path: filepath.Join(h.t.TempDir(), "enrollment.yaml")}
 	if err := e.Save(m.path); err != nil {
 		h.t.Fatal(err)
 	}
-	m.Connector = enrollment.NewConnector(m.path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, name) }), h.at.Trust.RootCAs)
+	m.Connector = enrollment.NewConnector(m.path, handler, h.at.Trust.RootCAs)
 	if _, err := m.Reload(); err != nil {
 		h.t.Fatal(err)
 	}
@@ -168,7 +170,10 @@ func (h *hub) becomes(what string, want ...shownEnvironment) {
 func (h *hub) conn(id string) *quic.Conn {
 	h.server.environments.mu.Lock()
 	defer h.server.environments.mu.Unlock()
-	return h.server.environments.links[id]
+	if m := h.server.environments.machines[id]; m != nil {
+		return m.conn
+	}
+	return nil
 }
 
 // greets is a machine's opening exchange by hand, with the connection kept.
@@ -203,7 +208,7 @@ func TestTwoMachinesJoin(t *testing.T) {
 	one := h.join("fortyfive")
 	two := h.join("twentytwo")
 	h.becomes("both joined", shownEnvironment{one.enrolled.Environment, "fortyfive", true, 0}, shownEnvironment{two.enrolled.Environment, "twentytwo", true, 0})
-	for name, m := range map[string]*machine{"fortyfive": one, "twentytwo": two} {
+	for name, m := range map[string]*joined{"fortyfive": one, "twentytwo": two} {
 		client := &http.Client{Transport: link.Transport(h.conn(m.enrolled.Environment)), Timeout: linktest.Wait}
 		resp, err := client.Get("http://environment/")
 		if err != nil {
@@ -220,7 +225,7 @@ func TestTwoMachinesJoin(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := h.ask(h.browser, "GET", "/api/state", "", nil).raw
-	for _, m := range []*machine{one, two} {
+	for _, m := range []*joined{one, two} {
 		if strings.Contains(string(record), m.enrolled.Credential) || strings.Contains(page, m.enrolled.Credential) || strings.Contains(page, digestOf(m.enrolled.Credential)) {
 			t.Error("the record or the page holds a credential")
 		}
@@ -232,7 +237,7 @@ func TestAPageHearsOfEachChange(t *testing.T) {
 	h := newHub(t, testStore(t))
 	token := h.token("fortyfive")
 	var e *enrollment.Enrollment
-	var m *machine
+	var m *joined
 	for _, change := range []struct {
 		what string
 		make func()
@@ -243,7 +248,7 @@ func TestAPageHearsOfEachChange(t *testing.T) {
 				t.Fatal(err)
 			}
 		}},
-		{"connected", func() { m = h.start(e, "fortyfive") }},
+		{"connected", func() { m = h.start(e, http.NotFoundHandler()) }},
 		{"renamed", func() { h.ask(h.browser, "PATCH", "/api/environments/"+e.Environment, `{"name":"desk"}`, nil) }},
 		{"disconnected", func() { m.Close() }},
 		{"turned away", func() {
@@ -393,7 +398,7 @@ func TestEitherEndRestarts(t *testing.T) {
 	h.becomes("the machine stopped", shownEnvironment{id, "fortyfive", false, 0})
 	h.restart(t)
 	h.becomes("central restarted without it", shownEnvironment{id, "fortyfive", false, 0})
-	h.start(m.enrolled, "fortyfive")
+	h.start(m.enrolled, http.NotFoundHandler())
 	h.becomes("the machine started", shownEnvironment{id, "fortyfive", true, 0})
 }
 
@@ -449,14 +454,14 @@ func TestRevoking(t *testing.T) {
 	offline.Close()
 	h.becomes("one offline", shownEnvironment{online.enrolled.Environment, "fortyfive", true, 0}, shownEnvironment{offline.enrolled.Environment, "twentytwo", false, 0})
 	held := h.conn(online.enrolled.Environment)
-	for _, m := range []*machine{online, offline} {
+	for _, m := range []*joined{online, offline} {
 		if a := h.ask(h.browser, "DELETE", "/api/environments/"+m.enrolled.Environment, "", nil); a.status != http.StatusNoContent {
 			t.Fatalf("revoking: %d %s", a.status, a.raw)
 		}
 	}
 	over(t, "the revoked connection", held)
 	h.becomes("both revoked")
-	for _, m := range []*machine{online, offline} {
+	for _, m := range []*joined{online, offline} {
 		if _, reply, err := h.greets(&link.Hello{Version: link.Version, Environment: m.enrolled.Environment, Credential: m.enrolled.Credential}); err != nil || !reply.Refused {
 			t.Errorf("a revoked credential: %+v, %v", reply, err)
 		}
@@ -475,7 +480,7 @@ func TestRevoking(t *testing.T) {
 // whichever side is the older. its token and its enrollment are as they were.
 func TestAnotherProtocolIsTurnedAway(t *testing.T) {
 	for _, tc := range []struct{ environment, central int }{{1, 2}, {2, 1}} {
-		h := newHubSpeaking(t, testStore(t), tc.central)
+		h := newHub(t, testStore(t), func(h *hub) { h.protocol = tc.central })
 		// an updated machine speaks central's protocol.
 		_, e, err := h.greets(&link.Hello{Version: tc.central, Token: h.token("fortyfive")})
 		if err != nil || e.Refused {
@@ -555,21 +560,5 @@ func TestAnUncertainEnrollmentEndsCentral(t *testing.T) {
 	}
 	if n := h.exits.Load(); n != 1 {
 		t.Errorf("central was ended %d times", n)
-	}
-}
-
-// a page that has stopped reading holds up neither the notices to others nor
-// the change itself.
-func TestNoticesWaitOnNoPage(t *testing.T) {
-	s := &sessions{sockets: map[*websocket.Conn]socket{}}
-	stuck, reading := make(chan struct{}, 1), make(chan struct{}, 1)
-	s.sockets[&websocket.Conn{}] = socket{changed: stuck}
-	s.sockets[new(websocket.Conn)] = socket{changed: reading}
-	for range 3 {
-		s.announce()
-		<-reading
-	}
-	if len(stuck) != 1 {
-		t.Errorf("%d notices are held for the stuck page, want 1", len(stuck))
 	}
 }

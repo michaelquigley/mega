@@ -35,10 +35,10 @@ func TestEveryReadIsRefusedAfterClose(t *testing.T) {
 		"paths":            func() error { _, err := r.svc.Paths(p, ""); return err },
 		"outside paths":    func() error { _, _, err := r.svc.OutsidePaths(p, "~/"); return err },
 		"approved version": func() error { _, err := r.svc.ApprovedVersion(p); return err },
-		"history":          func() error { _, err := r.svc.History(c, HistoryQuery{Turns: 10}); return err },
+		"history":          func() error { _, err := r.svc.History(t.Context(), c, HistoryQuery{Turns: 10}); return err },
 		"invocation":       func() error { _, err := r.svc.Invocation(c, 1); return err },
 		"mcp":              func() error { _, err := r.svc.MCP(c); return err },
-		"unknown history":  func() error { _, err := r.svc.History("no-such-conversation", HistoryQuery{}); return err },
+		"unknown history":  func() error { _, err := r.svc.History(t.Context(), "no-such-conversation", HistoryQuery{}); return err },
 		// a command whose write landed just before Close builds its reply here.
 		"a command's reply": func() error { _, err := r.svc.view(c); return err },
 	} {
@@ -84,7 +84,7 @@ func TestALateAnswerChangesNothingAReadCanShow(t *testing.T) {
 	if _, err := r.svc.State(); ErrorCode(err) != CodeUnavailable {
 		t.Errorf("a state read after the late answer: %v, want unavailable", err)
 	}
-	if _, err := r.svc.History(conv.ID, HistoryQuery{}); ErrorCode(err) != CodeUnavailable {
+	if _, err := r.svc.History(t.Context(), conv.ID, HistoryQuery{}); ErrorCode(err) != CodeUnavailable {
 		t.Errorf("a history read after the late answer: %v, want unavailable", err)
 	}
 

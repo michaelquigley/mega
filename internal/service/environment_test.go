@@ -195,7 +195,7 @@ func TestAFailedActivationRefusesTheLaunch(t *testing.T) {
 		t.Errorf("the project's last resolution: %+v", st.Resolved)
 	}
 	// reads, rename, star and removal keep working.
-	if _, err := r.svc.History(conv.ID, HistoryQuery{Turns: 10}); err != nil {
+	if _, err := r.svc.History(t.Context(), conv.ID, HistoryQuery{Turns: 10}); err != nil {
 		t.Errorf("reading history: %v", err)
 	}
 	starred := true

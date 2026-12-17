@@ -115,11 +115,11 @@ func TestARuntimesExitMidTurnStartsTheNextTurnAfresh(t *testing.T) {
 			if ends != 1 || slices.ContainsFunc(evs, unsupervised) {
 				t.Fatalf("turn ends = %d, events = %v", ends, kinds(evs))
 			}
-			latest, err := r.svc.History(conv.ID, HistoryQuery{Turns: 1})
+			latest, err := r.svc.History(t.Context(), conv.ID, HistoryQuery{Turns: 1})
 			if err != nil {
 				t.Fatal(err)
 			}
-			earlier, err := r.svc.History(conv.ID, HistoryQuery{Turns: 1, Before: latest.From})
+			earlier, err := r.svc.History(t.Context(), conv.ID, HistoryQuery{Turns: 1, Before: latest.From})
 			if err != nil {
 				t.Fatal(err)
 			}

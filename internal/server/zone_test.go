@@ -38,7 +38,7 @@ func TestTheServiceNamesItsTimeZone(t *testing.T) {
 		{"Not/AZone", in("UTC"), ""},
 		{"/somewhere/else", in("UTC"), ""},
 	} {
-		if got := timeZone(tz(c.tz), c.now); got != c.want {
+		if got := TimeZone(tz(c.tz), c.now); got != c.want {
 			t.Errorf("TZ=%q: %q, want %q", c.tz, got, c.want)
 		}
 	}

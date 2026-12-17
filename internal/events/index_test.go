@@ -64,7 +64,7 @@ func seqs(evs []*model.Event) []int64 {
 // worked out from the whole log rather than the index.
 func wantRange(t *testing.T, log *Log, from, to int64, keep func(*model.Event) bool) []int64 {
 	t.Helper()
-	all, err := log.Range(1, 0, nil)
+	all, err := log.Range(t.Context(), 1, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestTheIndexSeeksAcrossManyPoints(t *testing.T) {
 		{3*pointEvery + 7, 3*pointEvery + 7}, {last, 0}, {last + 1, 0}, {last - 40, last - 2},
 	} {
 		for _, keep := range []func(*model.Event) bool{nil, notNative} {
-			got, err := log.Range(tc.from, tc.to, keep)
+			got, err := log.Range(t.Context(), tc.from, tc.to, keep)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -266,7 +266,7 @@ func TestTheIndexIsRebuiltOnOpenAndKeptByAppends(t *testing.T) {
 		t.Errorf("after appends to a reopened log the tail starts at %d after %d, want %d after 90", from, before, starts[20])
 	}
 	last := reopened.LastSeq()
-	got, err := reopened.Range(last-300, last-250, notNative)
+	got, err := reopened.Range(t.Context(), last-300, last-250, notNative)
 	if err != nil {
 		t.Fatal(err)
 	}

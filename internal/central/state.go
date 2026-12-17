@@ -1,0 +1,95 @@
+package central
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/michaelquigley/mega/internal/model"
+	"github.com/michaelquigley/mega/internal/server"
+)
+
+// stateView is what a signed-in page shows: every machine's last report as
+// one. EnrollAt, Protocol and TimeZone are central's own.
+type stateView struct {
+	// Run is this run of central. a machine's generation means something only
+	// within it.
+	Run           string
+	EnrollAt      string
+	Protocol      int
+	TimeZone      string `dd:",+omitempty"`
+	Environments  []*environmentView
+	Projects      []*projectView
+	Conversations []*server.ConversationView
+	// NeedsYou is across the live machines only.
+	NeedsYou []string
+	// Workspaces are central's own, and there are none yet.
+	Workspaces []string
+}
+
+// environmentView is an enrolled machine. Connected is the link alone. Live
+// says that what is shown of it is current; otherwise it is last known, as of
+// ReportedAt, which is absent where it has reported nothing since central
+// started. Generation is the machine's (machine.generation).
+type environmentView struct {
+	ID         string
+	Name       string
+	Connected  bool
+	Live       bool
+	Generation int64
+	ReportedAt time.Time `dd:",+omitempty"`
+	// Mismatched is the protocol the machine speaks, when that has kept it
+	// out.
+	Mismatched int                         `dd:",+omitempty"`
+	Harnesses  []*server.HarnessStatusView `dd:",+omitempty"`
+	Types      []string
+	Shutdown   *server.ShutdownView `dd:",+omitempty"`
+}
+
+// projectView is a machine's project with whose it is. Environment, beside
+// it, is the project's shell environment and no machine.
+type projectView struct {
+	server.ProjectView
+	Owner string
+}
+
+func (s *Server) state(w http.ResponseWriter, r *http.Request, _ Session) {
+	w.Header().Set(server.BuildHeader, s.about.Interface)
+	view := s.environments.view()
+	view.Run, view.EnrollAt, view.Protocol, view.TimeZone = s.run, s.enrollAt, s.protocol, s.zone
+	writeJSON(w, r, http.StatusOK, view)
+}
+
+// view is every enrolled machine and what each last reported, in the order
+// they joined and each report's own.
+func (e *environments) view() *stateView {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	view := &stateView{Environments: []*environmentView{}, Projects: []*projectView{}, Conversations: []*server.ConversationView{}, Workspaces: []string{}}
+	var attending []model.Attending
+	for _, enrolled := range e.store.Document().Environments {
+		m := e.machines[enrolled.ID]
+		if m == nil {
+			m = &machine{}
+		}
+		shown := &environmentView{ID: enrolled.ID, Name: enrolled.Name, Connected: m.conn != nil, Live: m.live, Generation: m.generation, ReportedAt: m.reportedAt, Types: []string{}}
+		if m.conn == nil {
+			shown.Mismatched = m.mismatched
+		}
+		view.Environments = append(view.Environments, shown)
+		if m.report == nil {
+			continue
+		}
+		shown.Harnesses, shown.Types, shown.Shutdown = m.report.Harnesses, m.report.Types, m.report.Shutdown
+		for _, p := range m.report.Projects {
+			view.Projects = append(view.Projects, &projectView{ProjectView: *p, Owner: enrolled.ID})
+		}
+		view.Conversations = append(view.Conversations, m.report.Conversations...)
+		if m.live {
+			for _, c := range m.report.Conversations {
+				attending = append(attending, model.Attending{ID: c.ID, Attention: c.Attention, At: c.AttentionAt})
+			}
+		}
+	}
+	view.NeedsYou = model.NeedsYou(attending)
+	return view
+}

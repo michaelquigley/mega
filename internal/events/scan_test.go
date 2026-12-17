@@ -27,7 +27,7 @@ func holdRead(t *testing.T, log *Log) *heldRead {
 	go func() {
 		defer close(r.done)
 		first := true
-		r.evs, r.err = log.Range(1, 0, func(*model.Event) bool {
+		r.evs, r.err = log.Range(t.Context(), 1, 0, func(*model.Event) bool {
 			if first {
 				first = false
 				close(reached)
@@ -151,7 +151,7 @@ func TestAReadClosesItsHandle(t *testing.T) {
 	if _, err := log.Since(0); err != nil {
 		t.Fatal(err)
 	}
-	if evs, err := log.Range(1, 1, nil); err != nil || len(evs) != 1 {
+	if evs, err := log.Range(t.Context(), 1, 1, nil); err != nil || len(evs) != 1 {
 		t.Fatalf("a bounded read = %v, %v", texts(evs), err)
 	}
 	if err := os.WriteFile(path, []byte("{broken\n"), 0o600); err != nil {

@@ -112,10 +112,22 @@ func found(h harness.Harness) string {
 	return fmt.Sprintf("found %s; %s", where, note)
 }
 
-// about is what the service answers on /api/version: what 'mega version'
-// prints, from the same build information, with where it logs, the Claude
-// Agent SDK beside the shim, and the identity of the interface it serves.
+// about is what the service answers on /api/version: aboutBuild, with what
+// this mega is called and the Claude Agent SDK beside the shim.
 func about(cfg *config.Config, claudeHarness *claude.Harness) server.About {
+	a := aboutBuild(logFileName)
+	a.Name, a.NameFrom = cfg.MegaName()
+	if version, err := claudeHarness.SDKVersion(); err == nil {
+		a.ClaudeSDK = version
+	} else {
+		a.ClaudeSDK = fmt.Sprintf("unknown: %v", err)
+	}
+	return a
+}
+
+// aboutBuild is what 'mega version' prints, from the same build information,
+// with where this command logs and the identity of the interface it serves.
+func aboutBuild(logFile string) server.About {
 	a := server.About{
 		Version:    build.Version,
 		Developer:  build.Version == "" || build.Hash == "",
@@ -129,19 +141,13 @@ func about(cfg *config.Config, claudeHarness *claude.Harness) server.About {
 	} else {
 		a.Commit, a.Built, a.Branch = build.Hash, build.Date, build.Branch
 	}
-	a.Name, a.NameFrom = cfg.MegaName()
 	if build.CGO == "1" {
 		a.Go += " (cgo)"
 	}
-	if path, err := logPath(logFileName); err == nil {
+	if path, err := logPath(logFile); err == nil {
 		a.LogFile = path
 	} else {
 		a.LogFile = fmt.Sprintf("unknown: %v", err)
-	}
-	if version, err := claudeHarness.SDKVersion(); err == nil {
-		a.ClaudeSDK = version
-	} else {
-		a.ClaudeSDK = fmt.Sprintf("unknown: %v", err)
 	}
 	return a
 }

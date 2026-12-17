@@ -136,7 +136,7 @@ func startCentral(cfg *config.Central) (*centralInstance, error) {
 	if store.Account() == nil {
 		return nil, errors.New("central has no login yet; run 'mega central password' on this machine, with the same --config and --data, to set one up")
 	}
-	inst.central, err = central.New(store, central.Options{Origin: cfg.Origin, EnrollAt: cfg.EnrollAt(), Exit: exitCentral})
+	inst.central, err = central.New(store, central.Options{Origin: cfg.Origin, EnrollAt: cfg.EnrollAt(), About: aboutBuild(centralLogFileName), Exit: exitCentral})
 	if err != nil {
 		return nil, err
 	}

@@ -8,9 +8,9 @@ import (
 	"github.com/michaelquigley/mega/internal/service"
 )
 
-// projectView is the wire form of a project. the trust notice is computed and
+// ProjectView is the wire form of a project. the trust notice is computed and
 // not persisted, so it travels here rather than through the model's bindings.
-type projectView struct {
+type ProjectView struct {
 	ID        string
 	Name      string
 	Checkout  string
@@ -24,8 +24,8 @@ type projectView struct {
 	Environment *environmentView `dd:",+omitempty"`
 }
 
-func newProjectView(project model.Project) *projectView {
-	return &projectView{
+func newProjectView(project model.Project) *ProjectView {
+	return &ProjectView{
 		ID:              project.ID,
 		Name:            project.Name,
 		Checkout:        project.Checkout,
@@ -35,15 +35,15 @@ func newProjectView(project model.Project) *projectView {
 	}
 }
 
-type stateView struct {
-	Projects      []*projectView
-	Conversations []*conversationView
+type StateView struct {
+	Projects      []*ProjectView
+	Conversations []*ConversationView
 	NeedsYou      []string
-	Shutdown      *shutdownView
+	Shutdown      *ShutdownView
 	// Harnesses is whether each harness can run in the operator's shell
 	// environment, as the start-up check found it; absent until it has run.
-	Harnesses []*harnessStatusView `dd:",+omitempty"`
-	// TimeZone is the zone the service runs in (timeZone), which the page
+	Harnesses []*HarnessStatusView `dd:",+omitempty"`
+	// TimeZone is the zone the service runs in (TimeZone), which the page
 	// formats every time in; absent when it cannot be named.
 	TimeZone string `dd:",+omitempty"`
 	// Types are the types the launch dialog offers, as the config names
@@ -54,9 +54,9 @@ type stateView struct {
 	Workspaces []*workspaceView
 }
 
-// harnessStatusView is one harness, found where or missing and why, with its
+// HarnessStatusView is one harness, found where or missing and why, with its
 // version against its tested range once read.
-type harnessStatusView struct {
+type HarnessStatusView struct {
 	Name     string
 	Found    bool
 	Where    string `dd:",+omitempty"`
@@ -85,8 +85,8 @@ type limitView struct {
 	At       time.Time
 }
 
-func newHarnessStatusView(h service.HarnessStatus) *harnessStatusView {
-	view := &harnessStatusView{Name: h.Name, Found: h.Found, Where: h.Where, Path: h.Path, Reason: h.Reason, Version: h.Version, Tested: h.Tested, Standing: h.Standing, Note: h.Note}
+func newHarnessStatusView(h service.HarnessStatus) *HarnessStatusView {
+	view := &HarnessStatusView{Name: h.Name, Found: h.Found, Where: h.Where, Path: h.Path, Reason: h.Reason, Version: h.Version, Tested: h.Tested, Standing: h.Standing, Note: h.Note}
 	for _, w := range h.Limits {
 		limit := &limitView{ID: w.ID, Name: w.Name, Minutes: w.Minutes, ResetsAt: w.ResetsAt, Status: w.Status, At: w.At}
 		if w.HasPercent {
@@ -98,9 +98,9 @@ func newHarnessStatusView(h service.HarnessStatus) *harnessStatusView {
 	return view
 }
 
-// shutdownView is the "shut down when idle" gate: whether it is armed, since
+// ShutdownView is the "shut down when idle" gate: whether it is armed, since
 // when, whether nothing is in the way, and what is, by conversation and kind.
-type shutdownView struct {
+type ShutdownView struct {
 	Armed    bool
 	ArmedAt  time.Time `dd:",+omitempty"`
 	Idle     bool
@@ -174,14 +174,14 @@ func (s *Server) getState(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	view := &stateView{
-		Projects:      make([]*projectView, 0, len(state.Projects)),
-		Conversations: make([]*conversationView, 0, len(state.Conversations)),
+	view := &StateView{
+		Projects:      make([]*ProjectView, 0, len(state.Projects)),
+		Conversations: make([]*ConversationView, 0, len(state.Conversations)),
 		NeedsYou:      state.NeedsYou,
 		TimeZone:      s.zone,
 		Types:         names(state.Types),
 		Workspaces:    make([]*workspaceView, 0, len(state.Workspaces)),
-		Shutdown: &shutdownView{
+		Shutdown: &ShutdownView{
 			Armed:    state.Gate.Armed,
 			ArmedAt:  state.Gate.ArmedAt,
 			Idle:     state.Gate.Idle(),

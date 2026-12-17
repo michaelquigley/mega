@@ -16,6 +16,8 @@ import (
 	"github.com/quic-go/quic-go"
 
 	"github.com/michaelquigley/mega/internal/registry"
+	"github.com/michaelquigley/mega/internal/server"
+	"github.com/michaelquigley/mega/internal/service"
 )
 
 const (
@@ -37,26 +39,54 @@ func (n nameTaken) Error() string {
 	return fmt.Sprintf("there is already an environment named '%s'", string(n))
 }
 
-// environments is who is enrolled, who may enroll, and which of them are
-// connected now.
+// notLive is the name of a machine central cannot ask anything now.
+type notLive string
+
+func (n notLive) Error() string {
+	return fmt.Sprintf("'%s' is not live; central knows only what it last reported", string(n))
+}
+
+// environments is who is enrolled, who may enroll, and what each enrolled
+// machine last reported.
 type environments struct {
 	// mu covers the record's environments and everything below together, so a
 	// connection is held only for a machine enrolled at that moment, and a
-	// name is given once. nothing is sent or closed under it.
+	// name is given once. no network is waited on under it. what pages are
+	// told of a machine is queued for them under it, in the order it happened.
 	mu    sync.Mutex
 	store *Store
 	// tokens are the ones issued and not used, by their digests. a restart
 	// forgets them.
 	tokens map[string]invitation
-	// links are the connections in use, by environment id, one each.
-	links map[string]*quic.Conn
-	// mismatched is the protocol an enrolled machine was last turned away
-	// for, until one it is let in with.
-	mismatched map[string]int
+	// machines are what is known of the enrolled ones since central started,
+	// by environment id.
+	machines map[string]*machine
 
 	now func() time.Time
-	// announce tells open pages to read again. it is called without mu.
-	announce func()
+	// publish queues a frame for every open page, and waits on none.
+	publish func(frame any)
+}
+
+// machine is one enrolled environment as central knows it now.
+type machine struct {
+	// conn is its connection, nil while it has none.
+	conn *quic.Conn
+	// mismatched is the protocol it was last turned away for, until one it is
+	// let in with.
+	mismatched int
+	// live is that its event stream is open and report is current: all that
+	// lets it be asked anything, or lets a conversation there need the
+	// operator.
+	live bool
+	// generation tells what was seen of it before a break from what came
+	// after. it advances as an event stream opens and as the machine stops
+	// being live. so within one it can only become live: whatever says it is
+	// not live is older than what says it is.
+	generation int64
+	// report is the last one, nil until the first, with central's ids. it is
+	// replaced whole and never changed.
+	report     *server.StateView
+	reportedAt time.Time
 }
 
 // invitation is what one unused token allows: a machine to join as id. the id
@@ -115,7 +145,7 @@ func (e *environments) enroll(token string) (enrolled Environment, credential st
 	if err != nil {
 		return Environment{}, "", false, err
 	}
-	e.announce()
+	e.publish(changed)
 	return enrolled, credential, true, nil
 }
 
@@ -150,7 +180,7 @@ func (e *environments) rename(id, name string) error {
 	if err != nil {
 		return err
 	}
-	e.announce()
+	e.publish(changed)
 	return nil
 }
 
@@ -169,14 +199,13 @@ func (e *environments) revoke(id string) error {
 		e.mu.Unlock()
 		return err
 	}
-	conn := e.links[id]
-	delete(e.links, id)
-	delete(e.mismatched, id)
+	held := e.machines[id]
+	delete(e.machines, id)
+	e.publish(changed)
 	e.mu.Unlock()
-	if conn != nil {
-		conn.CloseWithError(0, "revoked")
+	if held != nil && held.conn != nil {
+		held.conn.CloseWithError(0, "revoked")
 	}
-	e.announce()
 	return nil
 }
 
@@ -189,42 +218,127 @@ func (e *environments) attach(id, credential string, conn *quic.Conn) (Environme
 		e.mu.Unlock()
 		return Environment{}, false
 	}
-	replaced := e.links[id]
-	e.links[id] = conn
-	delete(e.mismatched, id)
+	m := e.machine(id)
+	replaced := m.conn
+	m.conn, m.mismatched = conn, 0
+	e.withdraw(id, m)
+	e.publish(changed)
 	e.mu.Unlock()
 	if replaced != nil {
 		replaced.CloseWithError(0, "replaced by a newer connection")
 	}
-	e.announce()
 	return enrolled, true
 }
 
 // detach lets a connection that ended go, unless another took its place.
 func (e *environments) detach(id string, conn *quic.Conn) {
 	e.mu.Lock()
-	current := e.links[id] == conn
-	if current {
-		delete(e.links, id)
+	defer e.mu.Unlock()
+	if m := e.on(id, conn); m != nil {
+		m.conn = nil
+		e.withdraw(id, m)
+		e.publish(changed)
 	}
-	e.mu.Unlock()
-	if current {
-		e.announce()
+}
+
+// opened begins a generation with a new event stream, before anything on it
+// is relayed.
+func (e *environments) opened(id string, conn *quic.Conn) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if m := e.on(id, conn); m != nil {
+		m.generation++
 	}
+}
+
+// lost is an event stream that ended or a report that could not be read.
+func (e *environments) lost(id string, conn *quic.Conn) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if m := e.on(id, conn); m != nil {
+		e.withdraw(id, m)
+	}
+}
+
+// reported takes a machine's report, and makes it live. one the machine has
+// told of a change since is not enough for that: it could bring back a
+// request that has just been answered.
+func (e *environments) reported(id string, conn *quic.Conn, report *server.StateView, overtaken bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	m := e.on(id, conn)
+	if m == nil || overtaken && !m.live {
+		return
+	}
+	m.report, m.reportedAt, m.live = report, e.now().UTC(), true
+	e.publish(changed)
+}
+
+// relay passes on what a machine's event stream said, as that machine's.
+func (e *environments) relay(id string, conn *quic.Conn, update service.Update) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if m := e.on(id, conn); m != nil {
+		if update.ConversationID != "" {
+			update.ConversationID = qualify(id, update.ConversationID)
+		}
+		e.publish(&ownedFrame{Update: update, Owner: id, Generation: m.generation})
+	}
+}
+
+// live is the connection to ask a machine something on.
+func (e *environments) live(id string) (*quic.Conn, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	enrolled, ok := e.enrolled(id)
+	if !ok {
+		return nil, errNoEnvironment
+	}
+	if m := e.machines[id]; m != nil && m.live {
+		return m.conn, nil
+	}
+	return nil, notLive(enrolled.Name)
+}
+
+// withdraw ends a machine's being live, keeping its report as the last known.
+// mu is held.
+func (e *environments) withdraw(id string, m *machine) {
+	if m.live {
+		m.live = false
+		m.generation++
+		e.publish(&ownedFrame{Update: service.Update{StateChanged: true}, Owner: id, Generation: m.generation, Withdrawn: true})
+	}
+}
+
+// machine is what is held of an enrolled machine, from now if nothing was. mu
+// is held.
+func (e *environments) machine(id string) *machine {
+	if e.machines[id] == nil {
+		e.machines[id] = &machine{}
+	}
+	return e.machines[id]
+}
+
+// on is the machine whose connection conn still is, or nil: one revoked or
+// connected again since has no more to do with it. mu is held.
+func (e *environments) on(id string, conn *quic.Conn) *machine {
+	if m := e.machines[id]; m != nil && m.conn == conn {
+		return m
+	}
+	return nil
 }
 
 // turnAway notes the protocol a machine was refused for, where it can show
 // it is the one enrolled.
 func (e *environments) turnAway(id, credential string, protocol int) {
 	e.mu.Lock()
-	_, ok := e.authentic(id, credential)
-	news := ok && e.mismatched[id] != protocol
-	if news {
-		e.mismatched[id] = protocol
+	defer e.mu.Unlock()
+	if _, ok := e.authentic(id, credential); !ok {
+		return
 	}
-	e.mu.Unlock()
-	if news {
-		e.announce()
+	if m := e.machine(id); m.mismatched != protocol {
+		m.mismatched = protocol
+		e.publish(changed)
 	}
 }
 
@@ -246,31 +360,6 @@ func (e *environments) authentic(id, credential string) (Environment, bool) {
 		return Environment{}, false
 	}
 	return enrolled, true
-}
-
-// environmentView is a machine as the Environments page shows it. Connected
-// is the link alone: it does not say that central knows the machine's state.
-type environmentView struct {
-	ID        string
-	Name      string
-	Connected bool
-	// Mismatched is the protocol the machine speaks, when that has kept it
-	// out.
-	Mismatched int `dd:",+omitempty"`
-}
-
-func (e *environments) view() []*environmentView {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	views := []*environmentView{}
-	for _, held := range e.store.Document().Environments {
-		view := &environmentView{ID: held.ID, Name: held.Name, Connected: e.links[held.ID] != nil}
-		if !view.Connected {
-			view.Mismatched = e.mismatched[held.ID]
-		}
-		views = append(views, view)
-	}
-	return views
 }
 
 func environmentName(name string) (string, error) {

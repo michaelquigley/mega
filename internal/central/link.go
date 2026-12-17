@@ -83,10 +83,10 @@ func (s *Server) meet(ctx context.Context, conn *quic.Conn) {
 			return
 		}
 		dl.Infof("environment '%s' connected from '%s'", enrolled.ID, conn.RemoteAddr())
-		select {
-		case <-conn.Context().Done():
-		case <-ctx.Done():
-		}
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		defer context.AfterFunc(conn.Context(), cancel)()
+		s.follow(ctx, enrolled.ID, conn)
 		return
 	}
 	if err := answer(reply); err != nil {

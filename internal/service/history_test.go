@@ -45,7 +45,7 @@ func TestTheTailStartsAtATurnAndKeepsEveryCallWithItsResult(t *testing.T) {
 	waitFor(t, "the open call to be recorded", func() bool { return r.events(conv.ID)[len(r.events(conv.ID))-1].ToolUseID == "open" })
 
 	all := r.events(conv.ID)
-	tail, err := r.svc.History(conv.ID, HistoryQuery{Turns: 10})
+	tail, err := r.svc.History(t.Context(), conv.ID, HistoryQuery{Turns: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestTheTailStartsAtATurnAndKeepsEveryCallWithItsResult(t *testing.T) {
 	}
 
 	// with native events asked for, the same stretch, whole.
-	withNative, err := r.svc.History(conv.ID, HistoryQuery{Turns: 10, Native: true})
+	withNative, err := r.svc.History(t.Context(), conv.ID, HistoryQuery{Turns: 10, Native: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,14 +90,14 @@ func TestTheTailStartsAtATurnAndKeepsEveryCallWithItsResult(t *testing.T) {
 	}
 
 	// the turns before it, and everything before it.
-	page, err := r.svc.History(conv.ID, HistoryQuery{Turns: 3, Before: tail.From})
+	page, err := r.svc.History(t.Context(), conv.ID, HistoryQuery{Turns: 3, Before: tail.From})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := promptsOf(page.Events); page.Through != tail.From-1 || page.EarlierTurns != 2 || fmt.Sprint(got) != "[turn 2 turn 3 turn 4]" {
 		t.Errorf("the page before: through %d, %d earlier turns, prompts %v", page.Through, page.EarlierTurns, got)
 	}
-	rest, err := r.svc.History(conv.ID, HistoryQuery{Before: tail.From, Native: true})
+	rest, err := r.svc.History(t.Context(), conv.ID, HistoryQuery{Before: tail.From, Native: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestTheTailStartsAtATurnAndKeepsEveryCallWithItsResult(t *testing.T) {
 	}
 
 	// a read that returns nothing new.
-	nothing, err := r.svc.History(conv.ID, HistoryQuery{Since: tail.Through})
+	nothing, err := r.svc.History(t.Context(), conv.ID, HistoryQuery{Since: tail.Through})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestReadingWhatATailCoversClearsUnread(t *testing.T) {
 	if a := r.view(conv.ID).Attention; a != model.AttentionUnread {
 		t.Fatalf("attention before reading is %q", a)
 	}
-	tail, err := r.svc.History(conv.ID, HistoryQuery{Turns: 10})
+	tail, err := r.svc.History(t.Context(), conv.ID, HistoryQuery{Turns: 10})
 	if err != nil {
 		t.Fatal(err)
 	}

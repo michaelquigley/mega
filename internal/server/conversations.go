@@ -10,10 +10,10 @@ import (
 	"github.com/michaelquigley/mega/internal/service"
 )
 
-// conversationView is the wire form of a conversation: its recorded identity,
+// ConversationView is the wire form of a conversation: its recorded identity,
 // its runtime as the service sees it now, and its current pending set, which is
 // the only source of answerable requests.
-type conversationView struct {
+type ConversationView struct {
 	ID        string
 	ProjectID string
 	// Name is the stored name, which may be empty: mega fills it only at a
@@ -39,8 +39,11 @@ type conversationView struct {
 	// with a prompt sent through mega; absent when none was.
 	InstructedAt time.Time `dd:",+omitempty"`
 	Attention    string
-	ReadSeq      int64
-	LastSeq      int64
+	// AttentionAt is when the fact behind Attention happened, which is what
+	// orders the conversations that wait; absent where nothing does.
+	AttentionAt time.Time `dd:",+omitempty"`
+	ReadSeq     int64
+	LastSeq     int64
 	// ArchivedAt is when the conversation was archived; absent while it is
 	// active.
 	ArchivedAt time.Time `dd:",+omitempty"`
@@ -116,8 +119,8 @@ type requestView struct {
 	At time.Time `dd:",+omitempty"`
 }
 
-func newConversationView(conv service.ConversationView) *conversationView {
-	view := &conversationView{
+func newConversationView(conv service.ConversationView) *ConversationView {
+	view := &ConversationView{
 		ID:              conv.ID,
 		ProjectID:       conv.ProjectID,
 		Name:            conv.Name,
@@ -133,6 +136,7 @@ func newConversationView(conv service.ConversationView) *conversationView {
 		TurnStartedAt:   conv.TurnStartedAt,
 		InstructedAt:    conv.InstructedAt,
 		Attention:       conv.Attention,
+		AttentionAt:     conv.AttentionAt,
 		ReadSeq:         conv.ReadSeq,
 		LastSeq:         conv.LastSeq,
 		ArchivedAt:      conv.ArchivedAt,
@@ -438,7 +442,11 @@ func (s *Server) getEvents(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, r, http.StatusBadRequest, &errorBody{Code: service.CodeInvalid, Message: "native must be 1 or 0"})
 		return
 	}
-	h, err := s.svc.History(r.PathValue("id"), q)
+	h, err := s.svc.History(r.Context(), r.PathValue("id"), q)
+	if r.Context().Err() != nil {
+		// nobody is waiting for it any more.
+		return
+	}
 	if err != nil {
 		writeError(w, r, err)
 		return

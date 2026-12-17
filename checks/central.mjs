@@ -189,7 +189,7 @@ check(
 )
 const left = cookie.expires - Date.now() / 1000
 check(left > 6.9 * 86400 && left <= 7 * 86400, 'and lasts seven days')
-check(/^\{"session":"[0-9a-f]+"\}\s*$/.test(String(seen.sockets[0]?.frames[0])), "the socket's first message names the session")
+check(/^\{"run":"[0-9a-f]+","session":"[0-9a-f]+"\}\s*$/.test(String(seen.sockets[0]?.frames[0])), "the socket's first message names the session and this run of central")
 
 const b = await t.page({ beside: a })
 await b.goto(origin)
@@ -393,6 +393,36 @@ await t.shot(a, 'two')
 await a.emulateMedia({ colorScheme: 'dark' })
 await t.shot(a, 'two-dark')
 await a.emulateMedia({ colorScheme: 'light' })
+
+// both machines work in the one folder, and central shows each as its own.
+// the page itself still shows only the machines, so this reads as it would.
+const shared = t.checkout('shared')
+const read = async (path) => {
+  const response = await a.context().request.get(`${origin}${path}`)
+  return { status: response.status(), build: response.headers()['mega-interface-build'], body: await response.json() }
+}
+const combined = async () => (await read('/api/state')).body
+const named = (state, name) => state.environments.find((e) => e.name === name)
+const post = async (m, path, body) => (await fetch(`${m.url}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json()
+const work = {}
+for (const [name, m] of Object.entries({ fortyfive, twentytwo })) {
+  const project = await post(m, '/api/projects', { name: 'shared', checkout: shared })
+  const conversation = await post(m, `/api/projects/${project.id}/conversations`, { harness: 'codex', prompt: `hello from ${name}`, name })
+  work[name] = { project: project.id, conversation: conversation.id }
+}
+check(await soon(async () => (await combined()).needs_you.length === 2), 'a reply on each machine puts both conversations in central’s one list')
+let all = await combined()
+const ids = Object.fromEntries(['fortyfive', 'twentytwo'].map((name) => [name, `${named(all, name).id}.${work[name].conversation}`]))
+check(named(all, 'fortyfive').live && named(all, 'twentytwo').live && JSON.stringify(all.needs_you) === JSON.stringify([ids.fortyfive, ids.twentytwo]), 'both machines are live, and the older reply comes first')
+check(all.projects.length === 2 && all.projects.every((p) => p.checkout === shared && p.id === `${p.owner}.${work[all.environments.find((e) => e.id === p.owner).name].project}`), 'one folder on two machines is two projects, each named with its machine')
+for (const name of ['fortyfive', 'twentytwo']) {
+  const { status, body } = await read(`/api/conversations/${ids[name]}/events`)
+  check(status === 200 && body.events.some((e) => e.kind === 'user' && e.text === `hello from ${name}`), `the history of ${name}'s conversation comes from ${name}`)
+}
+const version = await read('/api/version')
+check(version.status === 200 && version.body.log_file.endsWith('central.log') && (await read(`/api/environments/${named(all, 'twentytwo').id}/version`)).body.name === 'twentytwo' && (await read('/api/state')).build === version.body.interface, 'central and a machine each answer for their own build')
+check(seen.sockets.at(-1).frames.map((f) => JSON.parse(f)).some((f) => f.event && f.conversation_id === ids.twentytwo && f.owner === named(all, 'twentytwo').id && f.generation === named(all, 'twentytwo').generation), 'the open page heard it happen, as that machine’s')
+
 const stored = await a.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href]))
 check(tokens.every((token) => !stored.includes(token)), 'no token is kept in browser storage or the address')
 
@@ -409,6 +439,10 @@ check((await shows(a, 'fortyfive', 'Connected')) && (await shows(a, 'the other d
 // revoked while away, and while connected.
 await twentytwo.stop()
 check(await shows(a, 'the other desk', 'Offline'), 'a machine whose mega stops is offline')
+all = await combined()
+check(!named(all, 'the other desk').live && named(all, 'fortyfive').live && all.projects.length === 2 && JSON.stringify(all.needs_you) === JSON.stringify([ids.fortyfive]), 'what it last reported is still there, and nothing on it waits for the operator')
+const away = await read(`/api/conversations/${ids.twentytwo}/events`)
+check(away.status === 503 && away.body.code === 'environment_not_live', 'its history is not to be had until it is back')
 await a.getByRole('button', { name: 'Revoke the other desk' }).click()
 await t.shot(a, 'revoke')
 await a.getByRole('button', { name: 'Revoke the enrollment of the other desk' }).click()
@@ -422,7 +456,7 @@ check(await soon(() => a.getByText('No environments yet.').isVisible()), 'a conn
 check(await soon(() => fortyfive.log().includes('it was revoked there')), 'and learns of it')
 const own = await t.page()
 await own.goto(fortyfive.url)
-check(await soon(() => own.getByText('mega runs Claude Code, Codex and pi').isVisible()), 'its own page still works')
+check(await soon(() => own.getByRole('button', { name: 'shared', exact: false }).first().isVisible()), 'its own page still works, with its work on it')
 check([fortyfive, twentytwo].every((m) => [...tokens, ...Object.values(credentials)].every((secret) => !m.log().includes(secret))), "neither machine's log holds a token or a credential")
 
 // a machine of another protocol, which no build here is.

@@ -46,13 +46,16 @@ type sessions struct {
 	now     func() time.Time
 }
 
-// socket is one open stream: the id of the session it is under, and changed,
-// which holds one notice while the stream has yet to tell its page that
-// central's state changed.
+// socket is one open stream: the id of the session it is under, and the
+// frames its page has yet to be sent.
 type socket struct {
 	session string
-	changed chan struct{}
+	frames  chan any
 }
+
+// frameBuffer bounds how far a page may fall behind before it is let go, as
+// the service bounds its own subscribers.
+const frameBuffer = 256
 
 // signIn checks a login and starts a session, returning the secret for the
 // browser's cookie. the session the browser already presented, if any, is
@@ -140,29 +143,31 @@ func (s *sessions) standing(digest string) (Session, bool) {
 	return Session{}, false
 }
 
-// register puts an upgraded socket under its session and returns where it
-// hears of changes, or reports that the session ended since the request was
+// register puts an upgraded socket under its session and returns the frames
+// to send on it, or reports that the session ended since the request was
 // let in.
-func (s *sessions) register(conn *websocket.Conn, session Session) (<-chan struct{}, bool) {
+func (s *sessions) register(conn *websocket.Conn, session Session) (<-chan any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.standing(session.Digest); !ok {
 		return nil, false
 	}
-	changed := make(chan struct{}, 1)
-	s.sockets[conn] = socket{session: session.ID, changed: changed}
-	return changed, true
+	frames := make(chan any, frameBuffer)
+	s.sockets[conn] = socket{session: session.ID, frames: frames}
+	return frames, true
 }
 
-// announce has every open page told that central's state changed. it waits on
-// none of them: one already due a notice needs no second.
-func (s *sessions) announce() {
+// publish queues a frame for every open page and waits on none: a page too
+// far behind to take it loses its socket, and reads again on its next one.
+func (s *sessions) publish(frame any) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, held := range s.sockets {
+	for conn, held := range s.sockets {
 		select {
-		case held.changed <- struct{}{}:
+		case held.frames <- frame:
 		default:
+			delete(s.sockets, conn)
+			conn.Close()
 		}
 	}
 }

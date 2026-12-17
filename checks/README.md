@@ -23,7 +23,7 @@ Where things go:
 
 ## What each suite covers
 
-- **`central.mjs`** (77 steps): central's page, from signing in to signing out, and two machines enrolling with it. A central of the suite's own runs beside its standalone mega, behind an HTTPS proxy (`lib/front.mjs`) with a certificate made for the run. The two machines are megas of their own. All four take the ports above the suite's own, refused as `firstrun`'s are. It checks the following:
+- **`central.mjs`** (86 steps): central's page, from signing in to signing out, and two machines enrolling with it. A central of the suite's own runs beside its standalone mega, behind an HTTPS proxy (`lib/front.mjs`) with a certificate made for the run. The two machines are megas of their own. All four take the ports above the suite's own, refused as `firstrun`'s are. It checks the following:
   - the standalone page opening directly, at the start and the end, unmarked and never asking for a session;
   - central refusing to start with no login; the login set, refused while central runs, and changed, from the command line;
   - a signed-out browser shown the login, having asked for nothing but the session's status and opened no socket; a wrong password refused in words;
@@ -36,7 +36,9 @@ Where things go:
   - a session running out with its page open, and a password change signing the page out;
   - a machine enrolled with `mega enroll` while its mega runs, and one before its mega starts, each shown connected in both tabs; a token refused a second time, and a name in use refused in words. The machines trust the run's certificate through `SSL_CERT_FILE`, so it is the system's roots that are used;
   - the connection lost while a token is up: the same page afterwards, with the token still there, and no token in browser storage;
+  - both machines working in one folder, with a Codex conversation each: two projects and two conversations in central's state, each named with its machine, in one needs-you list; a history and a version read from the right machine; the event on the open page's socket. The page shows none of this yet, so these steps read the state as the page would;
   - a machine renamed, and central restarted with both coming back by themselves, the page saying meanwhile that all of it is last known;
+  - a machine stopped: its last report kept, nothing on it waiting, and its history refused;
   - a machine revoked while stopped, and turned away when it starts, and one revoked while connected, whose own page still works;
   - how a machine of a newer and of an older protocol is shown, from a state read made up for it. The exchange itself is a Go test (`TestAnotherProtocolIsTurnedAway`);
   - the suite's own mega, never enrolled, having tried no central;

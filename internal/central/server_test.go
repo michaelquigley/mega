@@ -143,7 +143,7 @@ func (r *rig) open(b browser) *websocket.Conn {
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	if want := fmt.Sprintf(`{"session":"%s"}`, b.id); strings.TrimSpace(string(data)) != want {
+	if want := fmt.Sprintf(`{"run":"%s","session":"%s"}`, r.server.run, b.id); strings.TrimSpace(string(data)) != want {
 		r.t.Fatalf("the first message is %s, want %s", data, want)
 	}
 	return conn

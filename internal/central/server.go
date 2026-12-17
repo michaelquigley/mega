@@ -5,15 +5,17 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/michaelquigley/df/dd"
 	"github.com/michaelquigley/df/dl"
-	"github.com/quic-go/quic-go"
 
 	"github.com/michaelquigley/mega/internal/link"
+	"github.com/michaelquigley/mega/internal/registry"
+	"github.com/michaelquigley/mega/internal/server"
 	"github.com/michaelquigley/mega/ui"
 )
 
@@ -43,6 +45,8 @@ const (
 	codeForbidden = "forbidden"
 	codeNotFound  = "not_found"
 	codeInternal  = "internal"
+	// codeNotLive is a machine that could not be asked, or did not answer.
+	codeNotLive = "environment_not_live"
 )
 
 // Options is what a central needs beyond its store.
@@ -53,6 +57,8 @@ type Options struct {
 	// EnrollAt is what the page gives the operator to run 'mega enroll' with:
 	// the host and, where it is not the default, the UDP port.
 	EnrollAt string
+	// About is what central says of its own build.
+	About server.About
 	// Exit ends the process at the first write to the store that fails,
 	// since what the store then holds is not known until it is read again.
 	Exit func(reason error)
@@ -61,15 +67,20 @@ type Options struct {
 // Server is central's two sides: the page a browser signs in to, and the
 // environments that connect to it.
 type Server struct {
-	origin       string
-	host         string
-	enrollAt     string
+	origin   string
+	host     string
+	enrollAt string
+	about    server.About
+	zone     string
+	// run tells this run of central from any other.
+	run          string
 	sessions     *sessions
 	environments *environments
 	// protocol is the version central speaks with environments.
 	protocol  int
 	upgrader  websocket.Upgrader
 	heartbeat time.Duration
+	pace      pace
 	// upgraded is called between a stream's upgrade and its registration, for
 	// a test to end the session there.
 	upgraded func()
@@ -93,17 +104,20 @@ func New(store *Store, opts Options) (*Server, error) {
 		origin:   opts.Origin,
 		host:     origin.Host,
 		enrollAt: opts.EnrollAt,
+		about:    opts.About,
+		zone:     server.TimeZone(os.LookupEnv, time.Now()),
+		run:      registry.NewID(),
 		sessions: sessions,
 		environments: &environments{
-			store:      store,
-			tokens:     map[string]invitation{},
-			links:      map[string]*quic.Conn{},
-			mismatched: map[string]int{},
-			now:        time.Now,
-			announce:   sessions.announce,
+			store:    store,
+			tokens:   map[string]invitation{},
+			machines: map[string]*machine{},
+			now:      time.Now,
+			publish:  sessions.publish,
 		},
 		protocol:  link.Version,
 		heartbeat: defaultHeartbeat,
+		pace:      defaultPace,
 		upgraded:  func() {},
 	}, nil
 }
@@ -117,6 +131,11 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("DELETE /api/session", s.signedIn(s.signOut))
 	api.HandleFunc("GET /api/stream", s.signedIn(s.stream))
 	api.HandleFunc("GET /api/state", s.signedIn(s.state))
+	api.HandleFunc("GET /api/version", s.signedIn(s.version))
+	api.HandleFunc("GET /api/environments/{id}/version", s.signedIn(s.machineVersion))
+	api.HandleFunc("GET /api/environments/{id}/folders", s.signedIn(s.machineFolders))
+	api.HandleFunc("GET /api/conversations/{id}/events", s.signedIn(s.history))
+	api.HandleFunc("GET /api/conversations/{id}/events/{seq}/invocation", s.signedIn(s.invocation))
 	api.HandleFunc("POST /api/environments", s.signedIn(s.addEnvironment))
 	api.HandleFunc("PATCH /api/environments/{id}", s.signedIn(s.renameEnvironment))
 	api.HandleFunc("DELETE /api/environments/{id}", s.signedIn(s.revokeEnvironment))
@@ -243,16 +262,9 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request, session Session
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// stateView is what a signed-in page shows. EnrollAt and Protocol are
-// central's own.
-type stateView struct {
-	EnrollAt     string
-	Protocol     int
-	Environments []*environmentView
-}
-
-func (s *Server) state(w http.ResponseWriter, r *http.Request, _ Session) {
-	writeJSON(w, r, http.StatusOK, &stateView{EnrollAt: s.enrollAt, Protocol: s.protocol, Environments: s.environments.view()})
+// version is central's own build. a machine's is its own read.
+func (s *Server) version(w http.ResponseWriter, r *http.Request, _ Session) {
+	writeJSON(w, r, http.StatusOK, &s.about)
 }
 
 type nameRequest struct {
@@ -274,7 +286,7 @@ func (s *Server) addEnvironment(w http.ResponseWriter, r *http.Request, _ Sessio
 	}
 	invited, token, err := s.environments.invite(asked.Name)
 	if err != nil {
-		refuseChange(w, r, err)
+		refuseAsked(w, r, err)
 		return
 	}
 	dl.Infof("a token was issued for a machine to enroll as '%s'", invited.name)
@@ -287,7 +299,7 @@ func (s *Server) renameEnvironment(w http.ResponseWriter, r *http.Request, _ Ses
 		return
 	}
 	if err := s.environments.rename(r.PathValue("id"), asked.Name); err != nil {
-		refuseChange(w, r, err)
+		refuseAsked(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -296,7 +308,7 @@ func (s *Server) renameEnvironment(w http.ResponseWriter, r *http.Request, _ Ses
 func (s *Server) revokeEnvironment(w http.ResponseWriter, r *http.Request, _ Session) {
 	id := r.PathValue("id")
 	if err := s.environments.revoke(id); err != nil {
-		refuseChange(w, r, err)
+		refuseAsked(w, r, err)
 		return
 	}
 	dl.Infof("revoked environment '%s'", id)
@@ -311,15 +323,18 @@ func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 	return true
 }
 
-// refuseChange answers a change to the environments that was not made.
-func refuseChange(w http.ResponseWriter, r *http.Request, err error) {
+// refuseAsked answers what was asked of an environment and not done.
+func refuseAsked(w http.ResponseWriter, r *http.Request, err error) {
 	var taken nameTaken
+	var away notLive
 	switch {
 	case errors.Is(err, errBadName):
 		refuse(w, r, http.StatusBadRequest, codeInvalid, err.Error())
 	case errors.As(err, &taken):
 		refuse(w, r, http.StatusConflict, codeConflict, err.Error())
-	case errors.Is(err, errNoEnvironment):
+	case errors.As(err, &away):
+		refuse(w, r, http.StatusServiceUnavailable, codeNotLive, err.Error())
+	case errors.Is(err, errNoEnvironment), errors.Is(err, errNoConversation):
 		refuse(w, r, http.StatusNotFound, codeNotFound, err.Error())
 	default:
 		dl.Errorf("'%s %s': %v", r.Method, r.URL.Path, err)

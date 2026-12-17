@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/michaelquigley/mega/internal/harness"
@@ -36,7 +37,7 @@ func (s *Service) Invocation(conversationID string, seq int64) (Invocation, erro
 	if err != nil {
 		return Invocation{}, err
 	}
-	evs, err := l.log.Range(seq, seq, nil)
+	evs, err := l.log.Range(context.Background(), seq, seq, nil)
 	if err != nil {
 		return Invocation{}, err
 	}

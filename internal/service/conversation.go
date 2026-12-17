@@ -815,8 +815,8 @@ func (h History) EarlierEvents() int64 { return max(h.From-1, 0) }
 // before an event, or everything after one, through the log's index, so a read
 // parses about what it returns. a windowed read starts at a turn's first
 // event, so a tool call never arrives without its result's turn or a reply
-// without its prompt.
-func (s *Service) History(conversationID string, q HistoryQuery) (History, error) {
+// without its prompt. a read whose ctx ends stops where it is.
+func (s *Service) History(ctx context.Context, conversationID string, q HistoryQuery) (History, error) {
 	if err := s.lockOpen(); err != nil {
 		return History{}, err
 	}
@@ -849,7 +849,7 @@ func (s *Service) History(conversationID string, q HistoryQuery) (History, error
 		}
 		return q.Native || ev.Kind != model.EventNative
 	}
-	h.Events, err = l.log.Range(h.From, h.Through, keep)
+	h.Events, err = l.log.Range(ctx, h.From, h.Through, keep)
 	return h, err
 }
 

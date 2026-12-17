@@ -577,11 +577,11 @@ func TestAReleaseAndAPromptLeaveTwoTurnsAndNoLoss(t *testing.T) {
 	if !slices.Equal(statuses, want) {
 		t.Errorf("runtime lines = %v, want %v", statuses, want)
 	}
-	latest, err := r.svc.History(conv.ID, HistoryQuery{Turns: 1})
+	latest, err := r.svc.History(t.Context(), conv.ID, HistoryQuery{Turns: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	earlier, err := r.svc.History(conv.ID, HistoryQuery{Turns: 1, Before: latest.From})
+	earlier, err := r.svc.History(t.Context(), conv.ID, HistoryQuery{Turns: 1, Before: latest.From})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ package events
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -196,7 +197,7 @@ func (l *Log) LastSeq() int64 {
 
 // Since returns every confirmed event with a seq greater than seq, oldest first.
 func (l *Log) Since(seq int64) ([]*model.Event, error) {
-	return l.Range(seq+1, 0, nil)
+	return l.Range(context.Background(), seq+1, 0, nil)
 }
 
 // Range returns the confirmed events with seqs from from through to, oldest
@@ -205,8 +206,9 @@ func (l *Log) Since(seq int64) ([]*model.Event, error) {
 // before from, so it parses only what it returns and at most one stretch
 // between points before it. what it covers is fixed before it reads, and it
 // reads without the log's lock: an append never waits for it, and one made
-// meanwhile is not in what it returns.
-func (l *Log) Range(from, to int64, keep func(*model.Event) bool) ([]*model.Event, error) {
+// meanwhile is not in what it returns. it stops between two events once ctx
+// ends, and returns only that.
+func (l *Log) Range(ctx context.Context, from, to int64, keep func(*model.Event) bool) ([]*model.Event, error) {
 	in, err := l.admit(from, to)
 	if err != nil {
 		return nil, fmt.Errorf("reading event log '%s': %w", l.path, err)
@@ -217,7 +219,7 @@ func (l *Log) Range(from, to int64, keep func(*model.Event) bool) ([]*model.Even
 	defer in.file.Close()
 	var found []*model.Event
 	err = scan(in.file, in.start, in.end, func(ev *model.Event, _ int64) bool {
-		if ev.Seq > in.to {
+		if ctx.Err() != nil || ev.Seq > in.to {
 			return false
 		}
 		if ev.Seq >= from && (keep == nil || keep(ev)) {
@@ -225,6 +227,9 @@ func (l *Log) Range(from, to int64, keep func(*model.Event) bool) ([]*model.Even
 		}
 		return true
 	})
+	if err == nil {
+		err = ctx.Err()
+	}
 	if err != nil {
 		return nil, fmt.Errorf("reading event log '%s': %w", l.path, err)
 	}
