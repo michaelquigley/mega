@@ -1,9 +1,9 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/michaelquigley/mega/internal/model"
 	"github.com/michaelquigley/mega/internal/registry"
@@ -94,10 +94,8 @@ func (s *Service) DeleteWorkspace(id string) error {
 // JoinWorkspace admits a registered project to a named workspace, unstarred
 // there. a project already admitted keeps its star.
 func (s *Service) JoinWorkspace(id, projectID string) (model.Workspace, error) {
-	return s.changeMember(id, projectID, func(w *model.Workspace, i int) error {
-		if i < 0 {
-			w.Members = append(w.Members, model.Member{ProjectID: projectID})
-		}
+	return s.changeMember(id, projectID, func(w *model.Workspace) error {
+		w.Join(projectID)
 		return nil
 	})
 }
@@ -105,10 +103,8 @@ func (s *Service) JoinWorkspace(id, projectID string) (model.Workspace, error) {
 // LeaveWorkspace takes a project out of a named workspace, with its star
 // there. a project not admitted changes nothing.
 func (s *Service) LeaveWorkspace(id, projectID string) (model.Workspace, error) {
-	return s.changeMember(id, projectID, func(w *model.Workspace, i int) error {
-		if i >= 0 {
-			w.Members = slices.Delete(w.Members, i, i+1)
-		}
+	return s.changeMember(id, projectID, func(w *model.Workspace) error {
+		w.Leave(projectID)
 		return nil
 	})
 }
@@ -117,24 +113,22 @@ func (s *Service) LeaveWorkspace(id, projectID string) (model.Workspace, error) 
 // away. it never admits the project: a change for one not admitted, as a page
 // that has not yet read its removal would send, is refused.
 func (s *Service) StarInWorkspace(id, projectID string, starred bool) (model.Workspace, error) {
-	return s.changeMember(id, projectID, func(w *model.Workspace, i int) error {
-		if i < 0 {
+	return s.changeMember(id, projectID, func(w *model.Workspace) error {
+		if !w.Star(projectID, starred) {
 			return newError(CodeNotFound, fmt.Sprintf("project '%s' is not in workspace '%s'", projectID, w.Name))
 		}
-		w.Members[i].Starred = starred
 		return nil
 	})
 }
 
-// changeMember applies fn to the named workspace and the index of projectID's
-// membership in it (-1 for none), in one registry write that finds both still
-// there.
-func (s *Service) changeMember(id, projectID string, fn func(w *model.Workspace, i int) error) (model.Workspace, error) {
+// changeMember applies fn to the named workspace, in one registry write that
+// finds both it and the project still there.
+func (s *Service) changeMember(id, projectID string, fn func(w *model.Workspace) error) (model.Workspace, error) {
 	return s.changeWorkspace(id, func(doc *registry.Document, w *model.Workspace) error {
 		if !slices.ContainsFunc(doc.Projects, func(p model.Project) bool { return p.ID == projectID }) {
 			return newError(CodeNotFound, fmt.Sprintf("no project '%s'", projectID))
 		}
-		return fn(w, w.MemberIndex(projectID))
+		return fn(w)
 	})
 }
 
@@ -176,12 +170,12 @@ func noWorkspace(id string) error {
 
 // workspaceName trims a name and refuses an empty one or all projects.
 func workspaceName(name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return "", newError(CodeInvalid, "name is required")
-	}
-	if model.SameWorkspaceName(name, model.AllProjects) {
-		return "", newError(CodeConflict, fmt.Sprintf("'%s' is the workspace every project belongs to", model.AllProjects))
+	name, err := model.WorkspaceName(name)
+	switch {
+	case errors.Is(err, model.ErrNoWorkspaceName):
+		return "", newError(CodeInvalid, err.Error())
+	case err != nil:
+		return "", newError(CodeConflict, err.Error())
 	}
 	return name, nil
 }
@@ -189,10 +183,8 @@ func workspaceName(name string) (string, error) {
 // nameFree refuses a name another named workspace than except holds,
 // ignoring case.
 func nameFree(doc *registry.Document, name, except string) error {
-	for _, w := range doc.Workspaces {
-		if w.ID != except && model.SameWorkspaceName(w.Name, name) {
-			return newError(CodeConflict, fmt.Sprintf("there is already a workspace named '%s'", w.Name))
-		}
+	if w, taken := model.NameHolder(doc.Workspaces, name, except); taken {
+		return newError(CodeConflict, fmt.Sprintf("there is already a workspace named '%s'", w.Name))
 	}
 	return nil
 }

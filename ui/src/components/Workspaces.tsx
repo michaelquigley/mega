@@ -1,10 +1,13 @@
-import { useState, type FormEvent, type MouseEvent } from 'react'
+import { useContext, useState, type FormEvent, type MouseEvent } from 'react'
 import { createWorkspace, deleteWorkspace, joinWorkspace, leaveWorkspace, renameWorkspace, showOutside, starInWorkspace, starProject } from '../api'
+import { onCentral } from '../central'
 import { workspaceHref } from '../selection'
+import { Owners, placed } from '../owners'
 import { byName } from '../tree'
 import type { Project, State, Workspace } from '../types'
 import { allProjects, switcherShortcut, workspaceOrder, type View } from '../workspaces'
 import { Icon, IconButton } from './Icon'
+import { OwnerName } from './Owner'
 import { PopOut } from './PopOut'
 
 interface SwitcherProps {
@@ -21,7 +24,7 @@ interface SwitcherProps {
   onOpenChange: (open: boolean) => void
   // an ordinary press on a choice switches the tab in place.
   onSwitch: (id: string | null) => void
-  // the glyphs under the list, absent on central, which has none yet.
+  // the glyphs under the list.
   onManage?: () => void
   onNew?: () => void
 }
@@ -203,9 +206,10 @@ export function NewWorkspace({ onCreated, onCancel }: { onCreated: (workspace: W
 
 // ManageWorkspace is a workspace's own page, in the main column: its name,
 // whether it counts what waits outside it, and every registered project by
-// name, each with its checkout, whether it is a member, and its star here,
-// offered only beside a member. every change is saved at once, as one
-// command for one project, and the page shows what the service confirmed;
+// name, each with its checkout and, on central, its machine, whether it is
+// a member, and its star here, offered only beside a member. every change is
+// saved at once, as one command for one project, and the page shows what the
+// service confirmed;
 // a refusal is said under the head. all projects holds every project, so
 // only its stars change. a named workspace can be deleted, which leaves its
 // projects and their conversations in mega.
@@ -226,13 +230,14 @@ export function ManageWorkspace({ state, view, onDeleted }: { state: State; view
   }
   const members = new Map(workspace?.members.map((m) => [m.project_id, m.starred]) ?? state.projects.map((p) => [p.id, p.starred]))
   const projects = [...state.projects].sort(byName)
+  const ownerOf = useContext(Owners)
   const star = (project: Project) => {
     const starred = members.get(project.id) === true
     return (
       <IconButton
         className="star"
         icon={starred ? 'star' : 'star_border'}
-        label={`${starred ? 'Unstar' : 'Star'} ${project.name} in ${view.name}`}
+        label={`${starred ? 'Unstar' : 'Star'} ${placed(project.name, ownerOf(project.owner))} in ${view.name}`}
         aria-pressed={starred}
         onClick={() => void attempt(() => (workspace ? starInWorkspace(workspace.id, project.id, !starred) : starProject(project.id, !starred)))}
       />
@@ -267,12 +272,14 @@ export function ManageWorkspace({ state, view, onDeleted }: { state: State; view
         <div className="workspace-projects-head">
           <h2>Projects</h2>
           <span className="muted">
-            {members.size} of {projects.length}
+            {/* the members shown: central keeps a member whose machine has not
+                reported since it started, and shows it once it does. */}
+            {view.projects.length} of {projects.length}
           </span>
           <span className="workspace-star-head">Star</span>
         </div>
         {projects.length === 0 ? (
-          <p className="muted">No projects are registered yet.</p>
+          <p className="muted">{onCentral ? 'No projects to show yet.' : 'No projects are registered yet.'}</p>
         ) : (
           <ul className="workspace-list">
             {projects.map((project) => {
@@ -282,14 +289,17 @@ export function ManageWorkspace({ state, view, onDeleted }: { state: State; view
                   <label>
                     <input
                       type="checkbox"
-                      aria-label={`Include ${project.name}`}
+                      aria-label={`Include ${placed(project.name, ownerOf(project.owner))}`}
                       checked={member}
                       disabled={!workspace}
                       onChange={(event) =>
                         void attempt(() => (event.target.checked ? joinWorkspace(workspace!.id, project.id) : leaveWorkspace(workspace!.id, project.id)))
                       }
                     />
-                    <span className="workspace-project-name">{project.name}</span>
+                    <span className="workspace-project-name">
+                      {project.name}
+                      <OwnerName owner={ownerOf(project.owner)} />
+                    </span>
                     <code className="workspace-project-checkout">{project.checkout}</code>
                   </label>
                   <span className="workspace-star">{member && star(project)}</span>

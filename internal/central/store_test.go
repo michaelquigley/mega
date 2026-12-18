@@ -103,6 +103,11 @@ func TestADamagedRecordIsRefused(t *testing.T) {
 		"cheap hash":                 strings.Replace(string(good), "memory: 19456", "memory: 8", 1),
 		"session not a digest":       "version: 1\nsessions:\n  - id: a\n    digest: zz\n    expires: 2026-12-17T00:00:00Z\n",
 		"environment with no digest": "version: 1\nenvironments:\n  - id: a\n    name: fortyfive\n",
+		"workspace with no name":     "version: 1\nworkspaces:\n  - id: a\n",
+		"workspace all projects":     "version: 1\nworkspaces:\n  - id: a\n    name: All Projects\n",
+		"two workspaces of one name": "version: 1\nworkspaces:\n  - id: a\n    name: hq\n  - id: b\n    name: HQ\n",
+		"member of no machine":       "version: 1\nworkspaces:\n  - id: a\n    name: hq\n    members:\n      - project_id: a0\n",
+		"star on no machine":         "version: 1\nstars:\n  - a0\n",
 		"two of one name":            fmt.Sprintf("version: 1\nenvironments:\n  - id: a\n    name: fortyfive\n    digest: %[1]s\n  - id: b\n    name: FortyFive\n    digest: %[1]s\n", digestOf("a")),
 	} {
 		path := filepath.Join(t.TempDir(), "record.yaml")

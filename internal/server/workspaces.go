@@ -7,24 +7,24 @@ import (
 	"github.com/michaelquigley/mega/internal/service"
 )
 
-// workspaceView is the wire form of a named workspace: its members in the
+// WorkspaceView is the wire form of a named workspace: its members in the
 // order they joined, each with its star there; [] for none.
-type workspaceView struct {
+type WorkspaceView struct {
 	ID          string
 	Name        string
 	ShowOutside bool
-	Members     []*memberView
+	Members     []*MemberView
 }
 
-type memberView struct {
+type MemberView struct {
 	ProjectID string
 	Starred   bool
 }
 
-func newWorkspaceView(w model.Workspace) *workspaceView {
-	view := &workspaceView{ID: w.ID, Name: w.Name, ShowOutside: w.ShowOutside, Members: make([]*memberView, 0, len(w.Members))}
+func NewWorkspaceView(w model.Workspace) *WorkspaceView {
+	view := &WorkspaceView{ID: w.ID, Name: w.Name, ShowOutside: w.ShowOutside, Members: make([]*MemberView, 0, len(w.Members))}
 	for _, m := range w.Members {
-		view.Members = append(view.Members, &memberView{ProjectID: m.ProjectID, Starred: m.Starred})
+		view.Members = append(view.Members, &MemberView{ProjectID: m.ProjectID, Starred: m.Starred})
 	}
 	return view
 }
@@ -33,15 +33,15 @@ type createWorkspaceRequest struct {
 	Name string
 }
 
-// updateWorkspaceRequest renames a workspace, changes whether it counts what
+// UpdateWorkspaceRequest renames a workspace, changes whether it counts what
 // waits outside it, or both; a field left out is left as it is.
-type updateWorkspaceRequest struct {
+type UpdateWorkspaceRequest struct {
 	Name        *string `dd:",+omitempty"`
 	ShowOutside *bool   `dd:",+omitempty"`
 }
 
-// memberRequest stars a project in a workspace or takes its star away.
-type memberRequest struct {
+// MemberRequest stars a project in a workspace or takes its star away.
+type MemberRequest struct {
 	Starred *bool `dd:",+omitempty"`
 }
 
@@ -55,7 +55,7 @@ func (s *Server) createWorkspace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) updateWorkspace(w http.ResponseWriter, r *http.Request) {
-	var req updateWorkspaceRequest
+	var req UpdateWorkspaceRequest
 	if !readJSON(w, r, &req) {
 		return
 	}
@@ -82,7 +82,7 @@ func (s *Server) leaveWorkspace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) starInWorkspace(w http.ResponseWriter, r *http.Request) {
-	var req memberRequest
+	var req MemberRequest
 	if !readJSON(w, r, &req) {
 		return
 	}
@@ -101,5 +101,5 @@ func (s *Server) workspaceResult(w http.ResponseWriter, r *http.Request, status 
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, r, status, newWorkspaceView(changed))
+	writeJSON(w, r, status, NewWorkspaceView(changed))
 }

@@ -51,7 +51,7 @@ type StateView struct {
 	Types []string
 	// Workspaces are the named workspaces, in the order they were created;
 	// [] for none.
-	Workspaces []*workspaceView
+	Workspaces []*WorkspaceView
 }
 
 // HarnessStatusView is one harness, found where or missing and why, with its
@@ -180,7 +180,7 @@ func (s *Server) getState(w http.ResponseWriter, r *http.Request) {
 		NeedsYou:      state.NeedsYou,
 		TimeZone:      s.zone,
 		Types:         names(state.Types),
-		Workspaces:    make([]*workspaceView, 0, len(state.Workspaces)),
+		Workspaces:    make([]*WorkspaceView, 0, len(state.Workspaces)),
 		Shutdown: &ShutdownView{
 			Armed:    state.Gate.Armed,
 			ArmedAt:  state.Gate.ArmedAt,
@@ -205,7 +205,7 @@ func (s *Server) getState(w http.ResponseWriter, r *http.Request) {
 		view.Conversations = append(view.Conversations, newConversationView(conv))
 	}
 	for _, named := range state.Workspaces {
-		view.Workspaces = append(view.Workspaces, newWorkspaceView(named))
+		view.Workspaces = append(view.Workspaces, NewWorkspaceView(named))
 	}
 	writeJSON(w, r, http.StatusOK, view)
 }

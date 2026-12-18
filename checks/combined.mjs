@@ -13,7 +13,8 @@
 //
 // README.md says what each part checks. it saves shots/{navigator,
 // navigator-dark,conversation,project,rail,apart,apart-rail,apart-conversation,
-// apart-narrow,environments,unavailable,unreported}.png.
+// apart-narrow,environments,workspace,unavailable,unreported}.png.
+import { readFileSync } from 'node:fs'
 import { central, username } from './lib/central.mjs'
 import { front, relay } from './lib/front.mjs'
 import { checkPort, requireScratchPort, suite, until } from './lib/mega.mjs'
@@ -121,8 +122,10 @@ const [rowHeight] = await tall(nav(a).locator('.project-item'))
 check((await tall(waits(a))).every((h) => h === rowHeight), 'on one row as tall as the tree’s')
 check(/^\(4\) mega$/.test(await a.title()), `the tab counts them (${await a.title()})`)
 check((await nav(a).getByRole('button', { name: 'Register a project' }).count()) === 0 && (await a.getByRole('button', { name: /Shut down/ }).count()) === 0 && (await a.getByRole('button', { name: 'Plan limits' }).count()) === 0, 'nothing registers, shuts down or shows limits from the panel')
-await nav(a).getByRole('button', { name: /all projects\. Switch workspace/ }).click()
-check((await a.getByRole('dialog', { name: 'Workspaces' }).isVisible()) && (await a.getByRole('button', { name: 'New workspace' }).count()) === 0 && (await a.getByRole('button', { name: 'Manage workspace' }).count()) === 0, 'the switcher offers all projects and nothing to make or manage')
+const switcher = (page) => nav(page).getByRole('button', { name: /Switch workspace/ })
+const menu = (page) => page.getByRole('dialog', { name: 'Workspaces' })
+await switcher(a).click()
+check((await menu(a).isVisible()) && (await menu(a).getByRole('button', { name: 'New workspace' }).count()) === 1 && (await menu(a).getByRole('button', { name: 'Manage workspace' }).count()) === 1, 'the switcher offers all projects, and a workspace to make or manage')
 await a.keyboard.press('Escape')
 
 // a conversation, its commands live. what they do is the commands suite's.
@@ -154,7 +157,7 @@ check((await local('twentytwo', '/api/state')).conversations.find((x) => x.id ==
 await box.fill('')
 await a.evaluate((hash) => (window.location.hash = hash), `#/p/${q('twentytwo', project.twentytwo)}`)
 await a.locator('.project-page').waitFor()
-check((await a.locator('.project-head .owner-name').innerText()) === 'twentytwo' && (await a.locator('.project-head .star').count()) === 0, 'a project’s page names its machine, with no star')
+check((await a.locator('.project-head .owner-name').innerText()) === 'twentytwo' && (await a.locator('.project-head .star').count()) === 1, 'a project’s page names its machine, with its star at central')
 check((await a.locator('.held-reason').count()) === 0 && (await a.locator('.project-actions button:not(:disabled)').count()) === 2, 'and its commands are live')
 await a.getByText('Project settings').click()
 check((await a.locator('.settings').locator('button, input').evaluateAll((all) => all.filter((e) => !e.matches(':disabled')).length)) > 0, 'its settings too')
@@ -194,6 +197,57 @@ await ask('PATCH', `/api/environments/${env.twentytwo}`, { name: 'the other desk
 check((await soon(async () => (await b.locator('.conversation-head .owner-name').innerText()) === 'the other desk')) && b.url().includes(q('twentytwo', c.survey)) && (await soon(async () => (await projectRow(a, 'the other desk').count()) === 1)), 'renamed, the machine is called so in both tabs, at the same address')
 await ask('PATCH', `/api/environments/${env.twentytwo}`, { name: 'twentytwo' })
 await soon(async () => (await projectRow(a, 'twentytwo').count()) === 1)
+
+// central's own workspaces and stars, beside fortyfive's own: a workspace of
+// the same name holding its project, which is starred there in all projects.
+const send = async (name, method, path, body) => {
+  const r = await fetch(`${machines[name].url}${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
+  const text = await r.text()
+  if (!r.ok) throw new Error(`${method} ${path} on ${name}: ${r.status} ${text}`)
+  return text ? JSON.parse(text) : null
+}
+const mine = await send('fortyfive', 'POST', '/api/workspaces', { name: 'hq' })
+await send('fortyfive', 'PUT', `/api/workspaces/${mine.id}/projects/${project.fortyfive}`)
+await send('fortyfive', 'PATCH', `/api/projects/${project.fortyfive}`, { starred: true })
+await switcher(a).click()
+await menu(a).getByRole('button', { name: 'New workspace' }).click()
+await a.getByRole('textbox', { name: 'Workspace name' }).fill('hq')
+await a.getByRole('button', { name: 'Create the workspace' }).click()
+check(await soon(async () => (await a.locator('.workspace-page h1').innerText()) === 'hq' && a.url().includes('workspace=')), 'a workspace of central’s own is made and opened, named as one on fortyfive is')
+const listed = (page, name) => page.locator('.workspace-list li').filter({ has: page.locator('.owner-name', { hasText: name }) })
+check((await listed(a, 'fortyfive').count()) === 1 && (await listed(a, 'twentytwo').count()) === 1 && (await a.locator('.workspace-list li.member').count()) === 0, 'its page lists both projects, each naming its machine, and holds neither')
+await a.getByRole('checkbox', { name: 'Include shared on fortyfive' }).click()
+const starIn = a.getByRole('button', { name: 'Star shared on fortyfive in hq' })
+must(await soon(() => starIn.isVisible()), 'fortyfive’s project joins it')
+await starIn.click()
+await b.evaluate((hash) => (window.location.hash = hash), `#/p/${q('twentytwo', project.twentytwo)}`)
+await b.locator('.project-page').waitFor()
+await b.getByText('Project settings').click()
+await b.locator('.project-workspaces').getByRole('checkbox', { name: 'hq' }).click()
+check(await soon(() => a.getByRole('checkbox', { name: 'Include shared on twentytwo' }).isChecked()), 'twentytwo’s, joined from the other tab’s project settings, shows here at once')
+await b.getByRole('button', { name: 'Star shared in all projects' }).click()
+const hqID = (await combined()).workspaces.find((w) => w.name === 'hq')?.id
+const arranged = async () => {
+  const now = await combined()
+  const hq = now.workspaces.find((w) => w.id === hqID)
+  return `${hq?.members.map((m) => `${m.project_id === q('fortyfive', project.fortyfive) ? 'fortyfive' : m.project_id === q('twentytwo', project.twentytwo) ? 'twentytwo' : m.project_id}${m.starred ? '*' : ''}`).join(' ')} | ${now.projects.filter((p) => p.starred).map((p) => p.owner === env.fortyfive ? 'fortyfive' : 'twentytwo').join(' ')}`
+}
+check(await soon(async () => (await arranged()) === 'fortyfive* twentytwo | twentytwo'), `central holds both in hq, fortyfive’s starred there and twentytwo’s in all projects (${await arranged()})`)
+check((await nav(a).getByRole('list', { name: 'Starred projects' }).locator('.owner-name').allInnerTexts()).join() === 'fortyfive' && (await b.getByRole('button', { name: 'Unstar shared in all projects' }).getAttribute('aria-pressed')) === 'true', 'each tab shows the stars of its own workspace')
+await t.shot(a, 'workspace')
+// unstarred again, so the rail below has a ring for each.
+await b.getByRole('button', { name: 'Unstar shared in all projects' }).click()
+must(await soon(async () => (await arranged()) === 'fortyfive* twentytwo | '), 'twentytwo’s star in all projects is taken away')
+const own = { fortyfive: await local('fortyfive', '/api/state'), twentytwo: await local('twentytwo', '/api/state') }
+check(
+  own.fortyfive.workspaces.length === 1 && own.fortyfive.workspaces[0].id === mine.id && JSON.stringify(own.fortyfive.workspaces[0].members) === JSON.stringify([{ project_id: project.fortyfive, starred: false }]) && own.fortyfive.projects[0].starred && own.twentytwo.workspaces.length === 0 && !own.twentytwo.projects[0].starred,
+  'neither machine’s own workspaces or stars change',
+)
+await switcher(a).click()
+await menu(a).locator('.workspace-choice').filter({ hasText: 'all projects' }).click()
+must(await soon(async () => !a.url().includes('workspace=') && (await projectRow(a, 'twentytwo').count()) === 1), 'back to all projects')
+// the tab is left on the machines' page, where it was.
+await a.getByRole('button', { name: 'Environments', exact: true }).click()
 
 // a history read that answers after the selection has moved on.
 let late = proxy.holdAnswer(new RegExp(`${c.cache}/events`))
@@ -300,6 +354,14 @@ check((await clock.innerText()) === stood, `the lost machine’s clock stands st
 await a.getByRole('button', { name: 'Environments', exact: true }).click()
 figures = { fortyfive: await limits('fortyfive'), twentytwo: await limits('twentytwo') }
 check(figures.twentytwo.includes('73% used') && figures.twentytwo.includes('Last known.') && !figures.fortyfive.includes('Last known'), 'its limits are kept, as last known')
+await a.evaluate((hash) => (window.location.hash = hash), `#/p/${q('twentytwo', project.twentytwo)}`)
+await a.locator('.project-page').waitFor()
+// its settings were opened earlier, and the page keeps them so.
+if (!(await a.locator('.project-workspaces').isVisible())) await a.getByText('Project settings').click()
+check((await a.locator('.project-actions button:not(:disabled)').count()) === 0 && (await a.locator('.project-workspaces input:not(:disabled)').count()) === 1, 'its project’s commands wait, and its workspaces do not')
+await a.getByRole('button', { name: 'Star shared in all projects' }).click()
+await ask('PATCH', `/api/workspaces/${hqID}/projects/${q('twentytwo', project.twentytwo)}`, { starred: true })
+check(await soon(async () => (await arranged()) === 'fortyfive* twentytwo* | twentytwo'), `its project is arranged at central while it is away (${await arranged()})`)
 wire.restore()
 await openAt(a, 'twentytwo', other)
 check(await soon(() => free(a), 45000), 'its link back, the conversation catches up by itself')
@@ -323,6 +385,11 @@ wire.lose()
 await under.stop()
 await under.start()
 check(await soon(async () => (await live('fortyfive')) && (await nav(b).getByText("twentytwo hasn't reported yet.").isVisible()), 45000), 'central restarted, the panel says twentytwo has yet to report')
+check((await arranged()) === 'fortyfive* twentytwo* | ' && readFileSync(under.record, 'utf8').includes(`- ${q('twentytwo', project.twentytwo)}`), 'hq keeps twentytwo’s project and its stars, unshown')
+const counting = await t.page({ beside: a })
+await counting.goto(`${origin}/?workspace=${hqID}#/w`)
+const counted = () => counting.locator('.workspace-projects-head .muted').innerText()
+check(await soon(async () => (await counted()) === '1 of 1'), 'hq’s page counts only the member it shows')
 check(await soon(() => b.getByRole('heading', { name: 'Conversation unavailable' }).isVisible()), 'its conversation is unavailable, not gone')
 check((await b.getByText('This conversation is on twentytwo').isVisible()) && b.url().includes(q('twentytwo', c.survey)), 'the page says where it is, and keeps the address')
 await t.shot(b, 'unavailable')
@@ -336,6 +403,9 @@ await t.shot(a, 'unreported')
 wire.restore()
 check(await soon(async () => (await nav(b).locator('[data-conversation]').count()) === 1 && (await b.locator('.conversation h1').innerText()) === 'survey of logs', 45000), 'once it reports, the filter finds its conversation and the address opens it')
 check(await soon(() => cold.locator('.project-page').isVisible()), 'the cold link too')
+check((await arranged()) === 'fortyfive* twentytwo* | twentytwo', 'and twentytwo’s project is back in hq and all projects, starred in both')
+check(await soon(async () => (await counted()) === '2 of 2'), 'and counts it again once it is back')
+await counting.close()
 
 // gone, as against out of reach.
 const removed = await fetch(`${machines.twentytwo.url}/api/conversations/${third}/release`, { method: 'POST' })
@@ -344,10 +414,21 @@ await until('it to stop', async () => (await local('twentytwo', '/api/state')).c
 await fetch(`${machines.twentytwo.url}/api/conversations/${third}`, { method: 'DELETE' })
 check(removed.ok && (await soon(() => b.url().includes(`#/p/${q('twentytwo', project.twentytwo)}`))), 'a conversation removed from a live machine gives way to its project')
 
+// a project removed on its machine leaves central's arrangement.
+const doomed = await post('fortyfive', '/api/projects', { name: 'gone', checkout: t.checkout('gone') })
+await soon(async () => (await combined()).projects.length === 3)
+await ask('PUT', `/api/workspaces/${hqID}/projects/${q('fortyfive', doomed.id)}`)
+await ask('PUT', `/api/stars/${q('fortyfive', doomed.id)}`)
+const holds = async (id) => JSON.stringify(await combined()).includes(id)
+must(await holds(`"${q('fortyfive', doomed.id)}"`), 'another project on fortyfive is in hq and starred')
+await send('fortyfive', 'DELETE', `/api/projects/${doomed.id}`)
+check(await soon(async () => !(await holds(doomed.id)) && (await arranged()) === 'fortyfive* twentytwo* | twentytwo'), 'removed on fortyfive, it is gone from hq and from the stars')
+
 // from here the page's central is scripted.
 const base = await combined()
 await ask('DELETE', `/api/environments/${env.twentytwo}`)
 check(await soon(async () => (await projectRow(a, 'twentytwo').count()) === 0), 'a machine revoked takes its projects with it')
+check(await soon(async () => (await arranged()) === 'fortyfive* | '), 'and their places in central’s workspaces')
 
 const s = await t.page({ beside: a })
 const { id: session } = await (await a.context().request.get(`${origin}/api/session`)).json()

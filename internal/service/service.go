@@ -256,7 +256,7 @@ func (s *Service) RegisterProject(name, checkout, workspaceID string) (model.Pro
 			if err != nil {
 				return err
 			}
-			w.Members = append(w.Members, model.Member{ProjectID: project.ID})
+			w.Join(project.ID)
 		}
 		doc.Projects = append(doc.Projects, project)
 		return nil

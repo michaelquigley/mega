@@ -814,8 +814,6 @@ export function App({ session }: { session?: StreamSession }) {
     main = <Unknown knowledge={knowledge} error={loadError} waiting={[streamWaiting, stateWaiting]} />
   } else if (target && away.length > 0) {
     main = <Away kind={target.kind === 'project' ? 'project' : 'conversation'} away={away} known={lastHere !== null} />
-  } else if (session && (selection?.kind === 'environments' || state.projects.length === 0)) {
-    main = <Environments state={state} owners={owners} stale={stale} link={streamState} onEnded={session.onEnded} />
   } else if (selection?.kind === 'workspace') {
     main = <ManageWorkspace key={view.id ?? ''} state={state} view={view} onDeleted={() => switchWorkspace(null, null)} />
   } else if (selection?.kind === 'new-workspace') {
@@ -836,6 +834,8 @@ export function App({ session }: { session?: StreamSession }) {
         onCancel={() => switchWorkspace(view.id, null)}
       />
     )
+  } else if (session && (selection?.kind === 'environments' || state.projects.length === 0)) {
+    main = <Environments state={state} owners={owners} stale={stale} link={streamState} onEnded={session.onEnded} />
   } else if (view.unavailable) {
     main = <Unavailable onChoose={() => setSwitcherOpen(true)} />
   } else if (state.projects.length === 0) {
@@ -854,8 +854,8 @@ export function App({ session }: { session?: StreamSession }) {
           workspaces={state?.workspaces ?? []}
           needs={needing(state)}
           onSwitch={onSwitch}
-          onManage={session ? undefined : onManage}
-          onNew={session ? undefined : () => select({ kind: 'new-workspace', id: '' })}
+          onManage={onManage}
+          onNew={() => select({ kind: 'new-workspace', id: '' })}
           switcherOpen={switcherOpen}
           onSwitcherOpen={setSwitcherOpen}
           projects={projects}

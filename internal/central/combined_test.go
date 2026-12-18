@@ -372,7 +372,7 @@ func TestWhatIsPassedOn(t *testing.T) {
 		{"POST", "/api/environments/" + s.id + "/shutdown", 404},
 		{"POST", "/api/shutdown/arm", 404},
 		{"POST", "/api/enrollment/reload", 404},
-		{"POST", "/api/workspaces", 404},
+		{"POST", "/api/projects", 404},
 	} {
 		if a := h.ask(h.browser, tc.method, tc.path, "{}", nil); a.status != tc.status {
 			t.Errorf("%s %s: %d %s", tc.method, tc.path, a.status, a.raw)

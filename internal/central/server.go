@@ -150,6 +150,14 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/environments", s.signedIn(s.addEnvironment))
 	api.HandleFunc("PATCH /api/environments/{id}", s.signedIn(s.renameEnvironment))
 	api.HandleFunc("DELETE /api/environments/{id}", s.signedIn(s.revokeEnvironment))
+	api.HandleFunc("POST /api/workspaces", s.signedIn(s.createWorkspace))
+	api.HandleFunc("PATCH /api/workspaces/{id}", s.signedIn(s.updateWorkspace))
+	api.HandleFunc("DELETE /api/workspaces/{id}", s.signedIn(s.deleteWorkspace))
+	api.HandleFunc("PUT /api/workspaces/{id}/projects/{projectID}", s.signedIn(s.joinWorkspace))
+	api.HandleFunc("DELETE /api/workspaces/{id}/projects/{projectID}", s.signedIn(s.leaveWorkspace))
+	api.HandleFunc("PATCH /api/workspaces/{id}/projects/{projectID}", s.signedIn(s.starInWorkspace))
+	api.HandleFunc("PUT /api/stars/{id}", s.signedIn(s.starProject))
+	api.HandleFunc("DELETE /api/stars/{id}", s.signedIn(s.starProject))
 	api.HandleFunc("/api/", s.signedIn(func(w http.ResponseWriter, r *http.Request, _ Session) {
 		refuse(w, r, http.StatusNotFound, codeNotFound, "central has no such route")
 	}))
@@ -338,7 +346,10 @@ func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 func refuseAsked(w http.ResponseWriter, r *http.Request, err error) {
 	var taken nameTaken
 	var away notLive
+	var refused *refusal
 	switch {
+	case errors.As(err, &refused):
+		refuse(w, r, refused.status, refused.code, refused.message)
 	case errors.Is(err, errBadName):
 		refuse(w, r, http.StatusBadRequest, codeInvalid, err.Error())
 	case errors.As(err, &taken):

@@ -189,8 +189,9 @@ func (e *environments) rename(id, name string) error {
 	return nil
 }
 
-// revoke forgets a machine, connected or not. its credential is no good from
-// then on.
+// revoke forgets a machine, connected or not, with its projects' places in
+// central's workspaces and their stars. its credential is no good from then
+// on.
 func (e *environments) revoke(id string) error {
 	e.mu.Lock()
 	if _, ok := e.enrolled(id); !ok {
@@ -199,6 +200,7 @@ func (e *environments) revoke(id string) error {
 	}
 	err := e.store.Update(func(d *Document) {
 		d.Environments = slices.DeleteFunc(d.Environments, func(held Environment) bool { return held.ID == id })
+		forget(d, ownedBy(id))
 	})
 	if err != nil {
 		e.mu.Unlock()
@@ -270,7 +272,8 @@ func (e *environments) lost(id string, conn *quic.Conn) {
 
 // reported takes a machine's report, and makes it live. one the machine has
 // told of a change since is not enough for that: it could bring back a
-// request that has just been answered.
+// request that has just been answered. a project the report no longer names
+// is gone from central's workspaces and stars too.
 func (e *environments) reported(id string, conn *quic.Conn, report *server.StateView, overtaken bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -282,6 +285,7 @@ func (e *environments) reported(id string, conn *quic.Conn, report *server.State
 		m.ready, m.unready = context.WithCancel(context.Background())
 	}
 	m.report, m.reportedAt, m.live = report, e.now().UTC(), true
+	e.prune(id, report)
 	e.publish(changed)
 }
 

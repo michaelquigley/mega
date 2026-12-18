@@ -113,20 +113,18 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
     <article className="detail project-page">
       <header className="project-head">
         {/* the star, by the name, is the project's star in the tab's
-            workspace: saved at once, and a refusal is said below, as the
-            page's other refusals are. starred, the project heads the side
-            panel's tree there. */}
+            workspace, central's own on central: saved at once, and a
+            refusal is said below, as the page's other refusals are.
+            starred, the project heads the side panel's tree there. */}
         <div className="project-title">
           <h1>{project.name}</h1>
-          {!onCentral && (
-            <IconButton
-              className="star"
-              icon={project.starred ? 'star' : 'star_border'}
-              label={`${project.starred ? 'Unstar' : 'Star'} ${project.name} in ${workspace?.name ?? 'all projects'}`}
-              aria-pressed={project.starred}
-              onClick={() => void attempt(() => (workspace ? starInWorkspace(workspace.id, project.id, !project.starred) : starProject(project.id, !project.starred)))}
-            />
-          )}
+          <IconButton
+            className="star"
+            icon={project.starred ? 'star' : 'star_border'}
+            label={`${project.starred ? 'Unstar' : 'Star'} ${project.name} in ${workspace?.name ?? 'all projects'}`}
+            aria-pressed={project.starred}
+            onClick={() => void attempt(() => (workspace ? starInWorkspace(workspace.id, project.id, !project.starred) : starProject(project.id, !project.starred)))}
+          />
         </div>
         <span className="section-actions project-actions">
           <IconButton icon="download" label={heldBy ?? 'Adopt a session'} word="Adopt" disabled={heldBy !== null} onClick={onAdopt} />
@@ -245,24 +243,28 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
         >
           <fieldset className="commands" disabled={owner.waits !== null}>
             <RenameField key={project.name} project={project} onRename={(name) => void attempt(() => renameProject(project.id, name, owner.view))} />
-            {named.length > 0 && (
-              <fieldset className="project-workspaces">
-                <legend>Workspaces</legend>
-                {named.map((w) => {
-                  const member = w.members.some((m) => m.project_id === project.id)
-                  return (
-                    <label key={w.id}>
-                      <input
-                        type="checkbox"
-                        checked={member}
-                        onChange={(event) => void attempt(() => (event.target.checked ? joinWorkspace(w.id, project.id) : leaveWorkspace(w.id, project.id)))}
-                      />
-                      {w.name}
-                    </label>
-                  )
-                })}
-              </fieldset>
-            )}
+          </fieldset>
+          {/* the workspaces are the page's own arrangement, central's on
+              central, and never wait for the project's machine. */}
+          {named.length > 0 && (
+            <fieldset className="project-workspaces">
+              <legend>Workspaces</legend>
+              {named.map((w) => {
+                const member = w.members.some((m) => m.project_id === project.id)
+                return (
+                  <label key={w.id}>
+                    <input
+                      type="checkbox"
+                      checked={member}
+                      onChange={(event) => void attempt(() => (event.target.checked ? joinWorkspace(w.id, project.id) : leaveWorkspace(w.id, project.id)))}
+                    />
+                    {w.name}
+                  </label>
+                )
+              })}
+            </fieldset>
+          )}
+          <fieldset className="commands" disabled={owner.waits !== null}>
             <section className="danger">
               {confirming ? (
                 <>

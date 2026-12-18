@@ -2,6 +2,7 @@ package central
 
 import (
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/michaelquigley/mega/internal/model"
@@ -22,8 +23,9 @@ type stateView struct {
 	Conversations []*server.ConversationView
 	// NeedsYou is across the live machines only.
 	NeedsYou []string
-	// Workspaces are central's own, and there are none yet.
-	Workspaces []string
+	// Workspaces are central's own, in the order they were made. a machine's
+	// own are its page's.
+	Workspaces []*server.WorkspaceView
 }
 
 // environmentView is an enrolled machine. Connected is the link alone. Live
@@ -60,13 +62,18 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request, _ Session) {
 }
 
 // view is every enrolled machine and what each last reported, in the order
-// they joined and each report's own.
+// they joined and each report's own, with central's own workspaces and
+// stars.
 func (e *environments) view() *stateView {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	view := &stateView{Environments: []*environmentView{}, Projects: []*projectView{}, Conversations: []*server.ConversationView{}, Workspaces: []string{}}
+	view := &stateView{Environments: []*environmentView{}, Projects: []*projectView{}, Conversations: []*server.ConversationView{}, Workspaces: []*server.WorkspaceView{}}
+	doc := e.store.Document()
+	for _, w := range doc.Workspaces {
+		view.Workspaces = append(view.Workspaces, server.NewWorkspaceView(w))
+	}
 	var attending []model.Attending
-	for _, enrolled := range e.store.Document().Environments {
+	for _, enrolled := range doc.Environments {
 		m := e.machines[enrolled.ID]
 		if m == nil {
 			m = &machine{}
@@ -81,7 +88,9 @@ func (e *environments) view() *stateView {
 		}
 		shown.Harnesses, shown.Types, shown.Shutdown = m.report.Harnesses, m.report.Types, m.report.Shutdown
 		for _, p := range m.report.Projects {
-			view.Projects = append(view.Projects, &projectView{ProjectView: *p, Owner: enrolled.ID})
+			shown := &projectView{ProjectView: *p, Owner: enrolled.ID}
+			shown.Starred = slices.Contains(doc.Stars, p.ID)
+			view.Projects = append(view.Projects, shown)
 		}
 		view.Conversations = append(view.Conversations, m.report.Conversations...)
 		if m.live {

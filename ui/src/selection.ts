@@ -8,18 +8,18 @@ import { onCentral } from './central'
 
 // a selection: a project or a conversation by id; the management page of the
 // tab's workspace (workspace, id ''); or the page that creates one
-// (new-workspace, id ''). central has the page of its machines (environments,
-// id '') and no workspaces of its own to manage yet.
+// (new-workspace, id ''). central also has the page of its machines
+// (environments, id '').
 export type Selection = { kind: 'project' | 'conversation' | 'workspace' | 'new-workspace' | 'environments'; id: string }
 
 export function parseHash(): Selection | null {
   if (onCentral && window.location.hash === '#/environments') {
     return { kind: 'environments', id: '' }
   }
-  if (!onCentral && window.location.hash === '#/w') {
+  if (window.location.hash === '#/w') {
     return { kind: 'workspace', id: '' }
   }
-  if (!onCentral && window.location.hash === '#/w/new') {
+  if (window.location.hash === '#/w/new') {
     return { kind: 'new-workspace', id: '' }
   }
   const match = /^#\/(p|c)\/(.+)$/.exec(window.location.hash)

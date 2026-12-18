@@ -210,7 +210,27 @@ type combined struct {
 		Pending     []struct{ ID string }
 	}
 	NeedsYou   []string `json:"needs_you"`
-	Workspaces []any
+	Workspaces []shownWorkspace
+}
+
+// shownWorkspace is one of central's workspaces as a page reads it.
+type shownWorkspace struct {
+	ID          string
+	Name        string
+	ShowOutside bool `json:"show_outside"`
+	Members     []struct {
+		ProjectID string `json:"project_id"`
+		Starred   bool
+	}
+}
+
+// members is a workspace's members as "id" or "id*" for a starred one.
+func (w shownWorkspace) members() []string {
+	got := []string{}
+	for _, m := range w.Members {
+		got = append(got, m.ProjectID+map[bool]string{true: "*"}[m.Starred])
+	}
+	return got
 }
 
 func (h *hub) combined() combined {

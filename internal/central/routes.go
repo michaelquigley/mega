@@ -25,8 +25,8 @@ const (
 	action
 	// local: only the machine's own page asks it.
 	local
-	// later: a stage still to come serves it, registration and the
-	// workspaces in stage 7 and shutdown in stage 8.
+	// later: a stage still to come serves it, registration later in stage 7
+	// and shutdown in stage 8.
 	later
 )
 
@@ -94,12 +94,15 @@ var routes = []route{
 
 	{service: "POST /api/enrollment/reload", place: local},
 	{service: "POST /api/projects", place: later, browser: "createProject"},
-	{service: "POST /api/workspaces", place: later, browser: "createWorkspace"},
-	{service: "PATCH /api/workspaces/{id}", place: later, browser: "renameWorkspace, showOutside"},
-	{service: "DELETE /api/workspaces/{id}", place: later, browser: "deleteWorkspace"},
-	{service: "PUT /api/workspaces/{id}/projects/{projectID}", place: later, browser: "joinWorkspace"},
-	{service: "DELETE /api/workspaces/{id}/projects/{projectID}", place: later, browser: "leaveWorkspace"},
-	{service: "PATCH /api/workspaces/{id}/projects/{projectID}", place: later, browser: "starInWorkspace"},
+	// central's workspaces are its own (workspaces.go), and so are its stars
+	// in all projects, at PUT and DELETE /api/stars/{id}, which the service
+	// has no route for: its star is in PATCH /api/projects/{id}.
+	{service: "POST /api/workspaces", place: own, browser: "createWorkspace"},
+	{service: "PATCH /api/workspaces/{id}", place: own, browser: "renameWorkspace, showOutside"},
+	{service: "DELETE /api/workspaces/{id}", place: own, browser: "deleteWorkspace"},
+	{service: "PUT /api/workspaces/{id}/projects/{projectID}", place: own, browser: "joinWorkspace"},
+	{service: "DELETE /api/workspaces/{id}/projects/{projectID}", place: own, browser: "leaveWorkspace"},
+	{service: "PATCH /api/workspaces/{id}/projects/{projectID}", place: own, browser: "starInWorkspace"},
 	{service: "POST /api/shutdown/arm", place: later, browser: "armShutdown"},
 	{service: "POST /api/shutdown/cancel", place: later, browser: "cancelShutdown"},
 	{service: "POST /api/shutdown", place: later, browser: "shutDown"},
@@ -147,7 +150,7 @@ func (rt route) target(r *http.Request) (owner, path string, err error) {
 var errBadSeq = errors.New("seq must be a positive integer")
 
 // renameOnly passes on a project's new name and nothing else: a machine's own
-// stars stay its own, and central's come in stage 7.
+// stars stay its own, and central's are central's (/api/stars).
 func renameOnly(_ string, raw []byte) ([]byte, error) {
 	asked := &struct {
 		Name    *string `dd:",+omitempty"`
@@ -166,7 +169,7 @@ func renameOnly(_ string, raw []byte) ([]byte, error) {
 
 var (
 	errUnreadable = errors.New("the request could not be read")
-	errNoStars    = errors.New("central keeps no stars yet; star a project on its own machine")
+	errNoStars    = errors.New("a star at central is central's own, and is never sent to a machine")
 	errElsewhere  = errors.New("a conversation can move only among its own project's")
 )
 

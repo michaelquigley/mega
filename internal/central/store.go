@@ -16,6 +16,7 @@ import (
 	"github.com/michaelquigley/df/dd"
 
 	"github.com/michaelquigley/mega/internal/durable"
+	"github.com/michaelquigley/mega/internal/model"
 )
 
 const currentVersion = 1
@@ -28,6 +29,13 @@ type Document struct {
 	Sessions []Session
 	// Environments are the machines enrolled, in the order they joined.
 	Environments []Environment
+	// Workspaces are central's own named workspaces, in the order they were
+	// made, whose members are projects by central's ids. a machine's own
+	// workspaces are its page's and never here.
+	Workspaces []model.Workspace `dd:",+omitempty"`
+	// Stars are the projects starred in all projects at central, by central's
+	// ids.
+	Stars []string `dd:",+omitempty"`
 }
 
 // Account is the operator's login.
@@ -119,6 +127,24 @@ func (d *Document) check() error {
 			return fmt.Errorf("environment %d repeats another's id or name", i+1)
 		}
 	}
+	for i, w := range d.Workspaces {
+		if _, err := model.WorkspaceName(w.Name); err != nil || w.ID == "" {
+			return fmt.Errorf("workspace %d is incomplete", i+1)
+		}
+		if _, taken := model.NameHolder(d.Workspaces[:i], w.Name, ""); taken || slices.ContainsFunc(d.Workspaces[:i], func(o model.Workspace) bool { return o.ID == w.ID }) {
+			return fmt.Errorf("workspace %d repeats another's id or name", i+1)
+		}
+		for _, m := range w.Members {
+			if _, _, ok := split(m.ProjectID); !ok {
+				return fmt.Errorf("workspace %d has a member that is no project", i+1)
+			}
+		}
+	}
+	for _, id := range d.Stars {
+		if _, _, ok := split(id); !ok {
+			return fmt.Errorf("a star is on no project: '%s'", id)
+		}
+	}
 	return nil
 }
 
@@ -155,6 +181,11 @@ func (s *Store) write(fn func(*Document)) error {
 	next := *s.doc
 	next.Sessions = slices.Clone(s.doc.Sessions)
 	next.Environments = slices.Clone(s.doc.Environments)
+	next.Workspaces = make([]model.Workspace, 0, len(s.doc.Workspaces))
+	for _, w := range s.doc.Workspaces {
+		next.Workspaces = append(next.Workspaces, w.Clone())
+	}
+	next.Stars = slices.Clone(s.doc.Stars)
 	fn(&next)
 	body, err := dd.UnbindYAML(&next)
 	if err != nil {

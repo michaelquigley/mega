@@ -114,9 +114,12 @@ export const renameProject = (id: string, name: string, view: View) =>
   request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { name }, undefined, viewed(view))
 
 // a star in all projects is the project's own: the service writes it, and
-// every browser learns of it through the stream's state_changed.
+// every browser learns of it through the stream's state_changed. central's
+// are its own, and never reach a machine.
 export const starProject = (id: string, starred: boolean) =>
-  request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { starred })
+  onCentral
+    ? request<void>(starred ? 'PUT' : 'DELETE', `/api/stars/${encodeURIComponent(id)}`)
+    : request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { starred })
 
 // the named workspaces. each command changes one workspace, and one member,
 // applied by the service to what it holds then, and answers with the

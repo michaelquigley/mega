@@ -45,15 +45,16 @@ Where things go:
   - `central.log`, apart from `mega.log`, holding no password, username, cookie, token or credential, and neither machine's log holding a token or credential.
 
   It saves `shots/{login,login-dark,refused,environments,environments-dark,add,token,joined,two,two-dark,last-known,revoke,mismatched}.png`.
-- **`combined.mjs`** (135 steps): central's page with the work of two machines on it. `fortyfive` and `twentytwo` hold a project of the same name in the one folder. It uses the four ports above the suite's own, and UDP on the fifth, where a relay stands between `twentytwo` and central and can be cut. A reply held for 20 seconds and a lost machine's 30 make it take about two minutes. The first half is the real thing:
+- **`combined.mjs`** (153 steps): central's page with the work of two machines on it. `fortyfive` and `twentytwo` hold a project of the same name in the one folder. It uses the four ports above the suite's own, and UDP on the fifth, where a relay stands between `twentytwo` and central and can be cut. A reply held for 20 seconds and a lost machine's 30 make it take about two minutes. The first half is the real thing:
   - the machine named on each project row, needs-you row (whole at the default width, where the project's name gives way), ring, header, control bar, request and project page; one needs-you list, count and next-waiting key over both;
   - commands live on a live machine, with nothing saying they wait, a request that can be answered, and a reply drafted and kept with its conversation, nothing sent by opening, typing or leaving. What the commands do is `commands`'s;
   - each machine's own plan limits; a rename seen in both tabs;
+  - central's own workspace `hq`, beside one of that name on `fortyfive`: made from the switcher, its page naming each project's machine, one project joined and starred there in one tab and the other joined from its settings and starred in all projects in the second, both tabs showing it, and neither machine's own workspaces or stars changed;
   - a late answer for a conversation left behind, and a large Show all left partway, which ends in the browser and at central;
   - a state read stalled halfway, given up after 20 seconds and made again;
   - a reply interrupted by the loss of either link, on screen and off: no part of it shows until the whole does, once, and the next one streams;
-  - one machine lost: its rows dimmed with their clocks still, nothing of it waiting, and the other's conversation going on;
-  - central restarted with one machine away: a chosen type kept and let go, an address unavailable and then open again, in an open tab and a cold one; a conversation removed and a machine revoked.
+  - one machine lost: its rows dimmed with their clocks still, nothing of it waiting, and the other's conversation going on; its project's commands waiting and its workspaces and star still changed at central;
+  - central restarted with one machine away: a chosen type kept and let go, an address unavailable and then open again, in an open tab and a cold one; hq keeping the absent machine's project and star unshown until it reports, its page counting only the members it shows; a project removed on its machine leaving hq and the stars; a conversation removed; and a machine revoked, taking its projects' places in hq with it.
 
   The second half gives the page a central of its own, scripted in the suite, so that each read, history and frame comes in the order a step says:
   - a withdrawal and a live report of one generation in both orders, a newer report ahead of its frames, and an older read released after a withdrawal; a dialog opened before a newer report, or before a newer generation's first frame and then its report, unable to act;
