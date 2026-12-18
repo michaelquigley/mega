@@ -25,8 +25,7 @@ const (
 	action
 	// local: only the machine's own page asks it.
 	local
-	// later: a stage still to come serves it, registration later in stage 7
-	// and shutdown in stage 8.
+	// later: a stage still to come serves it, shutdown in stage 8.
 	later
 )
 
@@ -93,7 +92,9 @@ var routes = []route{
 	{service: "POST /api/conversations/{id}/read", place: action, browser: "readConversation"},
 
 	{service: "POST /api/enrollment/reload", place: local},
-	{service: "POST /api/projects", place: later, browser: "createProject"},
+	// registration goes to the machine the operator chose, which the path
+	// names, and central's workspace is its own (register.go).
+	{service: "POST /api/projects", place: own, at: "POST /api/environments/{id}/projects", browser: "registerOn"},
 	// central's workspaces are its own (workspaces.go), and so are its stars
 	// in all projects, at PUT and DELETE /api/stars/{id}, which the service
 	// has no route for: its star is in PATCH /api/projects/{id}.

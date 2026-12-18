@@ -13,8 +13,9 @@
 //
 // README.md says what each part checks. it saves shots/{navigator,
 // navigator-dark,conversation,project,rail,apart,apart-rail,apart-conversation,
-// apart-narrow,environments,workspace,unavailable,unreported}.png.
-import { readFileSync } from 'node:fs'
+// apart-narrow,environments,workspace,unavailable,unreported,register}.png.
+import { mkdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { central, username } from './lib/central.mjs'
 import { front, relay } from './lib/front.mjs'
 import { checkPort, requireScratchPort, suite, until } from './lib/mega.mjs'
@@ -22,7 +23,7 @@ import { checkPort, requireScratchPort, suite, until } from './lib/mega.mjs'
 const at = (n) => checkPort() + n
 for (const n of [1, 2, 3, 4]) await requireScratchPort(at(n))
 
-const t = await suite('combined')
+const t = await suite('combined', { projectsRoot: '~/projects' })
 const { check, must } = t
 const under = central(t, { port: at(1), frontPort: at(2) })
 const { origin } = under
@@ -121,7 +122,7 @@ const tall = async (rows) => (await rows.evaluateAll((all) => all.map((r) => Mat
 const [rowHeight] = await tall(nav(a).locator('.project-item'))
 check((await tall(waits(a))).every((h) => h === rowHeight), 'on one row as tall as the tree’s')
 check(/^\(4\) mega$/.test(await a.title()), `the tab counts them (${await a.title()})`)
-check((await nav(a).getByRole('button', { name: 'Register a project' }).count()) === 0 && (await a.getByRole('button', { name: /Shut down/ }).count()) === 0 && (await a.getByRole('button', { name: 'Plan limits' }).count()) === 0, 'nothing registers, shuts down or shows limits from the panel')
+check((await nav(a).getByRole('button', { name: 'Register a project' }).isEnabled()) && (await a.getByRole('button', { name: /Shut down/ }).count()) === 0 && (await a.getByRole('button', { name: 'Plan limits' }).count()) === 0, 'the panel registers, and nothing shuts down or shows limits from it')
 const switcher = (page) => nav(page).getByRole('button', { name: /Switch workspace/ })
 const menu = (page) => page.getByRole('dialog', { name: 'Workspaces' })
 await switcher(a).click()
@@ -400,6 +401,15 @@ check((await survey(a).getAttribute('aria-pressed')) === 'true' && (await survey
 await survey(a).click()
 check(await soon(async () => (await survey(a).count()) === 0 && (await projectRow(a, 'fortyfive').count()) === 1), 'and can be let go')
 await t.shot(a, 'unreported')
+// the one live machine is the one registered on.
+const registerAt = (page) => nav(page).getByRole('button', { name: 'Register a project' })
+const machineIn = (page) => page.locator('dialog.register-dialog').getByRole('combobox', { name: 'Machine' })
+await registerAt(a).click()
+check(
+  (await soon(async () => (await machineIn(a).inputValue()) === env.fortyfive)) && (await machineIn(a).locator('option', { hasText: 'twentytwo (not live)' }).isDisabled()),
+  'with twentytwo away, Register chooses fortyfive, and offers twentytwo as not live',
+)
+await a.getByRole('button', { name: 'Cancel' }).click()
 wire.restore()
 check(await soon(async () => (await nav(b).locator('[data-conversation]').count()) === 1 && (await b.locator('.conversation h1').innerText()) === 'survey of logs', 45000), 'once it reports, the filter finds its conversation and the address opens it')
 check(await soon(() => cold.locator('.project-page').isVisible()), 'the cold link too')
@@ -423,6 +433,180 @@ const holds = async (id) => JSON.stringify(await combined()).includes(id)
 must(await holds(`"${q('fortyfive', doomed.id)}"`), 'another project on fortyfive is in hq and starred')
 await send('fortyfive', 'DELETE', `/api/projects/${doomed.id}`)
 check(await soon(async () => !(await holds(doomed.id)) && (await arranged()) === 'fortyfive* twentytwo* | twentytwo'), 'removed on fortyfive, it is gone from hq and from the stars')
+
+// registering on a chosen machine, from central's page. the machines list
+// the same projects root, where fortyfive alone has registered 'taken'.
+for (const name of ['taken', 'fresh', 'other', 'unread', 'left', 'unconfirmed', 'unseen', 'lost']) mkdirSync(join(t.dir, 'home/projects', name), { recursive: true })
+const taken = await post('fortyfive', '/api/projects', { name: 'taken', checkout: join(t.dir, 'home/projects/taken') })
+const r = await t.page({ beside: a })
+await r.goto(`${origin}/`)
+const registration = r.locator('dialog.register-dialog')
+const registerIn = registration.getByRole('button', { name: 'Register', exact: true })
+const marked = () => registration.locator('.folder-registered').allInnerTexts()
+const opening = async (machine) => {
+  await registerAt(r).click()
+  await machineIn(r).selectOption(env[machine])
+  await soon(async () => (await registration.getByRole('option').count()) > 0)
+}
+await registerAt(r).click()
+check((await machineIn(r).inputValue()) === '' && (await registerIn.isDisabled()), 'with both machines live, the operator chooses one before anything is listed')
+const slowListing = proxy.holdAnswer(new RegExp(`/api/environments/${env.fortyfive}/folders`))
+await machineIn(r).selectOption(env.fortyfive)
+await slowListing.arrived
+await machineIn(r).selectOption(env.twentytwo)
+must(await soon(async () => (await registration.getByRole('option', { name: /^taken/ }).count()) === 1), 'twentytwo’s folders are listed')
+slowListing.release()
+await r.waitForTimeout(300)
+check((await marked()).length === 0, 'fortyfive’s folders, answered after twentytwo was chosen, are not shown')
+await machineIn(r).selectOption(env.fortyfive)
+check(await soon(async () => (await marked()).join() === 'registered as taken'), 'chosen again, fortyfive’s own folders mark its project')
+await registration.getByRole('option', { name: /^fresh/ }).click()
+await registerIn.click()
+const fresh = async () => (await combined()).projects.find((p) => p.name === 'fresh')
+check(
+  await soon(async () => (await registration.count()) === 0 && (await r.locator('.project-page h1').innerText().catch(() => '')) === 'fresh' && r.url().includes(`${env.fortyfive}.`) && (await fresh())?.owner === env.fortyfive),
+  'registered on fortyfive, the dialog closes on the project',
+)
+
+// a workspace already gone when Register is pressed is refused, and nothing
+// reaches the machine.
+const brief = await ask('POST', '/api/workspaces', { name: 'brief' })
+await r.goto(`${origin}/?workspace=${brief.id}`)
+await opening('fortyfive')
+await registration.getByRole('textbox', { name: 'Checkout' }).fill('~/projects/other')
+await ask('DELETE', `/api/workspaces/${brief.id}`)
+await registerIn.click()
+check(
+  (await soon(async () => (await registration.locator('p.error').innerText().catch(() => '')) === `no workspace '${brief.id}'`)) &&
+    !(await local('fortyfive', '/api/state')).projects.some((p) => p.name === 'other'),
+  'into a workspace already gone, the dialog says so and fortyfive registers nothing',
+)
+await registration.getByRole('button', { name: 'Cancel' }).click()
+
+// the project's place in central's workspace is a step of its own: a
+// workspace deleted while central waits for fortyfive's report leaves the
+// project registered. central's answer for that is stood in for in the
+// page's routing, since the deletion cannot be timed from outside (the Go
+// tests time it); the registration and the deletion are real.
+const passing = await ask('POST', '/api/workspaces', { name: 'passing' })
+await r.goto(`${origin}/?workspace=${passing.id}`)
+await r.route('**/api/environments/*/projects', async (route) => {
+  const answer = await route.fetch()
+  await ask('DELETE', `/api/workspaces/${passing.id}`)
+  await route.fulfill({ response: answer, json: { ...(await answer.json()), joined: false, workspace_gone: true } })
+})
+await opening('fortyfive')
+await registration.getByRole('textbox', { name: 'Checkout' }).fill('~/projects/other')
+await registerIn.click()
+check(
+  await soon(async () => (await registration.getByRole('status').filter({ hasText: 'Registered' }).innerText().catch(() => '')) === 'Registered other on fortyfive. passing was deleted meanwhile. You can find it in All projects.'),
+  'the workspace deleted meanwhile, the dialog says other is registered and can be found in All projects',
+)
+check((await registration.getByText('The project joins passing').count()) === 0, 'and no longer says it joins passing')
+await r.unroute('**/api/environments/*/projects')
+await t.shot(r, 'register')
+await registration.getByRole('button', { name: 'Close', exact: true }).click()
+check((await registration.count()) === 0 && (await combined()).projects.some((p) => p.name === 'other'), 'and closes on Close, with other in all projects')
+
+// the page's own read of central failing after a registration: the dialog
+// says what was done, and stays open until the page can show the project.
+await r.goto(`${origin}/`)
+await opening('fortyfive')
+await registration.getByRole('textbox', { name: 'Checkout' }).fill('~/projects/unread')
+await r.route('**/api/state', (route) => route.abort('connectionreset'))
+await registerIn.click()
+check(
+  await soon(async () => (await registration.getByRole('status').filter({ hasText: 'Registered' }).innerText().catch(() => '')) === "Registered unread on fortyfive. The page could not read central's state after it, so this is as central answered."),
+  'the page’s read after it failing, the dialog says unread is registered, as central answered',
+)
+await r.unroute('**/api/state')
+await registration.getByRole('button', { name: 'Close', exact: true }).click()
+check(await soon(async () => (await projectRow(r, 'fortyfive').filter({ hasText: 'unread' }).count()) === 1), 'and the panel shows it once the page reads again')
+
+// central's own answer, joined to hq, with the membership taken away before
+// it reaches the page: the dialog goes by what the page reads after it.
+await r.goto(`${origin}/?workspace=${hqID}`)
+await r.route('**/api/environments/*/projects', async (route) => {
+  const answer = await route.fetch()
+  const { project: made, joined } = await answer.json()
+  if (joined) await ask('DELETE', `/api/workspaces/${hqID}/projects/${made.id}`)
+  await route.fulfill({ response: answer })
+})
+await opening('fortyfive')
+await registration.getByRole('textbox', { name: 'Checkout' }).fill('~/projects/left')
+await registerIn.click()
+check(
+  await soon(async () => (await registration.getByRole('status').filter({ hasText: 'Registered' }).innerText().catch(() => '')) === 'Registered left on fortyfive. It is not in hq now. You can add it from All projects.'),
+  'joined to hq and taken out before the answer reaches the page, the dialog says left is registered, not in hq now, and can be added from All projects',
+)
+await r.unroute('**/api/environments/*/projects')
+await registration.getByRole('button', { name: 'Close', exact: true }).click()
+check(!r.url().includes(`${env.fortyfive}.`) && (await combined()).projects.some((p) => p.name === 'left'), 'and opens no project, left being in all projects')
+
+// central's answer that it could not confirm the project, as it gives when
+// the read after the registration fails (the Go tests make that happen). the
+// page's read finds it in all projects all the same, and the dialog says
+// what can be done now.
+await r.goto(`${origin}/?workspace=${hqID}`)
+let choiceHeld = false
+await r.route('**/api/environments/*/projects', async (route) => {
+  choiceHeld = await machineIn(r).isDisabled()
+  const answer = await route.fetch()
+  // what the page reads after must agree with the answer stood in for.
+  const real = await answer.json()
+  if (real.joined) await ask('DELETE', `/api/workspaces/${hqID}/projects/${real.project.id}`)
+  await route.fulfill({ response: answer, json: { ...real, reported: false, joined: false } })
+})
+await opening('twentytwo')
+await registration.getByRole('textbox', { name: 'Checkout' }).fill('~/projects/unconfirmed')
+await registerIn.click()
+check(
+  await soon(async () => (await registration.getByRole('status').filter({ hasText: 'Registered' }).innerText().catch(() => '')) === "Registered unconfirmed on twentytwo. Couldn't add it to hq. You can add it from All projects."),
+  'not joined, and in all projects when the page reads, the dialog says it can be added to hq from All projects',
+)
+check(choiceHeld, 'the machine could not be chosen again while the registration was under way')
+await registration.getByRole('button', { name: 'Close', exact: true }).click()
+
+// and not yet reported anywhere: the page's state reads after it are stood in
+// for without the project, as they would be before twentytwo reports it.
+await r.route('**/api/state', async (route) => {
+  const answer = await route.fetch()
+  const state = await answer.json()
+  await route.fulfill({ response: answer, json: { ...state, projects: state.projects.filter((p) => p.name !== 'unseen') } })
+})
+await opening('twentytwo')
+await registration.getByRole('textbox', { name: 'Checkout' }).fill('~/projects/unseen')
+await registerIn.click()
+check(
+  await soon(async () => (await registration.getByRole('status').filter({ hasText: 'Registered' }).innerText().catch(() => '')) === "Registered unseen on twentytwo. Couldn't add it to hq. Once twentytwo reports the project, you can add it to hq from All projects."),
+  'not reported when the page reads either, the dialog says it can be added to hq once twentytwo reports it',
+)
+await r.unroute('**/api/state')
+await registration.getByRole('button', { name: 'Close', exact: true }).click()
+await r.unroute('**/api/environments/*/projects')
+
+// the answer lost on its way to the page: the dialog reads again before it
+// says what to look for, and asks nothing again.
+await r.route('**/api/environments/*/projects', async (route) => {
+  await route.fetch()
+  await route.abort('connectionreset')
+})
+await opening('twentytwo')
+await registration.getByRole('option', { name: /^lost/ }).click()
+await registerIn.click()
+check(
+  await soon(async () => (await registration.locator('p.error').first().innerText().catch(() => '')).startsWith('Not known whether twentytwo registered lost: the connection to the page was lost before the answer came.')),
+  'its answer lost, the dialog says it is not known whether twentytwo registered lost',
+)
+check(await soon(async () => (await marked()).join() === 'registered as lost' && (await registerIn.isDisabled())), 'and the folder, read again, shows it registered, which Register will not repeat')
+await r.unroute('**/api/environments/*/projects')
+check((await local('twentytwo', '/api/state')).projects.filter((p) => p.name === 'lost').length === 1, 'twentytwo registered it once')
+await registration.getByRole('button', { name: 'Cancel' }).click()
+await r.close()
+for (const [name, id] of [['fortyfive', taken.id], ['fortyfive', (await fresh()).id.split('.')[1]]]) await send(name, 'DELETE', `/api/projects/${id}`)
+for (const project of (await local('fortyfive', '/api/state')).projects.filter((p) => ['other', 'unread', 'left'].includes(p.name))) await send('fortyfive', 'DELETE', `/api/projects/${project.id}`)
+for (const project of (await local('twentytwo', '/api/state')).projects.filter((p) => ['unconfirmed', 'unseen', 'lost'].includes(p.name))) await send('twentytwo', 'DELETE', `/api/projects/${project.id}`)
+must(await soon(async () => (await combined()).projects.length === 2 && (await arranged()) === 'fortyfive* twentytwo* | twentytwo'), 'the registered projects are removed again, and hq is as it was')
 
 // from here the page's central is scripted.
 const base = await combined()

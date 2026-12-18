@@ -1,6 +1,9 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { createProject, getFolders, type Folders } from '../api'
-import type { Project, Workspace } from '../types'
+import { useContext, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { createProject, getFolders, registerOn, unanswered, type Folders, type View } from '../api'
+import { onCentral } from '../central'
+import { Owners } from '../owners'
+import type { Environment, State, Workspace } from '../types'
+import { shows, viewOf } from '../workspaces'
 import { IconButton } from './Icon'
 import { DialogStaleNotice } from './DialogStaleNotice'
 
@@ -9,10 +12,27 @@ interface RegisterProjectDialogProps {
   // as it is registered, or null for all projects, where it starts alone.
   // the dialog keeps the one it opened with: a workspace deleted meanwhile
   // is refused by the service, never turned into a registration into All
-  // projects.
+  // projects. central refuses one gone before it registers too; one gone
+  // while central waits for the machine's report leaves the project
+  // registered, in all projects alone, and the dialog says so.
   workspace: Workspace | null
+  // the machines central's page can register on, none on a standalone page.
+  machines: Environment[]
+  // refresh reads the page's state again, and resolves with what it read,
+  // null when it could not.
+  refresh: () => Promise<State | null>
   onClose: () => void
-  onRegistered: (project: Project) => void
+  // onSelect shows a project the dialog registered, as it closes.
+  onSelect: (id: string) => void
+}
+
+// Chosen is the machine a registration goes to on central's page, with the
+// view of it the operator chose it in: what the dialog lists and registers
+// is of that view, and stops when the machine's view is another. a
+// standalone page has the one machine, always current.
+interface Chosen {
+  id: string
+  view: View
 }
 
 // where a checkout field's text points: the folder to list, and the start
@@ -42,8 +62,24 @@ const baseName = (text: string) => {
 // that stops at the projects root (config projects_root). a path typed in
 // full is registered wherever it is; only what is listed is confined to the
 // root. the name follows the folder until it is changed by hand.
-export function RegisterProjectDialog({ workspace: opened, onClose, onRegistered }: RegisterProjectDialogProps) {
+//
+// on central's page the operator first chooses a live machine, the only one
+// if there is one, and the folders are that machine's. the registration and
+// the place in central's workspace are two steps, and the dialog says what
+// came of each: it closes only when the project is to be seen where the tab
+// is, and a registration whose answer was lost is never asked again for the
+// operator.
+export function RegisterProjectDialog({ workspace: opened, machines, refresh, onClose, onSelect }: RegisterProjectDialogProps) {
   const [workspace] = useState(opened)
+  const owners = useContext(Owners)
+  const live = machines.filter((m) => owners(m.id).live)
+  const [chosen, setChosen] = useState<Chosen | null>(() =>
+    !onCentral ? { id: '', view: undefined } : live.length === 1 ? { id: live[0].id, view: owners(live[0].id).view } : null,
+  )
+  const owner = chosen && owners(chosen.id || undefined)
+  const machine = owner?.name ?? ''
+  const current = chosen !== null && owner !== null && (!onCentral || (owner.view !== undefined && owner.view === chosen.view))
+  const [outcome, setOutcome] = useState<string | null>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const checkoutRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -57,30 +93,56 @@ export function RegisterProjectDialog({ workspace: opened, onClose, onRegistered
   const [submitting, setSubmitting] = useState(false)
 
   // showModal moves the focus to the dialog's first control, its close
-  // button, so the field is focused after it. the field starts at the
-  // projects root.
+  // button, so the field is focused after it.
   useEffect(() => {
     dialogRef.current?.showModal()
     checkoutRef.current?.focus()
-    getFolders('').then(
-      (root) => {
-        setCheckout((current) => current || `${root.path}/`)
-        setListing({ dir: root.path, folders: root, error: null })
-      },
-      (failure: unknown) => setListing({ dir: '', folders: null, error: failure instanceof Error ? failure.message : String(failure) }),
-    )
   }, [])
+
+  // the field starts at the chosen machine's projects root. what a machine
+  // answers after another is chosen is dropped.
+  useEffect(() => {
+    if (chosen === null) {
+      return
+    }
+    let current = true
+    getFolders('', chosen.id).then(
+      (root) => {
+        if (current) {
+          setCheckout((text) => text || `${root.path}/`)
+          setListing({ dir: root.path, folders: root, error: null })
+        }
+      },
+      (failure: unknown) => current && setListing({ dir: '', folders: null, error: failure instanceof Error ? failure.message : String(failure) }),
+    )
+    return () => {
+      current = false
+    }
+  }, [chosen])
+
+  // choosing a machine, or the same one again from its view now, starts the
+  // dialog over on it.
+  const choose = (id: string) => {
+    setChosen({ id, view: owners(id).view })
+    setCheckout('')
+    setListing(null)
+    setName('')
+    setNamed(false)
+    setSelected(0)
+    setError(null)
+    setOutcome(null)
+  }
 
   // the folder the field points at is listed, a moment after typing settles.
   const at = pointsAt(checkout)
   const dir = at?.dir ?? null
   useEffect(() => {
-    if (dir === null || dir === listing?.dir) {
+    if (chosen === null || dir === null || dir === listing?.dir) {
       return
     }
     let current = true
     const timer = window.setTimeout(() => {
-      getFolders(dir).then(
+      getFolders(dir, chosen.id).then(
         (folders) => current && setListing({ dir, folders, error: null }),
         (failure: unknown) => current && setListing({ dir, folders: null, error: failure instanceof Error ? failure.message : String(failure) }),
       )
@@ -89,7 +151,7 @@ export function RegisterProjectDialog({ workspace: opened, onClose, onRegistered
       current = false
       window.clearTimeout(timer)
     }
-  }, [dir, listing?.dir])
+  }, [chosen, dir, listing?.dir])
 
   const prefix = (at?.prefix ?? '').toLowerCase()
   const shown = listing?.dir === dir && listing.folders ? listing.folders.entries.filter((f) => f.name.toLowerCase().startsWith(prefix)) : []
@@ -156,16 +218,75 @@ export function RegisterProjectDialog({ workspace: opened, onClose, onRegistered
     }
   }
 
+  const registered = (id: string) => {
+    onSelect(id)
+    onClose()
+  }
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
+    if (chosen === null) {
+      return
+    }
     setSubmitting(true)
     setError(null)
-    try {
-      onRegistered(await createProject(shownName, trimmed(checkout), workspace?.id))
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
-      setSubmitting(false)
+    const asked = shownName
+    if (!onCentral) {
+      try {
+        registered((await createProject(asked, trimmed(checkout), workspace?.id)).id)
+      } catch (failure) {
+        setError(failure instanceof Error ? failure.message : String(failure))
+        setSubmitting(false)
+      }
+      return
     }
+    try {
+      const got = await registerOn(chosen.id, asked, trimmed(checkout), workspace?.id, chosen.view)
+      // central's answer says what was done; the page's read after it says
+      // what can be seen now, and so what the operator can do next. if that
+      // read fails, the answer stands in for it, and the dialog says so.
+      const read = await refresh()
+      const id = got.project.id
+      const ws = workspace?.name
+      const inAll = read ? shows(viewOf(read, null), id) : got.reported
+      const held = !workspace || (read ? read.workspaces.some((w) => w.id === workspace.id) : !got.workspace_gone)
+      const inWs = !!workspace && held && (read ? shows(viewOf(read, workspace.id), id) : got.joined)
+      if (read && (workspace ? inWs : inAll)) {
+        registered(id)
+        return
+      }
+      const says = [`Registered ${got.project.name} on ${machine}.`]
+      if (!held) {
+        says.push(`${ws} was deleted meanwhile.`, inAll ? 'You can find it in All projects.' : `It appears in All projects once ${machine} reports it.`)
+      } else if (ws && !inWs) {
+        says.push(got.joined ? `It is not in ${ws} now.` : `Couldn't add it to ${ws}.`)
+        says.push(inAll ? 'You can add it from All projects.' : `Once ${machine} reports the project, you can add it to ${ws} from All projects.`)
+      } else if (ws) {
+        says.push(`Added it to ${ws}.`)
+      }
+      if (!inAll && held && !(ws && !inWs)) {
+        says.push(`It appears in All projects once ${machine} reports it.`)
+      }
+      if (!read) {
+        says.push("The page could not read central's state after it, so this is as central answered.")
+      }
+      setOutcome(says.join(' '))
+    } catch (failure) {
+      const why = unanswered(machine, failure)
+      if (why !== null) {
+        // what is known now is read before the operator is told to look: the
+        // page's state, and the folder the checkout is in, which marks it
+        // registered when it can be listed.
+        setCheckout(trimmed(checkout))
+        setListing(null)
+        await refresh()
+        setError(
+          `Not known whether ${machine} registered ${asked}: ${why}. Look for it in All projects, or in the folder list below if the checkout is listed there, before registering it again.`,
+        )
+      } else {
+        setError(failure instanceof Error ? failure.message : String(failure))
+      }
+    }
+    setSubmitting(false)
   }
 
   const folders = listing?.dir === dir ? listing.folders : null
@@ -177,7 +298,35 @@ export function RegisterProjectDialog({ workspace: opened, onClose, onRegistered
           <IconButton icon="close" label="Cancel" onClick={onClose} />
         </div>
         <DialogStaleNotice />
-        {workspace && <p className="muted register-joins">The project joins {workspace.name} and all projects.</p>}
+        {/* once the outcome is known, it alone says where the project is. */}
+        {workspace && !outcome && <p className="muted register-joins">The project joins {workspace.name} and all projects.</p>}
+        {onCentral && (
+          <label>
+            Machine
+            <select value={chosen?.id ?? ''} disabled={submitting} onChange={(event) => choose(event.target.value)}>
+              {chosen === null && (
+                <option value="" disabled>
+                  {live.length === 0 ? 'No machine is live' : 'Choose a machine'}
+                </option>
+              )}
+              {machines.map((m) => (
+                <option key={m.id} value={m.id} disabled={!owners(m.id).live}>
+                  {owners(m.id).live ? m.name : `${m.name} (not live)`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {onCentral && chosen !== null && !current && (
+          <p role="status" className="notice">
+            {owner?.waits ?? `${machine} has reported again since it was chosen.`}{' '}
+            {owner?.live && (
+              <button type="button" disabled={submitting} onClick={() => choose(chosen.id)}>
+                Look again
+              </button>
+            )}
+          </p>
+        )}
         <label>
           Checkout
           <input
@@ -266,8 +415,19 @@ export function RegisterProjectDialog({ workspace: opened, onClose, onRegistered
         </label>
         {registeredAs && <p className="error">This folder is already registered as {registeredAs}.</p>}
         {error && <p className="error">{error}</p>}
+        {outcome && (
+          <p role="status" className="notice">
+            {outcome}
+          </p>
+        )}
         <div className="actions">
-          <IconButton type="submit" icon="create_new_folder" label="Register" disabled={submitting || !!registeredAs} />
+          {outcome ? (
+            <button type="button" onClick={onClose}>
+              Close
+            </button>
+          ) : (
+            <IconButton type="submit" icon="create_new_folder" label="Register" disabled={submitting || !!registeredAs || !current} />
+          )}
         </div>
       </form>
     </dialog>

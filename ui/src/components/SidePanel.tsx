@@ -65,6 +65,8 @@ interface SidePanelProps {
   types: string[]
   // the machines that have reported nothing since central started, by name.
   unreported: string[]
+  // on central's page, no machine is live to register on.
+  noneLive: boolean
 }
 
 // panelShortcut shows and hides the side panel, as its controls' titles say.

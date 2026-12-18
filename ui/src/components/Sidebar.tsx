@@ -43,6 +43,8 @@ interface SidebarProps {
   // the address names a workspace this mega does not hold: Register waits,
   // since a project registered here would join no workspace at all.
   unavailable: boolean
+  // on central's page, no machine is live to register on.
+  noneLive: boolean
   footer: ReactNode
   gate: ShutdownGate | undefined
   shutDownAt: Date | null
@@ -106,7 +108,7 @@ export function RowFace({ project, context, conversation, stale, leftOff }: RowF
 // narrows those to the conversations that match, each project with a match
 // showing them whatever its fold; the needs-you list is never filtered.
 export function Sidebar(props: SidebarProps) {
-  const { projects, conversations, needsYou, selection, stale, loaded, knowledge, onRegister, unavailable, footer } = props
+  const { projects, conversations, needsYou, selection, stale, loaded, knowledge, onRegister, unavailable, noneLive, footer } = props
   const { gate, shutDownAt, gateBusy, onCancelShutdown, shows } = props
   const { types, filterInput, switcher, empty, workspace, restored, unreported } = props
   const ownerOf = useContext(Owners)
@@ -375,17 +377,23 @@ export function Sidebar(props: SidebarProps) {
       <section className="projects">
         <div className="section-head">
           <h2>Projects</h2>
-          {!onCentral && (
-            <IconButton
-              icon="create_new_folder"
-              label={!loaded ? 'Register a project (waiting for the service)' : unavailable ? 'Register a project (this workspace is unavailable)' : 'Register a project'}
-              // a word as well as the icon while there is nothing yet, so the
-              // first page can name the control it points to.
-              word={loaded && !unavailable && projects.length === 0 ? 'Register' : undefined}
-              disabled={!loaded || unavailable}
-              onClick={onRegister}
-            />
-          )}
+          <IconButton
+            icon="create_new_folder"
+            label={
+              !loaded
+                ? `Register a project (waiting for ${onCentral ? 'central' : 'the service'})`
+                : unavailable
+                  ? 'Register a project (this workspace is unavailable)'
+                  : noneLive
+                    ? 'Register a project (no machine is live)'
+                    : 'Register a project'
+            }
+            // a word as well as the icon while there is nothing yet, so the
+            // first page can name the control it points to.
+            word={loaded && !unavailable && !noneLive && projects.length === 0 ? 'Register' : undefined}
+            disabled={!loaded || unavailable || noneLive}
+            onClick={onRegister}
+          />
         </div>
         {treeError && <p className="error">{treeError}</p>}
         {unknown}

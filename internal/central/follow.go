@@ -65,7 +65,9 @@ func (s *Server) follow(ctx context.Context, id string, conn *quic.Conn) {
 // as it opens, at every change the machine tells of, and at every heartbeat,
 // since a checkout or claude's trust in one can change with nothing said. one
 // read is under way at a time, and whatever asks for another meanwhile is
-// answered by a single one after it. it returns why the stream ended.
+// answered by a single one after it: a change, a heartbeat, or a page that
+// waits for a read begun after it asked (register.go). it returns why the
+// stream ended.
 func (s *Server) followStream(ctx context.Context, id string, conn *quic.Conn, opened func()) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -84,9 +86,11 @@ func (s *Server) followStream(ctx context.Context, id string, conn *quic.Conn, o
 
 	frames, ended := make(chan *machineFrame), make(chan error, 1)
 	go func() { ended <- readFrames(ctx, socket, s.pace.silence, frames) }()
+	wake := s.environments.wakeOf(id, conn)
 
 	type answer struct {
 		report *server.StateView
+		number int64
 		err    error
 	}
 	answers := make(chan answer, 1)
@@ -98,9 +102,10 @@ func (s *Server) followStream(ctx context.Context, id string, conn *quic.Conn, o
 	wait := s.pace.first
 	read := func() {
 		reading, again, overtaken = true, false, false
+		number := s.environments.reading(id, conn)
 		go func() {
 			report, err := s.readReport(ctx, id, conn)
-			answers <- answer{report, err}
+			answers <- answer{report, number, err}
 		}()
 	}
 	refresh := func() {
@@ -117,6 +122,8 @@ func (s *Server) followStream(ctx context.Context, id string, conn *quic.Conn, o
 			return ctx.Err()
 		case err := <-ended:
 			return err
+		case <-wake:
+			refresh()
 		case frame := <-frames:
 			switch {
 			case frame.StateChanged:
@@ -137,7 +144,7 @@ func (s *Server) followStream(ctx context.Context, id string, conn *quic.Conn, o
 				continue
 			}
 			wait = s.pace.first
-			s.environments.reported(id, conn, got.report, overtaken)
+			s.environments.reported(id, conn, got.report, overtaken, got.number)
 			if again {
 				read()
 			}

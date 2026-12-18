@@ -150,6 +150,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/environments", s.signedIn(s.addEnvironment))
 	api.HandleFunc("PATCH /api/environments/{id}", s.signedIn(s.renameEnvironment))
 	api.HandleFunc("DELETE /api/environments/{id}", s.signedIn(s.revokeEnvironment))
+	api.HandleFunc("POST /api/environments/{id}/projects", s.signedIn(s.registerProject))
 	api.HandleFunc("POST /api/workspaces", s.signedIn(s.createWorkspace))
 	api.HandleFunc("PATCH /api/workspaces/{id}", s.signedIn(s.updateWorkspace))
 	api.HandleFunc("DELETE /api/workspaces/{id}", s.signedIn(s.deleteWorkspace))

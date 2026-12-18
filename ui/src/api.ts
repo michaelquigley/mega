@@ -107,8 +107,48 @@ export interface Folders {
   note?: string
 }
 
-// getFolders lists a folder inside the projects root; '' is the root.
-export const getFolders = (path: string) => request<Folders>('GET', `/api/folders?path=${encodeURIComponent(path)}`)
+// getFolders lists a folder inside the projects root; '' is the root. on
+// central it is the root of the machine named.
+export const getFolders = (path: string, machine = '') =>
+  request<Folders>('GET', `${onCentral ? `/api/environments/${encodeURIComponent(machine)}` : '/api'}/folders?path=${encodeURIComponent(path)}`)
+
+// Registered is what came of a registration on a machine at central: the
+// project, whether central holds a report that names it, whether it joined
+// the workspace asked for, and whether that workspace was gone by then.
+export interface Registered {
+  project: Project
+  reported: boolean
+  joined: boolean
+  workspace_gone: boolean
+}
+
+// registerOn registers a checkout on a machine from central's page, from the
+// view of it the operator chose it in, and asks central to add it to its own
+// workspace once the machine reports it.
+export const registerOn = (machine: string, name: string, checkout: string, workspaceId: string | undefined, view: View) =>
+  request<Registered>(
+    'POST',
+    `/api/environments/${encodeURIComponent(machine)}/projects`,
+    workspaceId ? { name, checkout, workspace_id: workspaceId } : { name, checkout },
+    undefined,
+    viewed(view),
+  )
+
+// unanswered is why what was asked of a machine may or may not have been
+// done, or null for a refusal, after which nothing was.
+export function unanswered(machine: string, failure: unknown): string | null {
+  if (!(failure instanceof ApiError)) {
+    return 'the connection to the page was lost before the answer came'
+  }
+  if (failure.code === 'outcome_unknown') {
+    return `its answer was lost on the way from ${machine} to central`
+  }
+  // unknown is an error with no code of mega's, which is no answer of mega's.
+  if (failure.code === 'unreadable' || failure.code === 'unknown') {
+    return 'what came back was not its answer'
+  }
+  return null
+}
 
 export const renameProject = (id: string, name: string, view: View) =>
   request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { name }, undefined, viewed(view))

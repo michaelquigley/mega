@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { ApiError } from './api'
+import { ApiError, unanswered } from './api'
 
 // drafts stay in the browser, per conversation, and never reach the service.
 // they live in this tab's memory only, under the conversation's id as the
@@ -102,19 +102,9 @@ export async function send(id: string, deliver: () => Promise<unknown>, lost: (f
 // answer, or the harness that has not confirmed it; null for a failure that
 // is a refusal, after which nothing was done.
 export function lostOn(machine: string, harness: string, failure: unknown): string | null {
-  let why: string
   if (failure instanceof ApiError && failure.code === 'prompt_unconfirmed') {
     return `Not known whether ${harness} took this prompt: ${machine} recorded it, and ${harness} has not confirmed it. Check the conversation before sending it again.`
   }
-  if (!(failure instanceof ApiError)) {
-    why = 'the connection to the page was lost before the answer came'
-  } else if (failure.code === 'outcome_unknown') {
-    why = `its answer was lost on the way from ${machine} to central`
-  } else if (failure.code === 'unreadable' || failure.code === 'unknown') {
-    // unknown is an error with no code of mega's, which is no answer of mega's.
-    why = 'what came back was not its answer'
-  } else {
-    return null
-  }
-  return `Not known whether ${machine} took this prompt: ${why}. Check the conversation before sending it again.`
+  const why = unanswered(machine, failure)
+  return why && `Not known whether ${machine} took this prompt: ${why}. Check the conversation before sending it again.`
 }

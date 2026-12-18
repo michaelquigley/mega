@@ -152,7 +152,7 @@ export function App({ session }: { session?: StreamSession }) {
   // flight, changes announced meanwhile get one follow-up fetch, and only the
   // newest response sent is applied. an older response can never land after a
   // newer one and bring back a request the service no longer lists as pending.
-  const refreshing = useRef<{ current: Promise<boolean> | null; again: boolean; sent: number }>({
+  const refreshing = useRef<{ current: Promise<State | null> | null; again: boolean; sent: number }>({
     current: null,
     again: false,
     sent: 0,
@@ -164,14 +164,16 @@ export function App({ session }: { session?: StreamSession }) {
   const haveState = useRef(false)
   const [stateWaiting, setStateWaiting] = useState<Waiting | null>(null)
 
-  const refresh = useCallback((): Promise<boolean> => {
+  // refresh resolves with the state it read and applied, null when the read
+  // failed, which a caller can take for whether it succeeded.
+  const refresh = useCallback((): Promise<State | null> => {
     const flight = refreshing.current
     if (flight.current) {
       flight.again = true
       return flight.current
     }
     const run = async () => {
-      let ok = false
+      let read: State | null = null
       do {
         flight.again = false
         const number = ++flight.sent
@@ -186,6 +188,8 @@ export function App({ session }: { session?: StreamSession }) {
           // central's answer counts only on the connection it was asked on,
           // and from the run that connection is to.
           if (session && (sentOn !== connection.current || fetched.run !== runRef.current)) {
+            // nor does what an earlier pass of this refresh read.
+            read = null
             continue
           }
           if (number === flight.sent) {
@@ -206,7 +210,7 @@ export function App({ session }: { session?: StreamSession }) {
             if (asked && fetched.shutdown && (!fetched.shutdown.armed || fetched.shutdown.armed_at !== asked.gate)) {
               setShutdown(null)
             }
-            ok = true
+            read = fetched
             // caught up only on the current connection, and only when no
             // change announced during this read has queued another.
             if (sentOn === connection.current && !flight.again) {
@@ -218,7 +222,7 @@ export function App({ session }: { session?: StreamSession }) {
             // the service has closed: what the page shows is last known, and
             // the shutdown is no failed read.
             setSynced(false)
-            ok = false
+            read = null
           } else if (number === flight.sent) {
             // what the page shows is now only last known, until a refresh on
             // the current connection succeeds.
@@ -228,12 +232,12 @@ export function App({ session }: { session?: StreamSession }) {
             setLoadError(message)
             setAnswered(error instanceof ApiError)
             setSynced(false)
-            ok = false
+            read = null
           }
         }
       } while (flight.again)
       flight.current = null
-      return ok
+      return read
     }
     flight.current = run()
     return flight.current
@@ -824,11 +828,11 @@ export function App({ session }: { session?: StreamSession }) {
           // address never shows it unavailable. a refresh asked while one is
           // in flight resolves with the follow-up it queues, which starts
           // after the create was confirmed, so a success has read it.
-          refresh().then((ok) => {
-            if (ok) {
+          refresh().then((read) => {
+            if (read) {
               switchWorkspace(created.id, { kind: 'workspace', id: '' })
             }
-            return ok
+            return read !== null
           })
         }
         onCancel={() => switchWorkspace(view.id, null)}
@@ -888,6 +892,7 @@ export function App({ session }: { session?: StreamSession }) {
           harnesses={state?.harnesses}
           types={offeredTypes}
           unreported={machines.filter((m) => !m.reported_at).map((m) => m.name)}
+          noneLive={session !== undefined && !machines.some((m) => owners(m.id).live)}
         />
         {/* the main column takes focus, never by Tab, so that Escape from the
             reply box hands the keys to the history and they scroll it. */}
@@ -922,11 +927,10 @@ export function App({ session }: { session?: StreamSession }) {
         {registering && (
           <RegisterProjectDialog
             workspace={view.workspace}
+            machines={machines}
+            refresh={refresh}
             onClose={() => setRegistering(false)}
-            onRegistered={(project) => {
-              setRegistering(false)
-              select({ kind: 'project', id: project.id })
-            }}
+            onSelect={(id) => select({ kind: 'project', id })}
           />
         )}
         {adopting && (

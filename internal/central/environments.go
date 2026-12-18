@@ -92,6 +92,12 @@ type machine struct {
 	// replaced whole and never changed.
 	report     *server.StateView
 	reportedAt time.Time
+	// reads counts the reads of its state begun, waiting is what waits for
+	// one begun after a moment (register.go), and wake asks its follow for a
+	// read.
+	reads   int64
+	waiting []awaited
+	wake    chan struct{}
 }
 
 // invitation is what one unused token allows: a machine to join as id. the id
@@ -270,11 +276,12 @@ func (e *environments) lost(id string, conn *quic.Conn) {
 	}
 }
 
-// reported takes a machine's report, and makes it live. one the machine has
-// told of a change since is not enough for that: it could bring back a
-// request that has just been answered. a project the report no longer names
-// is gone from central's workspaces and stars too.
-func (e *environments) reported(id string, conn *quic.Conn, report *server.StateView, overtaken bool) {
+// reported takes a machine's report, from the read numbered read, and makes
+// it live. one the machine has told of a change since is not enough for
+// that: it could bring back a request that has just been answered. a project
+// the report no longer names is gone from central's workspaces and stars
+// too, and whatever waited for a read begun before this one has it.
+func (e *environments) reported(id string, conn *quic.Conn, report *server.StateView, overtaken bool, read int64) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	m := e.on(id, conn)
@@ -286,6 +293,13 @@ func (e *environments) reported(id string, conn *quic.Conn, report *server.State
 	}
 	m.report, m.reportedAt, m.live = report, e.now().UTC(), true
 	e.prune(id, report)
+	m.waiting = slices.DeleteFunc(m.waiting, func(w awaited) bool {
+		if w.after < read {
+			close(w.done)
+			return true
+		}
+		return false
+	})
 	e.publish(changed)
 }
 
@@ -376,6 +390,7 @@ func (e *environments) withdraw(id string, m *machine) {
 	if m.live {
 		m.live = false
 		m.unready()
+		m.waiting = nil
 		m.generation++
 		e.publish(&ownedFrame{Update: service.Update{StateChanged: true}, Owner: id, Generation: m.generation, Withdrawn: true})
 	}
@@ -385,7 +400,7 @@ func (e *environments) withdraw(id string, m *machine) {
 // is held.
 func (e *environments) machine(id string) *machine {
 	if e.machines[id] == nil {
-		e.machines[id] = &machine{}
+		e.machines[id] = &machine{wake: make(chan struct{}, 1)}
 	}
 	return e.machines[id]
 }
