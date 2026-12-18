@@ -46,7 +46,7 @@ func New(svc *service.Service, about About) *Server {
 func (s *Server) Handler(reload func() (string, error)) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/", s.api())
-	mux.HandleFunc("POST /api/enrollment/reload", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc(reloadPattern, func(w http.ResponseWriter, r *http.Request) {
 		environment, err := reload()
 		if err != nil {
 			dl.Errorf("reloading the enrollment: %v", err)
@@ -71,52 +71,77 @@ func (s *Server) LinkHandler() http.Handler {
 	return slowRequests(s.api(), slowAfter, logSlow)
 }
 
+// routes is the API, every route with its handler. central gives each a
+// place of its own (internal/central/routes.go), and a test there holds the
+// two together, so a route added here and not there fails it.
+var routes = []struct {
+	pattern string
+	handle  func(*Server, http.ResponseWriter, *http.Request)
+}{
+	{"GET /api/state", (*Server).getState},
+	{"GET /api/version", (*Server).getVersion},
+	{"POST /api/projects", (*Server).createProject},
+	{"GET /api/folders", (*Server).folders},
+	{"PATCH /api/projects/{id}", (*Server).updateProject},
+	{"DELETE /api/projects/{id}", (*Server).deleteProject},
+	{"POST /api/workspaces", (*Server).createWorkspace},
+	{"PATCH /api/workspaces/{id}", (*Server).updateWorkspace},
+	{"DELETE /api/workspaces/{id}", (*Server).deleteWorkspace},
+	{"PUT /api/workspaces/{id}/projects/{projectID}", (*Server).joinWorkspace},
+	{"DELETE /api/workspaces/{id}/projects/{projectID}", (*Server).leaveWorkspace},
+	{"PATCH /api/workspaces/{id}/projects/{projectID}", (*Server).starInWorkspace},
+	{"POST /api/projects/{id}/conversations", (*Server).startConversation},
+	{"GET /api/projects/{id}/discover", (*Server).discover},
+	{"GET /api/projects/{id}/look", (*Server).look},
+	{"GET /api/projects/{id}/models", (*Server).models},
+	{"GET /api/projects/{id}/paths", (*Server).paths},
+	{"POST /api/projects/{id}/adopt", (*Server).adopt},
+	{"POST /api/projects/{id}/environment/approve", (*Server).approveEnvironment},
+	{"PUT /api/projects/{id}/environment/override", (*Server).setEnvironmentOverride},
+	{"DELETE /api/projects/{id}/environment/override", (*Server).clearEnvironmentOverride},
+	{"POST /api/projects/{id}/environment/resolve", (*Server).resolveEnvironment},
+	{"GET /api/projects/{id}/environment/approved", (*Server).approvedVersion},
+	{"PATCH /api/conversations/{id}", (*Server).updateConversation},
+	{"DELETE /api/conversations/{id}", (*Server).deleteConversation},
+	{"POST /api/conversations/{id}/move", (*Server).moveConversation},
+	{"POST /api/conversations/{id}/archive", (*Server).archiveConversation},
+	{"POST /api/conversations/{id}/reactivate", (*Server).reactivateConversation},
+	{"GET /api/conversations/{id}/events", (*Server).getEvents},
+	{"GET /api/conversations/{id}/events/{seq}/invocation", (*Server).getInvocation},
+	{"GET /api/conversations/{id}/mcp", (*Server).getMCP},
+	{"POST /api/conversations/{id}/prompt", (*Server).prompt},
+	{"POST /api/conversations/{id}/answer", (*Server).answer},
+	{"POST /api/conversations/{id}/interrupt", (*Server).interrupt},
+	{"POST /api/conversations/{id}/permission-mode", (*Server).setPermissionMode},
+	{"POST /api/conversations/{id}/model", (*Server).setModel},
+	{"POST /api/conversations/{id}/release", (*Server).release},
+	{"POST /api/conversations/{id}/resume", (*Server).resume},
+	{"POST /api/conversations/{id}/start", (*Server).start},
+	{"POST /api/conversations/{id}/read", (*Server).read},
+	{"POST /api/shutdown/arm", (*Server).armShutdown},
+	{"POST /api/shutdown/cancel", (*Server).cancelShutdown},
+	{"POST /api/shutdown", (*Server).shutDown},
+	{"GET /api/stream", (*Server).stream},
+}
+
+// reloadPattern is the one route outside the API: only this machine may ask
+// it, and never over the link.
+const reloadPattern = "POST /api/enrollment/reload"
+
+// Patterns is every route the service serves, the reload included.
+func Patterns() []string {
+	patterns := []string{reloadPattern}
+	for _, route := range routes {
+		patterns = append(patterns, route.pattern)
+	}
+	return patterns
+}
+
 func (s *Server) api() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/state", s.getState)
-	mux.HandleFunc("GET /api/version", s.getVersion)
-	mux.HandleFunc("POST /api/projects", s.createProject)
-	mux.HandleFunc("GET /api/folders", s.folders)
-	mux.HandleFunc("PATCH /api/projects/{id}", s.updateProject)
-	mux.HandleFunc("DELETE /api/projects/{id}", s.deleteProject)
-	mux.HandleFunc("POST /api/workspaces", s.createWorkspace)
-	mux.HandleFunc("PATCH /api/workspaces/{id}", s.updateWorkspace)
-	mux.HandleFunc("DELETE /api/workspaces/{id}", s.deleteWorkspace)
-	mux.HandleFunc("PUT /api/workspaces/{id}/projects/{projectID}", s.joinWorkspace)
-	mux.HandleFunc("DELETE /api/workspaces/{id}/projects/{projectID}", s.leaveWorkspace)
-	mux.HandleFunc("PATCH /api/workspaces/{id}/projects/{projectID}", s.starInWorkspace)
-	mux.HandleFunc("POST /api/projects/{id}/conversations", s.startConversation)
-	mux.HandleFunc("GET /api/projects/{id}/discover", s.discover)
-	mux.HandleFunc("GET /api/projects/{id}/look", s.look)
-	mux.HandleFunc("GET /api/projects/{id}/models", s.models)
-	mux.HandleFunc("GET /api/projects/{id}/paths", s.paths)
-	mux.HandleFunc("POST /api/projects/{id}/adopt", s.adopt)
-	mux.HandleFunc("POST /api/projects/{id}/environment/approve", s.approveEnvironment)
-	mux.HandleFunc("PUT /api/projects/{id}/environment/override", s.setEnvironmentOverride)
-	mux.HandleFunc("DELETE /api/projects/{id}/environment/override", s.clearEnvironmentOverride)
-	mux.HandleFunc("POST /api/projects/{id}/environment/resolve", s.resolveEnvironment)
-	mux.HandleFunc("GET /api/projects/{id}/environment/approved", s.approvedVersion)
-	mux.HandleFunc("PATCH /api/conversations/{id}", s.updateConversation)
-	mux.HandleFunc("DELETE /api/conversations/{id}", s.deleteConversation)
-	mux.HandleFunc("POST /api/conversations/{id}/move", s.moveConversation)
-	mux.HandleFunc("POST /api/conversations/{id}/archive", s.archiveConversation)
-	mux.HandleFunc("POST /api/conversations/{id}/reactivate", s.reactivateConversation)
-	mux.HandleFunc("GET /api/conversations/{id}/events", s.getEvents)
-	mux.HandleFunc("GET /api/conversations/{id}/events/{seq}/invocation", s.getInvocation)
-	mux.HandleFunc("GET /api/conversations/{id}/mcp", s.getMCP)
-	mux.HandleFunc("POST /api/conversations/{id}/prompt", s.prompt)
-	mux.HandleFunc("POST /api/conversations/{id}/answer", s.answer)
-	mux.HandleFunc("POST /api/conversations/{id}/interrupt", s.interrupt)
-	mux.HandleFunc("POST /api/conversations/{id}/permission-mode", s.setPermissionMode)
-	mux.HandleFunc("POST /api/conversations/{id}/model", s.setModel)
-	mux.HandleFunc("POST /api/conversations/{id}/release", s.release)
-	mux.HandleFunc("POST /api/conversations/{id}/resume", s.resume)
-	mux.HandleFunc("POST /api/conversations/{id}/start", s.start)
-	mux.HandleFunc("POST /api/conversations/{id}/read", s.read)
-	mux.HandleFunc("POST /api/shutdown/arm", s.armShutdown)
-	mux.HandleFunc("POST /api/shutdown/cancel", s.cancelShutdown)
-	mux.HandleFunc("POST /api/shutdown", s.shutDown)
-	mux.HandleFunc("GET /api/stream", s.stream)
+	for _, route := range routes {
+		mux.HandleFunc(route.pattern, func(w http.ResponseWriter, r *http.Request) { route.handle(s, w, r) })
+	}
 	return mux
 }
 

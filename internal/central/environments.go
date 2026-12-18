@@ -1,6 +1,7 @@
 package central
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
@@ -78,6 +79,10 @@ type machine struct {
 	// lets it be asked anything, or lets a conversation there need the
 	// operator.
 	live bool
+	// ready ends as the machine stops being live: an action waiting to go to
+	// it stops waiting then.
+	ready   context.Context
+	unready context.CancelFunc
 	// generation tells what was seen of it before a break from what came
 	// after. it advances as an event stream opens and as the machine stops
 	// being live. so within one it can only become live: whatever says it is
@@ -200,6 +205,9 @@ func (e *environments) revoke(id string) error {
 		return err
 	}
 	held := e.machines[id]
+	if held != nil && held.live {
+		held.unready()
+	}
 	delete(e.machines, id)
 	e.publish(changed)
 	e.mu.Unlock()
@@ -270,6 +278,9 @@ func (e *environments) reported(id string, conn *quic.Conn, report *server.State
 	if m == nil || overtaken && !m.live {
 		return
 	}
+	if !m.live {
+		m.ready, m.unready = context.WithCancel(context.Background())
+	}
 	m.report, m.reportedAt, m.live = report, e.now().UTC(), true
 	e.publish(changed)
 }
@@ -300,11 +311,67 @@ func (e *environments) live(id string) (*quic.Conn, error) {
 	return nil, notLive(enrolled.Name)
 }
 
+// ready is the connection an action asked from a view at generation may go
+// on, and what ends as the machine stops being live.
+func (e *environments) ready(id string, generation int64) (*quic.Conn, context.Context, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	m, err := e.current(id, generation)
+	if err != nil {
+		return nil, nil, err
+	}
+	return m.conn, m.ready, nil
+}
+
+// dispatching decides, as an action's first byte goes, that it goes: the
+// machine is still live at generation, on conn. it is the same lock that
+// withdraws a machine, so the two are never at once.
+func (e *environments) dispatching(id string, conn *quic.Conn, generation int64) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	m, err := e.current(id, generation)
+	if err == nil && m.conn != conn {
+		err = errStale
+	}
+	return err
+}
+
+// refusal is why an action that was not sent was not.
+func (e *environments) refusal(id string, generation int64) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if _, err := e.current(id, generation); err != nil {
+		return err
+	}
+	return errNoStream
+}
+
+// errNoStream is a live machine that no stream could be opened to.
+var errNoStream = errors.New("the machine could not be reached; nothing was sent")
+
+// current is the machine an action from a view at generation may go to. mu
+// is held.
+func (e *environments) current(id string, generation int64) (*machine, error) {
+	enrolled, ok := e.enrolled(id)
+	if !ok {
+		return nil, errNoEnvironment
+	}
+	m := e.machines[id]
+	if m == nil || !m.live {
+		return nil, notLive(enrolled.Name)
+	}
+	if m.generation != generation {
+		return nil, errStale
+	}
+	return m, nil
+}
+
 // withdraw ends a machine's being live, keeping its report as the last known.
 // mu is held.
 func (e *environments) withdraw(id string, m *machine) {
 	if m.live {
 		m.live = false
+		m.unready()
 		m.generation++
 		e.publish(&ownedFrame{Update: service.Update{StateChanged: true}, Owner: id, Generation: m.generation, Withdrawn: true})
 	}

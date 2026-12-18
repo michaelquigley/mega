@@ -1,6 +1,7 @@
 package central
 
 import (
+	"context"
 	"errors"
 	"mime"
 	"net/http"
@@ -82,8 +83,12 @@ type Server struct {
 	heartbeat time.Duration
 	pace      pace
 	// upgraded is called between a stream's upgrade and its registration, for
-	// a test to end the session there.
+	// a test to end the session there. awaiting is called as an action starts
+	// to wait for a stream, with what ends the wait, and deciding just before
+	// it is decided whether its first byte goes, for a test to hold either.
 	upgraded func()
+	awaiting func(context.Context)
+	deciding func()
 }
 
 // New is a central over a store whose account is set up.
@@ -119,6 +124,8 @@ func New(store *Store, opts Options) (*Server, error) {
 		heartbeat: defaultHeartbeat,
 		pace:      defaultPace,
 		upgraded:  func() {},
+		awaiting:  func(context.Context) {},
+		deciding:  func() {},
 	}, nil
 }
 
@@ -132,10 +139,14 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/stream", s.signedIn(s.stream))
 	api.HandleFunc("GET /api/state", s.signedIn(s.state))
 	api.HandleFunc("GET /api/version", s.signedIn(s.version))
-	api.HandleFunc("GET /api/environments/{id}/version", s.signedIn(s.machineVersion))
-	api.HandleFunc("GET /api/environments/{id}/folders", s.signedIn(s.machineFolders))
-	api.HandleFunc("GET /api/conversations/{id}/events", s.signedIn(s.history))
-	api.HandleFunc("GET /api/conversations/{id}/events/{seq}/invocation", s.signedIn(s.invocation))
+	for _, rt := range routes {
+		switch rt.place {
+		case read:
+			api.HandleFunc(rt.pattern(), s.signedIn(s.pass(rt)))
+		case action:
+			api.HandleFunc(rt.pattern(), s.signedIn(s.act(rt)))
+		}
+	}
 	api.HandleFunc("POST /api/environments", s.signedIn(s.addEnvironment))
 	api.HandleFunc("PATCH /api/environments/{id}", s.signedIn(s.renameEnvironment))
 	api.HandleFunc("DELETE /api/environments/{id}", s.signedIn(s.revokeEnvironment))
@@ -334,7 +345,9 @@ func refuseAsked(w http.ResponseWriter, r *http.Request, err error) {
 		refuse(w, r, http.StatusConflict, codeConflict, err.Error())
 	case errors.As(err, &away):
 		refuse(w, r, http.StatusServiceUnavailable, codeNotLive, err.Error())
-	case errors.Is(err, errNoEnvironment), errors.Is(err, errNoConversation):
+	case errors.Is(err, errNoStream):
+		refuse(w, r, http.StatusServiceUnavailable, codeNotLive, err.Error())
+	case errors.Is(err, errNoEnvironment), errors.Is(err, errNotHere):
 		refuse(w, r, http.StatusNotFound, codeNotFound, err.Error())
 	default:
 		dl.Errorf("'%s %s': %v", r.Method, r.URL.Path, err)

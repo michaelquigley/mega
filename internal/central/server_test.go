@@ -60,6 +60,7 @@ type answer struct {
 		ID       string
 		Csrf     string
 		Code     string
+		Message  string
 	}
 	raw string
 }

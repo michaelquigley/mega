@@ -10,39 +10,39 @@ import (
 	"github.com/michaelquigley/df/dl"
 )
 
-// the reads of a machine a signed-in page may make through central. each is
-// named here with the arguments it takes, and no other request reaches one.
-// their answers name no project or conversation, so they pass through as the
-// machine gave them.
-
-func (s *Server) machineVersion(w http.ResponseWriter, r *http.Request, _ Session) {
-	s.forward(w, r, r.PathValue("id"), "/api/version")
+// pass answers a read central passes on (place read): one read of the machine
+// that owns what is asked for, with the arguments the route takes. its answer
+// names no project or conversation, so it streams back as the machine gave
+// it.
+func (s *Server) pass(rt route) func(http.ResponseWriter, *http.Request, Session) {
+	return func(w http.ResponseWriter, r *http.Request, _ Session) {
+		owner, path, err := rt.target(r)
+		if err != nil {
+			refuseTarget(w, r, err)
+			return
+		}
+		s.forward(w, r, owner, path, rt.args...)
+	}
 }
 
-func (s *Server) machineFolders(w http.ResponseWriter, r *http.Request, _ Session) {
-	s.forward(w, r, r.PathValue("id"), "/api/folders", "path")
+// refuseTarget answers a path that names nothing a machine could have.
+func refuseTarget(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, errBadSeq) {
+		refuse(w, r, http.StatusBadRequest, codeInvalid, err.Error())
+		return
+	}
+	refuseAsked(w, r, err)
 }
 
-func (s *Server) history(w http.ResponseWriter, r *http.Request, _ Session) {
-	if owner, local, ok := split(r.PathValue("id")); ok {
-		s.forward(w, r, owner, "/api/conversations/"+local+"/events", "since", "before", "turns", "native")
-		return
+// passed is the query a route takes from what the browser asked.
+func passed(r *http.Request, arguments []string) url.Values {
+	asked, query := r.URL.Query(), url.Values{}
+	for _, name := range arguments {
+		if asked.Has(name) {
+			query.Set(name, asked.Get(name))
+		}
 	}
-	refuseAsked(w, r, errNoConversation)
-}
-
-func (s *Server) invocation(w http.ResponseWriter, r *http.Request, _ Session) {
-	owner, local, ok := split(r.PathValue("id"))
-	if !ok {
-		refuseAsked(w, r, errNoConversation)
-		return
-	}
-	seq, err := strconv.ParseInt(r.PathValue("seq"), 10, 64)
-	if err != nil {
-		refuse(w, r, http.StatusBadRequest, codeInvalid, "seq must be a positive integer")
-		return
-	}
-	s.forward(w, r, owner, "/api/conversations/"+local+"/events/"+strconv.FormatInt(seq, 10)+"/invocation")
+	return query
 }
 
 // forward makes one read of the machine that owns what is asked for, with the
@@ -56,13 +56,7 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request, owner, path str
 		refuseAsked(w, r, err)
 		return
 	}
-	asked, query := r.URL.Query(), url.Values{}
-	for _, name := range arguments {
-		if asked.Has(name) {
-			query.Set(name, asked.Get(name))
-		}
-	}
-	resp, err := get(r.Context(), conn, path, query)
+	resp, err := get(r.Context(), conn, path, passed(r, arguments))
 	if err != nil {
 		if r.Context().Err() == nil {
 			dl.Warnf("environment '%s' did not answer '%s %s': %v", owner, r.Method, path, err)
@@ -81,5 +75,3 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request, owner, path str
 		panic(http.ErrAbortHandler)
 	}
 }
-
-var errNoConversation = errors.New("there is no such conversation")
