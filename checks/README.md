@@ -45,9 +45,9 @@ Where things go:
   - `central.log`, apart from `mega.log`, holding no password, username, cookie, token or credential, and neither machine's log holding a token or credential.
 
   It saves `shots/{login,login-dark,refused,environments,environments-dark,add,token,joined,two,two-dark,last-known,revoke,mismatched}.png`.
-- **`combined.mjs`** (126 steps): central's page with the work of two machines on it. `fortyfive` and `twentytwo` hold a project of the same name in the one folder. It uses the four ports above the suite's own, and UDP on the fifth, where a relay stands between `twentytwo` and central and can be cut. A reply held for 20 seconds and a lost machine's 30 make it take about two minutes. The first half is the real thing:
+- **`combined.mjs`** (135 steps): central's page with the work of two machines on it. `fortyfive` and `twentytwo` hold a project of the same name in the one folder. It uses the four ports above the suite's own, and UDP on the fifth, where a relay stands between `twentytwo` and central and can be cut. A reply held for 20 seconds and a lost machine's 30 make it take about two minutes. The first half is the real thing:
   - the machine named on each project row, needs-you row (whole at the default width, where the project's name gives way), ring, header, control bar, request and project page; one needs-you list, count and next-waiting key over both;
-  - commands disabled with one line saying why, the keys answering nothing, a reply drafted and kept with its conversation, and no change or read acknowledgment sent;
+  - commands live on a live machine, with nothing saying they wait, a request that can be answered, and a reply drafted and kept with its conversation, nothing sent by opening, typing or leaving. What the commands do is `commands`'s;
   - each machine's own plan limits; a rename seen in both tabs;
   - a late answer for a conversation left behind, and a large Show all left partway, which ends in the browser and at central;
   - a state read stalled halfway, given up after 20 seconds and made again;
@@ -56,11 +56,25 @@ Where things go:
   - central restarted with one machine away: a chosen type kept and let go, an address unavailable and then open again, in an open tab and a cold one; a conversation removed and a machine revoked.
 
   The second half gives the page a central of its own, scripted in the suite, so that each read, history and frame comes in the order a step says:
-  - a withdrawal and a live report of one generation in both orders, a newer report ahead of its frames, and an older read released after a withdrawal;
+  - a withdrawal and a live report of one generation in both orders, a newer report ahead of its frames, and an older read released after a withdrawal; a dialog opened before a newer report, or before a newer generation's first frame and then its report, unable to act;
   - event 124 arriving before the read after 120; a hidden native event; a failed read; a log shorter than what was shown; a state from another connection or another run of central;
-  - the first frame of a new generation being the tail of an interrupted reply, a machine withdrawn with its stream still up, a reply cut while its conversation was closed, a tool whose end the page missed, on a new link or with its conversation closed, and an earlier reply's history landing between two pieces of a newer one.
+  - the first frame of a new generation being the tail of an interrupted reply, a machine withdrawn with its stream still up, a reply cut while its conversation was closed, a tool whose end the page missed, on a new link or with its conversation closed, and an earlier reply's history landing between two pieces of a newer one;
+  - a launch dialog left open across a newer report, asking for its model list once and never again, nor for paths at an `@` typed in it, and unable to launch.
 
   It saves `shots/{navigator,navigator-dark,conversation,project,rail,apart,apart-rail,apart-conversation,apart-narrow,environments,unavailable,unreported}.png`.
+- **`commands.mjs`** (85 steps): commands from central's page to the machine that owns them, and from a standalone page. Central, its front end and two machines, `fortyfive` and `twentytwo`, run as in `combined`, on the four ports above the suite's own and a UDP relay on the fifth. The page's requests are watched as they leave it, with the view each carries, and a reply is held, lost or replaced in the page's routing. Each command's arrival is counted on the machine. It takes about a minute, most of it one break of `twentytwo`'s link. It checks:
+  - a prompt reaching only its machine, once, carrying that machine's view;
+  - an answer lost on the way to the page, and one central lost: the draft kept with a warning naming the machine and the link, there again after switching conversations, dismissed by the operator, and the prompt never sent again; a refusal, the service's or the harness's, shown as an error with no warning; a prompt the harness never confirmed (`prompt_unconfirmed`) warned of by harness and machine, with nothing said of a link, reaching the machine once, its draft kept; a 200 in place of mega's 202, and an error without mega's code, each warned of as not its answer with the draft kept;
+  - Send waiting for a held reply in its conversation, left and opened again; a late acceptance leaving a newer edit alone, and clearing an unedited draft while another conversation is open;
+  - a read acknowledgment whose answer is lost not sent again, and newer output acknowledged afresh;
+  - across one break of `twentytwo`'s link: an open dialog waiting while the machine is out of reach and saying both that it shows the last known status and that it was opened from an earlier report, then unable to save; an interrupt held from before the break refused as stale with the turn going on; the open conversation's model list asked again from the newer view and none asked of the other machine; the dialog opened again saving once, and an interrupt from the new view arriving;
+  - the four lookups (models, paths, discovery and preview) as POSTs from their own machine's view, never GETs; the launch dialog offering its own machine's types;
+  - an answer Codex never confirmed, its card taken off by a state read before the machine's whole `harness_failed` reply came through central: the history saying Codex did not confirm it, the reason in the conversation with nothing said of a loss, asked once;
+  - an answer whose card a state read took off before its lost reply came, shown in the conversation as lost, the answer asked once;
+  - a draft kept across a lost page link and a restart of central under the same sign-in, and gone once the sign-in is replaced;
+  - a standalone page warning of a lost answer naming mega and of an unconfirmed prompt naming the harness, each prompt reaching it once, a refusal shown as an error, and nothing sent with a view.
+
+  It saves `shots/{uncertain,moved-on}.png`.
 - **`conversation.mjs`** (232 steps) covers the conversation view, including long conversations and layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
   - opening reads only the tail: ten turns, at the newest reply, saying how much is earlier;
   - Show earlier and Show all, each holding the view;
@@ -286,7 +300,7 @@ Where things go:
 
   Set `MEGA_CHECK_GECKODRIVER` to a local geckodriver executable to add three steps in a Firefox-family browser with scratch profiles. They check the moving, reduced-motion and stale shapes. Set `MEGA_CHECK_GECKO_BINARY` to select the browser executable, for example LibreWolf.
 - **`readme.mjs`** (6 steps): the README's picture of mega. A scratch mega of three projects, with conversations on all three harnesses in the states the side panel shows: a Claude Code approval waiting, a Codex reply unread, a pi turn running, one read and idle, and one Claude Code conversation holding hand-written turns from `lib/scene.mjs`, so its history reads as real work. It checks that needs-you holds the approval and the unread reply and that the pi turn is running. It then opens the hand-written conversation, unfolds every project, opens the last action, holds the working mark still, checks that the page is drawn in the dark palette, and saves it at 1440×900 as `shots/workspace.png`. `make readme-image` runs it and copies the picture to `docs/images/workspace.png`.
-- **`requests.mjs`** (89 steps): requests. Every request it allows, answers with a choice, or presses a key at, is first checked to be the fake's own, by kind, tool and command or MCP parameters, as is every one it denies or dismisses as a step's subject, and a step that only needs its cards cleared interrupts and answers nothing. It checks the following:
+- **`requests.mjs`** (91 steps): requests. Every request it allows, answers with a choice, or presses a key at, is first checked to be the fake's own, by kind, tool and command or MCP parameters, as is every one it denies or dismisses as a step's subject, and a step that only needs its cards cleared interrupts and answers nothing. It checks the following:
   - a permission card docked above the reply box, not in the history, with its one-line row there;
   - focus on the card neither opening the box nor moving the card;
   - Allow, and Deny with a reason, each clearing the card, with the answer reaching the turn;
@@ -294,13 +308,13 @@ Where things go:
   - two requests stacked oldest first, then cleared by an interrupt;
   - a question card answering only once a choice is made;
   - copying a question as it was asked, from two controls shown on hover: the Claude question as markdown, its choices a list with each label in bold and its description, and as plain text, the same lines with no markup, each equal to what the card shows, and copying answering nothing; a typed form copying its message, fields and choices; a pi dialog copying as its card shows it; and no copy control on an approval card or its row;
-  - a request answered on another page refused on a page still showing it, and by the API;
+  - a request answered on another page refused on a page still showing it, its card keeping the reason with no answer live until a state read takes it off, and refused by the API;
   - an MCP approval from the fake Codex, allowed for the session or denied;
   - a typed form needing its required field;
   - Interrupt aborting a pending card, with a late answer refused;
   - a question the fake Codex asks in its message, while its turn waits:
     - its card steering the answer into that turn, once, and the question answered;
-    - a steer written that Codex never replies to, the fake exiting on it (`askq lose`): the card closes, and the question's row says "Codex did not confirm whether it received your answer", after a reload too. One steer reaches the fake, by its log, one `unconfirmed` resolution is recorded, and a second answer is refused as `not_pending` and sends nothing. The deadline that ends a steer with no reply is a minute, which the adapter's tests shorten; this suite loses the connection instead;
+    - a steer written that Codex never replies to, the fake exiting on it (`askq lose`): with the page's state reads held, the card keeps the `harness_failed` reason with Answer disabled; released, the card closes, and the question's row says "Codex did not confirm whether it received your answer", after a reload too. One steer reaches the fake, by its log, one `unconfirmed` resolution is recorded, and a second answer is refused as `not_pending` and sends nothing. The deadline that ends a steer with no reply is a minute, which the adapter's tests shorten; this suite loses the connection instead;
   - the allow keys:
     - Ctrl+Enter answering the oldest approval from the empty reply box, then the next from the page itself, one per press, the Allow that answers naming its key in its title and Deny none;
     - nothing from another field, with a draft in the box, on a repeating key, on a request docked under the press, or with a dialog open;

@@ -221,7 +221,10 @@ export function Sidebar(props: SidebarProps) {
       setTreeError(failure instanceof Error ? failure.message : String(failure))
     }
   }
-  const reorder = useReorder((id: string, place: Place) => void attempt(() => moveConversation(id, place)))
+  // a move carries the view of the machine its rows are on, as they were
+  // shown when dropped (owners.ts).
+  const viewOf = (id: string) => ownerOf(projects.find((p) => p.id === conversations.find((c) => c.id === id)?.project_id)?.owner).view
+  const reorder = useReorder((id: string, place: Place) => void attempt(() => moveConversation(id, place, viewOf(id))))
 
   // where the operator left off in each group of each project, a working
   // context or those with none, reckoned from every active conversation

@@ -6,6 +6,7 @@ import type { Conversation } from '../types'
 import { HarnessIcon } from './HarnessIcon'
 import { IconButton } from './Icon'
 import { DialogStaleNotice } from './DialogStaleNotice'
+import { useOpened } from '../owners'
 
 interface AdoptDialogProps {
   projectId: string
@@ -36,6 +37,9 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  // what the dialog asks carries the view it was opened from (owners.ts).
+  const opened = useOpened()
+  const { view } = opened
 
   useEffect(() => {
     dialogRef.current?.showModal()
@@ -45,7 +49,7 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
   useEffect(() => {
     let cancelled = false
     for (const h of harnesses) {
-      discoverSessions(projectId, h.value).then(
+      discoverSessions(projectId, h.value, view).then(
         (answer) => !cancelled && setFound((current) => ({ ...current, [h.value]: { sessions: answer.sessions, held: answer.held ?? 0 } })),
         (failure: unknown) =>
           !cancelled &&
@@ -58,22 +62,24 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
     return () => {
       cancelled = true
     }
-  }, [projectId])
+  }, [projectId, view])
 
-  // the look at the session picked, read once it is picked.
+  // the look at the session picked, read once it is picked, and not from a
+  // view that is no longer current.
+  const held = !opened.current
   useEffect(() => {
-    if (!chosen) {
+    if (!chosen || held) {
       return
     }
     let current = true
-    getLook(projectId, harness, chosen).then(
+    getLook(projectId, harness, chosen, view).then(
       (read) => current && setLook({ session: chosen, look: read, error: null }),
       (failure: unknown) => current && setLook({ session: chosen, look: null, error: failure instanceof Error ? failure.message : String(failure) }),
     )
     return () => {
       current = false
     }
-  }, [projectId, harness, chosen])
+  }, [projectId, harness, chosen, view, held])
 
   const here = found[harness]
   const listed = here && 'sessions' in here ? [...here.sessions].sort((a, b) => when(b) - when(a)) : []
@@ -91,13 +97,13 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!chosen) {
+    if (!chosen || !opened.current) {
       return
     }
     setSubmitting(true)
     setError(null)
     try {
-      onAdopted(await adoptSession(projectId, harness, chosen, name))
+      onAdopted(await adoptSession(projectId, harness, chosen, name, view))
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
       setSubmitting(false)
@@ -198,7 +204,7 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
           </p>
           {error && <p className="error">{error}</p>}
           <div className="actions">
-            <IconButton type="submit" icon="download" label="Adopt" word="Adopt" disabled={submitting || !chosen} />
+            <IconButton type="submit" icon="download" label="Adopt" word="Adopt" disabled={submitting || !chosen || !opened.current} />
           </div>
         </div>
       </form>

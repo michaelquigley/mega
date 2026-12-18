@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { select } from '../selection'
-import { joinWorkspace, leaveWorkspace, reactivateConversation, removeProject, renameProject, starInWorkspace, starProject } from '../api'
+import { joinWorkspace, leaveWorkspace, reactivateConversation, removeProject, renameProject, starInWorkspace, starProject, type View } from '../api'
 import { environmentReason, missingReason } from '../checkout'
 import { harnessLabel } from '../harnesses'
 import { contextGroups, rowName } from '../naming'
@@ -13,7 +13,7 @@ import { Icon, IconButton } from './Icon'
 import { fullTime, shortTime } from '../zone'
 import { Types, WorkingContexts } from './Naming'
 import { onCentral } from '../central'
-import type { Owner } from '../owners'
+import { movedOn, type Owner } from '../owners'
 import { OwnerName } from './Owner'
 import { workspaceOrder } from '../workspaces'
 
@@ -45,7 +45,10 @@ interface ProjectDetailProps {
 // whether it is ready, and the project's settings.
 export function ProjectDetail({ project, owner, workspace, workspaces, conversations, stale, onLaunch, onAdopt, heldBy, claudeCannotRun }: ProjectDetailProps) {
   const [error, setError] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
+  // confirming holds the view Remove was first pressed in: the second press
+  // acts from it, and waits once the machine's view has moved on.
+  const [confirming, setConfirming] = useState<{ view: View } | null>(null)
+  const confirmedFrom = confirming !== null && (!onCentral || (confirming.view !== undefined && confirming.view === owner.view))
   const [open, setOpen] = useState({ archived: false, environment: false, settings: false })
   const toggle = (part: keyof typeof open) => (now: boolean) => setOpen((was) => (was[part] === now ? was : { ...was, [part]: now }))
   // the environment's disclosure, which the notice above the list opens,
@@ -211,7 +214,7 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
                       label={`Re-activate ${conversation.title}`}
                       word="Re-activate"
                       disabled={owner.waits !== null}
-                      onClick={() => void attempt(() => reactivateConversation(conversation.id))}
+                      onClick={() => void attempt(() => reactivateConversation(conversation.id, owner.view))}
                     />
                   </li>
                 )
@@ -241,7 +244,7 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
           onToggle={toggle('settings')}
         >
           <fieldset className="commands" disabled={owner.waits !== null}>
-            <RenameField key={project.name} project={project} onRename={(name) => void attempt(() => renameProject(project.id, name))} />
+            <RenameField key={project.name} project={project} onRename={(name) => void attempt(() => renameProject(project.id, name, owner.view))} />
             {named.length > 0 && (
               <fieldset className="project-workspaces">
                 <legend>Workspaces</legend>
@@ -273,19 +276,20 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
                       Release or resume first: {unsettled.map((conversation) => conversation.title).join(', ')}.
                     </p>
                   )}
+                  {!confirmedFrom && <p className="notice">{movedOn}</p>}
                   <span className="actions-row">
                     <IconButton
                       icon="delete"
                       label="Remove the project from mega"
                       word="Remove"
-                      disabled={unsettled.length > 0}
-                      onClick={() => void attempt(() => removeProject(project.id))}
+                      disabled={unsettled.length > 0 || !confirmedFrom}
+                      onClick={() => void attempt(() => removeProject(project.id, confirming.view))}
                     />
-                    <IconButton icon="close" label="Cancel" onClick={() => setConfirming(false)} />
+                    <IconButton icon="close" label="Cancel" onClick={() => setConfirming(null)} />
                   </span>
                 </>
               ) : (
-                <IconButton icon="delete" label="Remove from mega" word="Remove from mega" onClick={() => setConfirming(true)} />
+                <IconButton icon="delete" label="Remove from mega" word="Remove from mega" onClick={() => setConfirming({ view: owner.view })} />
               )}
             </section>
           </fieldset>

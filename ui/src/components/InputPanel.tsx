@@ -24,10 +24,7 @@ import { McpPanel } from './Mcp'
 import { mcpSummaryText, mcpTrouble, mcpTroubleText } from '../mcp'
 import { environmentReason } from '../checkout'
 import { dialogOpen } from '../modal'
-
-// drafts stay in the browser, per conversation, and never reach the service.
-// they survive collapsing the box, switching conversations and reconnects.
-const drafts = new Map<string, string>()
+import { edit, forget, lostOn, send, settle, useKept } from '../drafts'
 
 // the reply box's remembered height: one size for every conversation, a
 // preference kept in this browser only.
@@ -110,6 +107,9 @@ interface InputPanelProps {
   busy: boolean
   error: string | null
   attempt: (action: () => Promise<unknown>) => Promise<boolean>
+  // onOrphaned shows what went wrong with an answer whose card had gone by
+  // the time it failed.
+  onOrphaned: (message: string) => void
   showNative: boolean
   onShowNative: (show: boolean) => void
   onRemoved: () => void
@@ -138,10 +138,15 @@ type Open = 'release' | 'naming' | 'remove' | 'mcp' | null
 // is one line at rest, takes the focus when the conversation is opened, and
 // opens once it holds a draft and focus is anywhere in the cluster.
 export function InputPanel(props: InputPanelProps) {
-  const { conversation, project, owner, waits, readable, log, stale, error, attempt, showNative, onShowNative, onRemoved, newer, onLatest, heldBy, dock, isFollowing, types, held } = props
+  const { conversation, project, owner, waits, readable, log, stale, error, attempt, onOrphaned, showNative, onShowNative, onRemoved, newer, onLatest, heldBy, dock, isFollowing, types, held } = props
   // a command waits while another is out, or for the machine.
   const busy = props.busy || waits !== null
-  const [draft, setDraft] = useState(() => drafts.get(conversation.id) ?? '')
+  // what a command asks carries the view it was pressed in (owners.ts).
+  const view = owner.view
+  // the draft and its delivery are the tab's (drafts.ts): a prompt on its way
+  // holds Send even after the conversation was left and opened again.
+  const { text: draft, delivery } = useKept(conversation.id)
+  const sending = delivery?.kind === 'sending'
   const [expanded, setExpanded] = useState(false)
   const [height, setHeight] = useState(readHeight)
   const [menu, setMenu] = useState(false)
@@ -159,10 +164,7 @@ export function InputPanel(props: InputPanelProps) {
   useEffect(() => {
     latest.current = onLatest
   })
-  const changeDraft = (text: string) => {
-    setDraft(text)
-    drafts.set(conversation.id, text)
-  }
+  const changeDraft = (text: string) => edit(conversation.id, text)
 
   // opening a conversation, however it was opened, puts the cursor in its
   // reply box, at the end of any draft: never while a dialog is open, and
@@ -425,14 +427,18 @@ export function InputPanel(props: InputPanelProps) {
   const onSend = async (event?: FormEvent) => {
     event?.preventDefault()
     const text = draft.trim()
-    if (!text || blocked || waits !== null) {
+    if (!text || blocked || waits !== null || sending) {
       return
     }
     // a send the service refuses changes nothing: the box stays open with the
-    // draft, and the error shows.
-    if (await attempt(() => sendPrompt(conversation.id, text))) {
-      setDraft('')
-      drafts.delete(conversation.id)
+    // draft, and the error shows. one whose answer is lost keeps the draft
+    // too, with a warning naming the machine, and is never sent again but by
+    // the operator.
+    let cleared = false
+    await attempt(async () => {
+      cleared = (await send(conversation.id, () => sendPrompt(conversation.id, text, view), (failure) => lostOn(owner.name ?? 'mega', harnessLabel(conversation.harness), failure))).cleared
+    })
+    if (cleared) {
       // sent: the box closes, focus leaves it so it stays closed, and the view
       // goes to the newest activity, following the reply as it arrives.
       toLatestAfterSend.current = true
@@ -443,7 +449,7 @@ export function InputPanel(props: InputPanelProps) {
 
   const switchMode = (mode: string) =>
     void attempt(async () => {
-      const { outcome, message } = await setPermissionMode(conversation.id, mode)
+      const { outcome, message } = await setPermissionMode(conversation.id, mode, view)
       if (outcome === 'refused') {
         throw new Error(`Claude refused the switch: ${message ?? 'no reason given'}`)
       }
@@ -453,7 +459,7 @@ export function InputPanel(props: InputPanelProps) {
     })
   const applyModel = (model: string, effort: string) =>
     attempt(async () => {
-      const { outcome, message } = await setModel(conversation.id, model, effort)
+      const { outcome, message } = await setModel(conversation.id, model, effort, view)
       const name = harnessLabel(conversation.harness)
       if (outcome === 'refused') {
         throw new Error(`${name} refused the change: ${message ?? 'no reason given'}`)
@@ -501,13 +507,13 @@ export function InputPanel(props: InputPanelProps) {
           : null
   const reactivate = () => {
     setMenu(false)
-    void attempt(() => reactivateConversation(conversation.id))
+    void attempt(() => reactivateConversation(conversation.id, view))
   }
   const archive = () => {
     setMenu(false)
     // archived, the conversation leaves the side panel, and the page goes to
     // its project's, where it is listed under Archived.
-    void attempt(() => archiveConversation(conversation.id)).then((archived) => {
+    void attempt(() => archiveConversation(conversation.id, view)).then((archived) => {
       if (archived) {
         select({ kind: 'project', id: conversation.project_id })
       }
@@ -544,7 +550,7 @@ export function InputPanel(props: InputPanelProps) {
                 disabled={busy || !canStart || heldBy !== null}
                 onClick={() => {
                   setMenu(false)
-                  void attempt(() => startRuntime(conversation.id))
+                  void attempt(() => startRuntime(conversation.id, view))
                 }}
               />
               <MenuItem icon="logout" word="Release" disabled={busy || state !== 'running'} onClick={() => choose('release')} />
@@ -555,7 +561,7 @@ export function InputPanel(props: InputPanelProps) {
                   disabled={busy}
                   onClick={() => {
                     setMenu(false)
-                    void attempt(() => resumeConversation(conversation.id))
+                    void attempt(() => resumeConversation(conversation.id, view))
                   }}
                 />
               )}
@@ -596,11 +602,17 @@ export function InputPanel(props: InputPanelProps) {
       {docked.length > 0 && (
         <div className="docked">
           {docked.map((request) => (
-            <RequestCard key={request.id} conversationId={conversation.id} request={request} owner={owner} keyed={request.id === keyed?.id} held={waits !== null ? '' : stale ? heldWhileStale : null} stopping={stopping ? heldWhileStopping : null} />
+            <RequestCard key={request.id} conversationId={conversation.id} request={request} owner={owner} keyed={request.id === keyed?.id} held={waits !== null ? '' : stale ? heldWhileStale : null} stopping={stopping ? heldWhileStopping : null} onOrphaned={onOrphaned} />
           ))}
         </div>
       )}
       {error && <p className="error">{error}</p>}
+      {delivery?.kind === 'uncertain' && (
+        <div className="notice delivery-warning" role="status">
+          <span>{delivery.warning}</span>
+          <IconButton icon="close" label="Dismiss this warning" onClick={() => settle(conversation.id)} />
+        </div>
+      )}
       {waits !== null && (
         <p className="muted waits" role="status">
           {waits}
@@ -706,18 +718,18 @@ export function InputPanel(props: InputPanelProps) {
                 type="submit"
                 icon="send"
                 label={heldBy ?? waits ?? 'Send (Ctrl+Enter)'}
-                disabled={busy || blocked || draft.trim() === '' || heldBy !== null}
+                disabled={busy || sending || blocked || draft.trim() === '' || heldBy !== null}
               />
               {canStart && (
                 <IconButton
                   icon="power_settings_new"
                   label={heldBy ?? waits ?? 'Start the runtime on this session, sending nothing'}
                   disabled={busy || heldBy !== null}
-                  onClick={() => void attempt(() => startRuntime(conversation.id))}
+                  onClick={() => void attempt(() => startRuntime(conversation.id, view))}
                 />
               )}
               {hasRuntime && (active || pending.length > 0) && (
-                <IconButton icon="stop" label="Interrupt" disabled={busy} onClick={() => void attempt(() => interruptConversation(conversation.id))} />
+                <IconButton icon="stop" label="Interrupt" disabled={busy} onClick={() => void attempt(() => interruptConversation(conversation.id, view))} />
               )}
               {conversation.sandbox_read_only && (
                 <span className="bar-mark read-only-mark" role="img" aria-label={readOnly} title={readOnly}>
@@ -770,88 +782,99 @@ export function InputPanel(props: InputPanelProps) {
       {open === 'mcp' && <McpPanel conversation={conversation} onClose={() => setOpen(null)} />}
       {open === 'release' && (
         <Dialog title="Release this conversation" onClose={() => setOpen(null)}>
-          <p>
-            Release stops the runtime. The next prompt or Start brings the conversation back on the same session.
-            {(active || pending.length > 0) && ' The turn in flight is interrupted first.'}
-          </p>
-          {piDialogPending && (
-            <p className="notice release-pi-dialog">
-              A pi dialog is waiting for your answer. pi cannot be stopped politely while it waits, so releasing ends its process, and the
-              command the dialog gates does not run. The dialog is recorded as never answered.
+          {(opened) => (
+            <>
+            <p>
+              Release stops the runtime. The next prompt or Start brings the conversation back on the same session.
+              {(active || pending.length > 0) && ' The turn in flight is interrupted first.'}
             </p>
-          )}
-          {background.length > 0 && (
-            <div className="release-background">
-              <p>
-                {background.length === 1 ? '1 background job is' : `${background.length} background jobs are`} running:
+            {piDialogPending && (
+              <p className="notice release-pi-dialog">
+                A pi dialog is waiting for your answer. pi cannot be stopped politely while it waits, so releasing ends its process, and the
+                command the dialog gates does not run. The dialog is recorded as never answered.
               </p>
-              <ul>
-                {background.map((job) => (
-                  <li key={job.id}>
-                    <code>{job.description}</code>
-                  </li>
-                ))}
-              </ul>
-              <p>
-                {conversation.harness === 'claude'
-                  ? 'Claude waits for them before it stops, and when they finish it takes one more turn on its own, so the release lasts until then.'
-                  : 'Codex is not asked to wait for them. Any still running when it exits are reported in the history.'}
-              </p>
+            )}
+            {background.length > 0 && (
+              <div className="release-background">
+                <p>
+                  {background.length === 1 ? '1 background job is' : `${background.length} background jobs are`} running:
+                </p>
+                <ul>
+                  {background.map((job) => (
+                    <li key={job.id}>
+                      <code>{job.description}</code>
+                    </li>
+                  ))}
+                </ul>
+                <p>
+                  {conversation.harness === 'claude'
+                    ? 'Claude waits for them before it stops, and when they finish it takes one more turn on its own, so the release lasts until then.'
+                    : 'Codex is not asked to wait for them. Any still running when it exits are reported in the history.'}
+                </p>
+              </div>
+            )}
+            <div className="actions">
+              <IconButton
+                icon="logout"
+                label="Release"
+                word="Release"
+                disabled={busy || !opened.current || state !== 'running'}
+                onClick={() => {
+                  setOpen(null)
+                  void attempt(() => releaseConversation(conversation.id, opened.view))
+                }}
+              />
             </div>
+            </>
           )}
-          <div className="actions">
-            <IconButton
-              icon="logout"
-              label="Release"
-              word="Release"
-              disabled={busy || state !== 'running'}
-              onClick={() => {
-                setOpen(null)
-                void attempt(() => releaseConversation(conversation.id))
-              }}
-            />
-          </div>
         </Dialog>
       )}
       {open === 'naming' && (
         <Dialog title={namingTitle} onClose={() => setOpen(null)}>
-          <NamingForm
-            conversation={conversation}
-            types={types}
-            held={held}
-            onSave={async (name, chosenTypes, contexts) => {
-              if (await attempt(() => updateConversation(conversation.id, name, chosenTypes, contexts))) {
-                setOpen(null)
-              }
-            }}
-          />
+          {(opened) => (
+            <NamingForm
+              conversation={conversation}
+              types={types}
+              held={held}
+              waiting={!opened.current || waits !== null}
+              onSave={async (name, chosenTypes, contexts) => {
+                if (await attempt(() => updateConversation(conversation.id, name, chosenTypes, contexts, opened.view))) {
+                  setOpen(null)
+                }
+              }}
+            />
+          )}
         </Dialog>
       )}
       {open === 'remove' && (
         <Dialog title="Remove from mega" onClose={() => setOpen(null)}>
-          <p>
-            mega forgets this conversation: its own copy of the history and its reading position are deleted. The
-            checkout and the native session stay untouched, and the session can be adopted again from the project.
-          </p>
-          {state === 'unsupervised' && <p className="muted">Resume it first; its runtime may still be working.</p>}
-          {state !== 'none' && state !== 'unsupervised' && <p className="muted">Release its runtime first.</p>}
-          <div className="actions">
-            <IconButton
-              icon="delete"
-              label="Remove from mega"
-              word="Remove"
-              disabled={busy || state !== 'none'}
-              onClick={() =>
-                void attempt(() => removeConversation(conversation.id)).then((removed) => {
-                  if (removed) {
-                    drafts.delete(conversation.id)
-                    setOpen(null)
-                    onRemoved()
-                  }
-                })
-              }
-            />
-          </div>
+          {(opened) => (
+            <>
+            <p>
+              mega forgets this conversation: its own copy of the history and its reading position are deleted. The
+              checkout and the native session stay untouched, and the session can be adopted again from the project.
+            </p>
+            {state === 'unsupervised' && <p className="muted">Resume it first; its runtime may still be working.</p>}
+            {state !== 'none' && state !== 'unsupervised' && <p className="muted">Release its runtime first.</p>}
+            <div className="actions">
+              <IconButton
+                icon="delete"
+                label="Remove from mega"
+                word="Remove"
+                disabled={busy || !opened.current || state !== 'none'}
+                onClick={() =>
+                  void attempt(() => removeConversation(conversation.id, opened.view)).then((removed) => {
+                    if (removed) {
+                      forget(conversation.id)
+                      setOpen(null)
+                      onRemoved()
+                    }
+                  })
+                }
+              />
+            </div>
+            </>
+          )}
         </Dialog>
       )}
     </div>
@@ -906,11 +929,15 @@ function NamingForm({
   conversation,
   types,
   held,
+  waiting,
   onSave,
 }: {
   conversation: Conversation
   types: string[]
   held: string[]
+  // waiting: Save waits, for the machine or for the dialog to be opened
+  // again from what is current.
+  waiting: boolean
   onSave: (name: string, types: string[], contexts: string[]) => Promise<void>
 }) {
   const [name, setName] = useState(conversation.name)
@@ -926,7 +953,7 @@ function NamingForm({
       className="dialog-form"
       onSubmit={(event) => {
         event.preventDefault()
-        if (!nothing && !unchanged) {
+        if (!nothing && !unchanged && !waiting) {
           void onSave(name, names(chosenTypes), nextContexts)
         }
       }}
@@ -943,7 +970,7 @@ function NamingForm({
         </p>
       )}
       <div className="actions">
-        <IconButton type="submit" icon="check" label="Save the name, types and working contexts" word="Save" disabled={nothing || unchanged} />
+        <IconButton type="submit" icon="check" label="Save the name, types and working contexts" word="Save" disabled={nothing || unchanged || waiting} />
       </div>
     </form>
   )

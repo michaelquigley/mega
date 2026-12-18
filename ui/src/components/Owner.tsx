@@ -1,16 +1,18 @@
 import { useContext, type ReactNode } from 'react'
 import { StoppedAt, PageStale } from '../pageState'
-import type { Owner } from '../owners'
+import { Viewing, type Owner } from '../owners'
 import { Icon } from './Icon'
 
 // Owned is what belongs to one machine. while the machine is out of reach its
 // clocks stand where they were and nothing in it moves; the rest of the page
-// goes on.
+// goes on. what it does carries the machine's view (Viewing).
 export function Owned({ owner, children }: { owner: Owner; children: ReactNode }) {
   const stale = useContext(PageStale)
   return (
     <PageStale value={stale || !owner.live}>
-      <StoppedAt value={owner.lost}>{children}</StoppedAt>
+      <StoppedAt value={owner.lost}>
+        <Viewing value={{ view: owner.view }}>{children}</Viewing>
+      </StoppedAt>
     </PageStale>
   )
 }

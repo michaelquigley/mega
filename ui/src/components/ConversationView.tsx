@@ -256,6 +256,7 @@ export function ConversationView(props: ConversationViewProps) {
         busy={busy}
         error={error}
         attempt={attempt}
+        onOrphaned={setError}
         showNative={showNative}
         onShowNative={onShowNative}
         onRemoved={onRemoved}

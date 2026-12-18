@@ -353,6 +353,8 @@ await until('the other page answered it', async () => (await pending(C)).length 
 await docked.first().getByRole('button', { name: 'Deny', exact: true }).click()
 await until('the stale card to say why', async () => (await docked.first().locator('.error').count()) === 1)
 check(true, `a page still showing it is refused: "${await docked.first().locator('.error').textContent()}"`)
+const answers = docked.first().locator('button[data-answer], button:has-text("Deny")')
+check((await answers.count()) > 0 && (await answers.evaluateAll((els) => els.every((el) => el.disabled))), 'and the card keeps its reason with no answer live, while its state reads are held')
 const again = await api('POST', `/api/conversations/${C}/answer`, { request_id: requestID, decision: 'deny' })
 check(again.status === 409 && again.body.code === 'not_pending', `and so is the API: ${again.status} ${again.body.code}`)
 for (const route of held) await route.continue()
@@ -476,7 +478,17 @@ await prompt(L, 'askq lose')
 await docked.waitFor()
 const lost = [await isQuestion(L, 'question', 'Which color do you prefer?', 'the question answered is the fake’s own')]
 const lostBefore = steers()
+// the page's state reads are held until the answer's error has come, so the
+// card is still there for it: it keeps the reason, with no answer live.
+const heldLost = []
+await page.route('**/api/state', (route) => heldLost.push(route))
 await answerBlue()
+await until('the card to say why', async () => (await docked.first().locator('.error').count()) === 1)
+const lostCard = docked.first()
+const lostControls = lostCard.getByRole('button', { name: 'Answer', exact: true })
+check((await lostControls.count()) > 0 && (await lostControls.evaluateAll((els) => els.every((el) => el.disabled))), `the harness_failed reason stays on the card with no answer live: "${await lostCard.locator('.error').textContent()}"`)
+for (const route of heldLost) await route.continue()
+await page.unroute('**/api/state')
 await until('the card to close', async () => (await docked.count()) === 0 && (await pending(L)).length === 0)
 await until('the question’s history to say the answer is unconfirmed', async () => (await rows(page, unconfirmed).count()) === 1)
 const lostOutcomes = await outcomes(L, lost[0].id)

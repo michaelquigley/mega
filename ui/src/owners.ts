@@ -1,5 +1,6 @@
-import { createContext } from 'react'
-import { readOnly } from './central'
+import { createContext, useContext, useState } from 'react'
+import type { View } from './api'
+import { onCentral } from './central'
 import type { Environment, HarnessStatus, State } from './types'
 
 // the machines behind the page. on central's page a project belongs to the
@@ -19,6 +20,10 @@ export interface Owner {
   connected: boolean | null
   // waits says why every command to it waits, or null.
   waits: string | null
+  // view is what an action asked of it now carries (api.ts): on central's
+  // page this run and its generation, only while it is live. a standalone
+  // page has none.
+  view: View
   harnesses?: HarnessStatus[]
   types: string[]
 }
@@ -45,7 +50,7 @@ export function heard(standings: Standings, id: string, generation: number, live
   return new Map(standings).set(id, { generation, lost: live ? null : (was?.lost ?? at) })
 }
 
-const standalone: Owner = { live: true, lost: null, connected: true, waits: null, types: [] }
+const standalone: Owner = { live: true, lost: null, connected: true, waits: null, view: undefined, types: [] }
 
 // OwnerOf finds a project's machine by its owner.
 export type OwnerOf = (id: string | undefined) => Owner
@@ -54,11 +59,11 @@ export type OwnerOf = (id: string | undefined) => Owner
 // fields, whatever is asked.
 export function ownersOf(state: State | null, standings: Standings): OwnerOf {
   const local: Owner = { ...standalone, harnesses: state?.harnesses, types: state?.types ?? [] }
-  const owners = new Map((state?.environments ?? []).map((environment) => [environment.id, ownerFrom(environment, standings.get(environment.id))]))
+  const owners = new Map((state?.environments ?? []).map((environment) => [environment.id, ownerFrom(environment, standings.get(environment.id), state?.run)]))
   return (id) => (id === undefined ? local : owners.get(id)) ?? local
 }
 
-function ownerFrom(environment: Environment, standing: Standing | undefined): Owner {
+function ownerFrom(environment: Environment, standing: Standing | undefined, run: string | undefined): Owner {
   const { name, harnesses, types } = environment
   const live = standing?.lost === null
   const connected = standing && environment.generation < standing.generation ? null : environment.connected
@@ -67,14 +72,41 @@ function ownerFrom(environment: Environment, standing: Standing | undefined): Ow
     waits = `Waiting for ${name}'s next report. What is shown is last known.`
   } else if (!live) {
     waits = connected ? `Catching up with ${name}.` : `${name} is offline. What is shown is last known.`
-  } else if (readOnly) {
-    waits = `Central is read-only for now. Use mega on ${name}.`
   }
-  return { name, live, lost: standing?.lost ?? null, connected, waits, harnesses, types }
+  // a view that is not live has none: what is opened from it has nothing to
+  // act with, and is opened again once the machine is live.
+  const view = live && run !== undefined && standing ? `${run}.${standing.generation}` : undefined
+  return { name, live, lost: standing?.lost ?? null, connected, waits, view, harnesses, types }
 }
 
 // Owners gives the page's lookup to what it shows.
 export const Owners = createContext<OwnerOf>(() => standalone)
+
+// Viewing is the view of the machine that owns what is shown (Owned), which
+// what it does carries; null for what no machine owns.
+export const Viewing = createContext<{ view: View } | null>(null)
+
+// Opened is the view a dialog or form was opened from: what it asks carries
+// that view, never a newer one, and current says it is still the machine's
+// view now. once a newer report has come, what it shows may not stand: it
+// acts no more and is opened again. a standalone page is always current.
+export interface Opened {
+  view: View
+  current: boolean
+}
+
+// useOpened keeps the view at the moment the caller mounted, which for a
+// dialog is when it opened. what no machine owns, central's own, is always
+// current.
+export function useOpened(): Opened {
+  const owned = useContext(Viewing)
+  const now = owned?.view
+  const [view] = useState(now)
+  return { view, current: !onCentral || owned === null || (view !== undefined && view === now) }
+}
+
+// movedOn is what a dialog says once it is no longer current.
+export const movedOn = 'This was opened from an earlier report of its machine. Close it and open it again to act on what is current.'
 
 // placed is a project's name with its machine's, where that has one.
 export const placed = (project: string, owner: Owner) => (owner.name === undefined ? project : `${project} on ${owner.name}`)

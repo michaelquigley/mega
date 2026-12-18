@@ -158,6 +158,26 @@ func TestARefusedPromptLeavesNoTurnOpen(t *testing.T) {
 	}
 }
 
+// a prompt the harness neither took nor refused, as when its reply never
+// came, is unconfirmed: it may have the prompt. a refusal stays what it was.
+func TestAnUnansweredPromptIsUnconfirmedNotRefused(t *testing.T) {
+	r := newRig(t)
+	conv := r.start("one")
+	rt := r.fake.Last()
+	started(rt)
+	finishTurn(rt, "a-1", "done")
+	rt.RefusePrompts(errors.New("waiting for turn/start: context deadline exceeded"))
+	err := r.svc.Prompt(conv.ID, "two")
+	if code := ErrorCode(err); code != CodePromptUnconfirmed {
+		t.Errorf("an unanswered prompt: code %q (%v), want %q", code, err, CodePromptUnconfirmed)
+	}
+	rt.RefusePrompts(fmt.Errorf("%w: busy", harness.ErrPromptRefused))
+	err = r.svc.Prompt(conv.ID, "three")
+	if !errors.Is(err, harness.ErrPromptRefused) || ErrorCode(err) != "" {
+		t.Errorf("a refused prompt: code %q (%v), want a refusal with no code", ErrorCode(err), err)
+	}
+}
+
 // once the service has closed, nothing writes the registry: a late
 // environment resolution, or anything else, finds the write refused, so the
 // file the next instance owns is never touched.

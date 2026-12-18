@@ -4291,6 +4291,20 @@ kbd {
   margin: 0;
 }
 
+/* a prompt whose answer was lost: the warning beside its draft, with the
+   operator's own dismissal at its end. */
+.delivery-warning {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+}
+
+.delivery-warning > span {
+  flex: 1;
+  min-width: 0;
+}
+
 /* a part of a page whose commands all wait for its machine. */
 .commands {
   border: 0;

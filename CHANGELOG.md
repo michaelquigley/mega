@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-FEATURE: the start of a central application, one page for several machines. `mega central` serves it behind your own HTTPS proxy, with a login, and `mega central password` sets the login. Add a machine on its Environments page and run `mega enroll` on it with the token shown. It then connects whenever mega runs there, and can be renamed or revoked from the page. The page shows the projects and conversations of all your machines as one mega's, each with its machine's name, and one needs-you list across them. It is read-only for now: you can read and draft there, and work in each machine's own mega. A mega running by itself works as before.
+FEATURE: the start of a central application, one page for several machines. `mega central` serves it behind your own HTTPS proxy, with a login, and `mega central password` sets the login. Add a machine on its Environments page and run `mega enroll` on it with the token shown. It then connects whenever mega runs there, and can be renamed or revoked from the page. The page shows the projects and conversations of all your machines as one mega's, each with its machine's name, and one needs-you list across them. You can work in any of those conversations and projects from there, and each command goes only to its own machine. Registering projects, workspaces, stars and shutdown are still done in each machine's own mega. A mega running by itself works as before.
+
+CHANGE: when the answer to a prompt you sent is lost, for example because the connection dropped, or the harness never confirms it, the reply box keeps your text and warns that it is not known whether the prompt arrived. Check the conversation before sending it again; mega never sends it again by itself. The warning stays when you switch conversations, until you send again or dismiss it. A request card answered in another tab, or whose answer the harness never confirmed, now stays disabled, with its reason, until the page catches up.
 
 CHANGE: the bar across the top of a page that has lost track of mega, and the same notice in a dialog, now say "Showing last known status." A reply that is still arriving keeps arriving under it.
 

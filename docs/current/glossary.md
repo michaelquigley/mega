@@ -86,7 +86,7 @@ The words mega's documents, cards and interface use, and what each one means her
 ## Running mega
 
 - **Service.** The mega process. **Daemon** is the same process run from the tray; the **launcher** is the desktop entry that starts it.
-- **Central.** The central application, `mega central`: a process of its own that a browser signs in to, which shows the projects of several environments in one page, read-only for now. A mega used by itself is **standalone**.
+- **Central.** The central application, `mega central`: a process of its own that a browser signs in to, which shows the projects of several environments in one page, where the conversations and projects of each live machine are worked. A mega used by itself is **standalone**.
 - **Enrollment.** A machine's place at one central: the ID and credential it was given for a single-use **token**. Central calls the machine an environment, by the name the operator chose. **Revoking** makes central forget it.
 - **Link.** The one connection an enrolled machine opens to central. **Connected** says the link is up. **Live** also means central has the machine's current state; between the two the page says **Catching up**. A machine that stops being live is **withdrawn**: its last report stays, as last known.
 - **Generation.** A number that tells what central saw of a machine before a break from what it saw after. Not a runtime's.

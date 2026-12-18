@@ -1,21 +1,27 @@
-import { useEffect, useState } from 'react'
-import { ApiError, getModels } from './api'
-import { readOnly } from './central'
+import { useContext, useEffect, useState } from 'react'
+import { ApiError, getModels, type View } from './api'
+import { onCentral } from './central'
+import { Viewing, type Opened } from './owners'
 import type { ModelOption, Models } from './types'
 
 // the model lists, per project and harness, for the page's life. the service
 // caches each harness's list too; what a new conversation would copy from
 // the settings is read afresh whenever a launch dialog asks with fresh set.
-const cache = new Map<string, Promise<Models>>()
+// on central a list is of one view of its machine (owners.ts): asked from a
+// newer one, the old list goes, and what the old one answers late is not
+// taken (useModels).
+const cache = new Map<string, { view: View; pending: Promise<Models> }>()
 
-function load(projectId: string, harness: string, fresh: boolean): Promise<Models> {
+function load(projectId: string, harness: string, fresh: boolean, view: View): Promise<Models> {
   const key = `${projectId}\n${harness}`
-  let pending = cache.get(key)
-  if (!pending || fresh) {
-    pending = getModels(projectId, harness)
-    cache.set(key, pending)
-    pending.catch(() => cache.delete(key))
+  const held = cache.get(key)
+  if (held && held.view === view && !fresh) {
+    return held.pending
   }
+  const pending = getModels(projectId, harness, view)
+  const entry = { view, pending }
+  cache.set(key, entry)
+  pending.catch(() => cache.get(key) === entry && cache.delete(key))
   return pending
 }
 
@@ -28,16 +34,23 @@ export interface ModelsState {
 }
 
 // useModels loads what a harness offers for a project's checkout. a harness
-// that cannot list its models leaves the list empty and says why.
-export function useModels(projectId: string, harness: string, fresh = false): ModelsState {
+// that cannot list its models leaves the list empty and says why. a dialog
+// gives the view it was opened from (opened), and asks only from that one,
+// only while it is current: a newer view is a new dialog's to ask from.
+export function useModels(projectId: string, harness: string, fresh = false, opened?: Opened): ModelsState {
   const [state, setState] = useState<ModelsState & { key: string }>({ key: '', models: null, error: null, errorCode: null })
-  const key = `${projectId}\n${harness}`
+  // a machine out of reach has no view to ask from: its lists wait until it
+  // is live, and are asked again then.
+  const now = useContext(Viewing)?.view
+  const view = opened ? opened.view : now
+  const held = opened !== undefined && !opened.current
+  const key = `${view ?? ''}\n${projectId}\n${harness}`
   useEffect(() => {
-    if (readOnly) {
+    if ((onCentral && view === undefined) || held) {
       return
     }
     let current = true
-    load(projectId, harness, fresh).then(
+    load(projectId, harness, fresh, view).then(
       (models) => current && setState({ key, models, error: null, errorCode: null }),
       (failure: unknown) =>
         current &&
@@ -51,7 +64,7 @@ export function useModels(projectId: string, harness: string, fresh = false): Mo
     return () => {
       current = false
     }
-  }, [projectId, harness, fresh, key])
+  }, [projectId, harness, fresh, view, held, key])
   return state.key === key ? state : { models: null, error: null, errorCode: null }
 }
 

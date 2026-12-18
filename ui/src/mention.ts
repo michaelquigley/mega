@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import { getPaths } from './api'
-import { readOnly } from './central'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { getPaths, type View } from './api'
+import { onCentral } from './central'
+import { Viewing, type Opened } from './owners'
 
 // a mention being typed: the @ that starts the word at the caret, what follows
 // it up to the caret, and where the caret sits in the box, for the list.
@@ -123,9 +124,20 @@ export function usePathSearch(
   keepAt: boolean,
   box: RefObject<HTMLTextAreaElement | null>,
   onInsert: (text: string) => void,
+  opened?: Opened,
 ): PathSearch {
-  const [mention, setMention] = useState<Mention | null>(null)
-  const [found, setFound] = useState<{ query: string; paths: string[]; full?: string[]; stopped?: string[]; error: string | null } | null>(null)
+  // on central the search is asked from the view of the project's machine,
+  // and waits while it has none; what an older view answers is dropped. A
+  // dialog asks from the view it was opened from, and nothing once that is
+  // no longer current.
+  const now = useContext(Viewing)?.view
+  const view = opened ? opened.view : now
+  const unasked = (onCentral && view === undefined) || (opened !== undefined && !opened.current)
+  const [tracked, setMention] = useState<Mention | null>(null)
+  // a machine that goes out of reach closes the list.
+  const mention = unasked ? null : tracked
+  const [answered, setFound] = useState<{ view: View; query: string; paths: string[]; full?: string[]; stopped?: string[]; error: string | null } | null>(null)
+  const found = answered?.view === view ? answered : null
   const [selected, setSelected] = useState(0)
   // the @ that Escape closed, which stays closed until the caret leaves it.
   const dismissed = useRef<number | null>(null)
@@ -135,7 +147,7 @@ export function usePathSearch(
 
   const track = useCallback(() => {
     const el = box.current
-    if (!el || readOnly || el.selectionStart !== el.selectionEnd) {
+    if (!el || unasked || el.selectionStart !== el.selectionEnd) {
       setMention(null)
       return
     }
@@ -153,25 +165,25 @@ export function usePathSearch(
     last.current = at
     const point = caretPoint(el, at.start)
     setMention({ ...at, left: el.offsetLeft + point.left, top: el.offsetTop + Math.max(point.top, 0) })
-  }, [box])
+  }, [box, unasked])
 
   const query = mention?.query ?? null
   useEffect(() => {
-    if (query === null) {
+    if (query === null || unasked) {
       return
     }
     let current = true
     const timer = window.setTimeout(() => {
-      getPaths(projectId, query).then(
-        (answer) => current && setFound({ query, paths: answer.paths, full: answer.full, stopped: answer.stopped, error: null }),
-        (err: unknown) => current && setFound({ query, paths: [], error: err instanceof Error ? err.message : String(err) }),
+      getPaths(projectId, query, view).then(
+        (answer) => current && setFound({ view, query, paths: answer.paths, full: answer.full, stopped: answer.stopped, error: null }),
+        (err: unknown) => current && setFound({ view, query, paths: [], error: err instanceof Error ? err.message : String(err) }),
       )
     }, settle)
     return () => {
       current = false
       window.clearTimeout(timer)
     }
-  }, [projectId, query])
+  }, [projectId, query, view, unasked])
 
   // the caret goes after an inserted path once the box shows it.
   useLayoutEffect(() => {

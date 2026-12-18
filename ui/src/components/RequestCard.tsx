@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, type FormEvent } from 'react'
-import { answerRequest, type Answer } from '../api'
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent } from 'react'
+import { ApiError, answerRequest, type Answer } from '../api'
 import type { FormField, PendingRequest, Question, RequestPayload } from '../types'
 import { QuestionCopy } from './Copy'
 import { IconButton } from './Icon'
@@ -23,6 +23,10 @@ interface RequestCardProps {
   // interrupt or a release is under way, or null. Deny and Dismiss stay live,
   // since they only settle the request toward the stop.
   stopping?: string | null
+  // onOrphaned is told what went wrong with an answer when the card has gone
+  // by the time it fails: a state read can take a request off before its
+  // answer's reply arrives, and the failure is still the operator's to see.
+  onOrphaned: (message: string) => void
 }
 
 // allowKeys are the keys that answer the oldest docked approval from an
@@ -57,20 +61,39 @@ function AllowButton({ decision, keyed, sending, onAnswer }: { decision: 'allow'
 // stop under way; Deny and Dismiss read none of it.
 const Stopping = createContext(false)
 
-export function RequestCard({ conversationId, request, owner, keyed = false, held = null, stopping = null }: RequestCardProps) {
+export function RequestCard({ conversationId, request, owner, keyed = false, held = null, stopping = null, onOrphaned }: RequestCardProps) {
   const [error, setError] = useState<string | null>(null)
   const [answering, setSending] = useState(false)
   // the forms disable their answers while one is being sent, and while held.
   const sending = answering || held !== null
+  const shown = useRef(true)
+  useEffect(() => {
+    shown.current = true
+    return () => {
+      shown.current = false
+    }
+  }, [])
 
+  // an answer is sent once: one whose reply is lost is never sent again but
+  // by the operator, from a card the pending set still lists.
   const send = async (answer: Answer) => {
     setSending(true)
     setError(null)
     try {
-      await answerRequest(conversationId, request.id, answer)
+      await answerRequest(conversationId, request.id, answer, owner.view)
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
-      setSending(false)
+      const message = failure instanceof Error ? failure.message : String(failure)
+      if (!shown.current) {
+        onOrphaned(message)
+        return
+      }
+      setError(message)
+      // one the service has settled, by another answer or as an answer the
+      // harness never confirmed, is no longer the operator's to answer: its
+      // card keeps saying so, with nothing live, until a state read takes it off.
+      if (!(failure instanceof ApiError && (failure.code === 'not_pending' || failure.code === 'harness_failed'))) {
+        setSending(false)
+      }
     }
   }
 

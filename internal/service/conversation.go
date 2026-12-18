@@ -523,7 +523,13 @@ func (s *Service) send(conversationID, text string) error {
 		// taken, and no failure.
 		return nil
 	}
-	return fmt.Errorf("sending prompt to '%s': %w", conversationID, err)
+	if row != nil {
+		return fmt.Errorf("sending prompt to '%s': %w", conversationID, err)
+	}
+	// neither taken nor refused, as when the harness's reply never came: it
+	// may have the prompt. the whole of it goes to the log.
+	dl.Errorf("prompt to '%s' unconfirmed: %v", conversationID, err)
+	return &Error{Code: CodePromptUnconfirmed, Message: fmt.Sprintf("the harness did not confirm the prompt: %s", summarize(err.Error()))}
 }
 
 // Answer delivers the operator's answer to a pending request. the answer

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import {
   ApiError,
   approveEnvironment,
@@ -9,7 +9,7 @@ import {
   type ApprovedVersion,
   type Resolved,
 } from '../api'
-import { readOnly } from '../central'
+import { Viewing } from '../owners'
 import { dateTime } from '../zone'
 import type { Project, ProjectEnvironment } from '../types'
 import { IconButton } from './Icon'
@@ -28,6 +28,8 @@ export function EnvironmentSection({ project }: { project: Project }) {
   const [busy, setBusy] = useState(false)
   const [values, setValues] = useState<Resolved | null>(null)
   const [draft, setDraft] = useState(project.environment?.override?.activate ?? '')
+  // what it changes carries the view of the project's machine (owners.ts).
+  const view = useContext(Viewing)?.view
 
   if (!env) {
     return null
@@ -56,7 +58,7 @@ export function EnvironmentSection({ project }: { project: Project }) {
   }
   const showValues = () =>
     void attempt(async () => {
-      setValues(await resolveEnvironment(project.id, true))
+      setValues(await resolveEnvironment(project.id, true, view))
     })
 
   return (
@@ -64,7 +66,7 @@ export function EnvironmentSection({ project }: { project: Project }) {
       <div className="environment-head">
         <Summary env={env} />
         <span className="environment-actions">
-          <IconButton icon="refresh" label="Resolve the environment now" disabled={busy || (!!env.refusal && env.status !== 'names_changed')} onClick={() => void attempt(() => resolveEnvironment(project.id, false))} />
+          <IconButton icon="refresh" label="Resolve the environment now" disabled={busy || (!!env.refusal && env.status !== 'names_changed')} onClick={() => void attempt(() => resolveEnvironment(project.id, false, view))} />
           {shown ? (
             <IconButton icon="visibility_off" label="Hide the values" onClick={() => setValues(null)} />
           ) : (
@@ -73,13 +75,13 @@ export function EnvironmentSection({ project }: { project: Project }) {
         </span>
       </div>
       {env.status === 'names_changed' && <NamesChanged env={env} />}
-      {env.status === 'changed' && !readOnly ? (
-        <Compare projectId={project.id} env={env} busy={busy} onApprove={(digest) => void attempt(() => approveEnvironment(project.id, digest))} />
+      {env.status === 'changed' ? (
+        <Compare projectId={project.id} env={env} busy={busy} onApprove={(digest) => void attempt(() => approveEnvironment(project.id, digest, view))} />
       ) : (
         env.file.present && (
           <FileBox
             env={env}
-            onApprove={env.status === 'unapproved' || env.status === 'names_changed' ? (digest) => void attempt(() => approveEnvironment(project.id, digest)) : undefined}
+            onApprove={env.status === 'unapproved' || env.status === 'names_changed' ? (digest) => void attempt(() => approveEnvironment(project.id, digest, view)) : undefined}
             busy={busy}
           />
         )
@@ -107,10 +109,10 @@ export function EnvironmentSection({ project }: { project: Project }) {
         ) : null}
         <span className="actions-row">
           {env.override ? (
-            <IconButton icon="undo" label="Use the repository's file again" word="Use the file" disabled={busy} onClick={() => void attempt(() => clearEnvironmentOverride(project.id))} />
+            <IconButton icon="undo" label="Use the repository's file again" word="Use the file" disabled={busy} onClick={() => void attempt(() => clearEnvironmentOverride(project.id, view))} />
           ) : null}
           {!env.override?.ignore && (
-            <IconButton icon="block" label="Ignore the repository's file here" word="Ignore the file" disabled={busy} onClick={() => void attempt(() => setEnvironmentOverride(project.id, { ignore: true }))} />
+            <IconButton icon="block" label="Ignore the repository's file here" word="Ignore the file" disabled={busy} onClick={() => void attempt(() => setEnvironmentOverride(project.id, { ignore: true }, view))} />
           )}
         </span>
         <label className="env-activate">
@@ -122,7 +124,7 @@ export function EnvironmentSection({ project }: { project: Project }) {
           label="Save this activation as the local override, to run in place of the repository's file"
           word="Save"
           disabled={busy || draft.trim() === '' || draft.trim() === (env.override?.activate ?? '')}
-          onClick={() => void attempt(() => setEnvironmentOverride(project.id, { ignore: false, activate: draft }))}
+          onClick={() => void attempt(() => setEnvironmentOverride(project.id, { ignore: false, activate: draft }, view))}
         />
       </details>
       {error && <p className="error">{error}</p>}

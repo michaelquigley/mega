@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { setZone } from './zone'
-import { answerInTime, readOnly } from './central'
+import { answerInTime } from './central'
 import { ApiError, armShutdown, cancelShutdown, getAbout, getHistory, getState, historyPath, readConversation, shutDown, shuttingDown, type HistoryRead } from './api'
 import { isNewer } from './build'
 import { freezeClock, useWallNow } from './clock'
@@ -644,7 +644,10 @@ export function App({ session }: { session?: StreamSession }) {
   // conversation starts at the newest output. a read that fails is tried
   // again at the next state read, or after a wait that grows from two
   // seconds to thirty, never in a tight loop, and only while all of that
-  // still holds.
+  // still holds. on central a read whose answer is lost is not sent again,
+  // nor any refused: only a newer reading position or newly shown output
+  // decides afresh. it carries the view of the conversation's machine, and
+  // waits while that machine is out of reach.
   const [visible, setVisible] = useState(() => document.visibilityState === 'visible')
   useEffect(() => {
     const onVisibility = () => setVisible(document.visibilityState === 'visible')
@@ -668,9 +671,11 @@ export function App({ session }: { session?: StreamSession }) {
   // matter. a live event that arrived while the tail was still loading proves
   // nothing about the events before it.
   const loggedSeq = log && log.id === selectedConversationId && log.loaded ? log.through : 0
+  const readView = selectedOwner.view
+  const readLive = selectedOwner.live
   useEffect(() => {
     const id = selectedConversationId
-    if (readOnly) {
+    if (!readLive) {
       return
     }
     // covered is the render's view; a dialog a child opened in this same
@@ -692,11 +697,14 @@ export function App({ session }: { session?: StreamSession }) {
       return
     }
     posted.current = { id, seq: loggedSeq }
-    readConversation(id, loggedSeq).then(
+    readConversation(id, loggedSeq, readView).then(
       () => {
         readFailures.current = 0
       },
       () => {
+        if (session) {
+          return
+        }
         posted.current = null
         const wait = Math.min(2000 * 2 ** readFailures.current, 30000)
         readFailures.current++
@@ -704,7 +712,7 @@ export function App({ session }: { session?: StreamSession }) {
         readTimer.current = window.setTimeout(() => setReadAgain((n) => n + 1), wait)
       },
     )
-  }, [selectedConversationId, loggedSeq, openReadSeq, visible, covered, popped, following, stale, state, readAgain])
+  }, [selectedConversationId, loggedSeq, openReadSeq, visible, covered, popped, following, stale, state, readAgain, readView, readLive, session])
   // a selected conversation removed from mega, here or from another browser,
   // hands the selection to its project. the project is taken from the last
   // state that listed the conversation.
@@ -922,27 +930,31 @@ export function App({ session }: { session?: StreamSession }) {
           />
         )}
         {adopting && (
-          <AdoptDialog
-            projectId={adopting}
-            onClose={() => setAdopting(null)}
-            onAdopted={(conversation) => {
-              setAdopting(null)
-              select({ kind: 'conversation', id: conversation.id })
-            }}
-          />
+          <Owned owner={owners(projects.find((p) => p.id === adopting)?.owner)}>
+            <AdoptDialog
+              projectId={adopting}
+              onClose={() => setAdopting(null)}
+              onAdopted={(conversation) => {
+                setAdopting(null)
+                select({ kind: 'conversation', id: conversation.id })
+              }}
+            />
+          </Owned>
         )}
         {launching && (
-          <LaunchDialog
-            projectId={launching}
-            unavailable={Object.fromEntries((projects.find((p) => p.id === launching)?.environment?.missing ?? []).map((m) => [m.harness, m.reason]))}
-            types={offeredTypes}
-            held={heldContexts(active, launching)}
-            onClose={() => setLaunching(null)}
-            onLaunched={(conversation) => {
-              setLaunching(null)
-              select({ kind: 'conversation', id: conversation.id })
-            }}
-          />
+          <Owned owner={owners(projects.find((p) => p.id === launching)?.owner)}>
+            <LaunchDialog
+              projectId={launching}
+              unavailable={Object.fromEntries((projects.find((p) => p.id === launching)?.environment?.missing ?? []).map((m) => [m.harness, m.reason]))}
+              types={session ? owners(projects.find((p) => p.id === launching)?.owner).types : offeredTypes}
+              held={heldContexts(active, launching)}
+              onClose={() => setLaunching(null)}
+              onLaunched={(conversation) => {
+                setLaunching(null)
+                select({ kind: 'conversation', id: conversation.id })
+              }}
+            />
+          </Owned>
         )}
       </Owners>
     </PageFrame>

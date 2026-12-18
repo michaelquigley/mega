@@ -103,7 +103,8 @@ const openAt = async (page, name, id) => {
   await page.locator('.conversation').waitFor()
 }
 const held = (page) => page.locator('.panel-cluster .waits')
-const readOnlyOn = (name) => `Central is read-only for now. Use mega on ${name}.`
+// a live machine's commands wait for nothing, and nothing says they do.
+const free = async (page) => (await held(page).count()) === 0
 
 // what the two look like together.
 must(await soon(async () => (await projectRow(a, 'fortyfive').count()) === 1 && (await projectRow(a, 'twentytwo').count()) === 1), 'one list holds both projects, each row naming its machine')
@@ -124,11 +125,11 @@ await nav(a).getByRole('button', { name: /all projects\. Switch workspace/ }).cl
 check((await a.getByRole('dialog', { name: 'Workspaces' }).isVisible()) && (await a.getByRole('button', { name: 'New workspace' }).count()) === 0 && (await a.getByRole('button', { name: 'Manage workspace' }).count()) === 0, 'the switcher offers all projects and nothing to make or manage')
 await a.keyboard.press('Escape')
 
-// a conversation, and every command in it held.
+// a conversation, its commands live. what they do is the commands suite's.
 await openAt(a, 'fortyfive', c.retry)
 check(await soon(() => a.locator('.message.assistant').getByText('The retry loop backs off now.').isVisible()), 'a conversation shows its history')
 check((await a.locator('.conversation-head .owner-name').innerText()) === 'fortyfive' && (await a.locator('.bar-identity .owner-name').innerText()) === 'fortyfive', 'its header and its control bar name the machine')
-check((await soon(async () => (await held(a).innerText()) === readOnlyOn('fortyfive'))) && (await a.getByText(/Central is read-only/).count()) === 1, 'one line says why commands wait')
+check(await soon(() => free(a)), 'nothing says its commands wait')
 await t.shot(a, 'navigator')
 await a.emulateMedia({ colorScheme: 'dark' })
 await t.shot(a, 'navigator-dark')
@@ -136,33 +137,27 @@ await a.emulateMedia({ colorScheme: 'light' })
 const box = a.getByLabel('Reply', { exact: true })
 await box.fill('a draft for later, @sha')
 const commands = async () => a.locator('.control-bar').locator('button, select').evaluateAll((all) => all.filter((e) => !e.disabled && e.getAttribute('aria-label') !== 'More').map((e) => e.getAttribute('aria-label')))
-check((await commands()).length === 0, `a draft can be typed, and nothing on the bar can be pressed but More (${(await commands()).join(', ')})`)
-const posts = () => asked.filter((r) => !r.startsWith('GET') && !r.endsWith('/api/session'))
-await a.keyboard.press('Control+Enter')
+check((await commands()).includes('Send (Ctrl+Enter)'), `a draft can be typed, and sent (${(await commands()).join(', ')})`)
 await a.getByRole('button', { name: 'More' }).click()
 const offered = await a.getByRole('menu').locator('button:not(:disabled)').allInnerTexts()
-check(offered.length === 1 && offered[0].includes('Native events'), `in the menu only the native events are live (${offered.join(', ')})`)
+check(offered.some((o) => o.includes('Release')) && offered.some((o) => o.includes('Name, types and contexts')), `its menu is live (${offered.join(', ')})`)
 await a.keyboard.press('Escape')
 await openAt(a, 'twentytwo', c.ask)
 const card = a.locator('.request-card')
-check((await card.locator('.owner-name').innerText()) === 'asked on twentytwo' && (await card.locator('button:not(:disabled)').count()) === 0, 'a request names its machine, and cannot be answered')
+check((await card.locator('.owner-name').innerText()) === 'asked on twentytwo' && (await soon(async () => (await card.locator('button[data-answer="allow"]:not(:disabled)').count()) === 1)), 'a request names its machine, and can be answered')
 check((await box.inputValue()) === '', 'the other conversation has no draft')
 await t.shot(a, 'conversation')
-await a.locator('.main').focus()
-await a.keyboard.press('Control+Enter')
-await a.keyboard.press('Control+Shift+Enter')
-await box.focus()
-await a.keyboard.press('Control+Enter')
 await openAt(a, 'fortyfive', c.retry)
 check((await box.inputValue()) === 'a draft for later, @sha', 'the draft is kept with its conversation')
-check(posts().length === 0 && !asked.some((r) => /\/(models|paths|mcp|read|approved)$/.test(r)), `no key, button or opening sent a command, a read or an unserved ask (${posts().join(', ')})`)
+check(!asked.some((r) => /\/(prompt|answer)$/.test(r)), 'opening, typing and leaving sent nothing')
 check((await local('twentytwo', '/api/state')).conversations.find((x) => x.id === c.ask).pending.length === 1, 'and the request still waits on its machine')
+await box.fill('')
 await a.evaluate((hash) => (window.location.hash = hash), `#/p/${q('twentytwo', project.twentytwo)}`)
 await a.locator('.project-page').waitFor()
 check((await a.locator('.project-head .owner-name').innerText()) === 'twentytwo' && (await a.locator('.project-head .star').count()) === 0, 'a project’s page names its machine, with no star')
-check((await a.locator('.held-reason').innerText()) === readOnlyOn('twentytwo') && (await a.locator('.project-actions button:not(:disabled)').count()) === 0, 'and holds its commands for the same reason')
+check((await a.locator('.held-reason').count()) === 0 && (await a.locator('.project-actions button:not(:disabled)').count()) === 2, 'and its commands are live')
 await a.getByText('Project settings').click()
-check((await a.locator('.settings').locator('button, input').evaluateAll((all) => all.filter((e) => !e.matches(':disabled')).length)) === 0, 'its settings too')
+check((await a.locator('.settings').locator('button, input').evaluateAll((all) => all.filter((e) => !e.matches(':disabled')).length)) > 0, 'its settings too')
 await t.shot(a, 'project')
 await a.keyboard.press('Control+Slash')
 check(await soon(() => a.url().includes(`#/c/${q('twentytwo', c.ask)}`)), 'the next-waiting key opens the first of both machines’')
@@ -294,7 +289,7 @@ await a.setViewportSize({ width: 1280, height: 900 })
 await openAt(a, 'fortyfive', c.retry)
 await prompt('fortyfive', c.retry, 'echo\nfortyfive goes on')
 check(await soon(() => a.locator('.message.assistant').getByText('fortyfive goes on').isVisible()), 'the other machine’s conversation goes on')
-check((await held(a).innerText()) === readOnlyOn('fortyfive') && (await a.getByRole('button', { name: 'More' }).isEnabled()), 'as it was')
+check((await free(a)) && (await a.getByRole('button', { name: 'More' }).isEnabled()), 'as it was')
 await t.shot(a, 'apart')
 await a.keyboard.press('Control+Quote')
 check((await ring('twentytwo').getAttribute('title')).startsWith('Last known: ') && !(await ring('fortyfive').getAttribute('title')).startsWith('Last known'), 'the rail says which is last known')
@@ -307,7 +302,7 @@ figures = { fortyfive: await limits('fortyfive'), twentytwo: await limits('twent
 check(figures.twentytwo.includes('73% used') && figures.twentytwo.includes('Last known.') && !figures.fortyfive.includes('Last known'), 'its limits are kept, as last known')
 wire.restore()
 await openAt(a, 'twentytwo', other)
-check(await soon(async () => (await held(a).innerText()) === readOnlyOn('twentytwo'), 45000), 'its link back, the conversation catches up by itself')
+check(await soon(() => free(a), 45000), 'its link back, the conversation catches up by itself')
 let tails = 0
 const whole = async (page) => (tails += await tail(page).count(), await page.locator('.message.assistant').getByText(slow).count()) === 1
 check((await soon(() => whole(a), 60000)) && (await soon(() => whole(b), 60000)) && tails === 0, 'neither reply’s end shows before the whole of it does, off screen or on')
@@ -363,7 +358,9 @@ const Y = q('twentytwo', c.survey)
 const script = { run: 'run-1', socket: null, states: [], histories: [] }
 const holding = (list) => (route) => list.push(route)
 await s.route('**/api/state', holding(script.states))
-await s.route('**/api/conversations/**', holding(script.histories))
+// what the page sends besides its reads, a read acknowledgment, is taken
+// and answered at once.
+await s.route('**/api/conversations/**', (route) => (route.request().method() === 'GET' ? script.histories.push(route) : route.fulfill({ status: 204 })))
 await s.routeWebSocket(/api\/stream/, (ws) => {
   script.socket = ws
   ws.send(JSON.stringify({ session, run: script.run }))
@@ -399,7 +396,7 @@ const stillSays = async (list) => {
   return (await texts()).map((x) => x.trim()).join('|') === list.join('|')
 }
 const waitingOn = () => waits(s).allTextContents()
-const liveNow = async () => (await held(s).innerText().catch(() => '')) === readOnlyOn('fortyfive')
+const liveNow = async () => (await s.locator('.panel-cluster').count()) === 1 && (await free(s))
 
 await s.goto(`${origin}/#/c/${X}`)
 await answer(report(on(3), on(3)))
@@ -421,11 +418,25 @@ check((await liveNow()) && (await waitingOn()).length === 2, 'the withdrawal hea
 await answer(report(on(4), on(3)))
 await settled()
 check((await liveNow()) && script.histories.length === 0, 'nor does the read it asks for, and nothing is read again')
+// a dialog opened from one view acts only while that view is the machine's.
+const naming = async () => {
+  await s.getByRole('button', { name: 'More' }).click()
+  await s.getByRole('menu').locator('button', { hasText: 'Name, types and contexts' }).click()
+  const d = s.locator('dialog[open]')
+  await d.getByLabel('Name', { exact: true }).fill('renamed in a dialog')
+  return d
+}
+const saveIn = (d) => d.getByRole('button', { name: 'Save the name, types and working contexts' })
+const movedOn = async (d) => (await d.locator('p[role=status]').innerText()).startsWith('This was opened from an earlier report') && (await saveIn(d).isDisabled())
+let dialog = await naming()
+check(await saveIn(dialog).isEnabled(), 'a dialog opened from a live view can act')
 // the report first: the live answer overtakes the withdrawal on the socket.
 frame({ state_changed: true })
 await answer(report(on(6), on(3)))
 await history(read(121, 120, []))
 check(await soon(liveNow), 'a live report of a newer generation, ahead of its frames, is live')
+check(await soon(() => movedOn(dialog)), 'and the dialog opened before it cannot act')
+await s.keyboard.press('Escape')
 withdrawn(E, 6)
 event(ev(121, 'user', 'from before'), 5)
 await settled()
@@ -445,11 +456,16 @@ await answer(report(on(6), on(4)))
 check(await soon(async () => (await waitingOn()).length === 2), 'its live report at that generation does')
 
 // event 124 live, before the read after 120 that also holds it.
+dialog = await naming()
+check(await saveIn(dialog).isEnabled(), 'a dialog opened again, from the live view, can act')
 event(ev(124, 'assistant', 'A124'), 7)
 check(await says(['go', 'A0', 'A124']), 'an event of a new generation shows as it comes')
 check(await soon(async () => (await held(s).innerText()) === "Waiting for fortyfive's next report. What is shown is last known."), 'and commands wait for the report that matches it, saying nothing of a link it has not reported')
+check(await saveIn(dialog).isDisabled(), 'the frame first: the open dialog waits')
 frame({ state_changed: true })
 await answer(report(on(7), on(4)))
+check(await soon(() => movedOn(dialog)), 'and once the report comes, it cannot act')
+await s.keyboard.press('Escape')
 const gap = await next(script.histories)
 check(gap.request().url().includes('since=120') && (await held(s).innerText()) === 'Catching up with fortyfive.', 'live again, the page reads on from 120, and says it is catching up until that lands')
 await gap.fulfill({ json: read(121, 124, [ev(121, 'user', 'and then'), ev(122, 'tool_use', 'ls', { tool: 'Bash', tool_use_id: 'u' }), ev(123, 'tool_result', 'x', { tool_use_id: 'u' }), ev(124, 'assistant', 'A124')]) })
@@ -606,6 +622,26 @@ frame({ state_changed: true })
 await answer(report(on(1), on(1)))
 await history(read(33, 32, []))
 check((await soon(liveNow)) && !(await lastKnown()), 'the new run’s is taken, though its generations are lower, and nothing of the two before it is')
+
+// a launch dialog left open across a newer report asks for nothing again.
+const modelAsks = []
+const pathAsks = []
+s.on('request', (r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/models') && modelAsks.push(r.headers()['mega-generation']))
+s.on('request', (r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/paths') && pathAsks.push(r.headers()['mega-generation']))
+await s.evaluate((hash) => (window.location.hash = hash), `#/p/${q('fortyfive', project.fortyfive)}`)
+await s.getByRole('button', { name: 'New conversation' }).click()
+const launching = s.locator('dialog[open]')
+await launching.waitFor()
+check(await soon(() => modelAsks.length === 1), `a launch dialog asks for its model list once (${modelAsks.join(', ')})`)
+withdrawn(E, 2)
+await answer(report(on(2), on(1)))
+check(await soon(async () => (await launching.locator('p[role=status]').innerText()).includes('This was opened from an earlier report')), 'a newer report leaves it opened from an earlier one')
+await settled()
+check(modelAsks.length === 1 && (await launching.locator('button[type=submit]').isDisabled()), `and it asks for nothing again, and cannot launch (${modelAsks.join(', ')})`)
+await launching.locator('textarea').fill('look at @RE')
+await s.evaluate(() => new Promise((r) => setTimeout(r, 400)))
+check(pathAsks.length === 0, `nor does an @ typed in its prompt ask for paths (${pathAsks.join(', ')})`)
+await s.keyboard.press('Escape')
 
 await s.unrouteAll().catch(() => undefined)
 await s.close()

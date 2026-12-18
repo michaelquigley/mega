@@ -11,6 +11,7 @@ import { ContextsField, TypeToggles } from './Naming'
 import { PathList } from './PathList'
 import { IconButton } from './Icon'
 import { DialogStaleNotice } from './DialogStaleNotice'
+import { useOpened } from '../owners'
 
 interface LaunchDialogProps {
   projectId: string
@@ -35,7 +36,10 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
   const dialogRef = useRef<HTMLDialogElement>(null)
   const promptRef = useRef<HTMLTextAreaElement>(null)
   const [harness, setHarness] = useState(() => harnesses.find((h) => !unavailable[h.value])?.value ?? 'claude')
-  const { models, error: modelsError, errorCode: modelsCode } = useModels(projectId, harness, true)
+  // the launch, and the model list it is made from, are of the view the
+  // dialog was opened from (owners.ts).
+  const opened = useOpened()
+  const { models, error: modelsError, errorCode: modelsCode } = useModels(projectId, harness, true, opened)
   // a harness whose models were refused because it cannot run here is marked
   // as one the project lists as missing.
   const missing: Record<string, string> =
@@ -58,11 +62,11 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
   const [contexts, setContexts] = useState<string[]>([])
   const [draft, setDraft] = useState('')
   const [prompt, setPrompt] = useState('')
-  const search = usePathSearch(projectId, harnessOf(harness)?.attachesMentions ?? false, promptRef, setPrompt)
+  const search = usePathSearch(projectId, harnessOf(harness)?.attachesMentions ?? false, promptRef, setPrompt, opened)
   const listId = useId()
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const launchDisabled = submitting || prompt.trim() === '' || !!cannotRun || (models === null && !modelsError) || needsEffort
+  const launchDisabled = submitting || !opened.current || prompt.trim() === '' || !!cannotRun || (models === null && !modelsError) || needsEffort
 
   // showModal moves the focus to the dialog's first control, its close
   // button, so the prompt is focused after it.
@@ -87,7 +91,7 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
           effort,
           types: names(chosenTypes),
           workingContexts: withContext(contexts, draft),
-        }),
+        }, opened.view),
       )
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))

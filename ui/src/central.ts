@@ -5,11 +5,6 @@ import { request } from './api'
 // anything else starts.
 export const onCentral = document.querySelector('meta[name="mega-central"]') !== null
 
-// readOnly: central serves no command to a machine yet, nor the reads that
-// only commands use. its page shows the commands waiting (owners.ts) and asks
-// for nothing that is not served.
-export const readOnly = onCentral
-
 // Login is the sign-in a page runs under: an id that tells it from any other,
 // which grants nothing, and the token its changes carry.
 export interface Login {

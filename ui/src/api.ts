@@ -1,3 +1,4 @@
+import { onCentral } from './central'
 import type { About, Conversation, ConversationMcp, History, Invocation, Models, Project, State, Workspace } from './types'
 
 export class ApiError extends Error {
@@ -16,6 +17,19 @@ export const setCsrf = (token: string) => {
   csrf = token
 }
 
+// View is the view of a machine an action was asked from: on central's
+// page, this run of central and the machine's generation, which central
+// checks before anything reaches the machine (Mega-Generation). a standalone
+// page has none, and sends none.
+export type View = string | undefined
+
+// viewed is what an action sends for the view it was asked from.
+const viewed = (view: View): RequestInit | undefined => (view === undefined ? undefined : { headers: { 'Mega-Generation': view } })
+
+// lookup is how the reads that can run a checkout's activation are asked:
+// on central they are POSTs, with a change's guards, and carry the view.
+const lookup = () => (onCentral ? 'POST' : 'GET')
+
 export async function request<T>(
   method: string,
   path: string,
@@ -27,6 +41,7 @@ export async function request<T>(
     ...init,
     method,
     headers: {
+      ...(init?.headers as Record<string, string> | undefined),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       ...(csrf ? { 'Mega-CSRF': csrf } : {}),
     },
@@ -95,8 +110,8 @@ export interface Folders {
 // getFolders lists a folder inside the projects root; '' is the root.
 export const getFolders = (path: string) => request<Folders>('GET', `/api/folders?path=${encodeURIComponent(path)}`)
 
-export const renameProject = (id: string, name: string) =>
-  request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { name })
+export const renameProject = (id: string, name: string, view: View) =>
+  request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { name }, undefined, viewed(view))
 
 // a star in all projects is the project's own: the service writes it, and
 // every browser learns of it through the stream's state_changed.
@@ -125,8 +140,8 @@ export const leaveWorkspace = (id: string, projectId: string) => request<Workspa
 // one that is not a member.
 export const starInWorkspace = (id: string, projectId: string, starred: boolean) => request<Workspace>('PATCH', memberPath(id, projectId), { starred })
 
-export const removeProject = (id: string) =>
-  request<void>('DELETE', `/api/projects/${encodeURIComponent(id)}`)
+export const removeProject = (id: string, view: View) =>
+  request<void>('DELETE', `/api/projects/${encodeURIComponent(id)}`, undefined, undefined, viewed(view))
 
 const conversationPath = (id: string) => `/api/conversations/${encodeURIComponent(id)}`
 
@@ -137,7 +152,7 @@ export type Place = { before: string } | { after: string }
 // moving a conversation sets its project's order for every browser: the
 // service applies it to the order as it stands, and every page learns the
 // confirmed order through the stream's state_changed.
-export const moveConversation = (id: string, place: Place) => request<void>('POST', `${conversationPath(id)}/move`, place)
+export const moveConversation = (id: string, place: Place, view: View) => request<void>('POST', `${conversationPath(id)}/move`, place, undefined, viewed(view))
 
 // getMcp reads a conversation's MCP servers in full. it is read only.
 export const getMcp = (id: string) => request<ConversationMcp>('GET', `${conversationPath(id)}/mcp`)
@@ -152,7 +167,7 @@ export interface LaunchChoice {
   workingContexts: string[]
 }
 
-export const startConversation = (projectId: string, harness: string, name: string, prompt: string, choice: LaunchChoice) =>
+export const startConversation = (projectId: string, harness: string, name: string, prompt: string, choice: LaunchChoice, view: View) =>
   request<Conversation>('POST', `/api/projects/${encodeURIComponent(projectId)}/conversations`, {
     harness,
     name,
@@ -162,10 +177,10 @@ export const startConversation = (projectId: string, harness: string, name: stri
     effort: choice.effort,
     types: choice.types,
     working_contexts: choice.workingContexts,
-  })
+  }, undefined, viewed(view))
 
-export const getModels = (projectId: string, harness: string) =>
-  request<Models>('GET', `/api/projects/${encodeURIComponent(projectId)}/models?harness=${encodeURIComponent(harness)}`)
+export const getModels = (projectId: string, harness: string, view: View) =>
+  request<Models>(lookup(), `/api/projects/${encodeURIComponent(projectId)}/models?harness=${encodeURIComponent(harness)}`, undefined, undefined, viewed(view))
 
 // getInvocation reads what the action at seq invoked, as its harness's
 // adapter reads it from the recorded event: asked for when the row is
@@ -180,8 +195,8 @@ export const getInvocation = (conversationId: string, seq: number) =>
 // shown with ~, and full holds each one's absolute path; stopped names each
 // named directory whose listing stopped at its bound. names only: the
 // service reads no file.
-export const getPaths = (projectId: string, q: string) =>
-  request<{ paths: string[]; full?: string[]; stopped?: string[] }>('GET', `/api/projects/${encodeURIComponent(projectId)}/paths?q=${encodeURIComponent(q)}`)
+export const getPaths = (projectId: string, q: string, view: View) =>
+  request<{ paths: string[]; full?: string[]; stopped?: string[] }>(lookup(), `/api/projects/${encodeURIComponent(projectId)}/paths?q=${encodeURIComponent(q)}`, undefined, undefined, viewed(view))
 
 // the harness's answer to a switch. only a confirmed switch moves the live mode,
 // and only once the runtime's report of it is recorded. next_prompt is a model
@@ -191,23 +206,23 @@ export interface ModeOutcome {
   message?: string
 }
 
-export const setModel = (id: string, model: string, effort: string) =>
-  request<ModeOutcome>('POST', `${conversationPath(id)}/model`, { model, effort })
+export const setModel = (id: string, model: string, effort: string, view: View) =>
+  request<ModeOutcome>('POST', `${conversationPath(id)}/model`, { model, effort }, undefined, viewed(view))
 
-export const setPermissionMode = (id: string, mode: string) =>
-  request<ModeOutcome>('POST', `${conversationPath(id)}/permission-mode`, { mode })
+export const setPermissionMode = (id: string, mode: string, view: View) =>
+  request<ModeOutcome>('POST', `${conversationPath(id)}/permission-mode`, { mode }, undefined, viewed(view))
 
 // updateConversation replaces a conversation's name, types and working
 // contexts, each whole.
-export const updateConversation = (id: string, name: string, types: string[], workingContexts: string[]) =>
-  request<Conversation>('PATCH', conversationPath(id), { name, types, working_contexts: workingContexts })
+export const updateConversation = (id: string, name: string, types: string[], workingContexts: string[], view: View) =>
+  request<Conversation>('PATCH', conversationPath(id), { name, types, working_contexts: workingContexts }, undefined, viewed(view))
 
-export const removeConversation = (id: string) => request<void>('DELETE', conversationPath(id))
+export const removeConversation = (id: string, view: View) => request<void>('DELETE', conversationPath(id), undefined, undefined, viewed(view))
 
 // archiveConversation takes a conversation at rest off the active list, kept
 // whole; reactivateConversation brings it back, in its place.
-export const archiveConversation = (id: string) => request<void>('POST', `${conversationPath(id)}/archive`)
-export const reactivateConversation = (id: string) => request<void>('POST', `${conversationPath(id)}/reactivate`)
+export const archiveConversation = (id: string, view: View) => request<void>('POST', `${conversationPath(id)}/archive`, undefined, undefined, viewed(view))
+export const reactivateConversation = (id: string, view: View) => request<void>('POST', `${conversationPath(id)}/reactivate`, undefined, undefined, viewed(view))
 
 // HistoryRead names a part of a conversation's history: the newest turns
 // (turns alone), the turns before a seq (before, with turns), everything
@@ -240,7 +255,15 @@ export function historyPath(id: string, read: HistoryRead): string {
 
 export const getHistory = (id: string, read: HistoryRead, signal: AbortSignal) => request<History>('GET', historyPath(id, read), undefined, undefined, { signal })
 
-export const sendPrompt = (id: string, text: string) => request<void>('POST', `${conversationPath(id)}/prompt`, { text })
+// sendPrompt is accepted only by mega's own acceptance, a 202: any other
+// success came from something in between, and says nothing of the prompt.
+export async function sendPrompt(id: string, text: string, view: View): Promise<void> {
+  let status = 0
+  await request<void>('POST', `${conversationPath(id)}/prompt`, { text }, (response) => (status = response.status), viewed(view))
+  if (status !== 202) {
+    throw new ApiError('unreadable', `a ${status} came back in place of mega's acceptance`)
+  }
+}
 
 export interface Answer {
   // dismiss: a pi dialog's own cancel, sent only when the operator presses
@@ -250,18 +273,18 @@ export interface Answer {
   answers?: Record<string, string>
 }
 
-export const answerRequest = (id: string, requestId: string, answer: Answer) =>
-  request<void>('POST', `${conversationPath(id)}/answer`, { request_id: requestId, ...answer })
+export const answerRequest = (id: string, requestId: string, answer: Answer, view: View) =>
+  request<void>('POST', `${conversationPath(id)}/answer`, { request_id: requestId, ...answer }, undefined, viewed(view))
 
-export const interruptConversation = (id: string) => request<void>('POST', `${conversationPath(id)}/interrupt`)
+export const interruptConversation = (id: string, view: View) => request<void>('POST', `${conversationPath(id)}/interrupt`, undefined, undefined, viewed(view))
 
-export const releaseConversation = (id: string) => request<void>('POST', `${conversationPath(id)}/release`)
+export const releaseConversation = (id: string, view: View) => request<void>('POST', `${conversationPath(id)}/release`, undefined, undefined, viewed(view))
 
-export const resumeConversation = (id: string) => request<void>('POST', `${conversationPath(id)}/resume`)
+export const resumeConversation = (id: string, view: View) => request<void>('POST', `${conversationPath(id)}/resume`, undefined, undefined, viewed(view))
 
 // startRuntime starts a stopped conversation's runtime on its session, sending
 // nothing.
-export const startRuntime = (id: string) => request<void>('POST', `${conversationPath(id)}/start`)
+export const startRuntime = (id: string, view: View) => request<void>('POST', `${conversationPath(id)}/start`, undefined, undefined, viewed(view))
 
 export interface DiscoveredSession {
   native_id: string
@@ -272,10 +295,13 @@ export interface DiscoveredSession {
 
 // discoverSessions lists the sessions in the checkout no conversation holds,
 // and how many it left out because one does.
-export const discoverSessions = (projectId: string, harness: string) =>
+export const discoverSessions = (projectId: string, harness: string, view: View) =>
   request<{ sessions: DiscoveredSession[]; held: number }>(
-    'GET',
+    lookup(),
     `/api/projects/${encodeURIComponent(projectId)}/discover?harness=${encodeURIComponent(harness)}`,
+    undefined,
+    undefined,
+    viewed(view),
   )
 
 // Look is how a session began and left off, bounded, read when a row is
@@ -289,21 +315,24 @@ export interface Look {
   cut?: string[]
 }
 
-export const getLook = (projectId: string, harness: string, session: string) =>
+export const getLook = (projectId: string, harness: string, session: string, view: View) =>
   request<Look>(
-    'GET',
+    lookup(),
     `/api/projects/${encodeURIComponent(projectId)}/look?harness=${encodeURIComponent(harness)}&session=${encodeURIComponent(session)}`,
+    undefined,
+    undefined,
+    viewed(view),
   )
 
-export const adoptSession = (projectId: string, harness: string, nativeId: string, name: string) =>
+export const adoptSession = (projectId: string, harness: string, nativeId: string, name: string, view: View) =>
   request<Conversation>('POST', `/api/projects/${encodeURIComponent(projectId)}/adopt`, {
     harness,
     native_id: nativeId,
     name,
-  })
+  }, undefined, viewed(view))
 
-export const readConversation = (id: string, seq: number) =>
-  request<void>('POST', `${conversationPath(id)}/read`, { seq })
+export const readConversation = (id: string, seq: number, view: View) =>
+  request<void>('POST', `${conversationPath(id)}/read`, { seq }, undefined, viewed(view))
 
 // the "shut down when idle" gate. arm and cancel are announced to every page;
 // shut down is refused unless armed and idle, and then stops the service as a
@@ -314,16 +343,16 @@ export const shutDown = () => request<void>('POST', '/api/shutdown')
 
 // the operator approves the file at the full digest of the version the page
 // showed; a file that has changed since is refused.
-export const approveEnvironment = (projectId: string, digest: string) =>
-  request<Project>('POST', `/api/projects/${encodeURIComponent(projectId)}/environment/approve`, { digest })
+export const approveEnvironment = (projectId: string, digest: string, view: View) =>
+  request<Project>('POST', `/api/projects/${encodeURIComponent(projectId)}/environment/approve`, { digest }, undefined, viewed(view))
 
 // the operator's local override: ignore the repository's file, or run another
 // activation in its place.
-export const setEnvironmentOverride = (projectId: string, override: { ignore: boolean; activate?: string }) =>
-  request<Project>('PUT', `/api/projects/${encodeURIComponent(projectId)}/environment/override`, override)
+export const setEnvironmentOverride = (projectId: string, override: { ignore: boolean; activate?: string }, view: View) =>
+  request<Project>('PUT', `/api/projects/${encodeURIComponent(projectId)}/environment/override`, override, undefined, viewed(view))
 
-export const clearEnvironmentOverride = (projectId: string) =>
-  request<Project>('DELETE', `/api/projects/${encodeURIComponent(projectId)}/environment/override`)
+export const clearEnvironmentOverride = (projectId: string, view: View) =>
+  request<Project>('DELETE', `/api/projects/${encodeURIComponent(projectId)}/environment/override`, undefined, undefined, viewed(view))
 
 // a live resolution: names and a fingerprint, and the changed variables'
 // values only when asked for. the values live in the asking page's memory.
@@ -335,8 +364,8 @@ export interface Resolved {
   values?: Record<string, string>
 }
 
-export const resolveEnvironment = (projectId: string, values: boolean) =>
-  request<Resolved>('POST', `/api/projects/${encodeURIComponent(projectId)}/environment/resolve${values ? '?values=1' : ''}`)
+export const resolveEnvironment = (projectId: string, values: boolean, view: View) =>
+  request<Resolved>('POST', `/api/projects/${encodeURIComponent(projectId)}/environment/resolve${values ? '?values=1' : ''}`, undefined, undefined, viewed(view))
 
 // the approved version, found in the checkout's git history by its
 // fingerprint; nothing but the fingerprint is stored.

@@ -42,6 +42,10 @@ const (
 	// also says an answer was sent and the harness never confirmed it, in
 	// the adapter's words.
 	CodeHarnessFailed = "harness_failed"
+	// CodePromptUnconfirmed says a prompt was recorded and given to its
+	// runtime, which neither took it nor refused it: whether the runtime
+	// finished writing it, and whether the harness has it, is not known.
+	CodePromptUnconfirmed = "prompt_unconfirmed"
 )
 
 // Error is a failure the caller can act on, as opposed to an internal fault.
