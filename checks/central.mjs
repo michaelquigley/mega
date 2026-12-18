@@ -45,10 +45,11 @@
 //
 // it saves shots/{login,login-dark,refused,environments,environments-dark,
 // add,token,joined,two,two-dark,last-known,revoke,mismatched}.png.
-import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { certificate, front } from './lib/front.mjs'
+import { central, username } from './lib/central.mjs'
+import { front } from './lib/front.mjs'
 import { checkPort, requireScratchPort, suite, until } from './lib/mega.mjs'
 
 const centralPort = checkPort() + 1
@@ -58,8 +59,6 @@ for (const port of [centralPort, frontPort, ...Object.values(machinePorts)]) awa
 
 const t = await suite('central')
 const { check, must } = t
-const origin = `https://localhost:${frontPort}`
-const username = 'the-operator'
 const password = 'a long check password'
 
 // soon is a bounded wait that answers instead of throwing.
@@ -72,45 +71,9 @@ const soon = async (pred, ms = 15000) => {
   }
 }
 
-// the central under test, run as the suite's mega is: scratch HOME and XDG.
-const dir = join(t.dir, 'central')
-mkdirSync(dir)
-const { key, cert } = certificate(dir)
-const config = join(dir, 'central.yaml')
-const record = join(dir, 'data/record.yaml')
-writeFileSync(
-  config,
-  [`origin: ${origin}`, `listen: 127.0.0.1:${centralPort}`, `data: ${join(dir, 'data')}`, 'quic:', `  listen: 127.0.0.1:${centralPort}`, `  certificate: ${cert}`, `  key: ${key}`, ''].join('\n'),
-)
-const env = {
-  ...process.env,
-  HOME: join(t.dir, 'home'),
-  XDG_STATE_HOME: join(t.dir, 'xdg/state'),
-  XDG_CONFIG_HOME: join(t.dir, 'xdg/config'),
-  XDG_DATA_HOME: join(t.dir, 'xdg/data'),
-}
-const setPassword = (to, name = username) =>
-  spawnSync(t.bin, ['central', 'password', '--config', config], { env, input: `${name}\n${to}\n${to}\n`, encoding: 'utf8' })
-
-let central = null
-const out = openSync(join(dir, 'central.out'), 'a')
-const start = async () => {
-  central = spawn(t.bin, ['central', '--config', config], { env, stdio: ['ignore', out, out] })
-  const running = central
-  await until('central to answer', async () => {
-    if (running.exitCode !== null) throw new Error(`central exited ${running.exitCode}; see ${dir}/central.out`)
-    // any answer will do: it refuses a request that did not come by the front.
-    return (await fetch(`http://127.0.0.1:${centralPort}/api/session`).catch(() => null)) !== null
-  })
-}
-const stop = async () => {
-  const running = central
-  central = null
-  const gone = new Promise((r) => running.once('exit', (code) => r(code)))
-  running.kill('SIGINT')
-  return gone
-}
-process.on('exit', () => central?.kill('SIGKILL'))
+// the central under test.
+const under = central(t, { port: centralPort, frontPort })
+const { origin, key, cert, config, record, env, setPassword, start, stop } = under
 
 // the standalone page first: it must not have learned to ask for a login.
 const local = await t.page()
@@ -302,41 +265,6 @@ check(await soon(() => a.getByRole('alert').isVisible()), 'the old password is r
 await signIn(a, 'another check password')
 check(await soon(() => live(a)), 'the new one is taken')
 
-// the machines: megas as the suite's own is, each with its data, log and
-// trust in this run's certificate.
-const machine = (name) => {
-  const at = join(t.dir, name)
-  mkdirSync(at)
-  const settings = join(at, 'mega.yaml')
-  writeFileSync(
-    settings,
-    readFileSync(join(t.dir, 'mega.yaml'), 'utf8')
-      .replace(/^listen: .*$/m, `listen: 127.0.0.1:${machinePorts[name]}`)
-      .replace(/^data: .*$/m, `data: ${join(at, 'data')}`)
-      .replace(/^name: .*$/m, `name: ${name}`),
-  )
-  const its = { ...env, XDG_STATE_HOME: join(at, 'state'), SSL_CERT_FILE: cert }
-  let running = null
-  process.on('exit', () => running?.kill('SIGKILL'))
-  const url = `http://127.0.0.1:${machinePorts[name]}`
-  return {
-    url,
-    log: () => readFileSync(join(at, 'state/mega/mega.log'), 'utf8'),
-    credential: () => /^credential: (\S+)$/m.exec(readFileSync(join(at, 'data/enrollment.yaml'), 'utf8'))[1],
-    start: async () => {
-      running = spawn(t.bin, ['--config', settings], { env: its, stdio: 'ignore' })
-      await until(`${name} to answer`, async () => (await fetch(`${url}/api/state`)).ok)
-    },
-    stop: async () => {
-      const gone = new Promise((r) => running.once('exit', r))
-      running.kill('SIGINT')
-      await gone
-      running = null
-    },
-    // the command as the page gives it, with the token pasted at its prompt.
-    enroll: (command, token) => spawnSync(t.bin, [...command.split(' ').slice(1), '--config', settings], { env: its, input: `${token}\n`, encoding: 'utf8' }),
-  }
-}
 const dialog = a.getByRole('dialog')
 const row = (page, name) => page.getByRole('list', { name: 'Environments' }).getByRole('listitem').filter({ hasText: name })
 const shows = (page, name, standing) => soon(() => row(page, name).getByText(standing, { exact: true }).isVisible(), 30000)
@@ -351,12 +279,16 @@ const add = async (name) => {
   tokens.push(token)
   return { command, token }
 }
+// the machines' page has its own address from here: once they hold projects it
+// is no longer the page an empty central opens on.
+await a.getByRole('button', { name: 'Environments', exact: true }).click()
+check(new URL(a.url()).hash === '#/environments', 'the machines have a page of their own, in the side panel’s foot')
 const beside = await t.page({ beside: a })
-await beside.goto(origin)
+await beside.goto(`${origin}/#/environments`)
 must(await soon(() => live(beside)), 'a second tab is open on the Environments page')
 
-const fortyfive = machine('fortyfive')
-const twentytwo = machine('twentytwo')
+const fortyfive = under.machine('fortyfive', machinePorts.fortyfive)
+const twentytwo = under.machine('twentytwo', machinePorts.twentytwo)
 await fortyfive.start()
 let given = await add('fortyfive')
 check(given.command === `mega enroll localhost:${centralPort}` && /^[0-9a-f]{64}$/.test(given.token), `adding a machine shows the command to run there (${given.command}) and a token`)
@@ -367,7 +299,7 @@ check(said.stdout.includes("enrolled as 'fortyfive'") && said.stdout.includes('t
 check(await soon(() => dialog.getByText('fortyfive has joined.').isVisible()), 'the dialog says the machine has joined, its token gone')
 await t.shot(a, 'joined')
 await dialog.getByRole('button', { name: 'Close' }).click()
-check((await shows(a, 'fortyfive', 'Connected')) && (await shows(beside, 'fortyfive', 'Connected')), 'and both tabs show it connected')
+check((await shows(a, 'fortyfive', 'Live')) && (await shows(beside, 'fortyfive', 'Live')), 'and both tabs show it connected')
 const used = twentytwo.enroll(given.command, given.token)
 check(used.status === 1 && `${used.stdout}${used.stderr}`.includes('has been used'), 'the token is refused a second time')
 
@@ -379,23 +311,23 @@ await dialog.getByRole('button', { name: 'Close' }).click()
 given = await add('twentytwo')
 await mark(a)
 proxy.lose()
-check(await soon(() => dialog.getByText('Everything shown is last known.').isVisible()), 'with the connection lost, the open dialog says so')
+check(await soon(() => dialog.getByText('Showing last known status.').isVisible()), 'with the connection lost, the open dialog says so')
 proxy.restore()
-check((await soon(async () => (await live(a)) && !(await dialog.getByText('Everything shown is last known.').isVisible()), 20000)) && (await same(a)) && (await dialog.getByText(given.token).isVisible()), 'and once it is back the page is where it was, the token still up')
+check((await soon(async () => (await live(a)) && !(await dialog.getByText('Showing last known status.').isVisible()), 20000)) && (await same(a)) && (await dialog.getByText(given.token).isVisible()), 'and once it is back the page is where it was, the token still up')
 const unstarted = twentytwo.enroll(given.command, given.token)
 check(unstarted.status === 0 && unstarted.stdout.includes('when it next starts'), 'a machine whose mega is stopped enrolls, to connect when it starts')
 await soon(() => dialog.getByText('twentytwo has joined.').isVisible())
 await dialog.getByRole('button', { name: 'Close' }).click()
 check(await shows(a, 'twentytwo', 'Offline'), 'and is offline until then')
 await twentytwo.start()
-check((await shows(a, 'twentytwo', 'Connected')) && (await shows(a, 'fortyfive', 'Connected')), 'two machines are connected')
+check((await shows(a, 'twentytwo', 'Live')) && (await shows(a, 'fortyfive', 'Live')), 'two machines are connected')
 await t.shot(a, 'two')
 await a.emulateMedia({ colorScheme: 'dark' })
 await t.shot(a, 'two-dark')
 await a.emulateMedia({ colorScheme: 'light' })
 
 // both machines work in the one folder, and central shows each as its own.
-// the page itself still shows only the machines, so this reads as it would.
+// the combined suite checks what the page makes of it.
 const shared = t.checkout('shared')
 const read = async (path) => {
   const response = await a.context().request.get(`${origin}${path}`)
@@ -429,12 +361,12 @@ check(tokens.every((token) => !stored.includes(token)), 'no token is kept in bro
 await a.getByRole('button', { name: 'Rename twentytwo' }).click()
 await a.getByLabel('Environment name').fill('the other desk')
 await a.getByRole('button', { name: 'Rename twentytwo' }).click()
-check((await shows(a, 'the other desk', 'Connected')) && (await shows(beside, 'the other desk', 'Connected')), 'a machine is renamed in both tabs, still connected')
+check((await shows(a, 'the other desk', 'Live')) && (await shows(beside, 'the other desk', 'Live')), 'a machine is renamed in both tabs, still connected')
 await stop()
-check((await soon(() => a.locator('.stale-bar').getByText('Everything shown is last known.').isVisible())) && (await shows(a, 'fortyfive', 'Last known: Connected')), 'with central stopped, the page says it is last known, and so does each machine')
+check((await soon(() => a.locator('.stale-bar').getByText('Showing last known status.').isVisible())) && (await row(a, 'fortyfive').getByText(/^Last known: /).isVisible()), 'with central stopped, the page says it is last known, and so does each machine')
 await t.shot(a, 'last-known')
 await start()
-check((await shows(a, 'fortyfive', 'Connected')) && (await shows(a, 'the other desk', 'Connected')), 'central restarted, both machines come back by themselves')
+check((await shows(a, 'fortyfive', 'Live')) && (await shows(a, 'the other desk', 'Live')), 'central restarted, both machines come back by themselves')
 
 // revoked while away, and while connected.
 await twentytwo.stop()
@@ -460,9 +392,12 @@ check(await soon(() => own.getByRole('button', { name: 'shared', exact: false })
 check([fortyfive, twentytwo].every((m) => [...tokens, ...Object.values(credentials)].every((secret) => !m.log().includes(secret))), "neither machine's log holds a token or a credential")
 
 // a machine of another protocol, which no build here is.
-await beside.route('**/api/state', (route) =>
-  route.fulfill({ json: { enroll_at: 'localhost', protocol: 2, environments: [{ id: 'a', name: 'fortyfive', connected: false, mismatched: 3 }, { id: 'b', name: 'twentytwo', connected: false, mismatched: 1 }] } }),
-)
+const out = { connected: false, live: false, generation: 0, types: [] }
+await beside.route('**/api/state', async (route) => {
+  const response = await route.fetch()
+  const environments = [{ id: 'a', name: 'fortyfive', mismatched: 3, ...out }, { id: 'b', name: 'twentytwo', mismatched: 1, ...out }]
+  await route.fulfill({ response, json: { ...(await response.json()), protocol: 2, environments } })
+})
 await beside.reload()
 check(await shows(beside, 'fortyfive', 'Not connected. It speaks protocol 3 and central speaks 2. Update central.'), 'a machine ahead of central is shown with central to update')
 check(await shows(beside, 'twentytwo', 'Not connected. It speaks protocol 1 and central speaks 2. Update mega on twentytwo.'), 'and one behind with itself')

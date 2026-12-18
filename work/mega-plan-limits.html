@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mega · Plan limits</title>
+<!-- File-only design sketch. All three reports are examples from noon on Dec 17. -->
+<style>
+@font-face {
+  font-family: 'Source Serif';
+  src: url('../ui/node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2');
+  font-weight: 200 900;
+}
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#faf9f7, #1b1c1e);
+  --panel: light-dark(#efeee9, #232427);
+  --text: light-dark(#24231f, #e6e4de);
+  --muted: light-dark(#615f58, #9b998f);
+  --line: light-dark(#d1cec5, #38393d);
+  --accent: light-dark(#1f5f8b, #7ab3d9);
+}
+* { box-sizing: border-box }
+body { background: var(--panel); color: var(--text); font: 14px/1.5 system-ui, sans-serif; margin: 5vh auto; max-width: 712px; padding: 0 20px }
+h1 { font-size: 22px; margin: 0 }
+p { margin: 5px 0 14px }
+label, .heading, .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; flex-wrap: wrap }
+output { font-variant-numeric: tabular-nums; font-weight: 600 }
+input { width: 100%; accent-color: var(--accent); margin: 10px 0 0 }
+.examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 24px; margin: 24px 0 }
+h2 { font: 600 13px system-ui, sans-serif; margin: 0 0 10px }
+.panel { font: 12px/1.5 'Source Serif', Georgia, serif; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 16px rgb(0 0 0 / 12%); padding: 8px 12px 12px; max-width: 320px }
+.heading { font-size: 14px; font-weight: 600 }
+.muted, .panel p { color: var(--muted) }
+.panel p { margin: 2px 0 8px }
+h3 { font-size: 13px; margin: 8px 0 4px; font-weight: 600 }
+.window { padding: 3px 0; font-variant-numeric: tabular-nums }
+.window b { font-weight: 600; margin-right: 8px }
+.track { height: 6px; border-radius: 3px; background: var(--line); margin: 5px 0; position: relative }
+.fill { background: var(--accent); height: 100%; border-radius: inherit }
+.tick { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: var(--text); box-shadow: 0 0 0 1px var(--bg) }
+</style>
+<body>
+<h1>Plan limits over an afternoon</h1>
+<p>All three reports came at noon. Move the clock forward without another report. The five-hour window runs from 10 AM to 3 PM.</p>
+<label for="clock">Thursday, December 17 <output id="time" for="clock"></output></label>
+<input id="clock" type="range" min="0" max="180" value="0" step="1">
+<div class="examples">
+  <section><h2>Today</h2><div class="panel" id="today"></div></section>
+  <section><h2>With pace and time left</h2><div class="panel" id="pace"></div></section>
+</div>
+<p class="muted">At 1 PM the mark catches the five-hour fill. By 2 PM the last figure is 20 points under pace. At 3 PM the figure disappears until a new report arrives.</p>
+<script>
+const clock = document.querySelector('#clock')
+const time = document.querySelector('#time')
+const fiveHour = { name: '5-hour', used: 60, length: 300, left: 180, reset: '3:00 PM' }
+const week = { name: 'Weekly', used: 38, length: 10080, left: 5040, reset: 'Dec 21 12:00 AM' }
+
+function duration(minutes) {
+  const hours = Math.floor(minutes / 60)
+  return [Math.floor(hours / 24) + 'd', hours % 24 + 'h', minutes % 60 + 'm']
+    .filter(part => !part.startsWith('0')).slice(0, 2).join(' ')
+}
+
+function line(w, advance, showPace) {
+  const left = w.left - advance
+  const label = '<b>' + w.name + '</b>'
+  const reported = 'reported 12:00 PM'
+  if (left <= 0) {
+    return `<div class="window">${label}<span class="muted">reset at ${w.reset}, not reported since<br>${reported}</span></div>`
+  }
+  const elapsed = 100 * (1 - left / w.length)
+  const points = w.used - Math.round(elapsed)
+  const pace = points === 0 ? 'on pace' :
+    `${Math.abs(points)} ${Math.abs(points) === 1 ? 'point' : 'points'} ${points > 0 ? 'over' : 'under'} pace`
+  const tick = showPace ? `<div class="tick" style="left:${elapsed}%"></div>` : ''
+  const times = showPace
+    ? `<div class="row"><span>${Math.round(elapsed)}% elapsed · ${pace}</span><span>${duration(left)} left</span></div>`
+    : ''
+  return `<div class="window">
+    ${label}${w.used}% used
+    <div class="track" aria-hidden="true"><div class="fill" style="width:${w.used}%"></div>${tick}</div>
+    ${times}
+    <div class="muted">resets ${w.reset} · ${reported}</div>
+  </div>`
+}
+
+function render() {
+  const advance = Number(clock.value)
+  time.value = `${Math.floor(advance / 60) || 12}:${String(advance % 60).padStart(2, '0')} PM`
+  clock.setAttribute('aria-valuetext', time.value)
+  for (const id of ['today', 'pace']) {
+    const pace = id === 'pace'
+    document.getElementById(id).innerHTML = `
+      <div class="heading">Plan limits<span aria-hidden="true">×</span></div>
+      <p>${pace ? 'The fill shows last reported usage. The mark shows how much of the window has elapsed.' :
+        'As each harness last reported them, from whichever of its conversations ran.'}</p>
+      <h3>Claude Code</h3>
+      ${line(fiveHour, advance, pace)}
+      ${line(week, advance, pace)}
+      <h3>Codex</h3>
+      ${line({ ...week, used: 50 }, advance, pace)}`
+  }
+}
+clock.addEventListener('input', render)
+render()
+</script>
+</body>
+</html>

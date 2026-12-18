@@ -166,6 +166,7 @@ code {
 .state,
 .tag,
 .waiting-project,
+.waiting-owner,
 .elapsed,
 .activity,
 kbd,
@@ -1391,6 +1392,14 @@ dialog .actions {
   overflow: hidden;
   text-align: right;
   text-overflow: ellipsis;
+}
+
+/* on central's page, the machine's name after the project's: it never gives
+   way, so the project's goes first. */
+.waiting-owner {
+  flex: none;
+  font-size: calc(12px * var(--fs));
+  margin: 0;
 }
 
 /* a project's page: its head, with the name and star at the left, Adopt and
@@ -4218,4 +4227,74 @@ kbd {
   flex: 1;
   overflow-wrap: anywhere;
   padding: 6px 8px;
+}
+
+/* a machine's name beside what it owns, on central's page: secondary to the
+   project or the request it is with. */
+.owner-name {
+  color: var(--muted);
+  display: block;
+  flex: 0 1 auto;
+  font: calc(12px * var(--fs)) var(--mono);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.owner-name .icon {
+  margin-left: 4px;
+  vertical-align: -0.2em;
+}
+
+.owner-name .icon svg {
+  display: block;
+  height: 1.1em;
+  width: 1.1em;
+}
+
+/* in the tree it stands at the row's right, as the needs-you list's project
+   does, and gives way before the project's own name. */
+.project-item .owner-name {
+  flex: 1 1 0;
+  text-align: right;
+}
+
+.ring-pop-out .owner-name {
+  display: inline;
+  margin-left: 4px;
+}
+
+.request-card > .owner-name {
+  margin-bottom: 2px;
+}
+
+.head-place,
+.project-checkout {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.unreported,
+.waits {
+  font: calc(12px * var(--fs)) var(--mono);
+}
+
+.unreported {
+  margin: 4px 0;
+}
+
+.waits {
+  margin: 0;
+}
+
+/* a part of a page whose commands all wait for its machine. */
+.commands {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
 }

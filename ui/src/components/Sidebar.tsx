@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode, type Ref } from 'react'
+import { useContext, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode, type Ref } from 'react'
 import { moveConversation, type Place } from '../api'
+import { onCentral } from '../central'
+import { Owners, placed } from '../owners'
 import { folds, isFolded } from '../prefs'
 import { useReorder } from '../reorder'
 import { oneStop, onRowKey } from '../rows'
@@ -12,6 +14,7 @@ import { LastInstructed } from './LastInstructed'
 import { lastInstructed, type LeftOff } from '../instructed'
 import { FooterGate } from './Gate'
 import { Icon, IconButton } from './Icon'
+import { Owned, OwnerName } from './Owner'
 import { missingReason } from '../checkout'
 import { Types } from './Naming'
 import { contextGroups, rowName } from '../naming'
@@ -54,7 +57,10 @@ interface SidebarProps {
   // the workspace switcher, on its own line above the needs-you list, and
   // what the tree says when the workspace holds no project.
   switcher: ReactNode
-  empty: string
+  empty: string | null
+  // the machines that have reported nothing since central started, by name:
+  // the tree says so, since it cannot say they hold nothing.
+  unreported: string[]
 }
 
 interface RowFaceProps {
@@ -102,7 +108,8 @@ export function RowFace({ project, context, conversation, stale, leftOff }: RowF
 export function Sidebar(props: SidebarProps) {
   const { projects, conversations, needsYou, selection, stale, loaded, knowledge, onRegister, unavailable, footer } = props
   const { gate, shutDownAt, gateBusy, onCancelShutdown, shows } = props
-  const { types, filterInput, switcher, empty, workspace, restored } = props
+  const { types, filterInput, switcher, empty, workspace, restored, unreported } = props
+  const ownerOf = useContext(Owners)
   // before the first read the page knows nothing, and says so, never "none".
   const unknownText =
     knowledge === 'unreachable'
@@ -118,6 +125,7 @@ export function Sidebar(props: SidebarProps) {
   const isSelected = (kind: Selection['kind'], id: string) => selection?.kind === kind && selection.id === id
   const byId = new Map(conversations.map((conversation) => [conversation.id, conversation]))
   const projectNames = new Map(projects.map((project) => [project.id, project.name]))
+  const ownerIds = new Map(projects.map((project) => [project.id, project.owner]))
   const waiting = needsYou.map((id) => byId.get(id)).filter((c): c is Conversation => c !== undefined)
   // the filter, while on: the conversations it keeps, matched on their
   // project's name too, and the projects that hold one or are named by what
@@ -135,12 +143,15 @@ export function Sidebar(props: SidebarProps) {
   const { starred, rest } = treeGroups(shownProjects)
 
   // a pressed type the config no longer names is dropped, once the state
-  // has said which it names.
+  // has said which it names. while a machine has yet to report, a pressed one
+  // may be its own, and stays offered until it is let go.
+  const offered = unreported.length > 0 ? [...new Set([...types, ...filterState.types])] : types
+  const settled = loaded && unreported.length === 0
   useEffect(() => {
-    if (loaded) {
+    if (settled) {
       filter.keep(types)
     }
-  }, [loaded, types])
+  }, [settled, types])
 
   // navigation never lands on something hidden: selecting a conversation, by
   // the needs-you list, the next-waiting shortcut or a link, unfolds its
@@ -229,6 +240,7 @@ export function Sidebar(props: SidebarProps) {
     const list = context === null ? project.id : `${project.id}/${context}`
     const selected = isSelected('conversation', conversation.id)
     const name = rowName(conversation)
+    const owner = ownerOf(project.owner)
     return (
       <li key={conversation.id} data-conversation={conversation.id} className={rowPlace(list, conversation.id)}>
         <button
@@ -238,15 +250,16 @@ export function Sidebar(props: SidebarProps) {
           // a row with no words says its types in its title.
           title={name === null ? conversation.types.join(' · ') : undefined}
           // a place among the rows the filter shows is not a place among all
-          // of them, so none is dragged while it is on.
-          onPointerDown={filtering ? undefined : (event) => reorder.onPointerDown(event, conversation.id, list)}
+          // of them, so none is dragged while it is on, nor while its machine
+          // takes no command.
+          onPointerDown={filtering || owner.waits !== null ? undefined : (event) => reorder.onPointerDown(event, conversation.id, list)}
           onClick={() => {
             if (!reorder.endsDrag()) {
               select({ kind: 'conversation', id: conversation.id })
             }
           }}
         >
-          <RowFace project={project} context={context} conversation={conversation} stale={stale} leftOff={leftOff} />
+          <RowFace project={project} context={context} conversation={conversation} stale={stale || !owner.live} leftOff={leftOff} />
         </button>
       </li>
     )
@@ -263,56 +276,61 @@ export function Sidebar(props: SidebarProps) {
     // project's page groups them by the same rule (contextGroups).
     const { unheaded, headings } = contextGroups(inProject, rows, (conversation) => contextsShown(conversation, filterState))
     const folded = !filtering && isFolded(foldState, workspace, project)
+    const owner = ownerOf(project.owner)
+    const name = placed(project.name, owner)
     return (
-      <li key={project.id}>
-        <div className={isSelected('project', project.id) ? 'project-row selected' : 'project-row'}>
-          <IconButton
-            className="fold"
-            icon={folded ? 'chevron_right' : 'expand_more'}
-            label={
-              filtering
-                ? `The filter shows the conversations in ${project.name} that match; clear it to fold the project`
-                : folded
-                  ? `Show the conversations in ${project.name}`
-                  : `Hide the conversations in ${project.name}`
-            }
-            aria-expanded={!folded}
-            // the row's Left and Right fold it from the keyboard.
-            tabIndex={-1}
-            disabled={filtering}
-            onClick={() => folds.toggle(workspace, project)}
-          />
-          <button
-            type="button"
-            className="tree-item project-item"
-            aria-current={isSelected('project', project.id) ? 'true' : undefined}
-            onClick={() => select({ kind: 'project', id: project.id })}
-          >
-            <ProjectMark conversations={inProject} stale={stale} />
-            <span className="tree-label">{project.name}</span>
-            {project.checkout_missing && (
-              <span className="checkout-missing-mark" title={missingReason(project) ?? ''} aria-label={missingReason(project) ?? ''} role="img">
-                <Icon name="error_outline" />
-              </span>
-            )}
-          </button>
-        </div>
-        {!folded && unheaded.length > 0 && <ul className="tree-children">{unheaded.map((conversation) => conversationRow(project, null, conversation))}</ul>}
-        {!folded && headings.length > 0 && (
-          <ul className="tree-contexts">
-            {headings.map(({ context, held }) => (
-              <li key={context}>
-                <div className="context-heading" title={context}>
-                  {context}
-                </div>
-                <ul className="tree-children" aria-label={context}>
-                  {held.map((conversation) => conversationRow(project, context, conversation))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        )}
-      </li>
+      <Owned key={project.id} owner={owner}>
+        <li>
+          <div className={isSelected('project', project.id) ? 'project-row selected' : 'project-row'}>
+            <IconButton
+              className="fold"
+              icon={folded ? 'chevron_right' : 'expand_more'}
+              label={
+                filtering
+                  ? `The filter shows the conversations in ${name} that match; clear it to fold the project`
+                  : folded
+                    ? `Show the conversations in ${name}`
+                    : `Hide the conversations in ${name}`
+              }
+              aria-expanded={!folded}
+              // the row's Left and Right fold it from the keyboard.
+              tabIndex={-1}
+              disabled={filtering}
+              onClick={() => folds.toggle(workspace, project)}
+            />
+            <button
+              type="button"
+              className="tree-item project-item"
+              aria-current={isSelected('project', project.id) ? 'true' : undefined}
+              onClick={() => select({ kind: 'project', id: project.id })}
+            >
+              <ProjectMark conversations={inProject} stale={stale || !owner.live} />
+              <span className="tree-label">{project.name}</span>
+              <OwnerName owner={owner} />
+              {project.checkout_missing && (
+                <span className="checkout-missing-mark" title={missingReason(project) ?? ''} aria-label={missingReason(project) ?? ''} role="img">
+                  <Icon name="error_outline" />
+                </span>
+              )}
+            </button>
+          </div>
+          {!folded && unheaded.length > 0 && <ul className="tree-children">{unheaded.map((conversation) => conversationRow(project, null, conversation))}</ul>}
+          {!folded && headings.length > 0 && (
+            <ul className="tree-contexts">
+              {headings.map(({ context, held }) => (
+                <li key={context}>
+                  <div className="context-heading" title={context}>
+                    {context}
+                  </div>
+                  <ul className="tree-children" aria-label={context}>
+                    {held.map((conversation) => conversationRow(project, context, conversation))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      </Owned>
     )
   }
 
@@ -333,8 +351,9 @@ export function Sidebar(props: SidebarProps) {
                   type="button"
                   className={isSelected('conversation', conversation.id) ? 'tree-item waiting selected' : 'tree-item waiting'}
                   aria-current={isSelected('conversation', conversation.id) ? 'true' : undefined}
-                  // the project's name gives way where there is no room for it.
-                  title={`${conversation.title}, in ${projectNames.get(conversation.project_id) ?? conversation.project_id}`}
+                  // the project's name gives way where there is no room for it, and then the
+                  // title; the machine's never does.
+                  title={`${conversation.title}, in ${placed(projectNames.get(conversation.project_id) ?? conversation.project_id, ownerOf(ownerIds.get(conversation.project_id)))}`}
                   onClick={() => select({ kind: 'conversation', id: conversation.id })}
                 >
                   <AttentionMark conversation={conversation} stale={stale} />
@@ -343,6 +362,7 @@ export function Sidebar(props: SidebarProps) {
                   <Elapsed conversation={conversation} />
                   <BackgroundLabel conversation={conversation} stale={stale} />
                   <span className="muted waiting-project">{projectNames.get(conversation.project_id)}</span>
+                  {ownerOf(ownerIds.get(conversation.project_id)).name && <span className="muted waiting-owner">· {ownerOf(ownerIds.get(conversation.project_id)).name}</span>}
                 </button>
               </li>
             ))}
@@ -352,20 +372,22 @@ export function Sidebar(props: SidebarProps) {
       <section className="projects">
         <div className="section-head">
           <h2>Projects</h2>
-          <IconButton
-            icon="create_new_folder"
-            label={!loaded ? 'Register a project (waiting for the service)' : unavailable ? 'Register a project (this workspace is unavailable)' : 'Register a project'}
-            // a word as well as the icon while there is nothing yet, so the
-            // first page can name the control it points to.
-            word={loaded && !unavailable && projects.length === 0 ? 'Register' : undefined}
-            disabled={!loaded || unavailable}
-            onClick={onRegister}
-          />
+          {!onCentral && (
+            <IconButton
+              icon="create_new_folder"
+              label={!loaded ? 'Register a project (waiting for the service)' : unavailable ? 'Register a project (this workspace is unavailable)' : 'Register a project'}
+              // a word as well as the icon while there is nothing yet, so the
+              // first page can name the control it points to.
+              word={loaded && !unavailable && projects.length === 0 ? 'Register' : undefined}
+              disabled={!loaded || unavailable}
+              onClick={onRegister}
+            />
+          )}
         </div>
         {treeError && <p className="error">{treeError}</p>}
         {unknown}
-        {loaded && projects.length === 0 && <p className="muted">{empty}</p>}
-        {loaded && projects.length > 0 && <FilterBox types={types} inputRef={filterInput} />}
+        {loaded && projects.length === 0 && empty && <p className="muted">{empty}</p>}
+        {loaded && projects.length > 0 && <FilterBox types={offered} inputRef={filterInput} />}
         <div className="project-scroll" {...rowKeys}>
           {loaded && projects.length > 0 && filtering && shownProjects.length === 0 && <p className="muted filter-none">no conversation matches the filter.</p>}
           {starred.length > 0 && (
@@ -378,6 +400,12 @@ export function Sidebar(props: SidebarProps) {
               {rest.map(projectItem)}
             </ul>
           )}
+          {loaded &&
+            unreported.map((name) => (
+              <p key={name} className="muted unreported">
+                {name} hasn&apos;t reported yet.
+              </p>
+            ))}
         </div>
       </section>
       {!shutDownAt && <FooterGate gate={gate} stale={stale} busy={gateBusy} shows={shows} onCancel={onCancelShutdown} />}

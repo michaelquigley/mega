@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react'
+import { useContext, useSyncExternalStore } from 'react'
+import { StoppedAt } from './pageState'
 
 // one timer for the page: every elapsed label reads the same clock, which
 // ticks once a second while anything shows one. while the page shows only
@@ -37,9 +38,12 @@ function subscribe(listener: () => void): () => void {
 
 const read = () => frozenAt ?? now
 
-// useNow is the page's clock, in milliseconds.
+// useNow is the page's clock, in milliseconds, or, in a part of the page whose
+// machine is out of reach, when that began.
 export function useNow(): number {
-  return useSyncExternalStore(subscribe, read)
+  const stopped = useContext(StoppedAt)
+  const clock = useSyncExternalStore(subscribe, read)
+  return stopped === null ? clock : Math.min(stopped, clock)
 }
 
 const readWall = () => now

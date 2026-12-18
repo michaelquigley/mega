@@ -16,6 +16,8 @@ import { identity, names, withContext } from '../naming'
 import { PathList } from './PathList'
 import { Dialog } from './Dialog'
 import { Icon, IconButton } from './Icon'
+import { placed, type Owner } from '../owners'
+import { OwnerName } from './Owner'
 import { RequestCard } from './RequestCard'
 import { HarnessIcon } from './HarnessIcon'
 import { McpPanel } from './Mcp'
@@ -98,6 +100,11 @@ const staleEnvironment = 'started in an older environment: the project’s has c
 interface InputPanelProps {
   conversation: Conversation
   project: Project
+  // the machine it is on; why every command to it waits, or null, which the
+  // panel says once, above the reply box; and whether its history can be read.
+  owner: Owner
+  waits: string | null
+  readable: boolean
   log: ConversationLog | null
   stale: boolean
   busy: boolean
@@ -131,7 +138,9 @@ type Open = 'release' | 'naming' | 'remove' | 'mcp' | null
 // is one line at rest, takes the focus when the conversation is opened, and
 // opens once it holds a draft and focus is anywhere in the cluster.
 export function InputPanel(props: InputPanelProps) {
-  const { conversation, project, log, stale, busy, error, attempt, showNative, onShowNative, onRemoved, newer, onLatest, heldBy, dock, isFollowing, types, held } = props
+  const { conversation, project, owner, waits, readable, log, stale, error, attempt, showNative, onShowNative, onRemoved, newer, onLatest, heldBy, dock, isFollowing, types, held } = props
+  // a command waits while another is out, or for the machine.
+  const busy = props.busy || waits !== null
   const [draft, setDraft] = useState(() => drafts.get(conversation.id) ?? '')
   const [expanded, setExpanded] = useState(false)
   const [height, setHeight] = useState(readHeight)
@@ -224,7 +233,7 @@ export function InputPanel(props: InputPanelProps) {
   const activity = describeActivity(conversation, log, stale)
   // the placeholder says what is true: the activity line's own words while a
   // prompt cannot be sent.
-  const placeholder = blocked && activity ? activity.text : heldBy ??  'Reply (Ctrl+Enter to send)'
+  const placeholder = blocked && activity ? activity.text : heldBy ?? (waits !== null ? 'Draft a reply' : 'Reply (Ctrl+Enter to send)')
 
   // expanded, the box opens to the remembered height and grows with its
   // content to 60% of the viewport, then scrolls. collapsed, it is one line
@@ -378,7 +387,7 @@ export function InputPanel(props: InputPanelProps) {
   // docked less than settleMs before, and one request per press, since a
   // card being answered has its buttons disabled.
   const allowByKey = (event: globalThis.KeyboardEvent) => {
-    if (event.repeat || event.isComposing || event.altKey || draft !== '' || !keyed || stale || stopping) {
+    if (event.repeat || event.isComposing || event.altKey || draft !== '' || !keyed || stale || waits !== null || stopping) {
       return
     }
     if (dialogOpen()) {
@@ -416,7 +425,7 @@ export function InputPanel(props: InputPanelProps) {
   const onSend = async (event?: FormEvent) => {
     event?.preventDefault()
     const text = draft.trim()
-    if (!text || blocked) {
+    if (!text || blocked || waits !== null) {
       return
     }
     // a send the service refuses changes nothing: the box stays open with the
@@ -525,7 +534,7 @@ export function InputPanel(props: InputPanelProps) {
             <MenuItem icon="unarchive" word="Re-activate" disabled={busy} onClick={reactivate} />
           ) : (
             <>
-              {harness?.listsMcp && <MenuItem icon="extension" word={mcpSummaryText(conversation)} onClick={() => choose('mcp')} />}
+              {harness?.listsMcp && <MenuItem icon="extension" word={mcpSummaryText(conversation)} disabled={waits !== null} onClick={() => choose('mcp')} />}
               {/* Start is the input panel's control, offered here beside
                   Release and enabled exactly when that control is. */}
               <MenuItem
@@ -552,9 +561,9 @@ export function InputPanel(props: InputPanelProps) {
               )}
             </>
           )}
-          <MenuItem icon="edit" word={namingTitle} onClick={() => choose('naming')} />
+          <MenuItem icon="edit" word={namingTitle} disabled={waits !== null} onClick={() => choose('naming')} />
           {!archivedAt && <MenuItem icon="archive" word="Archive" why={archiveWait ?? undefined} disabled={busy || archiveWait !== null} onClick={archive} />}
-          <MenuItem icon="delete" word="Remove from mega" onClick={() => choose('remove')} />
+          <MenuItem icon="delete" word="Remove from mega" disabled={waits !== null} onClick={() => choose('remove')} />
           <button
             type="button"
             role="menuitemcheckbox"
@@ -562,7 +571,7 @@ export function InputPanel(props: InputPanelProps) {
             title="Show the harness's own events in the history"
             aria-label="Native events"
             className="menu-item"
-            disabled={!log?.loaded}
+            disabled={!log?.loaded || (!showNative && !readable)}
             onClick={() => {
               setMenu(false)
               onShowNative(!showNative)
@@ -587,11 +596,16 @@ export function InputPanel(props: InputPanelProps) {
       {docked.length > 0 && (
         <div className="docked">
           {docked.map((request) => (
-            <RequestCard key={request.id} conversationId={conversation.id} request={request} keyed={request.id === keyed?.id} held={stale ? heldWhileStale : null} stopping={stopping ? heldWhileStopping : null} />
+            <RequestCard key={request.id} conversationId={conversation.id} request={request} owner={owner} keyed={request.id === keyed?.id} held={waits !== null ? '' : stale ? heldWhileStale : null} stopping={stopping ? heldWhileStopping : null} />
           ))}
         </div>
       )}
       {error && <p className="error">{error}</p>}
+      {waits !== null && (
+        <p className="muted waits" role="status">
+          {waits}
+        </p>
+      )}
       {archivedAt ? (
         <div className="archived-bar">
           <span className="archived-line" title={`Archived ${fullTime(archivedAt)}`}>
@@ -691,13 +705,13 @@ export function InputPanel(props: InputPanelProps) {
               <IconButton
                 type="submit"
                 icon="send"
-                label={heldBy ??  'Send (Ctrl+Enter)'}
+                label={heldBy ?? waits ?? 'Send (Ctrl+Enter)'}
                 disabled={busy || blocked || draft.trim() === '' || heldBy !== null}
               />
               {canStart && (
                 <IconButton
                   icon="power_settings_new"
-                  label={heldBy ??  'Start the runtime on this session, sending nothing'}
+                  label={heldBy ?? waits ?? 'Start the runtime on this session, sending nothing'}
                   disabled={busy || heldBy !== null}
                   onClick={() => void attempt(() => startRuntime(conversation.id))}
                 />
@@ -717,9 +731,10 @@ export function InputPanel(props: InputPanelProps) {
                 </span>
               )}
             </div>
-            <div className="bar-identity" title={identity(project.name, conversation.title)}>
+            <div className="bar-identity" title={identity(placed(project.name, owner), conversation.title)}>
               <Types types={conversation.types} />
               <span className="bar-project">{project.name}</span>
+              <OwnerName owner={owner} />
               <span className="bar-title">{conversation.title}</span>
             </div>
             <div className="bar-end">

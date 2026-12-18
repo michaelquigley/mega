@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { aboutTitle, newerLabel } from '../build'
+import { onCentral } from '../central'
 import { useWallNow } from '../clock'
 import { palette } from '../prefs'
+import { select, type Selection } from '../selection'
 import { connectionLabels, footerConnection, serviceAddress, type Knowledge, type StreamState } from '../stream'
 import type { About, HarnessStatus, ShutdownGate } from '../types'
 import { waitingLabel, type Waiting } from '../waiting'
@@ -27,6 +29,7 @@ interface SideFooterProps {
   knowledge: Knowledge
   streamState: StreamState
   waiting: Waiting[]
+  selection: Selection | null
 }
 
 type Status = ReturnType<typeof footerConnection>
@@ -50,13 +53,16 @@ const glyphs: Record<Status, { icon: IconName; tone: 'muted' | 'error' | 'amber'
   'shutdown-contact-lost': { icon: 'link_off', tone: 'error' },
 }
 
+// SideFooter is the side panel's foot. on central the machines' page stands
+// where a standalone mega's own limits and shutdown are: each machine has its
+// own.
 export function SideFooter(props: SideFooterProps) {
   const { collapsed, onToggle, onAbout, about, harnesses, gate, gateBusy, onArm, shutDownAt, shutDownHeard } = props
-  const { loaded, stale, newer, knowledge, streamState, waiting } = props
+  const { loaded, stale, newer, knowledge, streamState, waiting, selection } = props
   const shownPalette = useSyncExternalStore(palette.subscribe, palette.get)
   const side = collapsed ? 'right' : 'up'
   const status = footerConnection(knowledge, streamState, shutDownAt, shutDownHeard, newer)
-  const host = `mega${about?.name ? ` ${about.name}` : ''} at ${serviceAddress()}`
+  const host = `${onCentral ? 'central' : 'mega'}${about?.name ? ` ${about.name}` : ''} at ${serviceAddress()}`
   const title = aboutTitle(about)
   return (
     <footer className="side-foot">
@@ -67,9 +73,13 @@ export function SideFooter(props: SideFooterProps) {
           label={shownPalette === 'dark' ? 'Switch to the light palette' : 'Switch to the dark palette'}
           onClick={palette.toggle}
         />
-        <PlanLimits statuses={harnesses} side={side} />
+        {onCentral ? (
+          <IconButton className={selection?.kind === 'environments' ? 'pressed' : undefined} icon="dns" label="Environments" onClick={() => select({ kind: 'environments', id: '' })} />
+        ) : (
+          <PlanLimits statuses={harnesses} side={side} />
+        )}
         <KeyboardShortcuts side={side} />
-        {!gate?.armed && !shutDownAt && (
+        {!onCentral && !gate?.armed && !shutDownAt && (
           <IconButton icon="power_settings_new" label="Shut down when every agent is idle" disabled={gateBusy || !loaded || stale} onClick={onArm} />
         )}
         <IconButton

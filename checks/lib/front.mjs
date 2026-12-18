@@ -1,8 +1,10 @@
 // the HTTPS proxy in front of a check's central, in nginx's place: it ends TLS
 // with a certificate made for this run, in the suite's scratch, and passes
 // requests and WebSocket upgrades on as they came. a suite can take it down,
-// or hold one status read or one upgrade on its way through.
+// or hold one answer or one upgrade on its way through. relay stands the same
+// way between a machine and central's UDP port.
 import { execFileSync } from 'node:child_process'
+import { createSocket } from 'node:dgram'
 import { readFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { createServer } from 'node:https'
@@ -32,7 +34,7 @@ function hold() {
 
 export async function front({ key, cert, port, to }) {
   let down = false
-  let status = null
+  const answers = []
   let upgrade = null
   const sockets = new Set()
   const streams = new Set()
@@ -46,19 +48,37 @@ export async function front({ key, cert, port, to }) {
     socket.on('close', () => sockets.delete(socket))
   })
   server.on('request', (req, res) => {
-    const held = req.method === 'GET' && req.url === '/api/session' ? status : null
-    if (held) status = null
+    const at = req.method === 'GET' ? answers.findIndex(({ path }) => path.test(req.url)) : -1
+    const held = at < 0 ? null : answers.splice(at, 1)[0]
     const onward = request({ host: '127.0.0.1', port: to, method: req.method, path: req.url, headers: req.headers }, async (answer) => {
-      const body = []
-      for await (const chunk of answer) body.push(chunk)
+      if (held?.part === 'some') {
+        // the first of the answer goes on, and no more is taken from central.
+        res.writeHead(answer.statusCode, answer.headers)
+        answer.once('data', (chunk) => {
+          answer.pause()
+          res.write(chunk)
+          held.arrive(chunk.length)
+        })
+        res.on('close', () => {
+          onward.destroy()
+          held.release(answer.complete)
+        })
+        return
+      }
+      const chunks = []
+      for await (const chunk of answer) chunks.push(chunk)
+      const body = Buffer.concat(chunks)
+      const sent = held?.part === 'half' ? body.length >> 1 : 0
       res.writeHead(answer.statusCode, answer.headers)
       if (held) {
-        // central has answered, and the browser has the headers alone.
+        // central has answered, and the browser has the headers alone, or
+        // half the body.
         res.flushHeaders()
+        if (sent) res.write(body.subarray(0, sent))
         held.arrive()
         await held.released
       }
-      res.end(Buffer.concat(body))
+      res.end(body.subarray(sent))
     })
     onward.on('error', () => {
       if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'text/plain' })
@@ -96,15 +116,50 @@ export async function front({ key, cert, port, to }) {
     restore: () => {
       down = false
     },
-    // holdStatus keeps back the body of the next answer to a status read, and
-    // holdUpgrade the next WebSocket upgrade, before central sees it.
-    holdStatus: () => (status = hold()),
+    // holdAnswer keeps back the body of the next answer to a GET of path: all
+    // of it, or, for part 'half', its second half. for part 'some' only the
+    // first of it ever comes, and released settles when the browser gives it
+    // up, with whether central had sent it all by then. holdUpgrade keeps back
+    // the next WebSocket upgrade, before central sees it.
+    holdAnswer: (path, part) => {
+      const held = { ...hold(), path, part }
+      answers.push(held)
+      return held
+    },
+    holdStatus() {
+      return this.holdAnswer(/^\/api\/session$/)
+    },
     holdUpgrade: () => (upgrade = hold()),
     // streams is how many upgraded connections are open through it now.
     streams: () => streams.size,
     close: () => {
       for (const socket of sockets) socket.destroy()
       server.close()
+    },
+  }
+}
+
+// relay passes a machine's datagrams on to central's UDP port and back, and
+// can lose them all for a while, as a network would.
+export async function relay({ port, to }) {
+  let down = false
+  const onward = new Map()
+  const inbound = createSocket('udp4')
+  inbound.on('message', (message, from) => {
+    const key = `${from.address}:${from.port}`
+    if (!onward.has(key)) {
+      const socket = createSocket('udp4')
+      socket.on('message', (answer) => down || inbound.send(answer, from.port, from.address))
+      onward.set(key, socket)
+    }
+    if (!down) onward.get(key).send(message, to, '127.0.0.1')
+  })
+  await new Promise((r, fail) => inbound.once('error', fail).bind(port, '127.0.0.1', r))
+  return {
+    lose: () => (down = true),
+    restore: () => (down = false),
+    close: () => {
+      for (const socket of [inbound, ...onward.values()]) socket.close()
     },
   }
 }

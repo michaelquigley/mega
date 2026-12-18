@@ -5,6 +5,11 @@ import { request } from './api'
 // anything else starts.
 export const onCentral = document.querySelector('meta[name="mega-central"]') !== null
 
+// readOnly: central serves no command to a machine yet, nor the reads that
+// only commands use. its page shows the commands waiting (owners.ts) and asks
+// for nothing that is not served.
+export const readOnly = onCentral
+
 // Login is the sign-in a page runs under: an id that tells it from any other,
 // which grants nothing, and the token its changes carry.
 export interface Login {
@@ -18,11 +23,8 @@ interface SessionStatus {
   csrf?: string
 }
 
-// READ_TIMEOUT_MS is how long central has to answer a read in full.
-const READ_TIMEOUT_MS = 20_000
-
-const read = <T>(path: string) =>
-  request<T>('GET', path, undefined, undefined, { cache: 'no-store', signal: AbortSignal.timeout(READ_TIMEOUT_MS) })
+// answerInTime ends a read central has not answered in full after 20 seconds.
+export const answerInTime = () => AbortSignal.timeout(20_000)
 
 function loginOf(status: SessionStatus): Login | null {
   if (status.signed_in === false) {
@@ -36,30 +38,11 @@ function loginOf(status: SessionStatus): Login | null {
 
 // readLogin asks central who this browser is signed in as now, null for no
 // one. a failure says nothing either way.
-export const readLogin = async () => loginOf(await read<SessionStatus>('/api/session'))
+export const readLogin = async () => loginOf(await request<SessionStatus>('GET', '/api/session', undefined, undefined, { cache: 'no-store', signal: answerInTime() }))
 
 export const signIn = async (username: string, password: string) => loginOf(await request<SessionStatus>('POST', '/api/session', { username, password }))
 
 export const signOut = () => request<void>('DELETE', '/api/session')
-
-// CentralState is what central knows. enroll_at is what a machine is given to
-// reach it ('mega enroll'), and protocol what it speaks with machines.
-export interface CentralState {
-  enroll_at: string
-  protocol: number
-  environments: Environment[]
-}
-
-// Environment is one enrolled machine. connected says only that its link to
-// central is up. mismatched is the protocol it speaks, when that keeps it out.
-export interface Environment {
-  id: string
-  name: string
-  connected: boolean
-  mismatched?: number
-}
-
-export const readState = () => read<CentralState>('/api/state')
 
 // Invitation is a name central is holding, the id the machine that takes it
 // up will have, and the token it needs, which is in no other answer.

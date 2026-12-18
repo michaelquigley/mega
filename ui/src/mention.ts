@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { getPaths } from './api'
+import { readOnly } from './central'
 
 // a mention being typed: the @ that starts the word at the caret, what follows
 // it up to the caret, and where the caret sits in the box, for the list.
@@ -134,7 +135,7 @@ export function usePathSearch(
 
   const track = useCallback(() => {
     const el = box.current
-    if (!el || el.selectionStart !== el.selectionEnd) {
+    if (!el || readOnly || el.selectionStart !== el.selectionEnd) {
       setMention(null)
       return
     }

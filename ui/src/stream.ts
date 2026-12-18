@@ -77,9 +77,10 @@ export interface StreamSession {
 // stream serves no other: a socket counts as open only once its first message
 // names that sign-in, and a lost one is not reopened until central says the
 // sign-in still stands. once it does not, onEnded fires, and nothing after it.
-// session must be the same object on every render.
+// that message also names the run of central, which onOpen is given. session
+// must be the same object on every render.
 export function useStream(
-  onOpen: () => void,
+  onOpen: (run?: string) => void,
   onFrame: (frame: StreamFrame) => void,
   onClose: () => void,
   session?: StreamSession,
@@ -110,13 +111,13 @@ export function useStream(
       attempts++
       setWaiting({ what: `the stream at ${address}`, since, attempts, error: lastError })
       let identified = session === undefined
-      const opened = () => {
+      const opened = (run?: string) => {
         backoff = RECONNECT_MIN_MS
         attempts = 0
         lastError = null
         setState('connected')
         setWaiting(null)
-        onOpen()
+        onOpen(run)
       }
       current.onopen = () => {
         armWatchdog()
@@ -134,7 +135,7 @@ export function useStream(
           onFrame(frame)
         } else if (frame.session === session?.id) {
           identified = true
-          opened()
+          opened(frame.run)
         } else {
           end()
         }

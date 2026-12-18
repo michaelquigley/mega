@@ -18,6 +18,11 @@ export interface ConversationLog {
   earlier: { turns: number; events: number } | null
   // seqs given past a gap after through, waiting for the gap to be filled.
   ahead: number[]
+  // live is the newest seq the stream itself has given, and deltaAfter what it
+  // was as the streaming text began: what is recorded up to there came before
+  // the text, and is not its end.
+  live: number
+  deltaAfter: number
 }
 
 export const emptyLog = (id: string, native: boolean): ConversationLog => ({
@@ -30,18 +35,20 @@ export const emptyLog = (id: string, native: boolean): ConversationLog => ({
   through: 0,
   earlier: null,
   ahead: [],
+  live: 0,
+  deltaAfter: 0,
 })
 
 const isNative = (event: ConversationEvent) => event.kind === 'native'
 
 // mergeEvents folds events in by seq, so a read and the live stream can arrive
 // in any order without duplicating or losing anything. a reply landing ends
-// the streaming text.
-function mergeEvents(held: ConversationEvent[], events: ConversationEvent[], delta: string) {
+// the streaming text, unless it is an earlier one that a read brought late.
+function mergeEvents(held: ConversationEvent[], events: ConversationEvent[], { delta, deltaAfter }: ConversationLog) {
   const bySeq = new Map(held.map((event) => [event.seq, event]))
   for (const event of events) {
     bySeq.set(event.seq, event)
-    if (event.kind === 'assistant' || event.kind === 'turn_end') {
+    if ((event.kind === 'assistant' || event.kind === 'turn_end') && event.seq > deltaAfter) {
       delta = ''
     }
   }
@@ -64,7 +71,7 @@ export function opened(log: ConversationLog, read: History): ConversationLog {
   const { events, delta } = mergeEvents(
     log.events.filter((event) => event.seq >= read.from),
     read.events,
-    log.delta,
+    log,
   )
   const next = { ...log, events, delta, loaded: true, from: read.from, earlier: read.earlier ?? null }
   return advance(next, Math.max(read.through, read.from - 1), [])
@@ -72,32 +79,43 @@ export function opened(log: ConversationLog, read: History): ConversationLog {
 
 // earlier puts a read of the turns before the stretch above it.
 export function earlier(log: ConversationLog, read: History): ConversationLog {
-  const { events } = mergeEvents(log.events, read.events, log.delta)
+  const { events } = mergeEvents(log.events, read.events, log)
   return { ...log, events, from: read.from, earlier: read.earlier ?? null }
 }
 
 // caughtUp applies a read of everything after through, the read a reconnect
 // makes for what the page missed.
 export function caughtUp(log: ConversationLog, read: History): ConversationLog {
-  const { events, delta } = mergeEvents(log.events, read.events, log.delta)
+  const { events, delta } = mergeEvents(log.events, read.events, log)
   return advance({ ...log, events, delta }, Math.max(log.through, read.through), [])
 }
 
 // received applies one event from the stream. a native event while they are
 // hidden is dropped, but still counts as given, so it never reads as a gap.
-export function received(log: ConversationLog, event: ConversationEvent): ConversationLog {
+export function received(held: ConversationLog, event: ConversationEvent): ConversationLog {
+  const log = { ...held, live: Math.max(held.live, event.seq) }
   if (isNative(event) && !log.native) {
     return log.loaded ? advance(log, log.through, [event.seq]) : { ...log, ahead: [...log.ahead, event.seq] }
   }
-  const { events, delta } = mergeEvents(log.events, [event], log.delta)
+  const { events, delta } = mergeEvents(log.events, [event], log)
   const next = { ...log, events, delta }
   return next.loaded ? advance(next, next.through, []) : next
 }
 
+// streamed adds a piece of the reply in flight to its streaming text.
+export const streamed = (log: ConversationLog, text: string): ConversationLog => ({
+  ...log,
+  delta: log.delta + text,
+  deltaAfter: log.delta === '' ? log.live : log.deltaAfter,
+})
+
+// broken drops the streaming text: a piece of it has been missed.
+export const broken = (log: ConversationLog): ConversationLog => ({ ...log, delta: '' })
+
 // withNative applies a read of the whole stretch with native events, made when
 // the operator asks to see them.
 export function withNative(log: ConversationLog, read: History): ConversationLog {
-  const { events, delta } = mergeEvents(log.events, read.events, log.delta)
+  const { events, delta } = mergeEvents(log.events, read.events, log)
   return advance({ ...log, events, delta, native: true }, Math.max(log.through, read.through), [])
 }
 

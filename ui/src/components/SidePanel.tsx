@@ -27,8 +27,9 @@ interface SidePanelProps {
   workspaces: Workspace[]
   needs: ReadonlySet<string | null>
   onSwitch: (id: string | null) => void
-  onManage: () => void
-  onNew: () => void
+  // absent on central, which has none to manage yet.
+  onManage?: () => void
+  onNew?: () => void
   // whether the switcher is open, kept by the page.
   switcherOpen: boolean
   onSwitcherOpen: (open: boolean) => void
@@ -62,6 +63,8 @@ interface SidePanelProps {
   harnesses: HarnessStatus[] | undefined
   // the config's types, the filter's toggles.
   types: string[]
+  // the machines that have reported nothing since central started, by name.
+  unreported: string[]
 }
 
 // panelShortcut shows and hides the side panel, as its controls' titles say.
@@ -217,7 +220,7 @@ export function SidePanel(props: SidePanelProps) {
   }
   return (
     <div className="side" style={{ width }}>
-      <Sidebar {...props} workspace={props.view.id} unavailable={props.view.unavailable} switcher={switcher} empty={props.view.id === null ? 'no projects yet.' : 'no projects here.'} footer={footer} filterInput={filterInput} />
+      <Sidebar {...props} workspace={props.view.id} unavailable={props.view.unavailable} switcher={switcher} empty={props.view.id !== null ? 'no projects here.' : props.unreported.length > 0 ? null : 'no projects yet.'} footer={footer} filterInput={filterInput} />
       {aboutPanel}
       <div
         className="side-handle"

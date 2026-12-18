@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { setZone } from './zone'
+import { answerInTime, readOnly } from './central'
 import { ApiError, armShutdown, cancelShutdown, getAbout, getHistory, getState, historyPath, readConversation, shutDown, shuttingDown, type HistoryRead } from './api'
 import { isNewer } from './build'
 import { freezeClock, useWallNow } from './clock'
-import { address, parseHash, select, switchWorkspace } from './selection'
-import { connectionLabel, serviceAddress, useStream, type Knowledge } from './stream'
-import { caughtUp, earlier, emptyLog, opened, received, withNative, withoutNative, type ConversationLog } from './log'
-import type { About, State, StreamFrame } from './types'
+import { address, parseHash, select, switchWorkspace, type Selection } from './selection'
+import { connectionLabel, serviceAddress, useStream, type Knowledge, type StreamSession } from './stream'
+import { broken, caughtUp, earlier, emptyLog, opened, received, streamed, withNative, withoutNative, type ConversationLog } from './log'
+import { heard, Owners, ownersOf, type Standings } from './owners'
+import type { About, History, Project, State, StreamFrame } from './types'
 import { AdoptDialog } from './components/AdoptDialog'
+import { Away, Owned } from './components/Owner'
+import { Environments } from './components/Environments'
 import { ConversationView } from './components/ConversationView'
 import { LaunchDialog } from './components/LaunchDialog'
 import { FirstRun } from './components/FirstRun'
@@ -30,8 +34,27 @@ import { lastConversation } from './prefs'
 // how many turns a conversation opens with, and how many more Show earlier adds.
 const TURNS = 10
 
-export function App() {
-  const [state, setState] = useState<State | null>(null)
+// App is mega's page, the same on a standalone mega and on central, which
+// gives it the sign-in it runs under and has several machines behind it
+// (owners.ts) where a standalone mega is the one.
+export function App({ session }: { session?: StreamSession }) {
+  const [read, setState] = useState<State | null>(null)
+  // standings is what has been heard of each machine in run, this run of
+  // central: the refs are for the handlers, which see a change at once.
+  const [standings, setStandings] = useState<Standings>(new Map())
+  const standingsRef = useRef<Standings>(standings)
+  const runRef = useRef<string | undefined>(undefined)
+  const owners = useMemo(() => ownersOf(read, standings), [read, standings])
+  // the state the page shows: nothing on a machine out of reach waits for the
+  // operator, from the moment the page hears of it.
+  const state = useMemo(() => {
+    if (!session || read === null) {
+      return read
+    }
+    const reachable = new Set(read.projects.filter((p) => owners(p.owner).live).map((p) => p.id))
+    const waits = new Set(read.conversations.filter((c) => reachable.has(c.project_id)).map((c) => c.id))
+    return { ...read, needs_you: read.needs_you.filter((id) => waits.has(id)) }
+  }, [session, read, owners])
   const [loadError, setLoadError] = useState<string | null>(null)
   // answered: the last failed state read was answered by the service with
   // an error, rather than reaching nothing.
@@ -73,9 +96,14 @@ export function App() {
   const selectedConversationId = selection?.kind === 'conversation' ? selection.id : null
   const selectedRef = useRef(selectedConversationId)
   const logRef = useRef(log)
+  // the open conversation's machine, '' on a standalone page.
+  const selectedOwnerId = ownerOfConversation(state, selectedConversationId) ?? ''
+  const selectedOwner = owners(selectedOwnerId || undefined)
+  const ownerRef = useRef(selectedOwnerId)
   useEffect(() => {
     selectedRef.current = selectedConversationId
     logRef.current = log
+    ownerRef.current = selectedOwnerId
   })
 
   // synced is true once the state has been re-read on the current
@@ -92,6 +120,33 @@ export function App() {
   const streams = useRef(0)
   const openStreamRef = useRef<number | null>(null)
   const [openStream, setOpenStream] = useState<number | null>(null)
+
+  // after a break a reply's streaming text would have a hole in it, so a
+  // machine that has had one streams only the conversations in its set: those
+  // where a turn has ended, or a prompt been sent, on the stream since. a
+  // machine with no set has had no break. a standalone mega's key is ''.
+  const streaming = useRef(new Map<string, Set<string>>())
+  const broke = useCallback((owner: string) => {
+    streaming.current.set(owner, new Set())
+    if (ownerRef.current === owner) {
+      setLog((log) => log && broken(log))
+    }
+  }, [])
+  const hear = useCallback(
+    (owner: string, generation: number, live: boolean, at: number) => {
+      const was = standingsRef.current.get(owner)
+      const next = heard(standingsRef.current, owner, generation, live, at)
+      if (next === standingsRef.current) {
+        return
+      }
+      standingsRef.current = next
+      setStandings(next)
+      if (was && generation > was.generation) {
+        broke(owner)
+      }
+    },
+    [broke],
+  )
 
   // refreshes are numbered and coalesced: at most one state fetch is in
   // flight, changes announced meanwhile get one follow-up fetch, and only the
@@ -127,8 +182,19 @@ export function App() {
           setStateWaiting({ what: 'GET /api/state', since: wait.since, attempts: wait.attempts, error: wait.error })
         }
         try {
-          const { state: fetched, build } = await getState()
+          const { state: fetched, build } = await getState(session && answerInTime())
+          // central's answer counts only on the connection it was asked on,
+          // and from the run that connection is to.
+          if (session && (sentOn !== connection.current || fetched.run !== runRef.current)) {
+            continue
+          }
           if (number === flight.sent) {
+            // what a read says of a machine is as of its last report: a
+            // machine it finds out of reach stands still from then.
+            for (const { id, generation, live, reported_at } of fetched.environments ?? []) {
+              const at = reported_at ? Date.parse(reported_at) : Date.now()
+              hear(id, generation, live, at)
+            }
             setServiceBuild(build)
             stateWait.current = null
             haveState.current = true
@@ -171,125 +237,155 @@ export function App() {
     }
     flight.current = run()
     return flight.current
-  }, [setShutdown])
+  }, [session, hear, setShutdown])
+
+  // link is the connection the open conversation's history is read on: the
+  // stream's, and on central its machine's generation as well, null while
+  // either is down.
+  let link = openStream === null ? null : String(openStream)
+  if (session && link !== null) {
+    link = selectedOwner.live ? `${link}:${standings.get(selectedOwnerId)?.generation}` : null
+  }
+  // a standalone page tries its opening read whether or not the stream is up.
+  const readable = !session || link !== null
 
   // opening or switching to a conversation reads its newest turns and the turn
-  // in flight, never the whole history. a read that fails is tried again, after
-  // 1 s and then doubling to at most 8 s, and historyWaiting says what the
-  // page is waiting for meanwhile.
+  // in flight, never the whole history; each new link reads only what the page
+  // missed, everything after the newest event it has been given. a read that
+  // fails is tried again, after 1 s and then doubling to at most 8 s, and
+  // historyWaiting says what the page is waiting for meanwhile. a link or a
+  // selection that ends takes its reads with it, and nothing is said of them.
   const [historyWaiting, setHistoryWaiting] = useState<(Waiting & { id: string }) | null>(null)
+  // caughtUpOn is the conversation and link whose reads have landed.
+  const [caughtUpOn, setCaughtUpOn] = useState<{ id: string; link: string | null } | null>(null)
   useEffect(() => {
     const id = selectedConversationId
     if (!id) {
+      // the pieces of a reply that come while it is closed are not kept,
+      // nor is it caught up any longer: its events go unheard meanwhile.
+      setLog((log) => log && broken(log))
+      setCaughtUpOn(null)
       return
     }
-    let cancelled = false
+    const kept = logRef.current?.id === id ? logRef.current : null
+    if (!kept) {
+      setLog(emptyLog(id, false))
+    }
+    if (!readable || (kept?.loaded && link === null)) {
+      return
+    }
+    const ending = new AbortController()
     let timer: number | undefined
-    const read: HistoryRead = { turns: TURNS, native: false }
-    const since = Date.now()
-    let attempts = 0
-    let error: string | null = null
-    const attempt = () => {
-      attempts++
-      setHistoryWaiting({ id, what: `GET ${historyPath(id, read)}`, since, attempts, error })
-      getHistory(id, read)
-        .then((history) => {
-          if (!cancelled) {
-            setLog((current) => opened(current && current.id === id ? current : emptyLog(id, false), history))
-            setHistoryWaiting(null)
-          }
-        })
-        .catch((failure: unknown) => {
-          if (!cancelled) {
-            error = failure instanceof Error ? failure.message : String(failure)
-            setHistoryWaiting({ id, what: `GET ${historyPath(id, read)}`, since, attempts, error })
-            timer = window.setTimeout(attempt, Math.min(1000 * 2 ** (attempts - 1), 8000))
-          }
-        })
-    }
-    setLog((current) => (current && current.id === id ? current : emptyLog(id, false)))
-    attempt()
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [selectedConversationId])
-
-  // a reconnect fetches only what the page missed: everything after the
-  // newest event it has been given. a read that fails is tried again on the
-  // opening read's schedule, saying so in historyWaiting, until one succeeds,
-  // the connection changes, or the conversation is no longer the open one.
-  const catchUp = useCallback((id: string) => {
-    const sentOn = connection.current
-    const since = Date.now()
-    let attempts = 0
-    let error: string | null = null
-    // shown is the waiting line this read last set; done takes it away, and
-    // never a line another read has set since.
-    let shown: (Waiting & { id: string }) | null = null
-    const show = (waiting: Waiting & { id: string }) => {
-      shown = waiting
-      setHistoryWaiting(waiting)
-    }
-    const done = () => setHistoryWaiting((waiting) => (waiting !== null && waiting === shown ? null : waiting))
-    const open = () => {
-      const log = logRef.current
-      return sentOn === connection.current && selectedRef.current === id && log !== null && log.id === id && log.loaded ? log : null
-    }
-    const attempt = async () => {
-      const log = open()
-      if (!log) {
-        done()
-        return
-      }
-      attempts++
-      const read: HistoryRead = { since: log.through, native: log.native }
-      const what = `GET ${historyPath(id, read)}`
-      if (error !== null) {
-        show({ id, what, since, attempts, error })
-      }
-      try {
-        const history = await getHistory(id, read)
-        setLog((current) => (current && current.id === id ? caughtUp(current, history) : current))
-        done()
-      } catch (failure) {
-        if (shuttingDown(failure)) {
-          if (sentOn === connection.current) {
-            // the service has closed: as a dropped stream, the connection is
-            // over, so no state read sent on it can mark the page current.
-            connection.current++
-            setSynced(false)
-          }
-          done()
-        } else if (open()) {
-          error = failure instanceof Error ? failure.message : String(failure)
-          show({ id, what, since, attempts, error })
-          window.setTimeout(() => void attempt(), Math.min(1000 * 2 ** (attempts - 1), 8000))
-        } else {
-          done()
+    // follow makes one read until it succeeds. quiet says nothing of it until
+    // it has failed.
+    const follow = (read: () => HistoryRead, quiet: boolean, apply: (history: History, asked: HistoryRead) => void) => {
+      const since = Date.now()
+      let attempts = 0
+      let error: string | null = null
+      const attempt = () => {
+        attempts++
+        const asked = read()
+        const what = `GET ${historyPath(id, asked)}`
+        if (!quiet || error !== null) {
+          setHistoryWaiting({ id, what, since, attempts, error })
         }
+        getHistory(id, asked, ending.signal).then(
+          (history) => {
+            if (!ending.signal.aborted) {
+              setHistoryWaiting(null)
+              apply(history, asked)
+            }
+          },
+          (failure: unknown) => {
+            if (ending.signal.aborted) {
+              return
+            }
+            if (quiet && !session && shuttingDown(failure)) {
+              // the service has closed: as a dropped stream, the connection is
+              // over, so no state read sent on it can mark the page current.
+              connection.current++
+              setSynced(false)
+              setHistoryWaiting(null)
+              return
+            }
+            error = failure instanceof Error ? failure.message : String(failure)
+            setHistoryWaiting({ id, what, since, attempts, error })
+            timer = window.setTimeout(attempt, Math.min(1000 * 2 ** (attempts - 1), 8000))
+          },
+        )
       }
+      attempt()
     }
-    void attempt()
-  }, [])
+    const open = (native: boolean) =>
+      follow(
+        () => ({ turns: TURNS, native }),
+        false,
+        (history) => {
+          setLog((current) => (current && current.id === id ? opened(current, history) : current))
+          setCaughtUpOn({ id, link })
+        },
+      )
+    if (!kept?.loaded) {
+      open(false)
+    } else {
+      follow(
+        () => ({ since: (logRef.current ?? kept).through, native: (logRef.current ?? kept).native }),
+        true,
+        (history, asked) => {
+          if (history.through < asked.since!) {
+            // the log is shorter than what the page was given of it, so it is
+            // another: start again from its newest turns.
+            setLog(emptyLog(id, asked.native))
+            open(asked.native)
+            return
+          }
+          setLog((current) => (current && current.id === id ? caughtUp(current, history) : current))
+          setCaughtUpOn({ id, link })
+        },
+      )
+    }
+    return () => {
+      ending.abort()
+      window.clearTimeout(timer)
+      setHistoryWaiting(null)
+    }
+  }, [selectedConversationId, readable, link, session])
+
+  // the reads the operator asks for in the open conversation end with it, and
+  // on central with its link.
+  const asking = useRef(new AbortController())
+  const [earlierWaiting, setEarlierWaiting] = useState<(Waiting & { id: string }) | null>(null)
+  const askingLink = session ? link : null
+  useEffect(() => {
+    const ending = new AbortController()
+    asking.current = ending
+    return () => {
+      ending.abort()
+      setEarlierWaiting(null)
+    }
+  }, [selectedConversationId, askingLink])
 
   // Show earlier and Show all: the turns before what is shown, or everything.
-  const [earlierWaiting, setEarlierWaiting] = useState<(Waiting & { id: string }) | null>(null)
   const onEarlier = useCallback(async (all: boolean) => {
     const current = logRef.current
     if (!current || !current.loaded || current.from <= 1) {
       return
     }
     const id = current.id
+    const { signal } = asking.current
     const read: HistoryRead = { before: current.from, turns: all ? undefined : TURNS, native: current.native }
     const what = `GET ${historyPath(id, read)}`
     setEarlierWaiting({ id, what, since: Date.now(), attempts: 1, error: null })
     try {
-      const history = await getHistory(id, read)
-      setLog((log) => (log && log.id === id && log.from === current.from ? earlier(log, history) : log))
-      setEarlierWaiting(null)
+      const history = await getHistory(id, read, signal)
+      if (!signal.aborted) {
+        setLog((log) => (log && log.id === id && log.from === current.from ? earlier(log, history) : log))
+        setEarlierWaiting(null)
+      }
     } catch (failure) {
-      setEarlierWaiting((waiting) => waiting && { ...waiting, error: failure instanceof Error ? failure.message : String(failure) })
+      if (!signal.aborted) {
+        setEarlierWaiting((waiting) => waiting && { ...waiting, error: failure instanceof Error ? failure.message : String(failure) })
+      }
     }
   }, [])
 
@@ -301,21 +397,31 @@ export function App() {
       return
     }
     const id = current.id
+    const { signal } = asking.current
     if (!show) {
       setLog((log) => (log && log.id === id ? withoutNative(log) : log))
       return
     }
     try {
-      const read = await getHistory(id, { since: current.from - 1, native: true })
-      setLog((log) => (log && log.id === id ? withNative(log, read) : log))
+      const read = await getHistory(id, { since: current.from - 1, native: true }, signal)
+      if (!signal.aborted) {
+        setLog((log) => (log && log.id === id ? withNative(log, read) : log))
+      }
     } catch (failure) {
-      setLoadError(failure instanceof Error ? failure.message : String(failure))
+      if (!signal.aborted) {
+        setLoadError(failure instanceof Error ? failure.message : String(failure))
+      }
     }
   }, [])
 
   // every connection re-reads confirmed state; the service never replays on
   // its own, so whatever was missed comes from the state and the log.
-  const onOpen = useCallback(() => {
+  const onOpen = useCallback((of?: string) => {
+    if (runRef.current !== of) {
+      runRef.current = of
+      standingsRef.current = new Map()
+      setStandings(standingsRef.current)
+    }
     connection.current++
     openStreamRef.current = ++streams.current
     setOpenStream(openStreamRef.current)
@@ -323,16 +429,24 @@ export function App() {
     void refresh()
     // a service that came back may be another build.
     getAbout().then(setAbout, () => undefined)
-    const id = selectedRef.current
-    const current = logRef.current
-    // a log still waiting for its opening read gets it from the retry above.
-    if (id && current && current.id === id && current.loaded) {
-      catchUp(id)
-    }
-  }, [refresh, catchUp])
+  }, [refresh])
 
   const onFrame = useCallback(
     (frame: StreamFrame) => {
+      const owner = frame.owner ?? ''
+      if (frame.generation !== undefined) {
+        if (frame.generation < (standingsRef.current.get(owner)?.generation ?? 0)) {
+          return
+        }
+        hear(owner, frame.generation, false, Date.now())
+      }
+      // nothing streams on a machine that is only last known, and what would
+      // start it again counts once it is live.
+      const live = !session || standingsRef.current.get(owner)?.lost === null
+      const held = streaming.current.get(owner)
+      if (held && live && frame.conversation_id && (frame.event?.kind === 'turn_end' || (frame.event?.kind === 'user' && frame.event.origin === 'managed'))) {
+        held.add(frame.conversation_id)
+      }
       if (frame.state_changed) {
         void refresh()
       }
@@ -349,21 +463,26 @@ export function App() {
       if (frame.event) {
         const event = frame.event
         setLog((current) => (current && current.id === id ? received(current, event) : current))
-      } else if (frame.delta) {
+      } else if (frame.delta && live && (!held || held.has(id))) {
         const delta = frame.delta
-        setLog((current) => (current && current.id === id ? { ...current, delta: current.delta + delta } : current))
+        setLog((current) => (current && current.id === id ? streamed(current, delta) : current))
       }
     },
-    [refresh, setShutdown],
+    [session, refresh, hear, setShutdown],
   )
 
   const onClose = useCallback(() => {
     connection.current++
+    if (openStreamRef.current !== null) {
+      for (const owner of session ? standingsRef.current.keys() : ['']) {
+        broke(owner)
+      }
+    }
     openStreamRef.current = null
     setOpenStream(null)
     setSynced(false)
-  }, [])
-  const { state: streamState, waiting: streamWaiting } = useStream(onOpen, onFrame, onClose)
+  }, [session, broke])
+  const { state: streamState, waiting: streamWaiting } = useStream(onOpen, onFrame, onClose, session)
   const stale = streamState !== 'connected' || !synced
 
   // a state read that fails while the stream is up is tried again, with
@@ -475,8 +594,10 @@ export function App() {
   const shows = useCallback((projectId: string) => inView.has(projectId), [inView])
   const conversations = (state?.conversations ?? []).filter((c) => inView.has(c.project_id))
   const active = conversations.filter((c) => !c.archived_at)
-  // the types the dialogs offer: the config's, once the state is read.
-  const offeredTypes = state?.types ?? defaultTypes
+  // the types the filter offers: the config's, once the state is read, or on
+  // central every machine's.
+  const machines = session ? (state?.environments ?? []) : []
+  const offeredTypes = session ? [...new Set(machines.flatMap((m) => m.types))] : (state?.types ?? defaultTypes)
 
   // next-waiting walks the needs-you list as the side panel shows it, the
   // tab's workspace's alone, from the selected conversation; it only moves
@@ -549,6 +670,9 @@ export function App() {
   const loggedSeq = log && log.id === selectedConversationId && log.loaded ? log.through : 0
   useEffect(() => {
     const id = selectedConversationId
+    if (readOnly) {
+      return
+    }
     // covered is the render's view; a dialog a child opened in this same
     // commit has called showModal before this effect runs, so the page is
     // asked again at the moment of posting. a pop-out holds the read as a
@@ -584,26 +708,24 @@ export function App() {
   // a selected conversation removed from mega, here or from another browser,
   // hands the selection to its project. the project is taken from the last
   // state that listed the conversation.
-  const addressedConversationId = addressed.selection?.kind === 'conversation' ? addressed.selection.id : null
-  const lastProjectOf = useRef<{ id: string; project: string } | null>(null)
+  // one the state does not list is not removed while its machine is out of
+  // reach, or, never seen here, while any machine it could be on is: away is
+  // those machines, and the page waits for them.
+  const target = addressed.selection?.kind === 'conversation' || addressed.selection?.kind === 'project' ? addressed.selection : null
+  const listed = target && projectAt(state, target)
+  const [last, setLast] = useState<{ id: string; project: string; owner?: string } | null>(null)
+  if (target && listed && last?.id !== target.id) {
+    setLast({ id: target.id, project: listed.id, owner: listed.owner })
+  }
+  const lastHere = last !== null && last.id === target?.id ? last : null
+  const away = target && state && !listed ? machines.filter((m) => !owners(m.id).live && (!lastHere || m.id === lastHere.owner)).map((m) => owners(m.id)) : []
+  const removedFrom = target?.kind === 'conversation' && state && !listed && away.length === 0 ? (lastHere?.project ?? null) : null
+  const projectRemains = removedFrom !== null && !!state?.projects.some((p) => p.id === removedFrom)
   useEffect(() => {
-    const id = addressedConversationId
-    if (!id || !state) {
-      return
+    if (projectRemains && removedFrom) {
+      select({ kind: 'project', id: removedFrom })
     }
-    const listed = state.conversations.find((c) => c.id === id)
-    if (listed) {
-      lastProjectOf.current = { id, project: listed.project_id }
-      return
-    }
-    const last = lastProjectOf.current
-    if (last && last.id === id) {
-      lastProjectOf.current = null
-      if (state.projects.some((p) => p.id === last.project)) {
-        select({ kind: 'project', id: last.project })
-      }
-    }
-  }, [addressedConversationId, state])
+  }, [projectRemains, removedFrom])
 
   // a switch in the switcher reopens the destination's last conversation in
   // the tab while it is still active there, and otherwise clears the main
@@ -634,41 +756,58 @@ export function App() {
 
   let main
   if (selectedConversation && conversationProject) {
+    const { live, waits, types } = selectedOwner
+    // until what the page missed is read, it is still catching up.
+    const behind = session !== undefined && !!log?.loaded && !(caughtUpOn?.id === selectedConversation.id && caughtUpOn.link === link)
     main = (
-      <ConversationView
-        key={selectedConversation.id}
-        conversation={selectedConversation}
-        project={conversationProject}
-        types={offeredTypes}
-        held={heldContexts(active, selectedConversation.project_id)}
-        log={log && log.id === selectedConversation.id ? log : null}
-        loading={historyWaiting && historyWaiting.id === selectedConversation.id ? historyWaiting : null}
-        loadingEarlier={earlierWaiting && earlierWaiting.id === selectedConversation.id ? earlierWaiting : null}
-        onEarlier={(all) => void onEarlier(all)}
-        onShowNative={(show) => void onShowNative(show)}
-        stale={stale}
-        onRemoved={() => select({ kind: 'project', id: selectedConversation.project_id })}
-        heldBy={heldBy ?? missingReason(conversationProject) ?? environmentReason(conversationProject)}
-        onFollowing={(now) => setFollowed({ id: selectedConversation.id, following: now })}
-      />
+      <Owned owner={selectedOwner}>
+        <ConversationView
+          key={selectedConversation.id}
+          conversation={selectedConversation}
+          project={conversationProject}
+          owner={selectedOwner}
+          waits={live && behind ? `Catching up with ${selectedOwner.name}.` : waits}
+          readable={readable}
+          types={types}
+          held={heldContexts(active, selectedConversation.project_id)}
+          log={log && log.id === selectedConversation.id ? log : null}
+          loading={historyWaiting && historyWaiting.id === selectedConversation.id ? historyWaiting : null}
+          loadingEarlier={earlierWaiting && earlierWaiting.id === selectedConversation.id ? earlierWaiting : null}
+          onEarlier={(all) => void onEarlier(all)}
+          onShowNative={(show) => void onShowNative(show)}
+          stale={stale || !live}
+          behind={behind}
+          onRemoved={() => select({ kind: 'project', id: selectedConversation.project_id })}
+          heldBy={heldBy ?? missingReason(conversationProject) ?? environmentReason(conversationProject)}
+          onFollowing={(now) => setFollowed({ id: selectedConversation.id, following: now })}
+        />
+      </Owned>
     )
   } else if (selectedProject) {
+    const owner = owners(selectedProject.owner)
     main = (
-      <ProjectDetail
-        key={selectedProject.id}
-        project={selectedProject}
-        workspace={view.workspace}
-        workspaces={state?.workspaces ?? []}
-        conversations={conversations.filter((c) => c.project_id === selectedProject.id)}
-        stale={stale}
-        onLaunch={() => setLaunching(selectedProject.id)}
-        onAdopt={() => setAdopting(selectedProject.id)}
-        heldBy={heldBy ?? missingReason(selectedProject) ?? environmentReason(selectedProject)}
-        claudeCannotRun={claudeCannotRun(selectedProject, state?.harnesses)}
-      />
+      <Owned owner={owner}>
+        <ProjectDetail
+          key={selectedProject.id}
+          project={selectedProject}
+          owner={owner}
+          workspace={view.workspace}
+          workspaces={state?.workspaces ?? []}
+          conversations={conversations.filter((c) => c.project_id === selectedProject.id)}
+          stale={stale || !owner.live}
+          onLaunch={() => setLaunching(selectedProject.id)}
+          onAdopt={() => setAdopting(selectedProject.id)}
+          heldBy={heldBy ?? owner.waits ?? missingReason(selectedProject) ?? environmentReason(selectedProject)}
+          claudeCannotRun={claudeCannotRun(selectedProject, owner.harnesses)}
+        />
+      </Owned>
     )
   } else if (state === null) {
     main = <Unknown knowledge={knowledge} error={loadError} waiting={[streamWaiting, stateWaiting]} />
+  } else if (target && away.length > 0) {
+    main = <Away kind={target.kind === 'project' ? 'project' : 'conversation'} away={away} known={lastHere !== null} />
+  } else if (session && (selection?.kind === 'environments' || state.projects.length === 0)) {
+    main = <Environments state={state} owners={owners} stale={stale} link={streamState} onEnded={session.onEnded} />
   } else if (selection?.kind === 'workspace') {
     main = <ManageWorkspace key={view.id ?? ''} state={state} view={view} onDeleted={() => switchWorkspace(null, null)} />
   } else if (selection?.kind === 'new-workspace') {
@@ -701,111 +840,123 @@ export function App() {
 
   return (
     <PageFrame stale={stale} retry={staleRetry}>
-      <SidePanel
-        view={view}
-        workspaces={state?.workspaces ?? []}
-        needs={needing(state)}
-        onSwitch={onSwitch}
-        onManage={onManage}
-        onNew={() => select({ kind: 'new-workspace', id: '' })}
-        switcherOpen={switcherOpen}
-        onSwitcherOpen={setSwitcherOpen}
-        projects={projects}
-        conversations={active}
-        needsYou={view.waiting}
-        shows={shows}
-        selection={selection}
-        restored={addressed.restored}
-        streamState={streamState}
-        stale={stale}
-        loaded={state !== null}
-        knowledge={knowledge}
-        waiting={[streamWaiting, stateWaiting].filter((wait) => wait !== null)}
-        onRegister={() => {
-          // an unavailable workspace offers no Register: a project registered
-          // there would silently join all projects alone.
-          if (!view.unavailable) {
-            setRegistering(true)
-          }
-        }}
-        onNextWaiting={openNextWaiting}
-        gate={gate}
-        shutDownAt={shutDownAt}
-        shutDownHeard={shutDownHeard}
-        gateBusy={gateBusy}
-        onArm={() => void gateAction(armShutdown, true)}
-        onCancelShutdown={() => void gateAction(cancelShutdown)}
-        about={about}
-        newer={isNewer(serviceBuild)}
-        harnesses={state?.harnesses}
-        types={offeredTypes}
-      />
-      {/* the main column takes focus, never by Tab, so that Escape from the
-          reply box hands the keys to the history and they scroll it. */}
-      <main className="main" tabIndex={-1}>
-        <ShutdownBanner
+      <Owners value={owners}>
+        <SidePanel
+          view={view}
+          workspaces={state?.workspaces ?? []}
+          needs={needing(state)}
+          onSwitch={onSwitch}
+          onManage={session ? undefined : onManage}
+          onNew={session ? undefined : () => select({ kind: 'new-workspace', id: '' })}
+          switcherOpen={switcherOpen}
+          onSwitcherOpen={setSwitcherOpen}
+          projects={projects}
+          conversations={active}
+          needsYou={view.waiting}
+          shows={shows}
+          selection={selection}
+          restored={addressed.restored}
+          streamState={streamState}
+          stale={stale}
+          loaded={state !== null}
+          knowledge={knowledge}
+          waiting={[streamWaiting, stateWaiting].filter((wait) => wait !== null)}
+          onRegister={() => {
+            // an unavailable workspace offers no Register: a project registered
+            // there would silently join all projects alone.
+            if (!view.unavailable) {
+              setRegistering(true)
+            }
+          }}
+          onNextWaiting={openNextWaiting}
           gate={gate}
           shutDownAt={shutDownAt}
-          phase={phase}
-          stale={stale}
-          busy={gateBusy}
-          error={gateError}
-          shows={shows}
-          onShutDown={() => {
-            // observed from the press: the stream's last word can reach the
-            // page before the service's answer does. a refusal discards the
-            // attempt, and an answer to one a read has since cleared, or a
-            // later press replaced, changes nothing.
-            const id = ++attempts.current
-            setShutdown({ id, stream: openStreamRef.current, gate: gate?.armed_at, at: null, heard: false })
-            void gateAction(shutDown).then((ok) => {
-              const asked = attemptRef.current
-              if (asked?.id === id) {
-                setShutdown(ok ? { ...asked, at: new Date() } : null)
-              }
-            })
-          }}
-          onCancel={() => void gateAction(cancelShutdown)}
-        />
-        {loadError && state !== null && shutDownAt === null && <p className="error main-error">mega's state could not be read: {loadError}</p>}
-        {main}
-      </main>
-      {registering && (
-        <RegisterProjectDialog
-          workspace={view.workspace}
-          onClose={() => setRegistering(false)}
-          onRegistered={(project) => {
-            setRegistering(false)
-            select({ kind: 'project', id: project.id })
-          }}
-        />
-      )}
-      {adopting && (
-        <AdoptDialog
-          projectId={adopting}
-          onClose={() => setAdopting(null)}
-          onAdopted={(conversation) => {
-            setAdopting(null)
-            select({ kind: 'conversation', id: conversation.id })
-          }}
-        />
-      )}
-      {launching && (
-        <LaunchDialog
-          projectId={launching}
-          unavailable={Object.fromEntries((projects.find((p) => p.id === launching)?.environment?.missing ?? []).map((m) => [m.harness, m.reason]))}
+          shutDownHeard={shutDownHeard}
+          gateBusy={gateBusy}
+          onArm={() => void gateAction(armShutdown, true)}
+          onCancelShutdown={() => void gateAction(cancelShutdown)}
+          about={about}
+          newer={isNewer(serviceBuild)}
+          harnesses={state?.harnesses}
           types={offeredTypes}
-          held={heldContexts(active, launching)}
-          onClose={() => setLaunching(null)}
-          onLaunched={(conversation) => {
-            setLaunching(null)
-            select({ kind: 'conversation', id: conversation.id })
-          }}
+          unreported={machines.filter((m) => !m.reported_at).map((m) => m.name)}
         />
-      )}
+        {/* the main column takes focus, never by Tab, so that Escape from the
+            reply box hands the keys to the history and they scroll it. */}
+        <main className="main" tabIndex={-1}>
+          <ShutdownBanner
+            gate={gate}
+            shutDownAt={shutDownAt}
+            phase={phase}
+            stale={stale}
+            busy={gateBusy}
+            error={gateError}
+            shows={shows}
+            onShutDown={() => {
+              // observed from the press: the stream's last word can reach the
+              // page before the service's answer does. a refusal discards the
+              // attempt, and an answer to one a read has since cleared, or a
+              // later press replaced, changes nothing.
+              const id = ++attempts.current
+              setShutdown({ id, stream: openStreamRef.current, gate: gate?.armed_at, at: null, heard: false })
+              void gateAction(shutDown).then((ok) => {
+                const asked = attemptRef.current
+                if (asked?.id === id) {
+                  setShutdown(ok ? { ...asked, at: new Date() } : null)
+                }
+              })
+            }}
+            onCancel={() => void gateAction(cancelShutdown)}
+          />
+          {loadError && state !== null && shutDownAt === null && <p className="error main-error">{session ? "central's" : "mega's"} state could not be read: {loadError}</p>}
+          {main}
+        </main>
+        {registering && (
+          <RegisterProjectDialog
+            workspace={view.workspace}
+            onClose={() => setRegistering(false)}
+            onRegistered={(project) => {
+              setRegistering(false)
+              select({ kind: 'project', id: project.id })
+            }}
+          />
+        )}
+        {adopting && (
+          <AdoptDialog
+            projectId={adopting}
+            onClose={() => setAdopting(null)}
+            onAdopted={(conversation) => {
+              setAdopting(null)
+              select({ kind: 'conversation', id: conversation.id })
+            }}
+          />
+        )}
+        {launching && (
+          <LaunchDialog
+            projectId={launching}
+            unavailable={Object.fromEntries((projects.find((p) => p.id === launching)?.environment?.missing ?? []).map((m) => [m.harness, m.reason]))}
+            types={offeredTypes}
+            held={heldContexts(active, launching)}
+            onClose={() => setLaunching(null)}
+            onLaunched={(conversation) => {
+              setLaunching(null)
+              select({ kind: 'conversation', id: conversation.id })
+            }}
+          />
+        )}
+      </Owners>
     </PageFrame>
   )
 }
+
+// projectAt is the project a selection is, or is in, while the state lists it.
+function projectAt(state: State | null, { kind, id }: Selection): Project | undefined {
+  const project = kind === 'project' ? id : state?.conversations.find((c) => c.id === id)?.project_id
+  return state?.projects.find((p) => p.id === project)
+}
+
+// ownerOfConversation is the machine a conversation's project is on.
+const ownerOfConversation = (state: State | null, id: string | null) => (id === null ? undefined : projectAt(state, { kind: 'conversation', id })?.owner)
 
 // the next-waiting shortcut: ctrl+/, by physical key so it holds across
 // layouts, from anywhere, the reply box included. it needs ctrl, so it never

@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-FEATURE: the start of a central application, one page for several machines. `mega central` serves a login and an Environments page behind your own HTTPS proxy, and `mega central password` sets the login. Add a machine on that page and run `mega enroll` on it with the token shown. It then connects whenever mega runs there, and can be renamed or revoked from the page. Central shows none of a machine's projects yet. A mega running by itself is unchanged.
+FEATURE: the start of a central application, one page for several machines. `mega central` serves it behind your own HTTPS proxy, with a login, and `mega central password` sets the login. Add a machine on its Environments page and run `mega enroll` on it with the token shown. It then connects whenever mega runs there, and can be renamed or revoked from the page. The page shows the projects and conversations of all your machines as one mega's, each with its machine's name, and one needs-you list across them. It is read-only for now: you can read and draft there, and work in each machine's own mega. A mega running by itself works as before.
+
+CHANGE: the bar across the top of a page that has lost track of mega, and the same notice in a dialog, now say "Showing last known status." A reply that is still arriving keeps arriving under it.
+
+FIX: a reply that was arriving when the page lost contact with mega no longer carries on with words missing from the middle. It appears whole once it is finished.
 
 CHANGE: a ring on the collapsed rail now reads in the order its pop-out lists the conversations, starting just left of the top and running clockwise, so with two conversations the first is on the left. The ring of the project you are in is filled, so you can see where you are with the panel collapsed.
 

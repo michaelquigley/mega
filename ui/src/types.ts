@@ -15,6 +15,9 @@ export interface Project {
   // the project's environment as it stands now; it comes with the state
   // read.
   environment?: ProjectEnvironment
+  // owner is the machine the project is on, by its environment's id, on
+  // central's page; absent on a standalone mega's, which is the one machine.
+  owner?: string
 }
 
 // ProjectEnvironment is a project's shell environment: the repository's
@@ -321,12 +324,36 @@ export interface State {
   // the zone the service runs in, such as America/New_York, which the page
   // says every time in (clock.ts); absent when the service cannot name it.
   time_zone?: string
-  // the types the launch dialog offers, as mega's config names them.
-  types: string[]
+  // the types the launch dialog offers, as mega's config names them; on
+  // central each machine's own are with it, in environments.
+  types?: string[]
   // the named workspaces, in the order they were created; [] for none. All
   // projects is not among them: its members are every project, and its
   // stars are each project's own.
   workspaces: Workspace[]
+  // the rest is central's alone (central.ts). run is this run of central,
+  // within which a machine's generation means something.
+  run?: string
+  enroll_at?: string
+  protocol?: number
+  environments?: Environment[]
+}
+
+// Environment is one machine enrolled with central. connected is its link
+// alone. live says what is shown of it is current, and otherwise it is last
+// known, as of reported_at, absent when it has reported nothing since central
+// started. generation orders what is heard of it (owners.ts). mismatched is
+// the protocol it speaks, when that keeps it out.
+export interface Environment {
+  id: string
+  name: string
+  connected: boolean
+  live: boolean
+  generation: number
+  reported_at?: string
+  mismatched?: number
+  harnesses?: HarnessStatus[]
+  types: string[]
 }
 
 // Workspace is a named grouping of projects a tab can show alone: its
@@ -463,8 +490,13 @@ export interface ConversationEvent {
 }
 
 export interface StreamFrame {
-  // from central alone, on a socket's first message: the sign-in it is under.
+  // from central alone, on a socket's first message: the sign-in it is under,
+  // and this run of central.
   session?: string
+  run?: string
+  // and on what a machine said: which, and its generation then.
+  owner?: string
+  generation?: number
   heartbeat?: string
   state_changed?: boolean
   conversation_id?: string

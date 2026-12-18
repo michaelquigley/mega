@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { select, type Selection } from '../selection'
 import type { Knowledge } from '../stream'
 import { treeGroups } from '../tree'
@@ -8,6 +8,8 @@ import { ProjectRing } from './AttentionMark'
 import { ringTitle } from '../attention'
 import { missingReason } from '../checkout'
 import { Icon } from './Icon'
+import { Owners, placed } from '../owners'
+import { Owned, OwnerName } from './Owner'
 import { contextGroups, inRowOrder, rowName } from '../naming'
 import { lastInstructed } from '../instructed'
 import { oneStop, onRowKey } from '../rows'
@@ -52,6 +54,7 @@ interface RailProps {
 // none of them expands the panel. the rings scroll between the count and
 // the pinned footer.
 export function Rail({ projects, conversations, needsYou, selection, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, shows, switcher, footer }: RailProps) {
+  const ownerOf = useContext(Owners)
   // the starred projects, or every project while the workspace stars none.
   const { starred, rest } = treeGroups(projects)
   const ringed = starred.length > 0 ? starred : rest
@@ -108,7 +111,7 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
             select({ kind: 'conversation', id: conversation.id })
           }}
         >
-          <RowFace project={project} context={context} conversation={conversation} stale={stale} leftOff={leftOff} />
+          <RowFace project={project} context={context} conversation={conversation} stale={stale || !ownerOf(project.owner).live} leftOff={leftOff} />
         </button>
       </li>
     )
@@ -140,73 +143,81 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
         {ringed.map((project) => {
           const inProject = conversations.filter((c) => c.project_id === project.id)
           const missing = missingReason(project)
-          const title = missing ? `${ringTitle(project.name, inProject, stale)}. ${missing}` : ringTitle(project.name, inProject, stale)
+          const owner = ownerOf(project.owner)
+          const last = stale || !owner.live
+          const name = placed(project.name, owner)
+          const title = missing ? `${ringTitle(name, inProject, last)}. ${missing}` : ringTitle(name, inProject, last)
           // its rows as the tree's, unfolded and unfiltered (contextGroups),
           // which the ring's segments follow.
           const groups = contextGroups(inProject)
           const { unheaded, headings } = groups
           return (
-            <li key={project.id}>
-              <PopOut
-                face={{
-                  className: `rail-mark${project.checkout_missing ? ' checkout-missing' : ''}`,
-                  content: (
+            <Owned key={project.id} owner={owner}>
+              <li>
+                <PopOut
+                  face={{
+                    className: `rail-mark${project.checkout_missing ? ' checkout-missing' : ''}`,
+                    content: (
+                      <>
+                        <ProjectRing conversations={inRowOrder(groups)} stale={last} />
+                        {missing && (
+                          <span className="rail-missing">
+                            <Icon name="error_outline" />
+                          </span>
+                        )}
+                      </>
+                    ),
+                  }}
+                  label={title}
+                  current={project.id === openProject}
+                  title={`Conversations in ${name}`}
+                  heading={
+                    // the hash is set here, in the press, as a row's is, so no
+                    // read of the conversation left is posted in between.
                     <>
-                      <ProjectRing conversations={inRowOrder(groups)} stale={stale} />
-                      {missing && (
-                        <span className="rail-missing">
-                          <Icon name="error_outline" />
-                        </span>
-                      )}
+                      <a
+                        className="head-project"
+                        href={`#/p/${encodeURIComponent(project.id)}`}
+                        onClick={(event) => {
+                          event.preventDefault()
+                          setOpenRing(null)
+                          select({ kind: 'project', id: project.id })
+                        }}
+                      >
+                        {project.name}
+                      </a>{' '}
+                      <OwnerName owner={owner} />
                     </>
-                  ),
-                }}
-                label={title}
-                current={project.id === openProject}
-                title={`Conversations in ${project.name}`}
-                heading={
-                  // the hash is set here, in the press, as a row's is, so no
-                  // read of the conversation left is posted in between.
-                  <a
-                    className="head-project"
-                    href={`#/p/${encodeURIComponent(project.id)}`}
-                    onClick={(event) => {
-                      event.preventDefault()
-                      setOpenRing(null)
-                      select({ kind: 'project', id: project.id })
-                    }}
-                  >
-                    {project.name}
-                  </a>
-                }
-                side="beside"
-                className="ring-pop-out"
-                open={openRing === project.id}
-                onOpenChange={(open) => setOpenRing(open ? project.id : null)}
-              >
-                {inProject.length === 0 ? (
-                  <p className="muted ring-none">No active conversations</p>
-                ) : (
-                  <div className="ring-rows" ref={rowsRef} {...rowKeys}>
-                    {unheaded.length > 0 && <ul className="tree-children">{unheaded.map((conversation) => row(project, null, conversation))}</ul>}
-                    {headings.length > 0 && (
-                      <ul className="tree-contexts">
-                        {headings.map(({ context, held }) => (
-                          <li key={context}>
-                            <div className="context-heading" title={context}>
-                              {context}
-                            </div>
-                            <ul className="tree-children" aria-label={context}>
-                              {held.map((conversation) => row(project, context, conversation))}
-                            </ul>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </PopOut>
-            </li>
+                  }
+                  side="beside"
+                  className="ring-pop-out"
+                  open={openRing === project.id}
+                  onOpenChange={(open) => setOpenRing(open ? project.id : null)}
+                >
+                  {inProject.length === 0 ? (
+                    <p className="muted ring-none">No active conversations</p>
+                  ) : (
+                    <div className="ring-rows" ref={rowsRef} {...rowKeys}>
+                      {unheaded.length > 0 && <ul className="tree-children">{unheaded.map((conversation) => row(project, null, conversation))}</ul>}
+                      {headings.length > 0 && (
+                        <ul className="tree-contexts">
+                          {headings.map(({ context, held }) => (
+                            <li key={context}>
+                              <div className="context-heading" title={context}>
+                                {context}
+                              </div>
+                              <ul className="tree-children" aria-label={context}>
+                                {held.map((conversation) => row(project, context, conversation))}
+                              </ul>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </PopOut>
+              </li>
+            </Owned>
           )
         })}
       </ul>

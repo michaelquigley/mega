@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError, getModels } from './api'
+import { readOnly } from './central'
 import type { ModelOption, Models } from './types'
 
 // the model lists, per project and harness, for the page's life. the service
@@ -32,6 +33,9 @@ export function useModels(projectId: string, harness: string, fresh = false): Mo
   const [state, setState] = useState<ModelsState & { key: string }>({ key: '', models: null, error: null, errorCode: null })
   const key = `${projectId}\n${harness}`
   useEffect(() => {
+    if (readOnly) {
+      return
+    }
     let current = true
     load(projectId, harness, fresh).then(
       (models) => current && setState({ key, models, error: null, errorCode: null }),

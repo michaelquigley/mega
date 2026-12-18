@@ -142,8 +142,11 @@ Reuse stage 1's pause between log events before the history handler sends header
 
 Use [types.ts](../../ui/src/types.ts) and [api.ts](../../ui/src/api.ts) to give the shared page an owner lookup. For standalone use the service's current fields as the one local owner. Keep existing URLs, login-free startup and local workspace behavior. Until stage 6 central is read-only for environment work. Do not send read acknowledgments yet.
 
+Show the controls that stage 6 brings disabled, with one unobtrusive line saying why, and allow drafting. Keep the controls of stages 7 and 8 hidden until those stages land. Keyboard shortcuts follow the same rule. `readOnly` in [central.ts](../../ui/src/central.ts) holds all of it, and stage 6 removes it.
+
 ### Identifying the machine
 
+- Keep one project list with the machine named on each row, secondary to the project's name, and no grouping by machine. Name it even where project names are unique. None of the dialogs can open from central yet, so naming the machine in each is stage 6's.
 - Name the owning machine wherever the operator chooses or acts, including the navigator, folded rail, project, conversation header, requests and dialogs. Use the qualified IDs in [selection](../../ui/src/selection.ts), React keys, [per-tab preferences](../../ui/src/prefs.ts), folded trees, drafts, open dialogs, history and outstanding reads. Use the same IDs for the workspace switcher, tab title, favicon, next shortcut and outside counts. A cold cache or absent owner leaves a deep link unavailable until its target returns. Distinguish that from confirmed removal in `App`'s selection effect.
 - Give the [navigator filter](../../ui/src/components/Sidebar.tsx) the union of reported conversation types. While any enrollment lacks a report, include saved selections among the choices so [filter.keep and filter.toggle](../../ui/src/filter.ts) preserve them until the operator clears them. Once every machine has reported, resume normal pruning.
 - Keep [page-wide loss](../../ui/src/pageState.ts) for browser-to-central failures. Combine it with owner standing for each row, panel, dialog and action. Freeze only stale rows' clocks and motion on a partial loss, without globally calling [freezeClock](../../ui/src/clock.ts) for one machine. Use central's zone for the combined page. A machine with no report is distinct from one reporting no projects. Show the Environments entry even in an empty workspace.
@@ -165,7 +168,7 @@ Use [types.ts](../../ui/src/types.ts) and [api.ts](../../ui/src/api.ts) to give 
 
 ### Checking the page
 
-Extend `central` with two tabs, identical project names, a folded rail, direct links, owner rename, a delayed previous selection and one disconnected machine. Verify event 124 arriving before the read after 120 appears once. Exercise loss of only the environment stream, loss of only the browser socket, failed refresh, truncated history, hidden native rows and a cold central restart. Run `conversation`, `panel`, `rail`, `side` and `tree` too.
+The suite is `combined`, beside `central`, which keeps the login and the enrollments. It has two tabs, identical project names, a folded rail, direct links, owner rename, a delayed previous selection and one disconnected machine. Verify event 124 arriving before the read after 120 appears once. Exercise loss of only the environment stream, loss of only the browser socket, failed refresh, truncated history, hidden native rows and a cold central restart. Run `conversation`, `panel`, `rail`, `side` and `tree` too.
 
 Select a type offered only by `twentytwo`. Restart central with only `fortyfive` connected. Verify that the filter stays selected and can be cleared. Leave it selected in one tab and check that matching conversations reappear when `twentytwo` reports.
 

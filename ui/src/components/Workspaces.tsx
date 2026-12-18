@@ -21,8 +21,9 @@ interface SwitcherProps {
   onOpenChange: (open: boolean) => void
   // an ordinary press on a choice switches the tab in place.
   onSwitch: (id: string | null) => void
-  onManage: () => void
-  onNew: () => void
+  // the glyphs under the list, absent on central, which has none yet.
+  onManage?: () => void
+  onNew?: () => void
 }
 
 // WorkspaceSwitcher is the side panel's line above the needs-you list, and
@@ -98,26 +99,28 @@ export function WorkspaceSwitcher({ workspaces, view, needs, stale, rail, open, 
         {choice(null, allProjects)}
         {workspaceOrder(workspaces).map((w) => choice(w.id, w.name))}
       </ul>
-      <div className="workspace-actions">
-        {!view.unavailable && (
+      {onNew && (
+        <div className="workspace-actions">
+          {!view.unavailable && onManage && (
+            <IconButton
+              icon="settings"
+              label="Manage workspace"
+              onClick={() => {
+                onOpenChange(false)
+                onManage()
+              }}
+            />
+          )}
           <IconButton
-            icon="settings"
-            label="Manage workspace"
+            icon="add"
+            label="New workspace"
             onClick={() => {
               onOpenChange(false)
-              onManage()
+              onNew()
             }}
           />
-        )}
-        <IconButton
-          icon="add"
-          label="New workspace"
-          onClick={() => {
-            onOpenChange(false)
-            onNew()
-          }}
-        />
-      </div>
+        </div>
+      )}
     </PopOut>
   )
 }

@@ -23,7 +23,7 @@ Where things go:
 
 ## What each suite covers
 
-- **`central.mjs`** (86 steps): central's page, from signing in to signing out, and two machines enrolling with it. A central of the suite's own runs beside its standalone mega, behind an HTTPS proxy (`lib/front.mjs`) with a certificate made for the run. The two machines are megas of their own. All four take the ports above the suite's own, refused as `firstrun`'s are. It checks the following:
+- **`central.mjs`** (87 steps): central's login and its Environments page, from signing in to signing out, and two machines enrolling with it. A central of the suite's own (`lib/central.mjs`) runs beside its standalone mega, behind an HTTPS proxy (`lib/front.mjs`) with a certificate made for the run. The two machines are megas of their own. All four take the ports above the suite's own, refused as `firstrun`'s are. It checks the following:
   - the standalone page opening directly, at the start and the end, unmarked and never asking for a session;
   - central refusing to start with no login; the login set, refused while central runs, and changed, from the command line;
   - a signed-out browser shown the login, having asked for nothing but the session's status and opened no socket; a wrong password refused in words;
@@ -34,9 +34,9 @@ Where things go:
   - signing out in one tab while the other's upgrade is held at the proxy: that socket hears no message. The narrower case, after central has accepted the cookie and before it registers the socket, is a Go test (`TestSigningOutDuringAReconnect`);
   - a replaced sign-in, met when the socket closes and met in the new socket's first message: a fresh page under the new one;
   - a session running out with its page open, and a password change signing the page out;
-  - a machine enrolled with `mega enroll` while its mega runs, and one before its mega starts, each shown connected in both tabs; a token refused a second time, and a name in use refused in words. The machines trust the run's certificate through `SSL_CERT_FILE`, so it is the system's roots that are used;
+  - a machine enrolled with `mega enroll` while its mega runs, and one before its mega starts, each shown live in both tabs; a token refused a second time, and a name in use refused in words. The machines trust the run's certificate through `SSL_CERT_FILE`, so it is the system's roots that are used;
   - the connection lost while a token is up: the same page afterwards, with the token still there, and no token in browser storage;
-  - both machines working in one folder, with a Codex conversation each: two projects and two conversations in central's state, each named with its machine, in one needs-you list; a history and a version read from the right machine; the event on the open page's socket. The page shows none of this yet, so these steps read the state as the page would;
+  - both machines working in one folder, with a Codex conversation each: two projects and two conversations in central's state, each named with its machine, in one needs-you list; a history and a version read from the right machine; the event on the open page's socket. These steps read the state as the page would, and what the page makes of it is `combined`'s;
   - a machine renamed, and central restarted with both coming back by themselves, the page saying meanwhile that all of it is last known;
   - a machine stopped: its last report kept, nothing on it waiting, and its history refused;
   - a machine revoked while stopped, and turned away when it starts, and one revoked while connected, whose own page still works;
@@ -45,6 +45,22 @@ Where things go:
   - `central.log`, apart from `mega.log`, holding no password, username, cookie, token or credential, and neither machine's log holding a token or credential.
 
   It saves `shots/{login,login-dark,refused,environments,environments-dark,add,token,joined,two,two-dark,last-known,revoke,mismatched}.png`.
+- **`combined.mjs`** (126 steps): central's page with the work of two machines on it. `fortyfive` and `twentytwo` hold a project of the same name in the one folder. It uses the four ports above the suite's own, and UDP on the fifth, where a relay stands between `twentytwo` and central and can be cut. A reply held for 20 seconds and a lost machine's 30 make it take about two minutes. The first half is the real thing:
+  - the machine named on each project row, needs-you row (whole at the default width, where the project's name gives way), ring, header, control bar, request and project page; one needs-you list, count and next-waiting key over both;
+  - commands disabled with one line saying why, the keys answering nothing, a reply drafted and kept with its conversation, and no change or read acknowledgment sent;
+  - each machine's own plan limits; a rename seen in both tabs;
+  - a late answer for a conversation left behind, and a large Show all left partway, which ends in the browser and at central;
+  - a state read stalled halfway, given up after 20 seconds and made again;
+  - a reply interrupted by the loss of either link, on screen and off: no part of it shows until the whole does, once, and the next one streams;
+  - one machine lost: its rows dimmed with their clocks still, nothing of it waiting, and the other's conversation going on;
+  - central restarted with one machine away: a chosen type kept and let go, an address unavailable and then open again, in an open tab and a cold one; a conversation removed and a machine revoked.
+
+  The second half gives the page a central of its own, scripted in the suite, so that each read, history and frame comes in the order a step says:
+  - a withdrawal and a live report of one generation in both orders, a newer report ahead of its frames, and an older read released after a withdrawal;
+  - event 124 arriving before the read after 120; a hidden native event; a failed read; a log shorter than what was shown; a state from another connection or another run of central;
+  - the first frame of a new generation being the tail of an interrupted reply, a machine withdrawn with its stream still up, a reply cut while its conversation was closed, a tool whose end the page missed, on a new link or with its conversation closed, and an earlier reply's history landing between two pieces of a newer one.
+
+  It saves `shots/{navigator,navigator-dark,conversation,project,rail,apart,apart-rail,apart-conversation,apart-narrow,environments,unavailable,unreported}.png`.
 - **`conversation.mjs`** (232 steps) covers the conversation view, including long conversations and layout. Its service runs in `Asia/Kolkata` (`TZ`) and its page in UTC, as a hardened browser reports, so every time it checks is the service's. Two conversations are made about twenty thousand events long with `lib/gen.mjs` while the service is stopped. It checks the following:
   - opening reads only the tail: ten turns, at the newest reply, saying how much is earlier;
   - Show earlier and Show all, each holding the view;
@@ -545,6 +561,6 @@ The rules:
 - Only data goes in scratch. A suite never writes outside its scratch directory, apart from what the service writes there for it.
 - Say at the top of the file what the suite checks, and add it to the list above.
 
-`lib/front.mjs` is the HTTPS proxy the central suite puts where nginx would be. It makes its own certificate with `openssl`, can drop every connection, and can hold one status read or one upgrade on its way. A page opened with `fixtureTLS` accepts that certificate, and `beside` opens another tab of the same browser.
+`lib/central.mjs` runs a central and the machines enrolled with it, for the two suites that need them. `lib/front.mjs` is the HTTPS proxy they put where nginx would be. It makes its own certificate with `openssl`, can drop every connection, and can hold one answer or one upgrade on its way, whole or in part. It also has the UDP relay. A page opened with `fixtureTLS` accepts that certificate, and `beside` opens another tab of the same browser.
 
 `lib/gen.mjs` appends generated turns to a scratch conversation's log, for a suite that needs a long conversation. It is seeded, so the same seed writes the same conversation.

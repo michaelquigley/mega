@@ -1042,11 +1042,11 @@ await lp.getByRole('button', { name: 'More', exact: true }).click()
 await lp.getByRole('menuitem', { name: 'Release' }).click()
 const releaseOpen = lp.locator('dialog[open]')
 await releaseOpen.waitFor()
-const staleNotice = releaseOpen.getByRole('status').filter({ hasText: 'Everything shown is last known.' })
+const staleNotice = releaseOpen.getByRole('status').filter({ hasText: 'Showing last known status.' })
 const words = async (loc) => (await loc.textContent()).replace(/\s+/g, ' ').trim()
 await until('the dialog says last known', async () => (await staleNotice.count()) === 1)
 check(
-  (await words(staleNotice)) === 'Everything shown is last known.' &&
+  (await words(staleNotice)) === 'Showing last known status.' &&
     (await releaseOpen.locator('.dialog-head + .notice').count()) === 1 &&
     (await releaseOpen.getByText(/last known/i).count()) === 1 &&
     (await words(releaseOpen.locator('.release-background > p').first())) === '2 background jobs are running:' &&
@@ -1074,7 +1074,7 @@ await lp.locator('.app.page-stale').waitFor()
 for (const title of ['Register a project', 'Adopt a session', 'New conversation']) {
   await lp.getByRole('button', { name: title, exact: true }).click()
   const dialog = lp.locator('dialog[open]')
-  const notice = dialog.getByRole('status').filter({ hasText: 'Everything shown is last known.' })
+  const notice = dialog.getByRole('status').filter({ hasText: 'Showing last known status.' })
   await notice.waitFor()
   check((await notice.count()) === 1 && (await dialog.locator('.dialog-head + .notice').count()) === 1,
     `${title}, opened while stale, has one last-known notice at its head`)
@@ -1588,7 +1588,7 @@ await cp.waitForTimeout(300)
 check((await footStatus(cp)) === 'Catching up', 'the rail still says Catching up while a second read is queued')
 await cpBar.waitFor()
 const barAnnouncement = await cpBar.getByRole('status').ariaSnapshot()
-check(barAnnouncement.includes('Everything shown is last known.') && (await cpBar.locator('span').textContent()) === 'Catching up', `the last-known bar announces the loss in one status region and says Catching up: ${barAnnouncement}`)
+check(barAnnouncement.includes('Showing last known status.') && (await cpBar.locator('span').textContent()) === 'Catching up', `the last-known bar announces the loss in one status region and says Catching up: ${barAnnouncement}`)
 await cpStream.catchUp()
 await api('PATCH', `/api/projects/${Alpha.id}`, { starred: false })
 await until('the rail live', async () => (await footStatus(cp)) === 'Live')

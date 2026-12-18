@@ -61,11 +61,11 @@ const buildHeader = 'Mega-Interface-Build'
 
 // getState reads everything this mega holds, and the identity of the
 // interface the service serves, which the page compares with its own.
-export async function getState(): Promise<{ state: State; build: string }> {
+export async function getState(signal?: AbortSignal): Promise<{ state: State; build: string }> {
   let build = ''
   const state = await request<State>('GET', '/api/state', undefined, (response) => {
     build = response.headers.get(buildHeader) ?? ''
-  })
+  }, { signal })
   return { state, build }
 }
 
@@ -238,7 +238,7 @@ export function historyPath(id: string, read: HistoryRead): string {
   return `${conversationPath(id)}/events?${query.toString()}`
 }
 
-export const getHistory = (id: string, read: HistoryRead) => request<History>('GET', historyPath(id, read))
+export const getHistory = (id: string, read: HistoryRead, signal: AbortSignal) => request<History>('GET', historyPath(id, read), undefined, undefined, { signal })
 
 export const sendPrompt = (id: string, text: string) => request<void>('POST', `${conversationPath(id)}/prompt`, { text })
 

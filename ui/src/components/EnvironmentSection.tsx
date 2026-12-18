@@ -9,6 +9,7 @@ import {
   type ApprovedVersion,
   type Resolved,
 } from '../api'
+import { readOnly } from '../central'
 import { dateTime } from '../zone'
 import type { Project, ProjectEnvironment } from '../types'
 import { IconButton } from './Icon'
@@ -72,7 +73,7 @@ export function EnvironmentSection({ project }: { project: Project }) {
         </span>
       </div>
       {env.status === 'names_changed' && <NamesChanged env={env} />}
-      {env.status === 'changed' ? (
+      {env.status === 'changed' && !readOnly ? (
         <Compare projectId={project.id} env={env} busy={busy} onApprove={(digest) => void attempt(() => approveEnvironment(project.id, digest))} />
       ) : (
         env.file.present && (

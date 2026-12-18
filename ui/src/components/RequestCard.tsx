@@ -3,16 +3,21 @@ import { answerRequest, type Answer } from '../api'
 import type { FormField, PendingRequest, Question, RequestPayload } from '../types'
 import { QuestionCopy } from './Copy'
 import { IconButton } from './Icon'
+import type { Owner } from '../owners'
+import { OwnerName } from './Owner'
 
 interface RequestCardProps {
   conversationId: string
   request: PendingRequest
+  // the machine that asks.
+  owner: Owner
   // keyed: this is the approval the reply box's keys answer (allowKeys), so
   // its Allow buttons name them.
   keyed?: boolean
   // held: why the card cannot be answered now, or null. while the page is
   // stale it cannot stand behind the pending set it shows, so the card
-  // waits, saying why, as the panel's other controls do.
+  // waits, saying why, as the panel's other controls do; '' where the panel
+  // has said it already.
   held?: string | null
   // stopping: why the answers that would let work go on wait, while an
   // interrupt or a release is under way, or null. Deny and Dismiss stay live,
@@ -52,7 +57,7 @@ function AllowButton({ decision, keyed, sending, onAnswer }: { decision: 'allow'
 // stop under way; Deny and Dismiss read none of it.
 const Stopping = createContext(false)
 
-export function RequestCard({ conversationId, request, keyed = false, held = null, stopping = null }: RequestCardProps) {
+export function RequestCard({ conversationId, request, owner, keyed = false, held = null, stopping = null }: RequestCardProps) {
   const [error, setError] = useState<string | null>(null)
   const [answering, setSending] = useState(false)
   // the forms disable their answers while one is being sent, and while held.
@@ -75,6 +80,7 @@ export function RequestCard({ conversationId, request, keyed = false, held = nul
   return (
     <Stopping.Provider value={stopping !== null}>
       <section className="request-card" data-request={request.id} aria-label={request.kind === 'question' ? 'Question' : 'Approval'}>
+        <OwnerName owner={owner} lead="asked on" />
         {/* a question copies as it was asked; an approval has nothing to copy. */}
         {request.kind === 'question' && <QuestionCopy payload={request.payload} />}
         {request.kind === 'question' && request.payload?.fields ? (

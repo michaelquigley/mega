@@ -1,6 +1,7 @@
 import { useNow } from '../clock'
 import { harnesses } from '../harnesses'
 import { limitLine, windowOrder } from '../limits'
+import type { Owner } from '../owners'
 import type { HarnessStatus } from '../types'
 import { PopOut } from './PopOut'
 
@@ -8,10 +9,12 @@ import { PopOut } from './PopOut'
 // for each harness that reports its plan's limits, with each window as its
 // conversations last reported it. it is never attention, and reads nothing:
 // the state carries the limits on each harness as they arrive.
-export function PlanLimits({ statuses, side }: { statuses: HarnessStatus[] | undefined; side: 'up' | 'right' }) {
+// owner is the machine they are of, on central's page, where each has its own.
+export function PlanLimits({ statuses, side, owner }: { statuses: HarnessStatus[] | undefined; side: 'up' | 'right' | 'down'; owner?: Owner }) {
+  const label = owner ? `Plan limits on ${owner.name}` : 'Plan limits'
   return (
-    <PopOut icon="data_usage" label="Plan limits" title="Plan limits" side={side} className="plan-limits">
-      <p className="muted limits-note">As each harness last reported them, from whichever of its conversations ran.</p>
+    <PopOut icon="data_usage" label={label} title={label} side={side} className="plan-limits">
+      <p className="muted limits-note">{owner && !owner.live && 'Last known. '}As each harness last reported them, from whichever of its conversations ran.</p>
       {harnesses
         .filter((h) => h.reportsLimits)
         .map((h) => (

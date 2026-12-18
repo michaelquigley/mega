@@ -1,0 +1,617 @@
+// browser check: central's page with the work of two machines on it.
+//
+//   make checks SUITE=combined
+//
+// the central, the front end and the two machines are lib/central.mjs's and
+// lib/front.mjs's. both machines hold a project of the same name in the one
+// folder. twentytwo's link to central goes through a relay that can be cut.
+//
+// the first half is what the page shows and does with the two machines there.
+// the second gives the page a central of its own (scripted): every state read,
+// history and frame comes when the step says, in the order it says, which the
+// real ones cannot be made to do.
+//
+// README.md says what each part checks. it saves shots/{navigator,
+// navigator-dark,conversation,project,rail,apart,apart-rail,apart-conversation,
+// apart-narrow,environments,unavailable,unreported}.png.
+import { central, username } from './lib/central.mjs'
+import { front, relay } from './lib/front.mjs'
+import { checkPort, requireScratchPort, suite, until } from './lib/mega.mjs'
+
+const at = (n) => checkPort() + n
+for (const n of [1, 2, 3, 4]) await requireScratchPort(at(n))
+
+const t = await suite('combined')
+const { check, must } = t
+const under = central(t, { port: at(1), frontPort: at(2) })
+const { origin } = under
+const password = 'a long check password'
+must(under.setPassword(password).status === 0, 'central has a login')
+await under.start()
+const proxy = await front({ key: under.key, cert: under.cert, port: at(2), to: at(1) })
+const wire = await relay({ port: at(5), to: at(1) })
+
+const soon = async (pred, ms = 15000) => {
+  try {
+    await until('a step', pred, ms)
+    return true
+  } catch {
+    return false
+  }
+}
+
+// the operator's tab, and what it asks for.
+const a = await t.page({ fixtureTLS: true })
+const asked = []
+a.on('request', (r) => asked.push(`${r.method()} ${new URL(r.url()).pathname}`))
+await a.goto(origin)
+await a.getByLabel('Username').fill(username)
+await a.getByLabel('Password').fill(password)
+await a.getByRole('button', { name: 'Sign in' }).click()
+must(await soon(() => a.getByText('No environments yet.').isVisible()), 'an empty central opens on its machines’ page')
+const { csrf } = await (await a.context().request.get(`${origin}/api/session`)).json()
+const ask = async (method, path, data) => {
+  const r = await a.context().request.fetch(`${origin}${path}`, { method, headers: { Origin: origin, 'Mega-CSRF': csrf }, data })
+  return r.status() === 204 ? null : r.json()
+}
+const combined = () => ask('GET', '/api/state')
+
+// the machines, each with work: a project of one name in one folder.
+const machines = {
+  fortyfive: under.machine('fortyfive', at(3)),
+  twentytwo: under.machine('twentytwo', at(4), { types: ['design', 'survey'] }),
+}
+const post = async (name, path, body) => {
+  const r = await fetch(`${machines[name].url}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const text = await r.text()
+  if (!r.ok) throw new Error(`${path} on ${name}: ${r.status} ${text}`)
+  return text ? JSON.parse(text) : null
+}
+const shared = t.checkout('shared')
+const env = {}
+const project = {}
+for (const [name, m] of Object.entries(machines)) {
+  const { token } = await ask('POST', '/api/environments', { name })
+  const enrolled = m.enroll(`mega enroll localhost:${at(1)}`, token)
+  must(enrolled.status === 0, `${name} enrolls${enrolled.status ? `: ${enrolled.stdout}${enrolled.stderr}` : ''}`)
+  if (name === 'twentytwo') m.through(at(5))
+  await m.start()
+  project[name] = (await post(name, '/api/projects', { name: 'shared', checkout: shared })).id
+}
+const live = async (name) => (await combined()).environments.find((e) => e.name === name)?.live === true
+must(await soon(async () => (await live('fortyfive')) && (await live('twentytwo'))), 'both machines are live')
+for (const e of (await combined()).environments) env[e.name] = e.id
+const launch = async (name, harness, prompt, extra = {}) => (await post(name, `/api/projects/${project[name]}/conversations`, { harness, prompt, ...extra })).id
+const prompt = (name, id, text) => post(name, `/api/conversations/${id}/prompt`, { text })
+const local = async (name, path) => (await fetch(`${machines[name].url}${path}`)).json()
+const rest = (name, id) => until(`${id} to rest`, async () => ((c) => c.state === 'running' && !c.turn_active && c.last_seq > 2)((await local(name, '/api/state')).conversations.find((c) => c.id === id)))
+const q = (name, id) => `${env[name]}.${id}`
+const c = {}
+c.retry = await launch('fortyfive', 'claude', 'echo\nThe retry loop backs off now.', { types: ['implementation'], working_contexts: ['sync'] })
+c.cache = await launch('fortyfive', 'codex', 'limits 41', { name: 'cache notes', types: ['design'] })
+c.ask = await launch('twentytwo', 'claude', 'ask', { types: ['implementation'], working_contexts: ['release'] })
+c.survey = await launch('twentytwo', 'codex', 'limits 73', { name: 'survey of logs', types: ['survey'] })
+for (const id of [c.retry, c.cache]) await rest('fortyfive', id)
+await rest('twentytwo', c.survey)
+
+// the side panel's parts. a row is found by the machine beside it.
+const nav = (page) => page.locator('nav.sidebar')
+const projectRow = (page, name) => nav(page).locator('.project-row').filter({ has: page.locator('.owner-name', { hasText: name }) })
+const waits = (page) => nav(page).locator('.needs-you .tree-item.waiting')
+const openAt = async (page, name, id) => {
+  await page.evaluate((hash) => (window.location.hash = hash), `#/c/${q(name, id)}`)
+  await page.locator('.conversation').waitFor()
+}
+const held = (page) => page.locator('.panel-cluster .waits')
+const readOnlyOn = (name) => `Central is read-only for now. Use mega on ${name}.`
+
+// what the two look like together.
+must(await soon(async () => (await projectRow(a, 'fortyfive').count()) === 1 && (await projectRow(a, 'twentytwo').count()) === 1), 'one list holds both projects, each row naming its machine')
+check((await nav(a).locator('.project-item .tree-label').allTextContents()).join() === 'shared,shared' && (await nav(a).locator('.project-group').count()) === 1, 'the two have one name and are in one group')
+for (const name of ['fortyfive', 'twentytwo']) await projectRow(a, name).locator('.fold').click()
+check((await nav(a).locator('[data-conversation]').count()) === 4, 'unfolding one leaves the other’s fold its own')
+check(await soon(async () => (await waits(a).count()) === 4), 'the needs-you list is across both')
+const waiting = await waits(a).evaluateAll((rows) => rows.map((r) => `${r.querySelector('.waiting-project').textContent} ${r.querySelector('.waiting-owner').textContent}`))
+check(waiting[0] === 'shared · twentytwo' && waiting.slice(1).every((w) => w === 'shared · fortyfive' || w === 'shared · twentytwo'), `the approval first, each with its project and machine (${waiting.join(' | ')})`)
+const named = await waits(a).evaluateAll((rows) => rows.every((r) => r.querySelector('.waiting-owner').getBoundingClientRect().right <= r.getBoundingClientRect().right + 0.5))
+check(named, 'every machine’s name is whole there, at the default width')
+const tall = async (rows) => (await rows.evaluateAll((all) => all.map((r) => Math.round(r.getBoundingClientRect().height))))
+const [rowHeight] = await tall(nav(a).locator('.project-item'))
+check((await tall(waits(a))).every((h) => h === rowHeight), 'on one row as tall as the tree’s')
+check(/^\(4\) mega$/.test(await a.title()), `the tab counts them (${await a.title()})`)
+check((await nav(a).getByRole('button', { name: 'Register a project' }).count()) === 0 && (await a.getByRole('button', { name: /Shut down/ }).count()) === 0 && (await a.getByRole('button', { name: 'Plan limits' }).count()) === 0, 'nothing registers, shuts down or shows limits from the panel')
+await nav(a).getByRole('button', { name: /all projects\. Switch workspace/ }).click()
+check((await a.getByRole('dialog', { name: 'Workspaces' }).isVisible()) && (await a.getByRole('button', { name: 'New workspace' }).count()) === 0 && (await a.getByRole('button', { name: 'Manage workspace' }).count()) === 0, 'the switcher offers all projects and nothing to make or manage')
+await a.keyboard.press('Escape')
+
+// a conversation, and every command in it held.
+await openAt(a, 'fortyfive', c.retry)
+check(await soon(() => a.locator('.message.assistant').getByText('The retry loop backs off now.').isVisible()), 'a conversation shows its history')
+check((await a.locator('.conversation-head .owner-name').innerText()) === 'fortyfive' && (await a.locator('.bar-identity .owner-name').innerText()) === 'fortyfive', 'its header and its control bar name the machine')
+check((await soon(async () => (await held(a).innerText()) === readOnlyOn('fortyfive'))) && (await a.getByText(/Central is read-only/).count()) === 1, 'one line says why commands wait')
+await t.shot(a, 'navigator')
+await a.emulateMedia({ colorScheme: 'dark' })
+await t.shot(a, 'navigator-dark')
+await a.emulateMedia({ colorScheme: 'light' })
+const box = a.getByLabel('Reply', { exact: true })
+await box.fill('a draft for later, @sha')
+const commands = async () => a.locator('.control-bar').locator('button, select').evaluateAll((all) => all.filter((e) => !e.disabled && e.getAttribute('aria-label') !== 'More').map((e) => e.getAttribute('aria-label')))
+check((await commands()).length === 0, `a draft can be typed, and nothing on the bar can be pressed but More (${(await commands()).join(', ')})`)
+const posts = () => asked.filter((r) => !r.startsWith('GET') && !r.endsWith('/api/session'))
+await a.keyboard.press('Control+Enter')
+await a.getByRole('button', { name: 'More' }).click()
+const offered = await a.getByRole('menu').locator('button:not(:disabled)').allInnerTexts()
+check(offered.length === 1 && offered[0].includes('Native events'), `in the menu only the native events are live (${offered.join(', ')})`)
+await a.keyboard.press('Escape')
+await openAt(a, 'twentytwo', c.ask)
+const card = a.locator('.request-card')
+check((await card.locator('.owner-name').innerText()) === 'asked on twentytwo' && (await card.locator('button:not(:disabled)').count()) === 0, 'a request names its machine, and cannot be answered')
+check((await box.inputValue()) === '', 'the other conversation has no draft')
+await t.shot(a, 'conversation')
+await a.locator('.main').focus()
+await a.keyboard.press('Control+Enter')
+await a.keyboard.press('Control+Shift+Enter')
+await box.focus()
+await a.keyboard.press('Control+Enter')
+await openAt(a, 'fortyfive', c.retry)
+check((await box.inputValue()) === 'a draft for later, @sha', 'the draft is kept with its conversation')
+check(posts().length === 0 && !asked.some((r) => /\/(models|paths|mcp|read|approved)$/.test(r)), `no key, button or opening sent a command, a read or an unserved ask (${posts().join(', ')})`)
+check((await local('twentytwo', '/api/state')).conversations.find((x) => x.id === c.ask).pending.length === 1, 'and the request still waits on its machine')
+await a.evaluate((hash) => (window.location.hash = hash), `#/p/${q('twentytwo', project.twentytwo)}`)
+await a.locator('.project-page').waitFor()
+check((await a.locator('.project-head .owner-name').innerText()) === 'twentytwo' && (await a.locator('.project-head .star').count()) === 0, 'a project’s page names its machine, with no star')
+check((await a.locator('.held-reason').innerText()) === readOnlyOn('twentytwo') && (await a.locator('.project-actions button:not(:disabled)').count()) === 0, 'and holds its commands for the same reason')
+await a.getByText('Project settings').click()
+check((await a.locator('.settings').locator('button, input').evaluateAll((all) => all.filter((e) => !e.matches(':disabled')).length)) === 0, 'its settings too')
+await t.shot(a, 'project')
+await a.keyboard.press('Control+Slash')
+check(await soon(() => a.url().includes(`#/c/${q('twentytwo', c.ask)}`)), 'the next-waiting key opens the first of both machines’')
+await a.keyboard.press('Control+Slash')
+check(await soon(() => a.url().includes(`#/c/${env.fortyfive}.`)), 'and the one after, on the other machine')
+
+// the folded rail.
+await a.keyboard.press('Control+Quote')
+const ring = (name) => a.locator('.rail-projects').getByRole('button', { name: `shared on ${name}:`, exact: false })
+check((await ring('fortyfive').count()) === 1 && (await ring('twentytwo').count()) === 1, 'each ring on the folded rail says its machine')
+await ring('twentytwo').click()
+check((await a.locator('.ring-pop-out .pop-out-head h2').innerText()).replace(/\s+/g, ' ') === 'shared twentytwo', 'and so does its pop-out’s heading')
+await t.shot(a, 'rail')
+await a.keyboard.press('Escape')
+await a.keyboard.press('Control+Quote')
+
+// limits, a machine's own.
+await a.getByRole('button', { name: 'Environments', exact: true }).click()
+const limits = async (name) => {
+  await a.getByRole('button', { name: `Plan limits on ${name}` }).click()
+  const said = await a.getByRole('dialog', { name: `Plan limits on ${name}` }).innerText()
+  if (name === 'twentytwo') await t.shot(a, 'environments')
+  await a.keyboard.press('Escape')
+  return said
+}
+let figures = { fortyfive: await limits('fortyfive'), twentytwo: await limits('twentytwo') }
+check(figures.fortyfive.includes('41% used') && figures.twentytwo.includes('73% used') && !/Last known/.test(figures.fortyfive + figures.twentytwo), 'each machine’s plan limits are its own')
+
+// a second tab, opened on a link, and a rename.
+const b = await t.page({ beside: a })
+await b.goto(`${origin}/#/c/${q('twentytwo', c.survey)}`)
+check(await soon(async () => (await b.locator('.conversation h1').innerText()) === 'survey of logs'), 'a link opens its conversation in a second tab')
+await ask('PATCH', `/api/environments/${env.twentytwo}`, { name: 'the other desk' })
+check((await soon(async () => (await b.locator('.conversation-head .owner-name').innerText()) === 'the other desk')) && b.url().includes(q('twentytwo', c.survey)) && (await soon(async () => (await projectRow(a, 'the other desk').count()) === 1)), 'renamed, the machine is called so in both tabs, at the same address')
+await ask('PATCH', `/api/environments/${env.twentytwo}`, { name: 'twentytwo' })
+await soon(async () => (await projectRow(a, 'twentytwo').count()) === 1)
+
+// a history read that answers after the selection has moved on.
+let late = proxy.holdAnswer(new RegExp(`${c.cache}/events`))
+await openAt(a, 'fortyfive', c.cache)
+await late.arrived
+await openAt(a, 'twentytwo', c.survey)
+await soon(() => a.locator('.message.user').getByText('limits 73').isVisible())
+late.release()
+check((await a.locator('.message.user').allInnerTexts()).join() === 'limits 73' && (await a.locator('.loading').count()) === 0, 'a late answer for the conversation left changes nothing')
+
+// a large Show all, left behind after its first bytes.
+const long = await launch('fortyfive', 'claude', `echo\n${'a long reply '.repeat(4000)}`, { name: 'long' })
+await rest('fortyfive', long)
+for (let i = 0; i < 12; i++) {
+  await prompt('fortyfive', long, `echo\nreply ${i} ${'and more of it '.repeat(6000)}`)
+  await until('the turn to end', async () => (await local('fortyfive', `/api/conversations/${long}/events?turns=1`)).events.some((e) => e.kind === 'assistant' && e.text.startsWith(`reply ${i} `)))
+  await rest('fortyfive', long)
+}
+await openAt(a, 'fortyfive', long)
+await a.getByRole('button', { name: 'Show the whole history' }).waitFor()
+late = proxy.holdAnswer(new RegExp(`${long}/events\\?before`), 'some')
+const dropped = a.waitForEvent('requestfailed', (r) => r.url().includes(`${long}/events?before`))
+const before = asked.filter((r) => r.includes(long)).length
+await a.getByRole('button', { name: 'Show the whole history' }).click()
+await late.arrived
+await openAt(a, 'fortyfive', c.retry)
+check((await dropped).failure().errorText.includes('ABORTED') && (await late.released) === false, 'leaving a large Show all ends it in the browser and at central, partway')
+await prompt('fortyfive', c.retry, 'echo\nstill here')
+check(await soon(() => a.locator('.message.assistant').getByText('still here').isVisible()), 'and the conversation moved to hears its events')
+check((await a.locator('.loading, .error').count()) === 0 && asked.filter((r) => r.includes(long)).length === before + 1, 'with no error and no retry')
+
+// the browser's link lost in the middle of a reply.
+const words = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen'
+const tail = (page) => page.locator('.message.streaming')
+await openAt(a, 'fortyfive', c.retry)
+await prompt('fortyfive', c.retry, `stream 400 6\n${words}`)
+must(await soon(() => tail(a).isVisible()), 'a reply streams')
+proxy.lose()
+check(await soon(async () => (await tail(a).count()) === 0), 'the browser’s link lost, its first words go')
+proxy.restore()
+await soon(() => a.locator('.stale-bar').isHidden())
+let seen = 0
+check(await soon(async () => (seen += await tail(a).count(), await a.locator('.message.assistant').getByText(words).count()) === 1, 30000) && seen === 0, 'back, none of the rest shows until the whole reply arrives, once')
+check((await a.locator('.message.assistant').getByText('The retry loop backs off now.').count()) === 1, 'the earlier rows stayed')
+await rest('fortyfive', c.retry)
+await prompt('fortyfive', c.retry, `stream 200 6\n${words}`)
+check(await soon(() => tail(a).isVisible()), 'and the next reply streams')
+await rest('fortyfive', c.retry)
+
+// a state read that stalls halfway while the stream goes on.
+const givenUp = Promise.any([a, b].map((page) => page.waitForEvent('requestfailed', { predicate: (r) => r.url().endsWith('/api/state'), timeout: 30000 }).then((r) => ({ page, why: r.failure().errorText }))))
+const stalled = proxy.holdAnswer(/^\/api\/state$/, 'half')
+await prompt('fortyfive', c.cache, 'limits 42')
+await stalled.arrived
+const since = Date.now()
+const left = await givenUp.catch(() => null)
+const took = (Date.now() - since) / 1000
+must(left && took > 15 && took < 26, `a state read stalled halfway is given up after about 20 seconds (${took.toFixed(1)}, ${left?.why})`)
+check(await soon(async () => (await left.page.locator('.page-stale').count()) === 1, 900), 'the page is last known from then')
+check(await soon(async () => (await left.page.locator('.page-stale').count()) === 0), 'and the next read brings it back')
+stalled.release()
+
+// twentytwo's link to central lost, with two of its conversations in the
+// middle of a reply: the browser's stream stays up throughout.
+const other = await launch('twentytwo', 'claude', 'echo\nhere too', { name: 'other' })
+await rest('twentytwo', other)
+const third = await launch('twentytwo', 'claude', 'echo\nand here', { name: 'third' })
+await rest('twentytwo', third)
+await openAt(a, 'twentytwo', other)
+await openAt(b, 'twentytwo', third)
+await box.fill('a draft across the outage')
+const slow = Array.from({ length: 90 }, (_, i) => `word${i}`).join(' ')
+await prompt('twentytwo', other, `stream 600 7\n${slow}`)
+await prompt('twentytwo', third, `stream 600 7\n${slow}`)
+must((await soon(() => tail(a).isVisible())) && (await soon(() => tail(b).isVisible())), 'both stream')
+wire.lose()
+check(await soon(async () => (await held(a).innerText()).startsWith('twentytwo is offline'), 45000), 'a machine’s link lost, its conversation says it is offline')
+check((await tail(a).count()) === 0 && (await a.locator('.stale-bar').count()) === 0, 'its words go, and the page as a whole is not stale')
+check((await a.locator('.title-row .state').innerText()).includes('(last known)') && (await a.locator('.message').count()) > 0, 'what it showed stays, marked last known')
+check((await waits(a).allTextContents()).every((w) => !w.includes('twentytwo')) && !(await a.title()).includes(`(${(await combined()).conversations.length})`), 'nothing of it waits for the operator')
+check((await projectRow(a, 'twentytwo').locator('.mark-stale').count()) === 1 && (await projectRow(a, 'fortyfive').locator('.mark-stale').count()) === 0, 'its project is dimmed, and the other’s is not')
+const clock = projectRow(a, 'twentytwo').locator('xpath=..').locator(`[data-conversation="${q('twentytwo', other)}"] .elapsed`).first()
+// the page's clock ticks once a second, and stops at the tick after the loss.
+await a.waitForTimeout(1100)
+const stood = await clock.innerText()
+await t.shot(a, 'apart-conversation')
+const fits = (locator) => locator.evaluate((el) => el.scrollWidth <= el.clientWidth)
+check((await fits(a.locator('.head-place .owner-name'))) && (await a.locator('.head-place .owner-name .icon').isVisible()) && (await fits(projectRow(a, 'twentytwo').locator('.owner-name'))), 'the machine’s name is shown whole, with its offline mark')
+await a.setViewportSize({ width: 640, height: 800 })
+check(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'and nothing runs over in a narrow window')
+await t.shot(a, 'apart-narrow')
+await a.setViewportSize({ width: 1280, height: 900 })
+await openAt(a, 'fortyfive', c.retry)
+await prompt('fortyfive', c.retry, 'echo\nfortyfive goes on')
+check(await soon(() => a.locator('.message.assistant').getByText('fortyfive goes on').isVisible()), 'the other machine’s conversation goes on')
+check((await held(a).innerText()) === readOnlyOn('fortyfive') && (await a.getByRole('button', { name: 'More' }).isEnabled()), 'as it was')
+await t.shot(a, 'apart')
+await a.keyboard.press('Control+Quote')
+check((await ring('twentytwo').getAttribute('title')).startsWith('Last known: ') && !(await ring('fortyfive').getAttribute('title')).startsWith('Last known'), 'the rail says which is last known')
+await t.shot(a, 'apart-rail')
+await a.waitForTimeout(1100)
+await a.keyboard.press('Control+Quote')
+check((await clock.innerText()) === stood, `the lost machine’s clock stands still (${stood})`)
+await a.getByRole('button', { name: 'Environments', exact: true }).click()
+figures = { fortyfive: await limits('fortyfive'), twentytwo: await limits('twentytwo') }
+check(figures.twentytwo.includes('73% used') && figures.twentytwo.includes('Last known.') && !figures.fortyfive.includes('Last known'), 'its limits are kept, as last known')
+wire.restore()
+await openAt(a, 'twentytwo', other)
+check(await soon(async () => (await held(a).innerText()) === readOnlyOn('twentytwo'), 45000), 'its link back, the conversation catches up by itself')
+let tails = 0
+const whole = async (page) => (tails += await tail(page).count(), await page.locator('.message.assistant').getByText(slow).count()) === 1
+check((await soon(() => whole(a), 60000)) && (await soon(() => whole(b), 60000)) && tails === 0, 'neither reply’s end shows before the whole of it does, off screen or on')
+check((await box.inputValue()) === 'a draft across the outage', 'and the draft is where it was')
+await rest('twentytwo', other)
+await prompt('twentytwo', other, `stream 200 6\n${words}`)
+check(await soon(() => tail(a).isVisible()), 'the next reply streams')
+await rest('twentytwo', other)
+
+// central restarted with one machine away: what is known of twentytwo is its
+// name.
+const survey = (page) => nav(page).getByRole('group', { name: 'Filter by type' }).getByRole('button', { name: 'survey' })
+await survey(a).click()
+await survey(b).click()
+check(await soon(async () => (await nav(a).locator('[data-conversation]').count()) === 1), 'a type only twentytwo has filters to its conversation')
+await openAt(b, 'twentytwo', c.survey)
+wire.lose()
+await under.stop()
+await under.start()
+check(await soon(async () => (await live('fortyfive')) && (await nav(b).getByText("twentytwo hasn't reported yet.").isVisible()), 45000), 'central restarted, the panel says twentytwo has yet to report')
+check(await soon(() => b.getByRole('heading', { name: 'Conversation unavailable' }).isVisible()), 'its conversation is unavailable, not gone')
+check((await b.getByText('This conversation is on twentytwo').isVisible()) && b.url().includes(q('twentytwo', c.survey)), 'the page says where it is, and keeps the address')
+await t.shot(b, 'unavailable')
+const cold = await t.page({ beside: a })
+await cold.goto(`${origin}/#/p/${q('twentytwo', project.twentytwo)}`)
+check(await soon(() => cold.getByText('No live machine has this project. It may be on twentytwo').isVisible()), 'a link opened cold says the same of what it may be on')
+check((await survey(a).getAttribute('aria-pressed')) === 'true' && (await survey(b).isVisible()), 'the type stays chosen while its machine has yet to report')
+await survey(a).click()
+check(await soon(async () => (await survey(a).count()) === 0 && (await projectRow(a, 'fortyfive').count()) === 1), 'and can be let go')
+await t.shot(a, 'unreported')
+wire.restore()
+check(await soon(async () => (await nav(b).locator('[data-conversation]').count()) === 1 && (await b.locator('.conversation h1').innerText()) === 'survey of logs', 45000), 'once it reports, the filter finds its conversation and the address opens it')
+check(await soon(() => cold.locator('.project-page').isVisible()), 'the cold link too')
+
+// gone, as against out of reach.
+const removed = await fetch(`${machines.twentytwo.url}/api/conversations/${third}/release`, { method: 'POST' })
+await openAt(b, 'twentytwo', third)
+await until('it to stop', async () => (await local('twentytwo', '/api/state')).conversations.find((x) => x.id === third).state === 'none')
+await fetch(`${machines.twentytwo.url}/api/conversations/${third}`, { method: 'DELETE' })
+check(removed.ok && (await soon(() => b.url().includes(`#/p/${q('twentytwo', project.twentytwo)}`))), 'a conversation removed from a live machine gives way to its project')
+
+// from here the page's central is scripted.
+const base = await combined()
+await ask('DELETE', `/api/environments/${env.twentytwo}`)
+check(await soon(async () => (await projectRow(a, 'twentytwo').count()) === 0), 'a machine revoked takes its projects with it')
+
+const s = await t.page({ beside: a })
+const { id: session } = await (await a.context().request.get(`${origin}/api/session`)).json()
+const E = env.fortyfive
+const F = env.twentytwo
+const X = q('fortyfive', c.retry)
+const Y = q('twentytwo', c.survey)
+const script = { run: 'run-1', socket: null, states: [], histories: [] }
+const holding = (list) => (route) => list.push(route)
+await s.route('**/api/state', holding(script.states))
+await s.route('**/api/conversations/**', holding(script.histories))
+await s.routeWebSocket(/api\/stream/, (ws) => {
+  script.socket = ws
+  ws.send(JSON.stringify({ session, run: script.run }))
+})
+// report is central's state with each machine at a generation, live or not.
+const report = (e, f) => ({
+  ...base,
+  run: script.run,
+  environments: base.environments.map((m) => ({ ...m, live: m.id === E ? e.live : f.live, generation: m.id === E ? e.generation : f.generation })),
+  needs_you: [X, Y],
+})
+const on = (generation) => ({ live: true, generation })
+const off = (generation) => ({ live: false, generation })
+const next = async (list) => {
+  await until('the page to ask', () => list.length > 0)
+  return list.shift()
+}
+const answer = async (json) => (await next(script.states)).fulfill({ json })
+const history = async (json) => (await next(script.histories)).fulfill({ json })
+const frame = (f) => script.socket.send(JSON.stringify(f))
+const ev = (seq, kind, text, extra = {}) => ({ seq, at: '2026-12-17T12:00:00Z', kind, origin: 'managed', text, ...(kind === 'turn_end' ? { status: 'success' } : {}), ...extra })
+const read = (from, through, events, earlier) => ({ from, through, events, ...(earlier ? { earlier } : {}) })
+const event = (e, generation) => frame({ conversation_id: X, event: e, owner: E, generation })
+const words1 = (delta, generation) => frame({ conversation_id: X, delta, owner: E, generation })
+const texts = () => s.locator('.events .message').allInnerTexts()
+const says = (list) => soon(async () => (await texts()).map((x) => x.trim()).join('|') === list.join('|'), 4000)
+// settled is that the page has taken in every frame sent before it.
+const settled = async () => {
+  await s.evaluate(() => new Promise((r) => setTimeout(r, 120)))
+}
+const stillSays = async (list) => {
+  await settled()
+  return (await texts()).map((x) => x.trim()).join('|') === list.join('|')
+}
+const waitingOn = () => waits(s).allTextContents()
+const liveNow = async () => (await held(s).innerText().catch(() => '')) === readOnlyOn('fortyfive')
+
+await s.goto(`${origin}/#/c/${X}`)
+await answer(report(on(3), on(3)))
+await history(read(118, 120, [ev(118, 'user', 'go'), ev(119, 'assistant', 'A0'), ev(120, 'turn_end')]))
+must(await says(['go', 'A0']), 'the scripted central gives the page a conversation')
+check(await soon(async () => (await waitingOn()).length === 2), 'and two waiting, one on each machine')
+
+// one generation, every order. a state retry on the same stream brings the
+// machine back at the generation of its withdrawal.
+const withdrawn = (owner, generation) => frame({ state_changed: true, withdrawn: true, owner, generation })
+withdrawn(E, 4)
+check(await soon(async () => (await waitingOn()).every((w) => w.includes('twentytwo')) && /^\(1\)/.test(await s.title())), 'a withdrawal takes its machine’s from the list and the count at once, before any read')
+await answer(report(on(4), on(3)))
+await history(read(121, 120, []))
+check((await soon(liveNow)) && (await waitingOn()).length === 2, 'a live report of that generation brings it back')
+withdrawn(E, 4)
+await settled()
+check((await liveNow()) && (await waitingOn()).length === 2, 'the withdrawal heard again, late, changes nothing')
+await answer(report(on(4), on(3)))
+await settled()
+check((await liveNow()) && script.histories.length === 0, 'nor does the read it asks for, and nothing is read again')
+// the report first: the live answer overtakes the withdrawal on the socket.
+frame({ state_changed: true })
+await answer(report(on(6), on(3)))
+await history(read(121, 120, []))
+check(await soon(liveNow), 'a live report of a newer generation, ahead of its frames, is live')
+withdrawn(E, 6)
+event(ev(121, 'user', 'from before'), 5)
+await settled()
+check((await liveNow()) && (await stillSays(['go', 'A0'])), 'the withdrawal behind it displaces nothing, and a frame from before it is ignored')
+await answer(report(on(6), on(3)))
+// a read asked before a withdrawal and answered after.
+frame({ state_changed: true })
+const overtaken = await next(script.states)
+withdrawn(F, 4)
+check(await soon(async () => (await waitingOn()).length === 1 && (await projectRow(s, 'twentytwo').locator('.mark-stale').count()) === 1), 'the other machine withdrawn while a read is out')
+await overtaken.fulfill({ json: report(on(6), on(3)) })
+await settled()
+check((await waitingOn()).every((w) => w.includes('fortyfive')), 'the older answer cannot bring its requests back')
+await answer(report(on(6), off(4)))
+frame({ state_changed: true })
+await answer(report(on(6), on(4)))
+check(await soon(async () => (await waitingOn()).length === 2), 'its live report at that generation does')
+
+// event 124 live, before the read after 120 that also holds it.
+event(ev(124, 'assistant', 'A124'), 7)
+check(await says(['go', 'A0', 'A124']), 'an event of a new generation shows as it comes')
+check(await soon(async () => (await held(s).innerText()) === "Waiting for fortyfive's next report. What is shown is last known."), 'and commands wait for the report that matches it, saying nothing of a link it has not reported')
+frame({ state_changed: true })
+await answer(report(on(7), on(4)))
+const gap = await next(script.histories)
+check(gap.request().url().includes('since=120') && (await held(s).innerText()) === 'Catching up with fortyfive.', 'live again, the page reads on from 120, and says it is catching up until that lands')
+await gap.fulfill({ json: read(121, 124, [ev(121, 'user', 'and then'), ev(122, 'tool_use', 'ls', { tool: 'Bash', tool_use_id: 'u' }), ev(123, 'tool_result', 'x', { tool_use_id: 'u' }), ev(124, 'assistant', 'A124')]) })
+check((await says(['go', 'A0', 'and then', 'A124'])) && (await soon(liveNow)), 'the gap filled, 124 shows once')
+event(ev(125, 'turn_end'), 7)
+
+// a reply cut by a new stream: the new generation's first frame is its tail.
+words1('first words', 7)
+check(await says(['go', 'A0', 'and then', 'A124', 'first words']), 'a reply streams')
+words1(' lost tail', 8)
+check(await says(['go', 'A0', 'and then', 'A124']), 'a new generation’s first frame takes the words away, and is not shown')
+frame({ state_changed: true })
+await answer(report(on(8), on(4)))
+await history(read(126, 127, [ev(126, 'assistant', 'A whole'), ev(127, 'turn_end')]))
+check(await says(['go', 'A0', 'and then', 'A124', 'A whole']), 'the reply comes whole from the history, once')
+words1('tail of B', 8)
+check(await stillSays(['go', 'A0', 'and then', 'A124', 'A whole']), 'and the turn end in the history starts no streaming')
+event(ev(127, 'turn_end'), 8)
+words1('B starts', 8)
+check(await says(['go', 'A0', 'and then', 'A124', 'A whole', 'B starts']), 'the same turn end, live, does')
+event(ev(128, 'assistant', 'B starts and ends'), 8)
+event(ev(129, 'turn_end'), 8)
+check(await says(['go', 'A0', 'and then', 'A124', 'A whole', 'B starts and ends']), 'and the recorded reply takes its place')
+
+// the other order: history held, with a reply that ends before the next.
+words1('C', 9)
+frame({ state_changed: true })
+await answer(report(on(9), on(4)))
+const heldRead = await next(script.histories)
+event(ev(131, 'turn_end'), 9)
+words1('D begins', 9)
+check(await says(['go', 'A0', 'and then', 'A124', 'A whole', 'B starts and ends', 'D begins']), 'a reply begins while a history read is out')
+await heldRead.fulfill({ json: read(130, 131, [ev(130, 'assistant', 'C whole'), ev(131, 'turn_end')]) })
+check(await says(['go', 'A0', 'and then', 'A124', 'A whole', 'B starts and ends', 'C whole', 'D begins']), 'the earlier reply the read brings does not end it')
+words1(' and goes on', 9)
+check(await says(['go', 'A0', 'and then', 'A124', 'A whole', 'B starts and ends', 'C whole', 'D begins and goes on']), 'it goes on')
+event(ev(132, 'assistant', 'D begins and goes on.'), 9)
+event(ev(133, 'turn_end'), 9)
+check(await says(['go', 'A0', 'and then', 'A124', 'A whole', 'B starts and ends', 'C whole', 'D begins and goes on.']), 'and is replaced once')
+
+// native rows hidden are no hole; an ordinary failed read is tried again; a
+// log shorter than the page's is opened afresh.
+event(ev(134, 'native', 'hidden'), 9)
+event(ev(135, 'user', 'after it'), 9)
+await settled()
+words1('x', 10)
+frame({ state_changed: true })
+await answer(report(on(10), on(4)))
+const after = await next(script.histories)
+check(after.request().url().includes('since=135'), 'a hidden native event leaves no gap')
+await after.fulfill({ status: 502, json: { code: 'environment_not_live', message: 'the machine did not answer' } })
+check(await soon(() => s.locator('.loading').getByText('the machine did not answer').isVisible()), 'a read that fails says so')
+await history(read(136, 135, []))
+check((await soon(liveNow)) && (await s.locator('.loading').count()) === 0, 'and is tried again')
+words1('y', 11)
+frame({ state_changed: true })
+await answer(report(on(11), on(4)))
+await history(read(136, 20, []))
+const afresh = await next(script.histories)
+check(afresh.request().url().includes('turns=10') && (await says([])), 'a log shorter than what was shown clears it')
+await afresh.fulfill({ json: read(15, 20, [ev(15, 'user', 'restored'), ev(16, 'assistant', 'R'), ev(17, 'turn_end')], { turns: 4, events: 14 }) })
+check((await says(['restored', 'R'])) && (await s.getByText('4 earlier turns').isVisible()) && (await soon(liveNow)), 'and is opened afresh, saying what lies before')
+
+// a machine withdrawn by a failed state read keeps its stream, and its frames
+// go on coming at the generation of the withdrawal.
+withdrawn(E, 12)
+event(ev(21, 'turn_end'), 12)
+words1('under way', 12)
+check(await stillSays(['restored', 'R']), 'nothing streams on a machine that is last known, though a turn ends there')
+await answer(report(on(12), on(4)))
+await history(read(22, 21, []))
+must(await soon(liveNow), 'it is live again on the same stream')
+words1(' and on', 12)
+check(await stillSays(['restored', 'R']), 'nor does the rest of that reply')
+event(ev(22, 'turn_end'), 12)
+words1('the next one', 12)
+check(await says(['restored', 'R', 'the next one']), 'the next turn’s does')
+
+// left for its project's page, and its machine's link lost meanwhile.
+const go = (hash) => s.evaluate((h) => (location.hash = h), hash)
+await go(`#/p/${q('fortyfive', project.fortyfive)}`)
+must(await soon(async () => (await s.locator('.events').count()) === 0), 'the conversation is left')
+withdrawn(E, 13)
+await answer(report(on(13), on(4)))
+await go(`#/c/${X}`)
+await history(read(23, 22, []))
+check((await soon(liveNow)) && (await stillSays(['restored', 'R'])), 'a reply cut while its conversation was closed leaves no first words in it')
+
+// a tool running as the link went, and the turn ended while it was away.
+const active = (r) => ({ ...r, conversations: r.conversations.map((held) => (held.id === X ? { ...held, state: 'running', turn_active: true, turn_started_at: new Date().toISOString() } : held)) })
+const running = () => s.locator('.events').getByLabel('Running').count()
+const doing = () => s.locator('.activity').innerText()
+event(ev(23, 'user', 'build it'), 13)
+event(ev(24, 'tool_use', 'make', { tool: 'Bash', tool_use_id: 'v' }), 13)
+frame({ state_changed: true })
+await answer(active(report(on(13), on(4))))
+check((await soon(async () => (await running()) === 1)) && (await doing()).includes('make'), 'a tool runs')
+withdrawn(E, 14)
+await answer(active(report(on(14), on(4))))
+const lagging = await next(script.histories)
+check((await soon(async () => /^Working/.test(await doing()))) && (await running()) === 0 && !(await doing()).includes('make'), 'live again with another turn under way, it is not said to run until the page has read on')
+await lagging.fulfill({ json: read(25, 28, [ev(25, 'tool_result', 'x', { tool_use_id: 'v' }), ev(26, 'turn_end'), ev(27, 'user', 'and list it'), ev(28, 'tool_use', 'ls -l', { tool: 'Bash', tool_use_id: 'w' })]) })
+check((await soon(async () => (await running()) === 1)) && (await doing()).includes('ls -l'), 'and then the one that does is')
+
+// left while that tool runs, which finishes meanwhile: the page hears none of
+// it, and the link is the same when the conversation is opened again.
+await go(`#/p/${q('fortyfive', project.fortyfive)}`)
+must(await soon(async () => (await s.locator('.events').count()) === 0), 'the conversation is left again')
+event(ev(29, 'tool_result', 'x', { tool_use_id: 'w' }), 14)
+event(ev(30, 'turn_end'), 14)
+event(ev(31, 'user', 'and again'), 14)
+event(ev(32, 'tool_use', 'pwd', { tool: 'Bash', tool_use_id: 'p' }), 14)
+frame({ state_changed: true })
+await answer(active(report(on(14), on(4))))
+await go(`#/c/${X}`)
+const reopened = await next(script.histories)
+check(reopened.request().url().includes('since=28') && (await running()) === 0 && !(await doing()).includes('ls -l'), 'opened again, the tool that finished while it was closed is not said to run')
+await reopened.fulfill({ json: read(29, 32, [ev(29, 'tool_result', 'x', { tool_use_id: 'w' }), ev(30, 'turn_end'), ev(31, 'user', 'and again'), ev(32, 'tool_use', 'pwd', { tool: 'Bash', tool_use_id: 'p' })]) })
+check((await soon(async () => (await running()) === 1)) && (await doing()).includes('pwd'), 'until what it missed is read')
+
+// the page's own socket lost while twentytwo goes offline: the read after it
+// is the first the page hears of that, and the clocks stand at its report.
+const asking = base.conversations.find((x) => x.id === q('twentytwo', c.ask))
+must(asking?.pending.length > 0, 'twentytwo has a request waiting')
+const raised = Math.min(...asking.pending.map((r) => Date.parse(r.at)))
+if ((await projectRow(s, 'twentytwo').locator('.fold').getAttribute('aria-expanded')) !== 'true') await projectRow(s, 'twentytwo').locator('.fold').click()
+const gone = script.socket
+gone.close()
+must(await soon(() => script.socket !== gone), 'the page connects again')
+const away = report(on(14), off(5))
+away.environments = away.environments.map((m) => (m.id === F ? { ...m, reported_at: new Date(raised + 30000).toISOString() } : m))
+await answer(away)
+await history(read(33, 32, []))
+check(await soon(async () => (await nav(s).locator(`[data-conversation="${asking.id}"] .elapsed`).first().innerText()) === '30s'), 'a machine found offline after the page reconnects stands at its last report')
+
+// the socket lost and central restarted, its generations starting again. the
+// page takes a state only from its own connection, and from that one's run.
+const lastKnown = async () => (await s.locator('.page-stale').count()) === 1
+frame({ state_changed: true })
+const askedBefore = await next(script.states)
+const runBefore = report(on(20), on(20))
+const was = script.socket
+script.run = 'run-2'
+was.close()
+must(await soon(() => script.socket !== was), 'the page connects to another run of central')
+await askedBefore.fulfill({ json: report(off(20), off(20)) })
+const second = await next(script.states)
+await settled()
+check(await lastKnown(), 'an answer asked for on the connection before does not make the page current')
+await second.fulfill({ json: runBefore })
+await settled()
+check(await lastKnown(), 'nor one from the run before')
+frame({ state_changed: true })
+await answer(report(on(1), on(1)))
+await history(read(33, 32, []))
+check((await soon(liveNow)) && !(await lastKnown()), 'the new run’s is taken, though its generations are lower, and nothing of the two before it is')
+
+await s.unrouteAll().catch(() => undefined)
+await s.close()
+
+for (const m of Object.values(machines)) await m.stop()
+await under.stop()
+proxy.close()
+wire.close()
+await t.done()

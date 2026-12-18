@@ -12,11 +12,16 @@ import { EnvironmentNotice, EnvironmentSection } from './EnvironmentSection'
 import { Icon, IconButton } from './Icon'
 import { fullTime, shortTime } from '../zone'
 import { Types, WorkingContexts } from './Naming'
+import { onCentral } from '../central'
+import type { Owner } from '../owners'
+import { OwnerName } from './Owner'
 import { workspaceOrder } from '../workspaces'
 
 interface ProjectDetailProps {
   // the project, with its star in the tab's workspace.
   project: Project
+  // the machine it is on, for which every command may wait.
+  owner: Owner
   // the tab's named workspace, whose star the page's star is, or null for
   // all projects, where it is the project's own; and every named workspace,
   // for the project's memberships.
@@ -38,7 +43,7 @@ interface ProjectDetailProps {
 // tree groups them; and under them three disclosures, closed at first: the
 // archive, the environment, whose summary says where it comes from and
 // whether it is ready, and the project's settings.
-export function ProjectDetail({ project, workspace, workspaces, conversations, stale, onLaunch, onAdopt, heldBy, claudeCannotRun }: ProjectDetailProps) {
+export function ProjectDetail({ project, owner, workspace, workspaces, conversations, stale, onLaunch, onAdopt, heldBy, claudeCannotRun }: ProjectDetailProps) {
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [open, setOpen] = useState({ archived: false, environment: false, settings: false })
@@ -110,19 +115,24 @@ export function ProjectDetail({ project, workspace, workspaces, conversations, s
             panel's tree there. */}
         <div className="project-title">
           <h1>{project.name}</h1>
-          <IconButton
-            className="star"
-            icon={project.starred ? 'star' : 'star_border'}
-            label={`${project.starred ? 'Unstar' : 'Star'} ${project.name} in ${workspace?.name ?? 'all projects'}`}
-            aria-pressed={project.starred}
-            onClick={() => void attempt(() => (workspace ? starInWorkspace(workspace.id, project.id, !project.starred) : starProject(project.id, !project.starred)))}
-          />
+          {!onCentral && (
+            <IconButton
+              className="star"
+              icon={project.starred ? 'star' : 'star_border'}
+              label={`${project.starred ? 'Unstar' : 'Star'} ${project.name} in ${workspace?.name ?? 'all projects'}`}
+              aria-pressed={project.starred}
+              onClick={() => void attempt(() => (workspace ? starInWorkspace(workspace.id, project.id, !project.starred) : starProject(project.id, !project.starred)))}
+            />
+          )}
         </div>
         <span className="section-actions project-actions">
           <IconButton icon="download" label={heldBy ?? 'Adopt a session'} word="Adopt" disabled={heldBy !== null} onClick={onAdopt} />
           <IconButton icon="add_comment" label={heldBy ?? 'New conversation'} word="New conversation" disabled={heldBy !== null} onClick={onLaunch} />
         </span>
-        <code className="project-checkout">{project.checkout}</code>
+        <span className="project-checkout">
+          <OwnerName owner={owner} />
+          <code>{project.checkout}</code>
+        </span>
         {heldHere && <p className="held-reason">{heldHere}</p>}
       </header>
       {project.checkout_missing && (
@@ -200,6 +210,7 @@ export function ProjectDetail({ project, workspace, workspaces, conversations, s
                       icon="unarchive"
                       label={`Re-activate ${conversation.title}`}
                       word="Re-activate"
+                      disabled={owner.waits !== null}
                       onClick={() => void attempt(() => reactivateConversation(conversation.id))}
                     />
                   </li>
@@ -217,7 +228,9 @@ export function ProjectDetail({ project, workspace, workspaces, conversations, s
             open={open.environment}
             onToggle={toggle('environment')}
           >
-            <EnvironmentSection key={project.id} project={project} />
+            <fieldset className="commands" disabled={owner.waits !== null}>
+              <EnvironmentSection key={project.id} project={project} />
+            </fieldset>
           </Disclosure>
         )}
         <Disclosure
@@ -227,53 +240,55 @@ export function ProjectDetail({ project, workspace, workspaces, conversations, s
           open={open.settings}
           onToggle={toggle('settings')}
         >
-          <RenameField key={project.name} project={project} onRename={(name) => void attempt(() => renameProject(project.id, name))} />
-          {named.length > 0 && (
-            <fieldset className="project-workspaces">
-              <legend>Workspaces</legend>
-              {named.map((w) => {
-                const member = w.members.some((m) => m.project_id === project.id)
-                return (
-                  <label key={w.id}>
-                    <input
-                      type="checkbox"
-                      checked={member}
-                      onChange={(event) => void attempt(() => (event.target.checked ? joinWorkspace(w.id, project.id) : leaveWorkspace(w.id, project.id)))}
-                    />
-                    {w.name}
-                  </label>
-                )
-              })}
-            </fieldset>
-          )}
-          <section className="danger">
-            {confirming ? (
-              <>
-                <p>
-                  mega forgets this project and its conversations: its own copy of their history and their
-                  reading positions are deleted. The checkout and the native sessions stay untouched, and the sessions
-                  can be adopted again if the checkout is registered again.
-                </p>
-                {unsettled.length > 0 && (
-                  <p className="muted">
-                    Release or resume first: {unsettled.map((conversation) => conversation.title).join(', ')}.
-                  </p>
-                )}
-                <span className="actions-row">
-                  <IconButton
-                    icon="delete"
-                    label="Remove the project from mega"
-                    word="Remove"
-                    disabled={unsettled.length > 0}
-                    onClick={() => void attempt(() => removeProject(project.id))}
-                  />
-                  <IconButton icon="close" label="Cancel" onClick={() => setConfirming(false)} />
-                </span>
-              </>
-            ) : (
-              <IconButton icon="delete" label="Remove from mega" word="Remove from mega" onClick={() => setConfirming(true)} />
+          <fieldset className="commands" disabled={owner.waits !== null}>
+            <RenameField key={project.name} project={project} onRename={(name) => void attempt(() => renameProject(project.id, name))} />
+            {named.length > 0 && (
+              <fieldset className="project-workspaces">
+                <legend>Workspaces</legend>
+                {named.map((w) => {
+                  const member = w.members.some((m) => m.project_id === project.id)
+                  return (
+                    <label key={w.id}>
+                      <input
+                        type="checkbox"
+                        checked={member}
+                        onChange={(event) => void attempt(() => (event.target.checked ? joinWorkspace(w.id, project.id) : leaveWorkspace(w.id, project.id)))}
+                      />
+                      {w.name}
+                    </label>
+                  )
+                })}
+              </fieldset>
             )}
-          </section>
+            <section className="danger">
+              {confirming ? (
+                <>
+                  <p>
+                    mega forgets this project and its conversations: its own copy of their history and their
+                    reading positions are deleted. The checkout and the native sessions stay untouched, and the sessions
+                    can be adopted again if the checkout is registered again.
+                  </p>
+                  {unsettled.length > 0 && (
+                    <p className="muted">
+                      Release or resume first: {unsettled.map((conversation) => conversation.title).join(', ')}.
+                    </p>
+                  )}
+                  <span className="actions-row">
+                    <IconButton
+                      icon="delete"
+                      label="Remove the project from mega"
+                      word="Remove"
+                      disabled={unsettled.length > 0}
+                      onClick={() => void attempt(() => removeProject(project.id))}
+                    />
+                    <IconButton icon="close" label="Cancel" onClick={() => setConfirming(false)} />
+                  </span>
+                </>
+              ) : (
+                <IconButton icon="delete" label="Remove from mega" word="Remove from mega" onClick={() => setConfirming(true)} />
+              )}
+            </section>
+          </fieldset>
         </Disclosure>
       </div>
     </article>

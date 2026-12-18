@@ -754,12 +754,12 @@ await modalPage.getByRole('button', { name: 'More', exact: true }).click()
 await modalPage.getByRole('menuitem', { name: /MCP server/ }).click()
 const openMcp = modalPage.locator('dialog[open]')
 await openMcp.getByText('Connected', { exact: true }).first().waitFor()
-const modalNotice = openMcp.getByRole('status').filter({ hasText: 'Everything shown is last known.' })
+const modalNotice = openMcp.getByRole('status').filter({ hasText: 'Showing last known status.' })
 check((await modalNotice.count()) === 0, 'an MCP dialog opened while live has no last-known notice')
 reads.length = 0
 await t.stop()
 await modalNotice.waitFor()
-check((await modalNotice.ariaSnapshot()).includes('status: Everything shown is last known.') &&
+check((await modalNotice.ariaSnapshot()).includes('status: Showing last known status.') &&
   (await openMcp.locator('.dialog-head + .notice').count()) === 1,
   'the open MCP dialog gains one accessible last-known notice at its head when the service stops')
 await modalPage.locator('.stale-bar').waitFor()
@@ -1664,7 +1664,7 @@ await readOnlyMark.waitFor()
 await closeUp('read-only-bar')
 await boxStream.drop()
 await boxPage.locator('.stale-bar').waitFor()
-check((await readOnlyMark.isVisible()) && (await boxPage.locator('.stale-bar').textContent()).includes('Everything shown is last known.'), 'losing contact while read-only keeps the glyph visible under the last-known bar')
+check((await readOnlyMark.isVisible()) && (await boxPage.locator('.stale-bar').textContent()).includes('Showing last known status.'), 'losing contact while read-only keeps the glyph visible under the last-known bar')
 await t.stop()
 rewriteConversation(boxed, (row) => row.replace(/runtime: none/, 'runtime: unsupervised'))
 await t.start()

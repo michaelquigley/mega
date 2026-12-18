@@ -17,6 +17,7 @@ import close from '@material-design-icons/svg/filled/close.svg?raw'
 import code from '@material-design-icons/svg/filled/code.svg?raw'
 import contentCopy from '@material-design-icons/svg/filled/content_copy.svg?raw'
 import createNewFolder from '@material-design-icons/svg/filled/create_new_folder.svg?raw'
+import dns from '@material-design-icons/svg/filled/dns.svg?raw'
 import deleteIcon from '@material-design-icons/svg/filled/delete.svg?raw'
 import doneAll from '@material-design-icons/svg/filled/done_all.svg?raw'
 import download from '@material-design-icons/svg/filled/download.svg?raw'
@@ -99,6 +100,7 @@ const icons = {
   content_copy: contentCopy,
   create_new_folder: createNewFolder,
   delete: deleteIcon,
+  dns,
   done_all: doneAll,
   download,
   edit,

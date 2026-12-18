@@ -1,3 +1,5 @@
+import { onCentral } from './central'
+
 // the tab's address says what it shows: the workspace in the query,
 // ?workspace=<id>, none for all projects, and the selected project or
 // conversation, or a workspace's own page, in the hash, so a reload, a
@@ -6,14 +8,18 @@
 
 // a selection: a project or a conversation by id; the management page of the
 // tab's workspace (workspace, id ''); or the page that creates one
-// (new-workspace, id '').
-export type Selection = { kind: 'project' | 'conversation' | 'workspace' | 'new-workspace'; id: string }
+// (new-workspace, id ''). central has the page of its machines (environments,
+// id '') and no workspaces of its own to manage yet.
+export type Selection = { kind: 'project' | 'conversation' | 'workspace' | 'new-workspace' | 'environments'; id: string }
 
 export function parseHash(): Selection | null {
-  if (window.location.hash === '#/w') {
+  if (onCentral && window.location.hash === '#/environments') {
+    return { kind: 'environments', id: '' }
+  }
+  if (!onCentral && window.location.hash === '#/w') {
     return { kind: 'workspace', id: '' }
   }
-  if (window.location.hash === '#/w/new') {
+  if (!onCentral && window.location.hash === '#/w/new') {
     return { kind: 'new-workspace', id: '' }
   }
   const match = /^#\/(p|c)\/(.+)$/.exec(window.location.hash)
@@ -29,6 +35,8 @@ export function hashOf(selection: Selection): string {
       return '#/w'
     case 'new-workspace':
       return '#/w/new'
+    case 'environments':
+      return '#/environments'
     default:
       return `#/${selection.kind === 'project' ? 'p' : 'c'}/${encodeURIComponent(selection.id)}`
   }

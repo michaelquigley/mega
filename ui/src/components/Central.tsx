@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { App } from '../App'
 import { ApiError, setCsrf } from '../api'
 import { productName } from '../brand'
 import { readLogin, signIn, startFresh, type Login } from '../central'
 import { asSentence } from '../harnesses'
-import { nextBackoff, RECONNECT_MIN_MS } from '../stream'
-import { Environments } from './Environments'
+import { nextBackoff, RECONNECT_MIN_MS, type StreamSession } from '../stream'
 
 const messageOf = (failure: unknown) => (failure instanceof Error ? failure.message : String(failure))
 
 // Central is the page central serves. it asks who is signed in first, and
-// starts nothing else until someone is.
+// starts nothing else until someone is. then it is mega's page, under that
+// sign-in.
 export function Central() {
   // undefined until central has answered, null once it says no one is.
   const [login, setLogin] = useState<Login | null>()
@@ -68,7 +69,15 @@ export function Central() {
       </main>
     )
   }
-  return login === null ? <SignIn onSignedIn={adopt} /> : <Environments login={login} onEnded={onEnded} />
+  return login === null ? <SignIn onSignedIn={adopt} /> : <SignedIn login={login} onEnded={onEnded} />
+}
+
+function SignedIn({ login, onEnded }: { login: Login; onEnded: () => void }) {
+  const session = useMemo<StreamSession>(
+    () => ({ id: login.id, stands: async () => (await readLogin())?.id === login.id, onEnded }),
+    [login, onEnded],
+  )
+  return <App session={session} />
 }
 
 function SignIn({ onSignedIn }: { onSignedIn: (login: Login | null) => void }) {

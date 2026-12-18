@@ -6,6 +6,8 @@ import type { Conversation, Project } from '../types'
 import { waitingLabel, type Waiting } from '../waiting'
 import { EventList } from './EventList'
 import { Icon, IconButton } from './Icon'
+import type { Owner } from '../owners'
+import { OwnerName } from './Owner'
 import { Types, WorkingContexts } from './Naming'
 import { unsaid, unsaidTypes } from '../naming'
 import { InputPanel } from './InputPanel'
@@ -15,6 +17,11 @@ import { fullTime, shortTime } from '../zone'
 interface ConversationViewProps {
   conversation: Conversation
   project: Project
+  // the machine it is on; why every command to it waits, or null; and whether
+  // its history can be read now.
+  owner: Owner
+  waits: string | null
+  readable: boolean
   log: ConversationLog | null
   // the opening read, or a reconnect's read that has failed, and a read of
   // earlier history, while the page waits on them.
@@ -25,6 +32,9 @@ interface ConversationViewProps {
   // show or hide native events; showing them refetches what is shown.
   onShowNative: (show: boolean) => void
   stale: boolean
+  // the state is current and the history is not yet: what the page missed is
+  // still being read, so no tool it shows unfinished is known to be running.
+  behind: boolean
   onRemoved: () => void
   // why new work waits, or null: prompts and starts wait, and say so.
   heldBy: string | null
@@ -49,7 +59,7 @@ const stateLabels: Record<Conversation['state'], string> = {
 // what the harness reports, the history, and the input panel pinned below
 // it, where every control and every pending request lives.
 export function ConversationView(props: ConversationViewProps) {
-  const { conversation, project, log, loading, loadingEarlier, onEarlier, onShowNative, stale, onRemoved, heldBy, onFollowing, types, held } = props
+  const { conversation, project, owner, waits, readable, log, loading, loadingEarlier, onEarlier, onShowNative, stale, behind, onRemoved, heldBy, onFollowing, types, held } = props
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const showNative = log?.native ?? false
@@ -117,9 +127,12 @@ export function ConversationView(props: ConversationViewProps) {
             environment that needs attention) is on the control bar, which
             is always in view. */}
         <div className="head-strip">
-          <a className="head-project" href={`#/p/${encodeURIComponent(project.id)}`}>
-            {project.name}
-          </a>
+          <span className="head-place">
+            <a className="head-project" href={`#/p/${encodeURIComponent(project.id)}`}>
+              {project.name}
+            </a>
+            <OwnerName owner={owner} />
+          </span>
           <span className="facts">{[harnessLabel(conversation.harness), conversation.version && `v${conversation.version}`].filter(Boolean).join(' · ')}</span>
         </div>
         <div className="title-row">
@@ -203,13 +216,13 @@ export function ConversationView(props: ConversationViewProps) {
       )}
 
       {log?.loaded && log.earlier && log.earlier.turns > 0 && (
-        <Earlier turns={log.earlier.turns} events={log.earlier.events} loading={loadingEarlier} onEarlier={earlierPage} />
+        <Earlier turns={log.earlier.turns} events={log.earlier.events} loading={loadingEarlier} readable={readable} onEarlier={earlierPage} />
       )}
       <EventList
         events={log?.events ?? []}
         pending={pending}
         turnActive={active}
-        stale={stale}
+        stale={stale || behind}
         showNative={showNative}
         delta={delta}
         projectId={project.id}
@@ -224,12 +237,21 @@ export function ConversationView(props: ConversationViewProps) {
             : undefined
         }
       />
-      {(log === null || !log.loaded || loading) && <Loading waiting={loading} />}
+      {!readable && !log?.loaded ? (
+        <p className="muted loading" role="status">
+          The history is read once {owner.name} is back.
+        </p>
+      ) : (
+        (log === null || !log.loaded || loading) && <Loading waiting={loading} />
+      )}
 
       <InputPanel
         conversation={conversation}
         project={project}
-        log={log}
+        owner={owner}
+        waits={waits}
+        readable={readable}
+        log={behind ? null : log}
         stale={stale}
         busy={busy}
         error={error}
@@ -251,8 +273,8 @@ export function ConversationView(props: ConversationViewProps) {
 
 // Earlier says how much history lies above what is shown, with the two ways
 // to reach it: the ten turns before, or all of it. nothing loads on scroll.
-function Earlier({ turns, events, loading, onEarlier }: { turns: number; events: number; loading: Waiting | null; onEarlier: (all: boolean) => void }) {
-  const busy = loading !== null && loading.error === null
+function Earlier({ turns, events, loading, readable, onEarlier }: { turns: number; events: number; loading: Waiting | null; readable: boolean; onEarlier: (all: boolean) => void }) {
+  const busy = !readable || (loading !== null && loading.error === null)
   return (
     <div className="earlier">
       <span className="muted">
