@@ -193,7 +193,19 @@ await a.keyboard.press('Escape')
 // a conversation, its commands live. what they do is the commands suite's.
 await openAt(a, 'fortyfive', c.retry)
 check(await soon(() => a.locator('.message.assistant').getByText('The retry loop backs off now.').isVisible()), 'a conversation shows its history')
-check((await a.locator('.conversation-head .owner-name').innerText()) === 'fortyfive' && (await a.locator('.bar-identity .owner-name').innerText()) === 'fortyfive', 'its header and its control bar name the machine')
+// the reply's recipient reads as on a standalone page: the machine is the
+// header's to name, and the bar keeps its width for the title.
+const recipient = a.locator('.bar-identity')
+const heading = await a.locator('.conversation-head h1').innerText()
+check((await a.locator('.conversation-head .owner-name').innerText()) === 'fortyfive', 'its header names the machine')
+check(
+  (await recipient.locator(':scope > *').evaluateAll((all) => all.map((e) => e.className).join(','))) === 'types,bar-project,bar-title' &&
+    (await recipient.locator('.bar-project').innerText()) === 'shared' &&
+    (await recipient.locator('.bar-title').innerText()) === heading &&
+    (await recipient.getAttribute('title')) === `shared / ${heading}` &&
+    !(await recipient.innerText()).includes('fortyfive'),
+  `its control bar names the recipient as standalone does, without the machine (${await recipient.getAttribute('title')})`,
+)
 check(await soon(() => free(a)), 'nothing says its commands wait')
 await t.shot(a, 'navigator')
 await a.emulateMedia({ colorScheme: 'dark' })

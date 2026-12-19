@@ -16,8 +16,7 @@ import { identity, names, withContext } from '../naming'
 import { PathList } from './PathList'
 import { Dialog } from './Dialog'
 import { Icon, IconButton } from './Icon'
-import { placed, type Owner } from '../owners'
-import { OwnerName } from './Owner'
+import { type Owner } from '../owners'
 import { RequestCard } from './RequestCard'
 import { HarnessIcon } from './HarnessIcon'
 import { McpPanel } from './Mcp'
@@ -745,10 +744,9 @@ export function InputPanel(props: InputPanelProps) {
                 </span>
               )}
             </div>
-            <div className="bar-identity" title={identity(placed(project.name, owner), conversation.title)}>
+            <div className="bar-identity" title={identity(project.name, conversation.title)}>
               <Types types={conversation.types} />
               <span className="bar-project">{project.name}</span>
-              <OwnerName owner={owner} />
               <span className="bar-title">{conversation.title}</span>
             </div>
             <div className="bar-end">
