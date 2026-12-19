@@ -165,7 +165,7 @@ quic:
 
 The certificate and key are read at start, and a pair that cannot be used stops it, as does a `quic.listen` that cannot be bound. `mega enroll` uses UDP port 6345 unless told otherwise. IANA lists 6345 as unassigned. Central's listener for the HTTPS proxy has the same number over TCP, and the two do not meet. A renewed certificate is taken up by restarting central.
 
-Browsers reach it through a proxy on the same machine that ends HTTPS, such as nginx. The proxy must pass the browser's `Host` and `Origin` on unchanged and allow WebSocket upgrades. The checks use a small Node proxy in its place. nginx itself has not been tried.
+Browsers reach it through a proxy on the same machine that ends HTTPS, such as nginx ([Installing central](#installing-central)). The proxy must pass the browser's `Host` and `Origin` on unchanged and allow WebSocket upgrades.
 
 **The login.** `mega central password` sets up the one username and password, changes them, or resets them. It prompts, with the password unseen and asked twice. Central must be stopped, since both hold `<data>/lock`, and central refuses to start until a login exists. A username is 1 to 64 characters and a password 8 to 256. Setting the login signs every browser out.
 
@@ -201,6 +201,119 @@ Every `/api/` path the table and `routes.go` do not give is 401 `signed_out` wit
 - When the sign-in has ended or been replaced, the page clears what it kept for the tab and loads afresh at the same address, which drops its drafts and any late answer. The fresh page shows the login, or runs under the new sign-in.
 
 With no terminal it logs to `central.log`, beside `mega.log`. The log names a session by its `id`, and never holds a username, password, cookie, token or credential.
+
+### Installing central
+
+Central runs on one host that every machine can reach. Each machine keeps running its own mega, `mega` or `mega daemon`, and is enrolled with central. Both roles are the same binary, and one machine can run both. Certificates are the operator's to obtain and renew. Central and the proxy only read them. What follows is one way to install it, on a Linux host with systemd and nginx. The rehearsal (`checks/rehearsal.mjs`) runs this section's nginx block in front of central and two machines, as scratch processes on loopback. The systemd unit, the service user, the paths under `/etc` and `/var/lib`, and the firewall are not part of it.
+
+**The binary.** Build mega as the README says, on any machine of the same platform, and copy the binary where the service runs it, such as `/usr/local/bin/mega`. Central needs no harness, Node or shim.
+
+**The config,** with every location stated:
+
+```yaml
+# /etc/mega/central.yaml
+origin: https://mega.example.com
+listen: 127.0.0.1:6345
+data: /var/lib/mega-central/data
+quic:
+  listen: 0.0.0.0:6345
+  certificate: /etc/ssl/certs/mega.example.com.pem
+  key: /etc/ssl/private/mega.example.com.key
+```
+
+The proxy and central serve the same certificate and key. The certificate file holds the full chain, and must be valid for the name in `origin`, since enrolling holds each machine to that name.
+
+**A user of its own, and the login.** Central runs as a user that can read the key and write the data directory, and nothing more. How it is given the key, such as a group allowed to read it, is the operator's to arrange. The login is set as that user, before the first start:
+
+```sh
+sudo useradd --system --home-dir /var/lib/mega-central --create-home --shell /usr/sbin/nologin mega-central
+sudo -u mega-central mega central password --config /etc/mega/central.yaml
+```
+
+**The service:**
+
+```ini
+# /etc/systemd/system/mega-central.service
+[Unit]
+Description=mega central
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=mega-central
+Environment=XDG_STATE_HOME=/var/lib/mega-central/state
+ExecStart=/usr/local/bin/mega central --config /etc/mega/central.yaml
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`sudo systemctl enable --now mega-central` starts it. With no terminal it logs to `/var/lib/mega-central/state/mega/central.log`. `systemctl stop` ends it in order: every machine hears at once and starts trying again, and keeps working meanwhile. Changing the login means stopping it, running `mega central password` as above, and starting it again.
+
+**The proxy.** An nginx server for the name in `origin`, beside whatever else it serves:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name mega.example.com;
+
+    ssl_certificate     /etc/ssl/certs/mega.example.com.pem;
+    ssl_certificate_key /etc/ssl/private/mega.example.com.key;
+
+    client_max_body_size 1m;
+
+    location / {
+        proxy_pass http://127.0.0.1:6345;
+        proxy_set_header Host $http_host;
+        proxy_http_version 1.1;
+        proxy_next_upstream off;
+        proxy_read_timeout 5m;
+        proxy_request_buffering off;
+        proxy_buffering off;
+    }
+
+    location = /api/stream {
+        proxy_pass http://127.0.0.1:6345;
+        proxy_set_header Host $http_host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_http_version 1.1;
+        proxy_read_timeout 5m;
+    }
+}
+```
+
+- **`Host` as the browser sent it,** port and all, and `Origin`, which nginx passes on by itself. Central refuses a request whose host or origin is not the one in `origin`, 403 `forbidden`.
+- **No retries.** With `proxy_next_upstream off`, nginx never sends a request to central a second time, so a command reaches a machine once at most.
+- **Nothing on disk.** Request and response bodies pass through as they come, so prompts and histories never land in nginx's temporary files. HTTP/1.1 to central carries a request sent in chunks.
+- **Five minutes between reads,** so a launch has time to start its harness and take the opening prompt. `client_max_body_size 1m` matches central's own limit on a request body.
+- **The page's stream** is a WebSocket. Central sends it a heartbeat every 20 seconds, so any idle timeout on the way must be longer.
+- **Access logging** is the operator's choice. nginx's default access log records each request's path, which names projects and conversations by ID, and no bodies.
+
+Another proxy will do if it does the same: passes `Host` and `Origin` on, upgrades the stream, retries nothing, keeps no body on disk, and waits longer than 20 seconds for a quiet connection.
+
+**The UDP port.** Machines reach `quic.listen` directly, not through the proxy. The host's firewall must let them reach UDP 6345, and the name in `origin` must resolve, on each machine, to an IPv4 address that reaches it.
+
+**Machines.** Sign in at the `origin` address, and add each machine from Environments ([Enrolling a machine](#enrolling-a-machine)): **Add environment**, then on the machine `mega enroll mega.example.com` and the token. The second is enrolled the same way, and appears beside the first.
+
+**Replacing the certificate.** Central reads its certificate and key only at start, and nginx at a reload. To put a renewed pair in place, replace the files where they are, then:
+
+```sh
+sudo systemctl reload nginx
+sudo systemctl restart mega-central
+```
+
+Each machine checks the new certificate as it checked the old one, against its own trusted roots and for the name in `origin`. The restart keeps every browser signed in, and each page reconnects. Machines connect again by themselves, with their enrollment, trying at least every eight seconds, and their agents run on throughout. A machine that is away then is listed by name, and its projects keep their places in central's workspaces until it reports. An enrollment token not yet used is lost, and is added again.
+
+**When something is wrong:**
+
+- **The page is refused, 403 `forbidden`.** The proxy changed `Host` or `Origin`, or the address in the browser is not `origin`.
+- **A machine stays offline.** Its log says why, once for each reason. Most often the UDP port is closed to it, the name resolves elsewhere for it, or its roots do not trust central's certificate.
+- **Another protocol.** The machine's log and the Environments page say both versions and which side to update. Update that one. Nothing else changes: the enrollment stands, and the machine connects once both speak the same protocol.
+- **A machine revoked** stops trying until it is enrolled again or mega restarts. Enrolled again, it is a new environment ([Enrolling a machine](#enrolling-a-machine)).
+- **A machine that lost its enrollment,** such as one whose data directory was replaced: central still lists the old one. Revoke it, add the machine again and run `mega enroll` there, with `--replace` if it holds another enrollment. It is a new environment, so its projects are new to central, and are added to central's workspaces and starred again.
+- **A fresh central,** or central's data directory lost: the login, browser sessions, enrollments and central's workspaces and stars are gone. Set the login, and enroll each machine again with `--replace`. The machines' own projects, conversations, workspaces and stars, and their running work, are untouched.
 
 ### Enrolling a machine
 
@@ -1235,7 +1348,7 @@ PNG renderings of both states, for the daemon's tray and desktop integration, ar
 
 `make test` runs the shim's protocol test against a fake SDK, the Go unit tests, and the UI lint and build. It never starts a browser.
 
-`make checks` runs the browser checks in `checks/`, each suite a Playwright script against its own scratch service, using `shim/claude/fake/shim.mjs` in place of the shim so they cost no model turns. It is its own target, run by hand, and `checks/README.md` says what each suite covers. The suites are `central`, `combined`, `conversation`, `dialogs`, `environment`, `firstrun`, `panel`, `readme`, `requests`, `shutdown` and `side`; `make checks SUITE=<name>` runs one. Playwright is pinned in `checks/package.json`, and `make checks-browser` installs its Chromium once. A missing browser stops the run with that command and exit status 3, before any service starts. `checks/lib/mega.mjs` is the plumbing every suite shares. It builds or takes the binary and empties the suite's scratch directory under `$TMPDIR/mega-checks/<suite>`. It writes a config pointing at the fakes, with `environment.shell` `/bin/bash`. It starts the service on 18470 (or `MEGA_CHECK_PORT`, never 6342, the default, nor 8470, the old one, which a mega not yet restarted may still serve) with `HOME` and the XDG directories in scratch, and stops it with SIGINT. Its scratch `HOME` has a `.profile` putting the check's `node` on `PATH`. Since project environments resolve through a login shell from that `HOME`, no project reads the operator's shell start-up files or Claude settings. Each project it registers gets an override activation setting `CLAUDE_CONFIG_DIR` to scratch, unless the suite tests the project's environment itself. The scratch Claude settings, there and in the scratch `HOME`, name `effortLevel: medium` and nothing else, so a new Claude conversation copies the list's default model, `medium` and the manual mode. Every wait is on a condition, checked every 50 ms, never a delay. `checks/lib/gen.mjs` appends seeded, generated turns to a scratch log for the long-conversation steps. `checks/lib/scene.mjs` appends hand-written turns for the README's picture, which `make readme-image` makes from the `readme` suite. A scene's tool calls carry the message the fake shim sends for one, built by the shim's own helper, `shim/claude/fake/messages.mjs`, so the Claude protocol stays with the shim.
+`make checks` runs the browser checks in `checks/`, each suite a Playwright script against its own scratch service, using `shim/claude/fake/shim.mjs` in place of the shim so they cost no model turns. It is its own target, run by hand, and `checks/README.md` says what each suite covers. `make checks SUITE=<name>` runs one suite. Playwright is pinned in `checks/package.json`, and `make checks-browser` installs its Chromium once. A missing browser stops the run with that command and exit status 3, before any service starts. `checks/lib/mega.mjs` is the plumbing every suite shares. It builds or takes the binary and empties the suite's scratch directory under `$TMPDIR/mega-checks/<suite>`. It writes a config pointing at the fakes, with `environment.shell` `/bin/bash`. It starts the service on 18470 (or `MEGA_CHECK_PORT`, never 6342, the default, nor 8470, the old one, which a mega not yet restarted may still serve) with `HOME` and the XDG directories in scratch, and stops it with SIGINT. Its scratch `HOME` has a `.profile` putting the check's `node` on `PATH`. Since project environments resolve through a login shell from that `HOME`, no project reads the operator's shell start-up files or Claude settings. Each project it registers gets an override activation setting `CLAUDE_CONFIG_DIR` to scratch, unless the suite tests the project's environment itself. The scratch Claude settings, there and in the scratch `HOME`, name `effortLevel: medium` and nothing else, so a new Claude conversation copies the list's default model, `medium` and the manual mode. Every wait is on a condition, checked every 50 ms, never a delay. `checks/lib/gen.mjs` appends seeded, generated turns to a scratch log for the long-conversation steps. `checks/lib/scene.mjs` appends hand-written turns for the README's picture, which `make readme-image` makes from the `readme` suite. A scene's tool calls carry the message the fake shim sends for one, built by the shim's own helper, `shim/claude/fake/messages.mjs`, so the Claude protocol stays with the shim.
 
 The fake shim speaks the same frames as the shim, acts on the text of each prompt (`burst`, `drip`, `ask`, `askq`, an `AskUserQuestion` question with two choices, `echo`, `stream`, `tool`, a Bash call that runs for a while before its result, `ask2`, two permission requests at once, `hold`, a turn that starts and says nothing until it is interrupted, `die`, a reply and then an exit with status 1 in the middle of the turn, `deaf`, a reply and then a turn whose interrupt is never answered, so a release closes it unended, `output N`, a Bash call whose result is N lines, and `background N MS`, N backgrounded Bash calls, job i finishing after i×MS with the frames Claude sends and a woken turn, `busy`, a sentence, three tool calls, a reply with a code block, then a permission request, and `actions`, a Bash command of several lines longer than an action's summary keeps, an Edit, and a Bash call that fails), and records its sessions in the directory it runs in; its header says how to set one up. For Codex, `internal/harness/codex/fake/codex` stands in for `codex app-server` when a scratch service's `codex.binary` points at it. It speaks the subset of the app-server protocol the adapter uses, with the frames codex-cli 0.166.0 sends, and acts on the turn's text: `mcp TEXT` raises an MCP tool approval, `form` a typed form, `actions` a long command, a file change and a command that fails, `background MS` a command left running as a terminal session that completes MS after its turn, `askq` a question in the agent's message whose turn waits for a steer, which it answers and then ends the turn, `askq lose` the same question with the fake exiting on the steer without replying, `late-search` a reply of `ok` and its turn's end, then a web search of that turn reported after its end, `late-stream` streaming text for the turn before and for its own while its own turn waits to be interrupted, and anything else replies `ok`. It appends each `turn/steer` it receives to `steers.jsonl` beside its thread store. It pages `thread/list` as 0.166.0 does: at most 100 a page, and under `created_at`, its default, a cursor of the last thread's second that skips the rest of that second. It lists two models and a hidden one, names `fake-large` at `medium` in `config/read`, and reports a turn's model or effort override with `thread/settings/updated`. The fake shim lists `default`, `fake-opus`, `fake-sonnet` and an effortless `fake-haiku`, reports the resolved model in `system/init`, and answers `set_model` (refusing an id it does not offer) and `set_effort`. Its `fallback MODEL` turn reports MODEL in that turn's `system/init` in place of the model requested, as Claude falling back to another model would, so a turn's line can be seen to name both. It sends no `system/init` until a prompt starts a turn, as Claude does, and run with `--idle` it reports `ready` instead, as the shim does. It reports the Claude Code version a file named `claude-version` in its directory holds, else `fake`, so a check can start a runtime inside or outside the tested range. The fake Codex is laid out as a whole package, with `codex-package.json` and a `codex-code-mode-host` beside it, and answers `--version` with the manifest's version, 0.166.0. `internal/harness/claude/fakebuild` stands in for a native Claude Code build: built into a versions folder, it answers `--version` with the version its file is named for, links followed, so one run through a link says the build the link names, and nothing else.
 

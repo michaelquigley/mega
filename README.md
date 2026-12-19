@@ -76,7 +76,7 @@ Install pi as [pi.dev](https://pi.dev) says, and set up its model in pi itself. 
 
 ## What to expect
 
-- **Loopback only, and no login of its own.** mega listens on `127.0.0.1` and refuses anything else. Anyone who can reach its port can drive your agents, so never expose it to a network. To reach it from another machine, go through something that authenticates you first, such as an ssh tunnel or a private share closed to your own account. The central application, `mega central`, does have a login. It is only begun: its page shows the work of every machine enrolled with it and works their conversations and projects, with workspaces and stars of its own, and registers projects on whichever machine you choose, and shuts down one machine's mega once every agent on it is idle ([the guide](docs/current/mega.md#central)). Enroll a machine only with a central you run, since whoever signs in there will be able to drive its agents.
+- **Loopback only, and no login of its own.** mega listens on `127.0.0.1` and refuses anything else. Anyone who can reach its port can drive your agents, so never expose it to a network. To reach it from another machine, go through something that authenticates you first, such as an ssh tunnel or a private share closed to your own account. The central application, `mega central`, does have a login ([Central](#central)). Enroll a machine only with a central you run, since whoever signs in there will be able to drive its agents.
 - **Your own logins.** Each harness runs as you, with your login, settings and permission rules.
 - **Permissions as each harness has them.** mega never relaxes a harness's permissions, never accepts a trust dialog for you, and never approves anything for you. Every approval waits for your answer.
 - **What mega stores, and where:**
@@ -169,6 +169,21 @@ mega desktop remove      # removes exactly those files
 ```
 
 The launcher runs `mega daemon` through your interactive shell, from wherever the binary was when you ran `integrate`; run it again if you move the binary. Nothing starts at login. Launching the daemon while mega is already running opens the running mega's page and exits.
+
+## Central
+
+`mega central` gives one page for the work on several machines. It runs on a host every machine can reach, behind an HTTPS proxy there, and the mega on each machine enrolls with it and connects out to it over UDP. Its page shows every enrolled machine's projects and conversations and works them, with workspaces and stars of its own, registers projects on the machine you choose, and shuts a machine's mega down once every agent there is idle. Each machine's own page works as before, with central or without it.
+
+To install it on a Linux host with systemd and nginx:
+
+1. **Build mega** as above, and copy the binary to `/usr/local/bin/mega` on central's host.
+2. **Write `/etc/mega/central.yaml`,** naming the address browsers use, the certificate and key, and the data directory.
+3. **Make a user for central,** able to read the key, and set the login as that user: `sudo -u mega-central mega central password --config /etc/mega/central.yaml`.
+4. **Run it under systemd,** and put nginx in front of it with the server block the guide gives.
+5. **Open UDP 6345** on central's host to your machines.
+6. **Enroll each machine.** Sign in, choose **Add environment** on the Environments page, and on the machine run the command it shows, `mega enroll mega.example.com`, pasting the token at its prompt.
+
+The guide's [Installing central](docs/current/mega.md#installing-central) has each file in full. It also covers the nginx configuration and why each line is there, renewing the certificate, and what to do when a machine will not connect, speaks another protocol, is revoked or loses its enrollment.
 
 ## More
 

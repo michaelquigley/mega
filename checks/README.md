@@ -303,6 +303,22 @@ Where things go:
 
   Set `MEGA_CHECK_GECKODRIVER` to a local geckodriver executable to add three steps in a Firefox-family browser with scratch profiles. They check the moving, reduced-motion and stale shapes. Set `MEGA_CHECK_GECKO_BINARY` to select the browser executable, for example LibreWolf.
 - **`readme.mjs`** (6 steps): the README's picture of mega. A scratch mega of three projects, with conversations on all three harnesses in the states the side panel shows: a Claude Code approval waiting, a Codex reply unread, a pi turn running, one read and idle, and one Claude Code conversation holding hand-written turns from `lib/scene.mjs`, so its history reads as real work. It checks that needs-you holds the approval and the unread reply and that the pi turn is running. It then opens the hand-written conversation, unfolds every project, opens the last action, holds the working mark still, checks that the page is drawn in the dark palette, and saves it at 1440×900 as `shots/workspace.png`. `make readme-image` runs it and copies the picture to `docs/images/workspace.png`.
+- **`rehearsal.mjs`** (51 steps): the installation of central rehearsed with a real nginx, running the server block from "Installing central" in `docs/current/mega.md` with this run's port, name, certificate and central substituted. The nginx is the machine's own, else the distribution's package, fetched with `apt-get download` and unpacked with `dpkg -x` into the scratch root once, never installed. One that cannot be had leaves the suite unable to run, saying why. A certificate authority made for the run issues central's certificate, and the machines trust it. Two machines, `fortyfive` and `twentytwo`, run as in `combined`, on the four ports above the suite's own and a UDP relay on the fifth. The suite builds the test peer in `testdata/peer`, which stands in for a machine of the next protocol. It takes about three minutes, a minute of it building a 25 MB history. It checks:
+  - the login set with `mega central password`, and the sign-in, the page and its stream through nginx;
+  - the two machines enrolled with the page's command and token, one while it runs and one before it starts, with their projects in one of central's workspaces, `hq`;
+  - the whole circuit:
+    - reading Claude on `fortyfive`, answering Codex on `twentytwo`, then back to Claude;
+    - `twentytwo` cut off, with `fortyfive`'s work finished through central and a request answered on `twentytwo`'s own page, then seen once at central when it is back;
+    - central restarted, with no agent lost, the tab still signed in and `hq` as it was;
+  - a renewed certificate put in place: nginx reloaded and serving it, then central restarted with `twentytwo` away. `fortyfive` connects again and its Claude answers, `twentytwo` keeps its place in `hq`, and both are back once it starts;
+  - the peer turned away for its protocol, shown central's new certificate, and the Environments page saying which side to update, while `fortyfive` works through central;
+  - a 68 KB prompt, larger than nginx's client body buffer, reaching the machine whole;
+  - Show all on a 25 MB history left partway, at 64 KB/s. It ends in the browser, and the machine's slow-request line shows its writer stopped partway. The conversation moved to hears its events on the stream the tab had;
+  - Show all on a smaller history read through at 128 KB/s, every event there;
+  - no file ever made in nginx's client body or proxy temporary directories, which are watched from the start for files removed at once as well, and no warning from nginx that it buffered one;
+  - no page errors and nothing fetched off loopback.
+
+  It saves `shots/{circuit,mismatched}.png`.
 - **`requests.mjs`** (91 steps): requests. Every request it allows, answers with a choice, or presses a key at, is first checked to be the fake's own, by kind, tool and command or MCP parameters, as is every one it denies or dismisses as a step's subject, and a step that only needs its cards cleared interrupts and answers nothing. It checks the following:
   - a permission card docked above the reply box, not in the history, with its one-line row there;
   - focus on the card neither opening the box nor moving the card;
@@ -593,6 +609,6 @@ The rules:
 - Only data goes in scratch. A suite never writes outside its scratch directory, apart from what the service writes there for it.
 - Say at the top of the file what the suite checks, and add it to the list above.
 
-`lib/central.mjs` runs a central and the machines enrolled with it, for the two suites that need them. `lib/front.mjs` is the HTTPS proxy they put where nginx would be. It makes its own certificate with `openssl`, can drop every connection, and can hold one answer or one upgrade on its way, whole or in part. It also has the UDP relay. A page opened with `fixtureTLS` accepts that certificate, and `beside` opens another tab of the same browser.
+`lib/central.mjs` runs a central and the machines enrolled with it, for the suites that need them. `lib/front.mjs` is the HTTPS proxy most of them put where nginx would be. It makes its own certificate with `openssl`, can drop every connection, and can hold one answer or one upgrade on its way, whole or in part. It also has the UDP relay. `lib/nginx.mjs` runs the real nginx `rehearsal` puts there, and makes the certificate authority behind its certificates. A page opened with `fixtureTLS` accepts a certificate made for the run, and `beside` opens another tab of the same browser.
 
 `lib/gen.mjs` appends generated turns to a scratch conversation's log, for a suite that needs a long conversation. It is seeded, so the same seed writes the same conversation.

@@ -12,12 +12,14 @@ import { until } from './mega.mjs'
 export const username = 'the-operator'
 
 // central makes one under the suite's scratch, to listen on port and be
-// reached at frontPort. it starts nothing.
-export function central(t, { port: centralPort, frontPort }) {
+// reached at frontPort. it starts nothing. its certificate is made for the
+// run, unless tls gives a key, a certificate and the root the machines are to
+// trust it by.
+export function central(t, { port: centralPort, frontPort, tls }) {
   const origin = `https://localhost:${frontPort}`
   const dir = join(t.dir, 'central')
   mkdirSync(dir)
-  const { key, cert } = certificate(dir)
+  const { key, cert, trust = cert } = tls ?? certificate(dir)
   const config = join(dir, 'central.yaml')
   const record = join(dir, 'data/record.yaml')
   writeFileSync(
@@ -55,7 +57,7 @@ export function central(t, { port: centralPort, frontPort }) {
   process.on('exit', () => running?.kill('SIGKILL'))
 
   // the machines: megas as the suite's own is, each with its data, log and
-  // trust in this run's certificate.
+  // trust in this run's certificate, or the root tls named.
   const machine = (name, port, { types = [] } = {}) => {
     const at = join(t.dir, name)
     mkdirSync(at)
@@ -67,12 +69,15 @@ export function central(t, { port: centralPort, frontPort }) {
         .replace(/^data: .*$/m, `data: ${join(at, 'data')}`)
         .replace(/^name: .*$/m, `name: ${name}`) + (types.length > 0 ? ['types:', ...types.map((type) => `  - ${type}`), ''].join('\n') : ''),
     )
-    const its = { ...env, XDG_STATE_HOME: join(at, 'state'), SSL_CERT_FILE: cert }
+    const its = { ...env, XDG_STATE_HOME: join(at, 'state'), SSL_CERT_FILE: trust }
     let running = null
     process.on('exit', () => running?.kill('SIGKILL'))
     const url = `http://127.0.0.1:${port}`
     return {
       url,
+      // where its enrollment is kept, and the environment it runs in.
+      enrollment: join(at, 'data/enrollment.yaml'),
+      env: its,
       log: () => readFileSync(join(at, 'state/mega/mega.log'), 'utf8'),
       credential: () => /^credential: (\S+)$/m.exec(readFileSync(join(at, 'data/enrollment.yaml'), 'utf8'))[1],
       start: async () => {
