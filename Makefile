@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := build
-GOBIN ?= $(shell go env GOPATH)/bin
+GOBIN ?= $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 
 ifeq ($(filter-out /,$(abspath $(GOBIN))),)
 $(error GOBIN is '$(GOBIN)'; it must name a real directory)
@@ -28,7 +28,7 @@ BUILD_VERSION := $(or $(BUILD_TAG),$(BUILD_NEXT)-dev.$(shell date -u +%Y%m%d).$(
 LDFLAGS += -X $(BUILD_PKG).Version=$(BUILD_VERSION) -X $(BUILD_PKG).Hash=$(BUILD_HASH)
 endif
 
-.PHONY: build test e2e checks checks-deps checks-browser clean frontend frontend-test shim readme-image
+.PHONY: build push test e2e checks checks-deps checks-browser clean frontend frontend-test shim readme-image
 
 # browser checks keep their binary, data, logs and screenshots here.
 CHECKS_DIR ?= $(or $(TMPDIR),/tmp)/mega-checks
@@ -48,6 +48,12 @@ shim:
 # depends on frontend so go:embed all:dist always has content.
 build: frontend shim
 	go install -ldflags "$(LDFLAGS)" ./...
+
+# push labels the build with the host platform. An explicit GOBIN makes
+# go install refuse a cross-build instead of leaving an older mega here.
+push: export GOBIN := $(GOBIN)
+push: build
+	push vendor "$(GOBIN)/mega" mega --version "$(BUILD_VERSION)"
 
 # the full gate includes the frontend because the shipped Go build embeds it.
 test: frontend-test shim

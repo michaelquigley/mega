@@ -97,6 +97,8 @@ Install pi as [pi.dev](https://pi.dev) says, and set up its model in pi itself. 
 
 There are no prebuilt binaries yet: you build mega from a clone, as above. A release is a tag on the source, the latest `v0.1.2`. Check one out before `make` to build it, and `mega version` says which build you have.
 
+If you run [push](https://github.com/michaelquigley/push), `make push` builds mega and publishes the binary to your configured depot under `mega`. Central needs only that binary. Machines running Claude Code also need the matching bridge and dependencies locally. Set [`claude.shim`](#configuration) if the bridge is at a different path there. Restart each service when you want it to use the new build.
+
 ## Where things go wrong
 
 Each of these is what mega, or your shell, says, and what to do.

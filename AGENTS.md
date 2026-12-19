@@ -49,7 +49,7 @@ When waiting for a batch review, prefer `terminus review --kind working-tree`. I
 - Keep credentials and private transcripts out of reports and committed fixtures.
 - Durable project memory goes in `docs/journal/YYYY-MM-DD.md`, one file per day, appended across sessions: current state, gotchas, decisions, and what a future session would otherwise rediscover. Read recent entries before changing anything; where an entry conflicts with the code, the code wins.
 - `CHANGELOG.md` follows the house convention: newest release first, prose entries led by `FEATURE:`, `CHANGE:` or `FIX:`, new entries into the `## Unreleased` slot. An entry is a sentence or two for someone running mega, and a change they would not notice gets none.
-- The `Makefile` is the facade: bare `make` builds, `make test` is the full ordinary gate including the UI, `make clean` removes only project-owned artifacts. Harness round trips live under `make e2e` and are run by hand.
+- The `Makefile` is the facade. Bare `make` builds. `make push` builds and publishes the binary to the configured push depot, so test it against a disposable depot. `make test` is the full ordinary gate including the UI. `make clean` removes only project-owned artifacts. Harness round trips live under `make e2e` and are run by hand.
 - The roadmap is `docs/future/roadmap/`, one markdown file per item. Capture freely with `state: inbox`; never touch `.ranger/`, never delete items unasked.
 - Run `unfurl -i <file>` on authored or edited markdown before handoff.
 

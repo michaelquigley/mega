@@ -208,6 +208,10 @@ Central runs on one host that every machine can reach. Each machine keeps runnin
 
 **The binary.** Build mega as the README says, on any machine of the same platform, and copy the binary where the service runs it, such as `/usr/local/bin/mega`. Central needs no harness, Node or shim.
 
+With [push](https://github.com/michaelquigley/push), run `make push` on a machine of the same platform as the destination. It builds mega and publishes the binary as `mega` in the configured depot. From a git checkout the depot label matches the version in the binary. Have push install it on central's host at the path the unit runs, and restart `mega-central` after syncing. The config, certificates and service unit stay on the host.
+
+For a workstation running Claude Code, keep `shim/claude` from the matching checkout and run `npm --prefix shim/claude ci` there from the checkout root. If the bridge directory differs from the path stamped into the binary, set `claude.shim` in the workstation's `mega.yaml` to the local directory containing `shim.mjs`.
+
 **The config,** with every location stated:
 
 ```yaml
