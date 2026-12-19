@@ -90,6 +90,17 @@ func (f *feed) cut() {
 	f.socket = nil
 }
 
+// ends closes the event stream as the machine does when its subscription
+// ends.
+func (f *feed) ends() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	closing := websocket.FormatCloseMessage(websocket.CloseGoingAway, "")
+	f.socket.WriteControl(websocket.CloseMessage, closing, time.Now().Add(time.Second))
+	f.socket.Close()
+	f.socket = nil
+}
+
 func (f *feed) answers(state http.HandlerFunc) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -177,6 +188,7 @@ type combined struct {
 		Name       string
 		Connected  bool
 		Live       bool
+		Stopping   bool
 		Generation int64
 		ReportedAt string `json:"reported_at"`
 		Types      []string
@@ -185,6 +197,8 @@ type combined struct {
 		}
 		Shutdown *struct {
 			Armed    bool
+			ArmedAt  string `json:"armed_at"`
+			Idle     bool
 			Blockers []struct {
 				ConversationID string `json:"conversation_id"`
 				ProjectID      string `json:"project_id"`

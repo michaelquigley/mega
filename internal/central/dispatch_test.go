@@ -51,12 +51,12 @@ func TestEveryRouteHasAPlace(t *testing.T) {
 		}
 		method, path, _ := strings.Cut(rt.pattern(), " ")
 		path = strings.NewReplacer("{id}", "00000000000000e0.00000000000000a0", "{seq}", "1", "{projectID}", "00000000000000a0").Replace(path)
-		if strings.HasPrefix(rt.pattern(), "GET /api/environments/") {
+		if strings.HasPrefix(path, "/api/environments/") {
 			path = strings.Replace(path, "00000000000000e0.00000000000000a0", "00000000000000e0", 1)
 		}
 		a := h.ask(h.browser, method, path, "{}", nil)
 		unserved := a.status == http.StatusNotFound && a.body.Message == noRoute
-		if want := rt.place == local || rt.place == later; unserved != want {
+		if want := rt.place == local; unserved != want {
 			t.Errorf("'%s' (%s %s): %d %s", rt.service, method, path, a.status, a.raw)
 		}
 	}

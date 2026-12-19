@@ -369,7 +369,7 @@ func TestWhatIsPassedOn(t *testing.T) {
 		{"GET", conversation + "/events/%2e%2e/invocation", 400},
 		{"GET", "/api/environments/ffffffffffffffff/version", 404},
 		{"GET", "/api/projects/" + s.id + "." + project + "/models", 404},
-		{"POST", "/api/environments/" + s.id + "/shutdown", 404},
+		{"POST", "/api/environments/" + s.id + "/shutdown", 409},
 		{"POST", "/api/shutdown/arm", 404},
 		{"POST", "/api/enrollment/reload", 404},
 		{"POST", "/api/projects", 404},

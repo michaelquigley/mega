@@ -36,9 +36,26 @@ type Connector struct {
 	protocol int
 
 	// mu is held through a reload, so there is never more than one run.
-	mu     sync.Mutex
-	stop   func() // ends the run under way and waits for it
-	closed bool
+	mu sync.Mutex
+	// current is the run under way, nil for none. closed is that mega is
+	// stopping, and makes no more.
+	current *running
+	closed  bool
+}
+
+// running is one run of connecting. cancel ends it, connection and all;
+// settle lets it make no new connection, keeping the one it has; done is
+// closed as it ends.
+type running struct {
+	cancel context.CancelFunc
+	settle context.CancelFunc
+	done   chan struct{}
+}
+
+// stop ends the run and waits for it.
+func (r *running) stop() {
+	r.cancel()
+	<-r.done
 }
 
 var errClosed = errors.New("mega is stopping")
@@ -47,7 +64,7 @@ var errClosed = errors.New("mega is stopping")
 // reads until Reload. roots are what central's certificate is verified
 // against, the system's when nil.
 func NewConnector(path string, handler http.Handler, roots *x509.CertPool) *Connector {
-	return &Connector{path: path, handler: handler, roots: roots, wait: sleep, protocol: link.Version, stop: func() {}}
+	return &Connector{path: path, handler: handler, roots: roots, wait: sleep, protocol: link.Version}
 }
 
 func sleep(ctx context.Context, d time.Duration) bool {
@@ -75,41 +92,75 @@ func (c *Connector) Reload() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	c.stop()
-	c.stop = func() {}
+	if c.current != nil {
+		c.current.stop()
+		c.current = nil
+	}
 	if enrolled == nil {
 		return "", nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
+	more, settle := context.WithCancel(ctx)
+	r := &running{cancel: cancel, settle: settle, done: make(chan struct{})}
 	go func() {
-		defer close(done)
-		c.run(ctx, enrolled)
+		defer close(r.done)
+		c.run(ctx, more, enrolled)
 	}()
-	c.stop = func() {
-		cancel()
-		<-done
-	}
+	c.current = r
 	return enrolled.Environment, nil
+}
+
+// StopRedial keeps the connection there is, if any, and makes no other: an
+// orderly stop has begun, and only that connection can carry what it says to
+// central. an attempt under way is given up, and a reload is refused from
+// now.
+func (c *Connector) StopRedial() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.closed = true
+	if c.current != nil {
+		c.current.settle()
+	}
+}
+
+// Finish waits, until ctx ends, for the connection there is to end, and then
+// closes. central ends it once it has heard the stop's last word and has
+// whatever answer it was owed. a central that is not connected has nothing
+// to wait for.
+func (c *Connector) Finish(ctx context.Context) {
+	c.StopRedial()
+	c.mu.Lock()
+	current := c.current
+	c.mu.Unlock()
+	if current != nil {
+		select {
+		case <-current.done:
+		case <-ctx.Done():
+		}
+	}
+	c.Close()
 }
 
 // Close drops the connection and makes no more, whatever is asked.
 func (c *Connector) Close() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.stop()
-	c.stop = func() {}
+	if c.current != nil {
+		c.current.stop()
+		c.current = nil
+	}
 	c.closed = true
 }
 
-// run connects, and connects again whenever it has to, until ctx ends or
-// central says the enrollment is revoked.
-func (c *Connector) run(ctx context.Context, enrolled *Enrollment) {
+// run connects, and connects again whenever it has to, until more ends or
+// central says the enrollment is revoked. a connection is held until ctx
+// ends: more ending only stops another being made.
+func (c *Connector) run(ctx, more context.Context, enrolled *Enrollment) {
 	next := firstWait
 	said := ""
 	for {
-		connected, err := c.hold(ctx, enrolled)
-		if ctx.Err() != nil {
+		connected, err := c.hold(ctx, more, enrolled)
+		if more.Err() != nil {
 			return
 		}
 		if errors.Is(err, errRevoked) {
@@ -124,22 +175,26 @@ func (c *Connector) run(ctx context.Context, enrolled *Enrollment) {
 			dl.Warnf("not connected to central at '%s', and trying until it is: %v", enrolled.Central, err)
 			said = reason
 		}
-		if !c.wait(ctx, next) {
+		if !c.wait(more, next) {
 			return
 		}
 		next = min(2*next, lastWait)
 	}
 }
 
-// hold makes one connection and serves central on it until it ends, and
-// returns whether central took it and why there is none now.
-func (c *Connector) hold(ctx context.Context, enrolled *Enrollment) (connected bool, err error) {
-	conn, err := link.Connect(ctx, enrolled.Central, trust(enrolled.Central, c.roots))
+// hold makes one connection, while more stands, and serves central on it
+// until it ends or ctx does, and returns whether central took it and why
+// there is none now.
+func (c *Connector) hold(ctx, more context.Context, enrolled *Enrollment) (connected bool, err error) {
+	conn, err := link.Connect(more, enrolled.Central, trust(enrolled.Central, c.roots))
 	if err != nil {
 		return false, err
 	}
 	defer conn.CloseWithError(0, "")
-	reply, err := link.Greet(ctx, conn, &link.Hello{Version: c.protocol, Environment: enrolled.Environment, Credential: enrolled.Credential})
+	reply, err := link.Greet(more, conn, &link.Hello{Version: c.protocol, Environment: enrolled.Environment, Credential: enrolled.Credential})
+	if err == nil && more.Err() != nil {
+		err = more.Err()
+	}
 	if err != nil {
 		return false, err
 	}

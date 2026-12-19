@@ -25,8 +25,6 @@ const (
 	action
 	// local: only the machine's own page asks it.
 	local
-	// later: a stage still to come serves it, shutdown in stage 8.
-	later
 )
 
 // route is one route of the service's API as central has it.
@@ -104,9 +102,12 @@ var routes = []route{
 	{service: "PUT /api/workspaces/{id}/projects/{projectID}", place: own, browser: "joinWorkspace"},
 	{service: "DELETE /api/workspaces/{id}/projects/{projectID}", place: own, browser: "leaveWorkspace"},
 	{service: "PATCH /api/workspaces/{id}/projects/{projectID}", place: own, browser: "starInWorkspace"},
-	{service: "POST /api/shutdown/arm", place: later, browser: "armShutdown"},
-	{service: "POST /api/shutdown/cancel", place: later, browser: "cancelShutdown"},
-	{service: "POST /api/shutdown", place: later, browser: "shutDown"},
+	// a machine's shutdown gate is armed and cancelled as any action is. the
+	// shutdown itself is central's own, which waits to hear the machine stop
+	// (shutdown.go).
+	{service: "POST /api/shutdown/arm", place: action, at: "POST /api/environments/{id}/shutdown/arm"},
+	{service: "POST /api/shutdown/cancel", place: action, at: "POST /api/environments/{id}/shutdown/cancel"},
+	{service: "POST /api/shutdown", place: own, at: "POST /api/environments/{id}/shutdown"},
 }
 
 // pattern is central's pattern for a route.
@@ -126,7 +127,7 @@ var errNotHere = errors.New("there is no such project or conversation")
 // conversation, whose id says whose it is.
 func (rt route) target(r *http.Request) (owner, path string, err error) {
 	_, path, _ = strings.Cut(rt.service, " ")
-	if strings.HasPrefix(rt.pattern(), "GET /api/environments/{id}/") {
+	if _, at, _ := strings.Cut(rt.pattern(), " "); strings.HasPrefix(at, "/api/environments/{id}/") {
 		owner = r.PathValue("id")
 		if !isID(owner) {
 			return "", "", errNoEnvironment

@@ -98,6 +98,11 @@ type machine struct {
 	reads   int64
 	waiting []awaited
 	wake    chan struct{}
+	// halt is a shutdown central has sent it, while its outcome is open
+	// (shutdown.go). fresh is the last read begun before it was sent: a
+	// report from that or an earlier read never makes the machine live again.
+	halt  *halt
+	fresh int64
 }
 
 // invitation is what one unused token allows: a machine to join as id. the id
@@ -216,6 +221,9 @@ func (e *environments) revoke(id string) error {
 	if held != nil && held.live {
 		held.unready()
 	}
+	if held != nil {
+		held.endHalt()
+	}
 	delete(e.machines, id)
 	e.publish(changed)
 	e.mu.Unlock()
@@ -237,6 +245,7 @@ func (e *environments) attach(id, credential string, conn *quic.Conn) (Environme
 	m := e.machine(id)
 	replaced := m.conn
 	m.conn, m.mismatched = conn, 0
+	m.endHalt()
 	e.withdraw(id, m)
 	e.publish(changed)
 	e.mu.Unlock()
@@ -252,6 +261,7 @@ func (e *environments) detach(id string, conn *quic.Conn) {
 	defer e.mu.Unlock()
 	if m := e.on(id, conn); m != nil {
 		m.conn = nil
+		m.endHalt()
 		e.withdraw(id, m)
 		e.publish(changed)
 	}
@@ -285,7 +295,7 @@ func (e *environments) reported(id string, conn *quic.Conn, report *server.State
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	m := e.on(id, conn)
-	if m == nil || overtaken && !m.live {
+	if m == nil || m.halt != nil || read <= m.fresh || overtaken && !m.live {
 		return
 	}
 	if !m.live {
@@ -343,13 +353,19 @@ func (e *environments) ready(id string, generation int64) (*quic.Conn, context.C
 
 // dispatching decides, as an action's first byte goes, that it goes: the
 // machine is still live at generation, on conn. it is the same lock that
-// withdraws a machine, so the two are never at once.
-func (e *environments) dispatching(id string, conn *quic.Conn, generation int64) error {
+// withdraws a machine, so the two are never at once. a shutdown (h) that
+// goes withdraws the machine in the same step, so nothing else follows it
+// there.
+func (e *environments) dispatching(id string, conn *quic.Conn, generation int64, h *halt) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	m, err := e.current(id, generation)
 	if err == nil && m.conn != conn {
 		err = errStale
+	}
+	if err == nil && h != nil {
+		m.halt, m.fresh = h, m.reads
+		e.withdraw(id, m)
 	}
 	return err
 }

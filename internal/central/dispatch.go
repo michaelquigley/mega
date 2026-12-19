@@ -138,6 +138,13 @@ type answered struct {
 // waited on there. errors.Is(err, errSent) is an action that may have reached
 // the machine.
 func (s *Server) dispatch(ctx context.Context, owner string, generation int64, method, path string, query url.Values, body []byte) (*answered, error) {
+	return s.send(ctx, owner, generation, method, path, query, body, nil)
+}
+
+// send is dispatch, and for a shutdown (h) withdraws the machine as the
+// first byte goes. the withdrawal ends only the wait for a stream, which is
+// over by then: the request itself runs on ctx.
+func (s *Server) send(ctx context.Context, owner string, generation int64, method, path string, query url.Values, body []byte, h *halt) (*answered, error) {
 	conn, ready, err := s.environments.ready(owner, generation)
 	if err != nil {
 		return nil, err
@@ -154,7 +161,7 @@ func (s *Server) dispatch(ctx context.Context, owner string, generation int64, m
 	}
 	g := &gate{Conn: stream, check: func() error {
 		s.deciding()
-		return s.environments.dispatching(owner, conn, generation)
+		return s.environments.dispatching(owner, conn, generation, h)
 	}}
 	transport := &http.Transport{
 		DialContext: func(context.Context, string, string) (net.Conn, error) {

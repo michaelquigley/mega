@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/michaelquigley/df/dd"
 	"github.com/michaelquigley/mega/internal/harness"
 	"github.com/michaelquigley/mega/internal/harness/harnesstest"
 	"github.com/michaelquigley/mega/internal/model"
@@ -857,5 +858,88 @@ func TestTypesAndWorkingContextsOnTheWire(t *testing.T) {
 	contexts, contextsOK := body["working_contexts"].([]any)
 	if status != http.StatusOK || !typesOK || len(types) != 0 || !contextsOK || len(contexts) != 0 {
 		t.Errorf("emptied: %d %v", status, body)
+	}
+}
+
+// a shutdown names the gate it was confirmed under by its armed_at, and is
+// refused for any other. this machine's own page may leave it out; central,
+// over the link, may not.
+func TestAShutdownNamesItsGate(t *testing.T) {
+	for _, over := range []string{"local", "link"} {
+		t.Run(over, func(t *testing.T) {
+			var f *fixture
+			if over == "link" {
+				f = startLinked(t, nil).fixture
+			} else {
+				f = start(t)
+			}
+			armedAt := func() string {
+				_, state := f.do(t, http.MethodGet, "/api/state", "")
+				at, _ := state["shutdown"].(map[string]any)["armed_at"].(string)
+				return at
+			}
+			named := func(at string) string {
+				data, err := dd.UnbindJSON(&struct{ ArmedAt string }{at})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return string(data)
+			}
+			if status, _ := f.do(t, http.MethodPost, "/api/shutdown/arm", ""); status != http.StatusAccepted {
+				t.Fatalf("arm: %d", status)
+			}
+			confirmed := armedAt()
+			if status, _ := f.do(t, http.MethodPost, "/api/shutdown/cancel", ""); status != http.StatusAccepted {
+				t.Fatalf("cancel: %d", status)
+			}
+			if status, _ := f.do(t, http.MethodPost, "/api/shutdown/arm", ""); status != http.StatusAccepted {
+				t.Fatalf("arm again: %d", status)
+			}
+			now := armedAt()
+			if now == "" || now == confirmed {
+				t.Fatalf("armed at %q, then %q", confirmed, now)
+			}
+			refusals := []struct {
+				body, code string
+				status     int
+			}{
+				{named(confirmed), "conflict", http.StatusConflict},
+				{named("yesterday"), "invalid", http.StatusBadRequest},
+			}
+			if over == "link" {
+				refusals = append(refusals, struct {
+					body, code string
+					status     int
+				}{"", "invalid", http.StatusBadRequest}, struct {
+					body, code string
+					status     int
+				}{"{}", "invalid", http.StatusBadRequest})
+			}
+			for _, refused := range refusals {
+				if status, body := f.do(t, http.MethodPost, "/api/shutdown", refused.body); status != refused.status || body["code"] != refused.code {
+					t.Errorf("shut down with %q: %d %v", refused.body, status, body)
+				}
+			}
+			select {
+			case <-f.svc.ShutdownRequested():
+				t.Fatal("a refused shutdown was requested")
+			default:
+			}
+			if got := armedAt(); got != now {
+				t.Errorf("the gate after the refusals is armed at %q, want %q", got, now)
+			}
+			body := named(now)
+			if over == "local" {
+				body = "" // as this machine's page and its scripts ask
+			}
+			if status, answer := f.do(t, http.MethodPost, "/api/shutdown", body); status != http.StatusAccepted {
+				t.Fatalf("shut down: %d %v", status, answer)
+			}
+			select {
+			case <-f.svc.ShutdownRequested():
+			case <-time.After(time.Second):
+				t.Fatal("the shutdown was not requested")
+			}
+		})
 	}
 }

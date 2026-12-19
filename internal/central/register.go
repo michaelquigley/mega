@@ -169,15 +169,20 @@ func (e *environments) await(id string) (<-chan struct{}, context.Context, error
 	return waiting.done, m.ready, nil
 }
 
-// reading numbers a read of a machine's state as it begins.
-func (e *environments) reading(id string, conn *quic.Conn) int64 {
+// reading numbers a read of a machine's state as it begins. none begins
+// while a shutdown central sent it is open (false).
+func (e *environments) reading(id string, conn *quic.Conn) (int64, bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if m := e.on(id, conn); m != nil {
-		m.reads++
-		return m.reads
+	m := e.on(id, conn)
+	if m == nil {
+		return 0, true
 	}
-	return 0
+	if m.halt != nil {
+		return 0, false
+	}
+	m.reads++
+	return m.reads, true
 }
 
 // wakeOf is what asks a machine's follow on conn for a read.

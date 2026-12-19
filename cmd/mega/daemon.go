@@ -102,8 +102,11 @@ func runDaemon(_ *cobra.Command, _ []string) error {
 			dl.Infof("the tray ended; shutting down")
 		}
 		close(ending)
-		inst.stop()
+		_, drained := inst.stop()
+		// dfw drains the local server as the tray goes, and the link to
+		// central drains meanwhile.
 		ui.Stop()
+		drained()
 	}()
 	follower := &trayFollower{ui: ui}
 	go follower.follow(inst.svc, ending)

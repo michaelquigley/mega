@@ -296,3 +296,48 @@ func TestABlockerCarriesWhatItsConversationIsCalled(t *testing.T) {
 		t.Errorf("the refusal to remove its project: %v", err)
 	}
 }
+
+// a shutdown that names the gate it was confirmed under is refused for any
+// other: one cancelled and armed again since, though every agent stays
+// idle, is a different gate, and it stays armed.
+func TestAShutdownIsForTheGateItWasConfirmedUnder(t *testing.T) {
+	r := newRig(t)
+	idleConversation(r, "a")
+	if err := r.svc.ArmShutdown(); err != nil {
+		t.Fatal(err)
+	}
+	confirmed := r.gate().ArmedAt
+	if err := r.svc.CancelShutdown(); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.ArmShutdown(); err != nil {
+		t.Fatal(err)
+	}
+	now := r.gate()
+	if !now.Armed || !now.Idle() || now.ArmedAt.Equal(confirmed) {
+		t.Fatalf("armed again: %+v, first at %s", now, confirmed)
+	}
+	wantCode(t, r.svc.ShutDownArmedAt(confirmed), CodeConflict)
+	wantCode(t, r.svc.ShutDownArmedAt(time.Time{}), CodeConflict)
+	select {
+	case <-r.svc.ShutdownRequested():
+		t.Fatal("a shutdown for another gate was requested")
+	default:
+	}
+	if g := r.gate(); !g.Armed || !g.ArmedAt.Equal(now.ArmedAt) {
+		t.Errorf("after the refusal: %+v", g)
+	}
+	// the same instant, as a page reads it back from the wire.
+	parsed, err := time.Parse(time.RFC3339Nano, now.ArmedAt.Format(time.RFC3339Nano))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.svc.ShutDownArmedAt(parsed); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-r.svc.ShutdownRequested():
+	default:
+		t.Fatal("the shutdown was not requested")
+	}
+}

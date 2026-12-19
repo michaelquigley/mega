@@ -21,6 +21,7 @@ import (
 	"github.com/michaelquigley/mega/internal/config"
 	"github.com/michaelquigley/mega/internal/link"
 	"github.com/michaelquigley/mega/internal/registry"
+	"github.com/michaelquigley/mega/internal/service"
 )
 
 var centralCmd = &cobra.Command{
@@ -71,7 +72,7 @@ func runCentral(_ *cobra.Command, _ []string) error {
 		defer close(shutdownDone)
 		<-ctx.Done()
 		dl.Infof("shutting down")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), service.ShutdownTimeout)
 		defer cancel()
 		if err := inst.server.Shutdown(shutdownCtx); err != nil {
 			dl.Errorf("server shutdown: %v", err)

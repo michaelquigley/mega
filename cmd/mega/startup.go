@@ -29,15 +29,8 @@ import (
 	"github.com/michaelquigley/mega/internal/snapshot"
 )
 
-const (
-	// releaseTimeout bounds how long the orderly stop waits for runtimes to be
-	// seen to exit; any still running stay recorded running and come back
-	// unsupervised.
-	releaseTimeout  = 30 * time.Second
-	shutdownTimeout = 10 * time.Second
-	// probeTimeout bounds asking whatever holds the port what it is.
-	probeTimeout = time.Second
-)
+// probeTimeout bounds asking whatever holds the port what it is.
+const probeTimeout = time.Second
 
 // instance is a started mega: its bound listener, its hold on the data
 // directory, the service, and the guarded HTTP server not yet serving. serve
@@ -150,17 +143,32 @@ func start(cfg *config.Config) (*instance, error) {
 // the system's. a test sets its own.
 var centralRoots *x509.CertPool
 
-// stop is the orderly stop a signal, a shutdown from the page, or the tray's
-// Quit with every agent idle all run: every runtime released and waited for,
-// each conversation recorded with no runtime, subscriptions closed, and then
-// the connection to central, which is not made again. the local HTTP
-// server is left to the caller, so a page asking keeps its answer.
-func (i *instance) stop() {
-	ctx, cancel := context.WithTimeout(context.Background(), releaseTimeout)
-	defer cancel()
-	i.svc.Shutdown(ctx)
+// stop is the orderly stop a signal, a shutdown from a page, or the tray's
+// Quit with every agent idle all run. central gets no new connection from
+// its start: only the one there is can carry the stop's last word. every
+// runtime is released and waited for, within service.ReleaseTimeout: each
+// that exits is recorded with no runtime, and any still running stays
+// recorded running, to come back unsupervised; and subscriptions are closed.
+// from that close, within service.ShutdownTimeout, the connection to central
+// is left open for central to end once it has heard it all. the caller
+// drains the local server by the same deadline, alongside, and then waits
+// for drained. a page asking keeps its answer.
+func (i *instance) stop() (deadline context.Context, drained func()) {
+	i.central.StopRedial()
+	release, cancel := context.WithTimeout(context.Background(), service.ReleaseTimeout)
+	i.svc.Shutdown(release)
+	cancel()
 	i.svc.Close()
-	i.central.Close()
+	deadline, cancel = context.WithTimeout(context.Background(), service.ShutdownTimeout)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		i.central.Finish(deadline)
+	}()
+	return deadline, func() {
+		<-done
+		cancel()
+	}
 }
 
 // exitAtFailedWrite ends mega at the first write to the record that fails,
@@ -172,8 +180,10 @@ func exitAtFailedWrite(reason error) {
 	os.Exit(1)
 }
 
-// release lets the data directory go once nothing more will be written.
+// release lets the data directory go once nothing more will be written, and
+// no connection to central will be made again.
 func (i *instance) release() {
+	i.central.Close()
 	if err := i.lock.Release(); err != nil {
 		dl.Warnf("releasing the data directory: %v", err)
 	}

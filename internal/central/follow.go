@@ -31,9 +31,12 @@ type pace struct {
 	silence time.Duration
 	// first and last bound the waits between attempts, which double.
 	first, last time.Duration
+	// halt is how long a shutdown central sent may take to be heard
+	// finishing: all a machine's stop allows.
+	halt time.Duration
 }
 
-var defaultPace = pace{answer: 20 * time.Second, silence: 50 * time.Second, first: 500 * time.Millisecond, last: 8 * time.Second}
+var defaultPace = pace{answer: 20 * time.Second, silence: 50 * time.Second, first: 500 * time.Millisecond, last: 8 * time.Second, halt: service.ReleaseTimeout + service.ShutdownTimeout}
 
 // machineFrame is what a machine's event stream carries.
 type machineFrame struct {
@@ -51,6 +54,20 @@ func (s *Server) follow(ctx context.Context, id string, conn *quic.Conn) {
 		if ctx.Err() != nil {
 			return
 		}
+		if errors.Is(err, errFinished) {
+			// the machine has said its last word. once a shutdown central
+			// sent has its answer too, ending the connection tells the
+			// machine it was heard.
+			if answered := s.environments.lastWord(id, conn); answered != nil {
+				select {
+				case <-answered:
+				case <-ctx.Done():
+				}
+			}
+			dl.Infof("environment '%s' has shut down", id)
+			return
+		}
+		s.environments.cutOff(id, conn)
 		dl.Warnf("environment '%s': its event stream is down, trying again: %v", id, err)
 		select {
 		case <-ctx.Done():
@@ -66,8 +83,9 @@ func (s *Server) follow(ctx context.Context, id string, conn *quic.Conn) {
 // since a checkout or claude's trust in one can change with nothing said. one
 // read is under way at a time, and whatever asks for another meanwhile is
 // answered by a single one after it: a change, a heartbeat, or a page that
-// waits for a read begun after it asked (register.go). it returns why the
-// stream ended.
+// waits for a read begun after it asked (register.go). none is begun while a
+// shutdown central sent is open (shutdown.go). it returns why the stream
+// ended, errFinished where its last frame said the machine had shut down.
 func (s *Server) followStream(ctx context.Context, id string, conn *quic.Conn, opened func()) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -97,12 +115,15 @@ func (s *Server) followStream(ctx context.Context, id string, conn *quic.Conn, o
 	// reading is a read under way; again, that another is wanted after it;
 	// overtaken, that the machine has told of a change since it began. retry
 	// is set while a failed read waits to be tried again.
-	var reading, again, overtaken bool
+	var reading, again, overtaken, finished bool
 	var retry <-chan time.Time
 	wait := s.pace.first
 	read := func() {
+		number, ok := s.environments.reading(id, conn)
+		if !ok {
+			return
+		}
 		reading, again, overtaken = true, false, false
-		number := s.environments.reading(id, conn)
 		go func() {
 			report, err := s.readReport(ctx, id, conn)
 			answers <- answer{report, number, err}
@@ -121,10 +142,18 @@ func (s *Server) followStream(ctx context.Context, id string, conn *quic.Conn, o
 		case <-ctx.Done():
 			return ctx.Err()
 		case err := <-ended:
+			// the machine's stream closes going away when its subscription
+			// ends. after its last word, only that is the end of the stream.
+			if finished && websocket.IsCloseError(err, websocket.CloseGoingAway) {
+				return errFinished
+			}
 			return err
 		case <-wake:
 			refresh()
 		case frame := <-frames:
+			// nothing the service says follows its last word; a heartbeat
+			// the stream sends may.
+			finished = finished || frame.ShutdownFinished
 			switch {
 			case frame.StateChanged:
 				overtaken = true

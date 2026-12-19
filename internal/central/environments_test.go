@@ -35,7 +35,7 @@ type hub struct {
 
 func newHub(t *testing.T, store *Store, changes ...func(*hub)) *hub {
 	t.Helper()
-	h := &hub{at: linktest.Listen(t), protocol: link.Version, pace: pace{answer: linktest.Wait, silence: linktest.Wait, first: 5 * time.Millisecond, last: 20 * time.Millisecond}}
+	h := &hub{at: linktest.Listen(t), protocol: link.Version, pace: pace{answer: linktest.Wait, silence: linktest.Wait, first: 5 * time.Millisecond, last: 20 * time.Millisecond, halt: linktest.Wait}}
 	for _, change := range changes {
 		change(h)
 	}

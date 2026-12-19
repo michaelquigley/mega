@@ -89,6 +89,9 @@ type Server struct {
 	upgraded func()
 	awaiting func(context.Context)
 	deciding func()
+	// afterFunc calls f once d has passed, unless what it returns is called
+	// first. a test keeps the time.
+	afterFunc func(d time.Duration, f func()) func() bool
 }
 
 // New is a central over a store whose account is set up.
@@ -126,6 +129,7 @@ func New(store *Store, opts Options) (*Server, error) {
 		upgraded:  func() {},
 		awaiting:  func(context.Context) {},
 		deciding:  func() {},
+		afterFunc: func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop },
 	}, nil
 }
 
@@ -151,6 +155,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("PATCH /api/environments/{id}", s.signedIn(s.renameEnvironment))
 	api.HandleFunc("DELETE /api/environments/{id}", s.signedIn(s.revokeEnvironment))
 	api.HandleFunc("POST /api/environments/{id}/projects", s.signedIn(s.registerProject))
+	api.HandleFunc("POST /api/environments/{id}/shutdown", s.signedIn(s.shutDown))
 	api.HandleFunc("POST /api/workspaces", s.signedIn(s.createWorkspace))
 	api.HandleFunc("PATCH /api/workspaces/{id}", s.signedIn(s.updateWorkspace))
 	api.HandleFunc("DELETE /api/workspaces/{id}", s.signedIn(s.deleteWorkspace))

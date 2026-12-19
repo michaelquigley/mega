@@ -31,12 +31,14 @@ type stateView struct {
 // environmentView is an enrolled machine. Connected is the link alone. Live
 // says that what is shown of it is current; otherwise it is last known, as of
 // ReportedAt, which is absent where it has reported nothing since central
-// started. Generation is the machine's (machine.generation).
+// started. Generation is the machine's (machine.generation). Stopping is a
+// shutdown central sent it, whose outcome is open.
 type environmentView struct {
 	ID         string
 	Name       string
 	Connected  bool
 	Live       bool
+	Stopping   bool `dd:",+omitempty"`
 	Generation int64
 	ReportedAt time.Time `dd:",+omitempty"`
 	// Mismatched is the protocol the machine speaks, when that has kept it
@@ -78,7 +80,7 @@ func (e *environments) view() *stateView {
 		if m == nil {
 			m = &machine{}
 		}
-		shown := &environmentView{ID: enrolled.ID, Name: enrolled.Name, Connected: m.conn != nil, Live: m.live, Generation: m.generation, ReportedAt: m.reportedAt, Types: []string{}}
+		shown := &environmentView{ID: enrolled.ID, Name: enrolled.Name, Connected: m.conn != nil, Live: m.live, Stopping: m.halt != nil, Generation: m.generation, ReportedAt: m.reportedAt, Types: []string{}}
 		if m.conn == nil {
 			shown.Mismatched = m.mismatched
 		}

@@ -51,12 +51,11 @@ func runServe(_ *cobra.Command, _ []string) error {
 		case <-inst.svc.ShutdownRequested():
 			dl.Infof("shutting down, as asked from a page once every agent was idle")
 		}
-		inst.stop()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-		defer cancel()
-		if err := inst.server.Shutdown(shutdownCtx); err != nil {
+		deadline, drained := inst.stop()
+		if err := inst.server.Shutdown(deadline); err != nil {
 			dl.Errorf("server shutdown: %v", err)
 		}
+		drained()
 	}()
 
 	dl.Infof("listening on '%s'", inst.url)

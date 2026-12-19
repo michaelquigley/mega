@@ -325,3 +325,96 @@ func ended(t *testing.T, what string, conn *quic.Conn) {
 		t.Fatalf("%s is still open", what)
 	}
 }
+
+// once mega's orderly stop begins, the connection there is stays and is
+// served, through the release of every runtime, and no other is made: not
+// when it ends, and not on a reload. central ending it lets the stop finish.
+func TestAStopKeepsTheConnectionAndMakesNoOther(t *testing.T) {
+	h := &hub{Central: linktest.Listen(t), t: t}
+	c, k := h.connector()
+	h.reload(c)
+	_, conn := h.answer(accepted)
+	serving(t, conn)
+	c.StopRedial()
+	serving(t, conn)
+	if _, err := c.Reload(); err == nil {
+		t.Error("a reload was taken up during the stop")
+	}
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		c.Finish(context.Background())
+	}()
+	select {
+	case <-finished:
+		t.Fatal("the stop finished while central still held the connection")
+	case <-time.After(50 * time.Millisecond):
+	}
+	conn.CloseWithError(0, "")
+	select {
+	case <-finished:
+	case <-time.After(linktest.Wait):
+		t.Fatal("the stop went on after central ended the connection")
+	}
+	select {
+	case d := <-k.waits:
+		t.Errorf("another attempt was put off for %s", d)
+	default:
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := h.Accept(ctx); err == nil {
+		t.Error("the machine dialed central again during its stop")
+	}
+}
+
+// a central that keeps the connection and never ends it holds the stop up
+// only until its deadline.
+func TestAnUnresponsiveCentralHoldsUpTheStopOnlyToItsDeadline(t *testing.T) {
+	h := &hub{Central: linktest.Listen(t), t: t}
+	c, _ := h.connector()
+	h.reload(c)
+	_, conn := h.answer(accepted)
+	serving(t, conn)
+	c.StopRedial()
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	began := time.Now()
+	c.Finish(ctx)
+	if took := time.Since(began); took < 100*time.Millisecond || took > linktest.Wait {
+		t.Errorf("the stop took %s", took)
+	}
+	ended(t, "the connection after the deadline", conn)
+}
+
+// with central out of reach there is nothing to wait for: the stop goes on at
+// once, and no attempt follows.
+func TestAnAbsentCentralAddsNoDelay(t *testing.T) {
+	h := &hub{Central: linktest.Listen(t), t: t}
+	c, k := h.connector()
+	h.reload(c)
+	h.answer(nil)
+	k.next(t) // waiting to try again, and never let go
+	c.StopRedial()
+	began := time.Now()
+	c.Finish(context.Background())
+	if took := time.Since(began); took > time.Second {
+		t.Errorf("the stop waited %s for an absent central", took)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := h.Accept(ctx); err == nil {
+		t.Error("the machine dialed central again during its stop")
+	}
+}
+
+// serving is the machine answering central on conn: past its greeting, so a
+// stop that begins now finds a connection made.
+func serving(t *testing.T, conn *quic.Conn) {
+	t.Helper()
+	resp, err := (&http.Client{Transport: link.Transport(conn), Timeout: linktest.Wait}).Get("http://environment/")
+	if err != nil {
+		t.Fatalf("over the link: %v", err)
+	}
+	resp.Body.Close()
+}

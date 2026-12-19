@@ -3,8 +3,11 @@
 package server
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"time"
@@ -68,7 +71,19 @@ type Reloaded struct {
 // stream. the page and what only this machine may ask are not in it, nor is
 // the loopback guard, since nothing but central can open a stream there.
 func (s *Server) LinkHandler() http.Handler {
-	return slowRequests(s.api(), slowAfter, logSlow)
+	api := s.api()
+	return slowRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		api.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), linkKey{}, true)))
+	}), slowAfter, logSlow)
+}
+
+// linkKey marks a request that came over the link, from central.
+type linkKey struct{}
+
+// overLink is whether central asked r.
+func overLink(r *http.Request) bool {
+	asked, _ := r.Context().Value(linkKey{}).(bool)
+	return asked
 }
 
 // routes is the API, every route with its handler. central gives each a
@@ -214,8 +229,37 @@ func (s *Server) cancelShutdown(w http.ResponseWriter, r *http.Request) {
 	s.command(w, r, s.svc.CancelShutdown())
 }
 
+// ShutdownRequest names the gate a shutdown was confirmed under, by the
+// armed_at its page showed. this machine's own page may leave it out, and
+// the tray never has one; central must give it.
+type ShutdownRequest struct {
+	ArmedAt *time.Time `dd:",+omitempty"`
+}
+
 // shutDown asks for the orderly stop, refused unless armed and idle; once
-// accepted, the process stops as it does on SIGINT and exits 0.
+// accepted, the process stops as it does on SIGINT and exits 0. one that
+// names its gate is refused for any other.
 func (s *Server) shutDown(w http.ResponseWriter, r *http.Request) {
-	s.command(w, r, s.svc.ShutDown())
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBody))
+	asked := &ShutdownRequest{}
+	if err == nil && len(bytes.TrimSpace(raw)) > 0 {
+		err = dd.BindJSON(asked, raw)
+	}
+	if err != nil {
+		status := http.StatusBadRequest
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			status = http.StatusRequestEntityTooLarge
+		}
+		writeJSON(w, r, status, &errorBody{Code: service.CodeInvalid, Message: fmt.Sprintf("reading request body: %v", err)})
+		return
+	}
+	switch {
+	case asked.ArmedAt != nil:
+		s.command(w, r, s.svc.ShutDownArmedAt(*asked.ArmedAt))
+	case overLink(r):
+		writeJSON(w, r, http.StatusBadRequest, &errorBody{Code: service.CodeInvalid, Message: "a shutdown asked through central names the armed_at of the gate it was confirmed under"})
+	default:
+		s.command(w, r, s.svc.ShutDown())
+	}
 }

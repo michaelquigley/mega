@@ -5,6 +5,15 @@ import "time"
 // CodeShutdownPending refuses new work while a shutdown is armed.
 const CodeShutdownPending = "shutdown_pending"
 
+// what an orderly stop allows: ReleaseTimeout for every runtime to be seen to
+// exit, and then ShutdownTimeout, from Close, for what is still being said
+// to whoever asked. central waits for both before it calls a shutdown it
+// asked for unknown.
+const (
+	ReleaseTimeout  = 30 * time.Second
+	ShutdownTimeout = 10 * time.Second
+)
+
 // errShutdownPending is the gate's refusal of a prompt, a launch, an adoption
 // or a start.
 var errShutdownPending = newError(CodeShutdownPending, "mega is waiting to shut down once every agent is idle, so it starts no new work; cancel the pending shutdown to continue")
@@ -134,6 +143,17 @@ func (s *Service) CancelShutdown() error {
 // the caller that owns the process (serve) waits on ShutdownRequested and
 // runs the stop, so there is one shutdown path.
 func (s *Service) ShutDown() error {
+	return s.shutDown(nil)
+}
+
+// ShutDownArmedAt is ShutDown for the gate armed at armedAt and no other. a
+// gate cancelled and armed again since is a different one: the shutdown is
+// refused and that gate stays armed.
+func (s *Service) ShutDownArmedAt(armedAt time.Time) error {
+	return s.shutDown(&armedAt)
+}
+
+func (s *Service) shutDown(armedAt *time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -141,6 +161,9 @@ func (s *Service) ShutDown() error {
 	}
 	if !s.gate.armed {
 		return newError(CodeConflict, "shutting down needs the shutdown armed first, and every agent idle")
+	}
+	if armedAt != nil && !armedAt.Equal(s.gate.armedAt) {
+		return newError(CodeConflict, "the shutdown was cancelled and armed again since this was confirmed; confirm it again")
 	}
 	if gate := s.gateLocked(); !gate.Idle() {
 		return newError(CodeConflict, "not every agent is idle yet; the shutdown waits until nothing is in the way")
