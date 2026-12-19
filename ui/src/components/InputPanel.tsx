@@ -427,7 +427,9 @@ export function InputPanel(props: InputPanelProps) {
   const onSend = async (event?: FormEvent) => {
     event?.preventDefault()
     const text = draft.trim()
-    if (!text || blocked || waits !== null || sending) {
+    // the button is not the only way to send: Ctrl+Enter comes here too, and
+    // what holds the button holds it.
+    if (!text || blocked || waits !== null || heldBy !== null || sending) {
       return
     }
     // a send the service refuses changes nothing: the box stays open with the

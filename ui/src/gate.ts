@@ -41,6 +41,51 @@ export const shutdownReasons: Record<ShutdownPhase, string> = {
   lost: 'A shutdown was asked for from this page and contact was lost, so whether mega shut down is not known; new work waits until mega answers again',
 }
 
+// askToNotify asks leave to notify, on the press that arms a gate: the one
+// gesture the page gets.
+export function askToNotify() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    void Notification.requestPermission().catch(() => undefined)
+  }
+}
+
+// MachineStop is a shutdown of one machine this tab asked of central: when
+// it was asked, where the tab knew it then, and what came of it
+// as far as the tab can say. asking until central answers; confirmed once
+// central has said the machine stopped, whatever the tab has heard of the
+// machine meanwhile; unknown when that answer did not come, with why. it
+// stands until the machine is live again (App.tsx), and a refusal leaves
+// none.
+export interface MachineStop {
+  at: Date
+  // the run of central, and the machine's generation in it.
+  run: string | undefined
+  generation: number
+  outcome: 'asking' | 'confirmed' | 'unknown'
+  // why, as a sentence, for one not known; after, the number of the last
+  // state read sent before its answer.
+  why?: string
+  after?: number
+}
+
+// machineHold is why new work on one machine waits on central's page: its
+// gate armed, or a shutdown of it this tab asked for. null holds nothing.
+export function machineHold(name: string, gate: ShutdownGate | undefined, stop: MachineStop | undefined): string | null {
+  if (stop?.outcome === 'asking') {
+    return `A shutdown of ${name} was asked for from this page; new work there waits for central's answer`
+  }
+  if (stop?.outcome === 'confirmed') {
+    return `${name} was shut down from this page; new work there waits for its service to start again`
+  }
+  if (stop?.outcome === 'unknown') {
+    return `A shutdown of ${name} was asked for from this page and whether it happened is not known; new work there waits until ${name} reports again`
+  }
+  if (gate?.armed) {
+    return `Waiting to shut down ${name} once every agent there is idle; cancel the shutdown to start new work there`
+  }
+  return null
+}
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 // blockerKinds names what one conversation holds the gate with. a request is

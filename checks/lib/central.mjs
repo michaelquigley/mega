@@ -77,7 +77,15 @@ export function central(t, { port: centralPort, frontPort }) {
       credential: () => /^credential: (\S+)$/m.exec(readFileSync(join(at, 'data/enrollment.yaml'), 'utf8'))[1],
       start: async () => {
         running = spawn(t.bin, ['--config', settings], { env: its, stdio: 'ignore' })
+        running.exited = new Promise((r) => running.once('exit', (code) => r(code)))
         await until(`${name} to answer`, async () => (await fetch(`${url}/api/state`)).ok)
+      },
+      // ended waits for a mega that stops by itself, as a shutdown asked of
+      // it from central stops it, and gives its exit status.
+      ended: async () => {
+        const code = await running.exited
+        running = null
+        return code
       },
       stop: async () => {
         const gone = new Promise((r) => running.once('exit', r))

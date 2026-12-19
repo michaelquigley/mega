@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { setZone } from './zone'
 import { answerInTime } from './central'
-import { ApiError, armShutdown, cancelShutdown, getAbout, getHistory, getState, historyPath, readConversation, shutDown, shuttingDown, type HistoryRead } from './api'
+import { ApiError, armShutdown, cancelShutdown, getAbout, getHistory, getState, historyPath, readConversation, shutDown, shutDownOn, shuttingDown, unanswered, type HistoryRead, type View } from './api'
 import { isNewer } from './build'
 import { freezeClock, useWallNow } from './clock'
 import { address, parseHash, select, switchWorkspace, type Selection } from './selection'
@@ -21,10 +21,11 @@ import { SidePanel } from './components/SidePanel'
 import { PageFrame } from './components/PageFrame'
 import { EmptyWorkspace, ManageWorkspace, NewWorkspace, Unavailable } from './components/Workspaces'
 import { ShutdownBanner } from './components/Gate'
-import { pendingReason, shutdownPhase, shutdownReasons } from './gate'
+import { askToNotify, machineHold, pendingReason, shutdownPhase, shutdownReasons, type MachineStop } from './gate'
 import { claudeCannotRun, environmentReason, missingReason } from './checkout'
 import { showTab, tabState } from './favicon'
 import { productName } from './brand'
+import { asSentence } from './harnesses'
 import { waitingLabel, type Waiting } from './waiting'
 import { dialogOpen, popOutOpen, useDialogOpen, usePopOutOpen } from './modal'
 import { defaultTypes, heldContexts } from './naming'
@@ -161,6 +162,8 @@ export function App({ session }: { session?: StreamSession }) {
   // what the state read is waiting on, while the page has no state or a read
   // has failed: when the run of attempts began, how many, the last error.
   const stateWait = useRef<{ since: number; attempts: number; error: string | null } | null>(null)
+  // applied is the number of the last state read the page applied.
+  const applied = useRef(0)
   const haveState = useRef(false)
   const [stateWaiting, setStateWaiting] = useState<Waiting | null>(null)
 
@@ -204,6 +207,7 @@ export function App({ session }: { session?: StreamSession }) {
             haveState.current = true
             setStateWaiting(null)
             setZone(fetched.time_zone)
+            applied.current = number
             setState(fetched)
             setLoadError(null)
             const asked = attemptRef.current
@@ -543,9 +547,8 @@ export function App({ session }: { session?: StreamSession }) {
   const phase = shutdown && shutDownAt ? shutdownPhase(shutdown.heard, shutdown.stream !== null && shutdown.stream === openStream, streamState === 'connected', stale) : null
   const heldBy = phase ? shutdownReasons[phase] : gate?.armed ? pendingReason : null
   const gateAction = async (action: () => Promise<void>, asking = false): Promise<boolean> => {
-    if (asking && 'Notification' in window && Notification.permission === 'default') {
-      // asked on the press that arms, the one gesture the page gets.
-      void Notification.requestPermission().catch(() => undefined)
+    if (asking) {
+      askToNotify()
     }
     setGateError(null)
     setGateBusy(true)
@@ -601,6 +604,113 @@ export function App({ session }: { session?: StreamSession }) {
   // the types the filter offers: the config's, once the state is read, or on
   // central every machine's.
   const machines = session ? (state?.environments ?? []) : []
+
+  // on central's page each machine has its own gate, shown and acted on from
+  // Environments. a shutdown this tab asked of central stands apart from what
+  // the tab hears of the machine since: only central's answer says what came
+  // of it, and an offline report that comes first changes nothing.
+  const [stops, setStops] = useState<ReadonlyMap<string, MachineStop>>(new Map())
+  const stopMachine = useCallback(
+    async (id: string, name: string, armedAt: string, view: View) => {
+      const asked: MachineStop = { at: new Date(), run: runRef.current, generation: standingsRef.current.get(id)?.generation ?? 0, outcome: 'asking' }
+      // only this press's own record is changed by its answer.
+      const settle = (stop: MachineStop | null) =>
+        setStops((was) => {
+          if (was.get(id) !== asked) {
+            return was
+          }
+          const next = new Map(was)
+          if (stop) {
+            next.set(id, stop)
+          } else {
+            next.delete(id)
+          }
+          return next
+        })
+      setStops((was) => new Map(was).set(id, asked))
+      try {
+        await shutDownOn(id, armedAt, view)
+        settle({ ...asked, outcome: 'confirmed' })
+      } catch (failure) {
+        // central says why a shutdown's outcome is not known; a reply lost
+        // on its way to the page is the page's to say.
+        const lost = unanswered(name, failure)
+        if (lost !== null) {
+          const why = failure instanceof ApiError && failure.code === 'outcome_unknown' ? `${asSentence(failure.message)}.` : `Whether it happened is not known: ${lost}.`
+          // only a read sent after the answer, and applied, says whether the
+          // machine is still there.
+          settle({ ...asked, outcome: 'unknown', why, after: refreshing.current.sent })
+          void refresh()
+          return
+        }
+        // refused: nothing was done, and the gate is read again.
+        settle(null)
+        void refresh()
+        throw failure
+      }
+    },
+    [refresh],
+  )
+  // a shutdown answered stands until its machine is live again, which for
+  // one confirmed is at a later generation or under a later run of central,
+  // which numbers its generations afresh, or until the machine is gone from
+  // central. one not known goes once a read sent after the answer, and
+  // applied, has the machine live, as it stays where the answer was lost
+  // before central sent it on; a read that fails leaves it, and any later
+  // one can still clear it. each is weighed as it is answered too, since the machine
+  // may be back before the answer reaches the tab.
+  useEffect(() => {
+    setStops((was) => {
+      const kept = new Map(
+        [...was].filter(([id, stop]) => {
+          const standing = standings.get(id)
+          const enrolled = read?.environments?.some((e) => e.id === id) ?? true
+          const back = standing?.lost === null && (stop.outcome === 'unknown' ? applied.current > (stop.after ?? Infinity) : read?.run !== stop.run || standing.generation > stop.generation)
+          return enrolled && (stop.outcome === 'asking' || !back)
+        }),
+      )
+      return kept.size === was.size ? was : kept
+    })
+  }, [standings, read, stops])
+  // heldOn is why new work waits on a machine of central's: its gate, while
+  // it is live to say so, or a shutdown this tab asked of it.
+  const heldOn = (owner: string | undefined): string | null => {
+    const machine = machines.find((m) => m.id === owner)
+    return machine ? machineHold(machine.name, owners(machine.id).live ? machine.shutdown : undefined, stops.get(machine.id)) : null
+  }
+  // a machine whose gate turns idle while the tab watches is announced once
+  // for each arming, by name; one already idle when the tab opens is not.
+  // an arming is told by its armed_at, and the last announced is kept for
+  // each machine through any gap, such as this tab's own shutdown of it, so
+  // the same arming back is not announced again, and one cancelled and
+  // armed again between two reads is.
+  // only a current read can say a gate is idle: while the page shows last
+  // known, nothing is announced or marked announced.
+  const readyOn = stale
+    ? null
+    : JSON.stringify(machines.filter((m) => m.shutdown?.armed && m.shutdown.idle && owners(m.id).live && !stops.has(m.id)).map((m) => [m.id, m.shutdown?.armed_at ?? '', m.name]))
+  const announcedOn = useRef<Map<string, string> | null>(null)
+  useEffect(() => {
+    if (!session || read === null || readyOn === null) {
+      return
+    }
+    const now = JSON.parse(readyOn) as [string, string, string][]
+    const seeding = announcedOn.current === null
+    const announced = (announcedOn.current ??= new Map())
+    for (const [id, arming, name] of now) {
+      if (announced.get(id) === arming) {
+        continue
+      }
+      announced.set(id, arming)
+      if (!seeding && 'Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(`${productName} · ${name}`, { body: `Every agent on ${name} is idle. Shut it down from Environments when you are ready.`, tag: `mega-shutdown-${id}` })
+        } catch {
+          // a browser that refuses notifications still has the page.
+        }
+      }
+    }
+  }, [session, read, readyOn])
   const offeredTypes = session ? [...new Set(machines.flatMap((m) => m.types))] : (state?.types ?? defaultTypes)
 
   // next-waiting walks the needs-you list as the side panel shows it, the
@@ -790,7 +900,7 @@ export function App({ session }: { session?: StreamSession }) {
           stale={stale || !live}
           behind={behind}
           onRemoved={() => select({ kind: 'project', id: selectedConversation.project_id })}
-          heldBy={heldBy ?? missingReason(conversationProject) ?? environmentReason(conversationProject)}
+          heldBy={heldBy ?? heldOn(conversationProject.owner) ?? missingReason(conversationProject) ?? environmentReason(conversationProject)}
           onFollowing={(now) => setFollowed({ id: selectedConversation.id, following: now })}
         />
       </Owned>
@@ -809,7 +919,7 @@ export function App({ session }: { session?: StreamSession }) {
           stale={stale || !owner.live}
           onLaunch={() => setLaunching(selectedProject.id)}
           onAdopt={() => setAdopting(selectedProject.id)}
-          heldBy={heldBy ?? owner.waits ?? missingReason(selectedProject) ?? environmentReason(selectedProject)}
+          heldBy={heldBy ?? heldOn(selectedProject.owner) ?? owner.waits ?? missingReason(selectedProject) ?? environmentReason(selectedProject)}
           claudeCannotRun={claudeCannotRun(selectedProject, owner.harnesses)}
         />
       </Owned>
@@ -839,7 +949,7 @@ export function App({ session }: { session?: StreamSession }) {
       />
     )
   } else if (session && (selection?.kind === 'environments' || state.projects.length === 0)) {
-    main = <Environments state={state} owners={owners} stale={stale} link={streamState} onEnded={session.onEnded} />
+    main = <Environments state={state} owners={owners} stale={stale} link={streamState} shows={shows} stops={stops} onShutDown={stopMachine} onEnded={session.onEnded} />
   } else if (view.unavailable) {
     main = <Unavailable onChoose={() => setSwitcherOpen(true)} />
   } else if (state.projects.length === 0) {

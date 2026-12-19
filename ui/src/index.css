@@ -4186,7 +4186,7 @@ kbd {
   padding: 0;
 }
 
-.environment-list li {
+.environment-list > li {
   border-bottom: 1px solid var(--line);
   padding: 6px 0;
 }
@@ -4211,6 +4211,44 @@ kbd {
 
 .environment-revoke p {
   margin: 6px 0 8px;
+}
+
+/* a machine's armed gate under its line, as the banner is on a standalone
+   page, and what came of a shutdown this tab asked for. */
+.environment-gate {
+  background: var(--notice-bg);
+  border: 1px solid var(--notice-line);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 2px;
+  padding: 8px 12px;
+}
+
+.environment-gate.idle {
+  background: var(--panel);
+  border-color: var(--accent);
+}
+
+.environment-gate.shut-down {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+.environment-gate.stale {
+  opacity: 0.7;
+}
+
+.environment-gate p {
+  margin: 0;
+}
+
+.environment-gate-head {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
 }
 
 /* a line to copy to the machine: a command or its token, whole. */

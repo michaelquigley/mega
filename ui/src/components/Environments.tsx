@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { ApiError } from '../api'
+import { ApiError, armShutdownOn, cancelShutdownOn, type View } from '../api'
 import { addEnvironment, renameEnvironment, revokeEnvironment, signOut, type Invitation } from '../central'
+import { askToNotify, clockTime, gateCounts, type MachineStop } from '../gate'
 import { asSentence } from '../harnesses'
 import type { Owner, OwnerOf } from '../owners'
 import type { StreamState } from '../stream'
 import type { Environment, State } from '../types'
 import { CopyButton } from './Copy'
 import { Dialog } from './Dialog'
+import { BlockerList } from './Gate'
 import { IconButton } from './Icon'
 import { PlanLimits } from './Limits'
 import { Owned } from './Owner'
@@ -18,9 +20,28 @@ const linkLabels: Record<StreamState, string> = {
   disconnected: 'Reconnecting to central',
 }
 
+// ShutDownOn asks central to shut one machine down, under the gate armed at
+// armedAt: it settles once central has answered, or rejects with a refusal.
+export type ShutDownOn = (id: string, name: string, armedAt: string, view: View) => Promise<void>
+
+interface EnvironmentsProps {
+  state: State
+  owners: OwnerOf
+  stale: boolean
+  link: StreamState
+  // whether a project is in the tab's workspace, whose conversations alone a
+  // gate names.
+  shows: (projectId: string) => boolean
+  // the shutdowns this tab has asked of central, by machine.
+  stops: ReadonlyMap<string, MachineStop>
+  onShutDown: ShutDownOn
+  onEnded: () => void
+}
+
 // Environments is central's page of the machines enrolled with it: adding,
-// renaming and revoking them, each one's plan limits, and signing out.
-export function Environments({ state, owners, stale, link, onEnded }: { state: State; owners: OwnerOf; stale: boolean; link: StreamState; onEnded: () => void }) {
+// renaming and revoking them, shutting one down, each one's plan limits, and
+// signing out.
+export function Environments({ state, owners, stale, link, shows, stops, onShutDown, onEnded }: EnvironmentsProps) {
   const { environments = [], protocol = 0, enroll_at = '' } = state
   const [leaving, setLeaving] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -71,7 +92,17 @@ export function Environments({ state, owners, stale, link, onEnded }: { state: S
       ) : (
         <ul className="environment-list" aria-label="Environments">
           {environments.map((environment) => (
-            <EnvironmentRow key={environment.id} environment={environment} owner={owners(environment.id)} protocol={protocol} stale={stale} attempt={attempt} />
+            <EnvironmentRow
+              key={environment.id}
+              environment={environment}
+              owner={owners(environment.id)}
+              protocol={protocol}
+              stale={stale}
+              attempt={attempt}
+              shows={shows}
+              stop={stops.get(environment.id)}
+              onShutDown={onShutDown}
+            />
           ))}
         </ul>
       )}
@@ -82,7 +113,10 @@ export function Environments({ state, owners, stale, link, onEnded }: { state: S
 }
 
 // standingOf is what central can say of a machine.
-function standingOf({ mismatched, name }: Environment, { live, connected }: Owner, protocol: number): string {
+function standingOf({ mismatched, name, stopping }: Environment, { live, connected }: Owner, protocol: number): string {
+  if (stopping) {
+    return 'Asked to shut down'
+  }
   if (live) {
     return 'Live'
   }
@@ -98,18 +132,26 @@ function standingOf({ mismatched, name }: Environment, { live, connected }: Owne
   return `Not connected. It speaks protocol ${mismatched} and central speaks ${protocol}. Update ${mismatched < protocol ? `mega on ${name}` : 'central'}.`
 }
 
+type Attempt = (what: string, action: () => Promise<void>) => Promise<boolean>
+
 function EnvironmentRow({
   environment,
   owner,
   protocol,
   stale,
   attempt,
+  shows,
+  stop,
+  onShutDown,
 }: {
   environment: Environment
   owner: Owner
   protocol: number
   stale: boolean
-  attempt: (what: string, action: () => Promise<void>) => Promise<boolean>
+  attempt: Attempt
+  shows: (projectId: string) => boolean
+  stop: MachineStop | undefined
+  onShutDown: ShutDownOn
 }) {
   const { id, name } = environment
   const [doing, setDoing] = useState<'rename' | 'revoke' | null>(null)
@@ -148,9 +190,11 @@ function EnvironmentRow({
               setDoing('rename')
             }}
           />
+          {!stop && <ArmGate environment={environment} owner={owner} stale={stale} attempt={attempt} />}
           <IconButton icon="link_off" label={`Revoke ${name}`} disabled={stale} onClick={() => setDoing('revoke')} />
         </div>
       )}
+      <MachineGate environment={environment} owner={owner} stale={stale} attempt={attempt} shows={shows} stop={stop} onShutDown={onShutDown} />
       {doing === 'revoke' && (
         <div className="environment-revoke">
           <p>
@@ -169,6 +213,117 @@ function EnvironmentRow({
         </div>
       )}
     </li>
+  )
+}
+
+// ArmGate offers to arm a machine's gate, which one that has not reported a
+// gate has none of.
+function ArmGate({ environment, owner, stale, attempt }: { environment: Environment; owner: Owner; stale: boolean; attempt: Attempt }) {
+  const { id, name, shutdown: gate } = environment
+  const [busy, setBusy] = useState(false)
+  if (!gate || gate.armed) {
+    return null
+  }
+  const arm = async () => {
+    askToNotify()
+    setBusy(true)
+    await attempt(`Arming the shutdown of ${name}`, () => armShutdownOn(id, owner.view))
+    setBusy(false)
+  }
+  return <IconButton icon="power_settings_new" label={`Shut down ${name} when every agent there is idle`} disabled={busy || stale || !owner.live} onClick={() => void arm()} />
+}
+
+// MachineGate is one machine's shutdown gate once armed, named for the
+// machine at every step: what it waits for in the tab's workspace by name
+// and elsewhere on the machine by count, the shutdown once every agent there
+// is idle, and what came of a shutdown this tab asked for. what is not live
+// is last known, and nothing is offered on it.
+function MachineGate({
+  environment,
+  owner,
+  stale,
+  attempt,
+  shows,
+  stop,
+  onShutDown,
+}: {
+  environment: Environment
+  owner: Owner
+  stale: boolean
+  attempt: Attempt
+  shows: (projectId: string) => boolean
+  stop: MachineStop | undefined
+  onShutDown: ShutDownOn
+}) {
+  const { id, name, shutdown: gate } = environment
+  const [busy, setBusy] = useState(false)
+  const act = async (what: string, action: () => Promise<void>) => {
+    setBusy(true)
+    await attempt(what, action)
+    setBusy(false)
+  }
+  if (stop) {
+    const at = clockTime(stop.at)
+    return (
+      <div className="environment-gate shut-down" role="status" aria-label={`Shutdown of ${name}`}>
+        {stop.outcome === 'asking' ? (
+          <p>
+            <strong>
+              A shutdown of {name} was asked for from this page at {at}
+            </strong>
+            , waiting for central&apos;s answer.
+          </p>
+        ) : stop.outcome === 'confirmed' ? (
+          <p>
+            <strong>
+              {name} was shut down from this page.
+            </strong>{' '}
+            It comes back by itself, in its places here, when its service starts again.
+          </p>
+        ) : (
+          <p>
+            <strong>
+              A shutdown of {name} was asked for from this page at {at}.
+            </strong>{' '}
+            {stop.why} Central shows {name} again as it next reports.
+          </p>
+        )}
+      </div>
+    )
+  }
+  if (!gate?.armed) {
+    return null
+  }
+  const offered = owner.live && !stale
+  const known = offered ? '' : 'Last known: '
+  const armedAt = gate.armed_at ?? ''
+  return (
+    <div className={`environment-gate${gate.idle ? ' idle' : ''}${offered ? '' : ' stale'}`} role="status" aria-label={`Shutdown of ${name}`}>
+      <div className="environment-gate-head">
+        <strong>
+          {known}
+          {gate.idle ? `Every agent on ${name} is idle` : `Waiting to shut down ${name}: ${gateCounts(gate)}`}
+        </strong>
+        <span className="actions-row">
+          {gate.idle && offered && (
+            <IconButton
+              icon="power_settings_new"
+              label={`Shut down ${name} now`}
+              word="Shut down"
+              disabled={busy}
+              onClick={() => void act(`Asking to shut down ${name}`, () => onShutDown(id, name, armedAt, owner.view))}
+            />
+          )}
+          <IconButton icon="close" label={`Cancel the shutdown of ${name}`} word="Cancel" disabled={busy || !offered} onClick={() => void act(`Cancelling the shutdown of ${name}`, () => cancelShutdownOn(id, owner.view))} />
+        </span>
+      </div>
+      {!gate.idle && (
+        <>
+          <p className="muted">No new work starts on {name} until the shutdown or a cancel. Nothing is answered, interrupted or released for you.</p>
+          <BlockerList gate={gate} shows={shows} />
+        </>
+      )}
+    </div>
   )
 }
 

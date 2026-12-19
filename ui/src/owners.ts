@@ -68,7 +68,9 @@ function ownerFrom(environment: Environment, standing: Standing | undefined, run
   const live = standing?.lost === null
   const connected = standing && environment.generation < standing.generation ? null : environment.connected
   let waits = null
-  if (connected === null) {
+  if (environment.stopping) {
+    waits = `Central has asked ${name} to shut down; every command to it waits for the outcome.`
+  } else if (connected === null) {
     waits = `Waiting for ${name}'s next report. What is shown is last known.`
   } else if (!live) {
     waits = connected ? `Catching up with ${name}.` : `${name} is offline. What is shown is last known.`

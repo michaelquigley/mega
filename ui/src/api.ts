@@ -384,6 +384,23 @@ export const armShutdown = () => request<void>('POST', '/api/shutdown/arm')
 export const cancelShutdown = () => request<void>('POST', '/api/shutdown/cancel')
 export const shutDown = () => request<void>('POST', '/api/shutdown')
 
+// on central's page each machine has its own gate, asked from the view of it
+// the operator acted on. the shutdown names the armed_at of the gate the
+// operator confirmed, and central answers it only once it has heard the
+// machine stop.
+const gateOf = (machine: string) => `/api/environments/${encodeURIComponent(machine)}/shutdown`
+export const armShutdownOn = (machine: string, view: View) => request<void>('POST', `${gateOf(machine)}/arm`, undefined, undefined, viewed(view))
+export const cancelShutdownOn = (machine: string, view: View) => request<void>('POST', `${gateOf(machine)}/cancel`, undefined, undefined, viewed(view))
+// central confirms with a 200 alone: any other success came from something
+// in between, and says nothing of the shutdown.
+export async function shutDownOn(machine: string, armedAt: string, view: View): Promise<void> {
+  let status = 0
+  await request<void>('POST', gateOf(machine), { armed_at: armedAt }, (response) => (status = response.status), viewed(view))
+  if (status !== 200) {
+    throw new ApiError('unreadable', `a ${status} came back in place of central's confirmation`)
+  }
+}
+
 // the operator approves the file at the full digest of the version the page
 // showed; a file that has changed since is refused.
 export const approveEnvironment = (projectId: string, digest: string, view: View) =>

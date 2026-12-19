@@ -350,10 +350,14 @@ export interface Environment {
   connected: boolean
   live: boolean
   generation: number
+  // stopping: central has sent it a shutdown whose outcome is open.
+  stopping?: boolean
   reported_at?: string
   mismatched?: number
   harnesses?: HarnessStatus[]
   types: string[]
+  // shutdown is the machine's own gate, as it last reported it.
+  shutdown?: ShutdownGate
 }
 
 // Workspace is a named grouping of projects a tab can show alone: its

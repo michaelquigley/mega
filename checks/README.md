@@ -461,6 +461,21 @@ Where things go:
     - the project's rows with the marker saved as `shots/last-instructed.png`;
   - the mega's name, `side-check`, as the config sets it: on `GET /api/version` with where it came from, in the tab title, in the footer beside the connection status, in the version panel, and in the rail's title;
   - then, restarted with no name in the config, the machine's hostname in the same places. These steps compare it without printing it, and nothing is saved after them.
+- **`stopping.mjs`** (67 steps): one machine shut down from central's page. Central, its front end and two machines, `fortyfive` and `twentytwo`, run as in `commands`, on the four ports above the suite's own. `fortyfive` holds `inside`, in central's workspace `hq`, and `outside`, in none. `twentytwo` holds `other`, in `hq` too, and the tab is on `hq`. A reply to the shutdown is held, lost or let through in the page's routing. It takes about a minute. It checks:
+  - each machine offering its own shutdown, named for it;
+  - arming `fortyfive` with its view. Its gate counts what it waits for on `fortyfive` alone, names the request in `hq` and counts the turn outside it, while `twentytwo` is not held;
+  - `fortyfive`'s own page showing the gate armed from central;
+  - new work on `fortyfive` waiting with its reason naming it, in `hq` and in a tab on all projects, Ctrl+Enter sending nothing and keeping the draft, while `twentytwo` offers New conversation and answers a prompt;
+  - cancelling on `fortyfive`'s own page and arming there, each shown on central's, and cancelling from central, shown on the machine's;
+  - at idle, Shut down offered and one notification naming `fortyfive`, with the tab's title unchanged. Cancelled and armed again on the machine while the page's state reads are held, it is announced again;
+  - a confirmation held in the page's routing while the gate is cancelled and armed again on the machine, carrying the `armed_at` it was confirmed under and the view, refused by `fortyfive`, which goes on running live with its new gate on offer;
+  - a 204 in place of central's 200, shown as not known. The first state read after it fails and the next is held, and it stays so until a read lands with `fortyfive` live. The same arming, idle again, is not announced again;
+  - an answer lost on its way to the page after central had it, shown as not known, and new work on `fortyfive` waiting, saying so. `fortyfive` stops with status 0, is offline, and once started again is live with the note gone and `inside` still in `hq`;
+  - central's answer held from the page until `fortyfive` shows offline, the page still saying its shutdown is asked. `twentytwo` answers through central meanwhile, and once the answer comes the page says `fortyfive` was shut down;
+  - central stopped while `fortyfive` is down, with `twentytwo` working on its own page, and both machines live once central and `fortyfive` start again, the note gone and `inside` in `hq` on the tab with new work offered;
+  - `fortyfive` stopped and live again before central's answer reaches the page. With the page's state reads held, the answer alone clears the line, and new work is offered.
+
+  It saves `shots/{armed,idle,refused,unknown,asking,shut-down}.png`.
 - **`switcher.mjs`** (54 steps): the conversation switcher on the rail, a ring's pop-out. Four starred projects: `mega`, five conversations, one on two contexts and one at rest; `ranger`, twelve over three contexts and none, with background work, an error, a row of glyphs alone and two at rest; `grimoire`, two; and `quiet`, none. It checks the following:
   - hovering a ring opens nothing; pressing it opens the pop-out, named for its project, beside the rail with its heading level with the ring, the ring keeping its title and accessible name, and the selection, a draft in the reply box and the collapsed panel left as they were;
   - its rows against a grouping the suite works out from the state read: those with no working context, then each context in the order the project's conversations first name it, those at rest included, both of the busier project's marked idle with no harness running; the Guide beside a context's rows; a row of glyphs alone titled with its types;
