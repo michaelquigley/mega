@@ -1,6 +1,6 @@
 # mega
 
-build your constellation. mega is where a solo operator runs an orienteering practice with a gang of coding agents. It is one page, on your own machine, where you work directly with them: Claude Code, Codex and pi conversations, grouped by the checkouts they work in. It shows what needs you, and docks the approvals and questions the agents ask. Each agent runs as its own harness would in a terminal, with your logins, your settings and its own permissions. mega is not an autonomous coordinator, it does not replace a coding harness, and it never answers for you.
+build your constellation. mega is where a solo operator runs an orienteering practice with a gang of coding agents. Work directly with Claude Code, Codex and pi on one machine or [across several](#central) in one browser tab. mega groups conversations by checkout, shows what needs you, and docks the approvals and questions the agents ask. Each agent runs as its own harness would in a terminal, with your logins, your settings and its own permissions. mega is not an autonomous coordinator, it does not replace a coding harness, and it never answers for you.
 
 ![mega: three projects in the side panel, an approval waiting and a reply unread under "needs you", a pi turn running, and a Claude Code conversation open with an action expanded to show the command it ran and what came back.](docs/images/workspace.png)
 
@@ -95,7 +95,7 @@ Install pi as [pi.dev](https://pi.dev) says, and set up its model in pi itself. 
 - **macOS** builds, on arm64, thanks to a contributed change. Its tests do not all pass there yet, and it has not been used for real work. One known gap: on a Mac, mega cannot yet see a process that outlives its runtime, so a release there says it could not check.
 - **Windows** is expected to work under WSL2, following the Linux steps inside it, and has not been tried. Native Windows is not supported.
 
-There are no prebuilt binaries yet: you build mega from a clone, as above. A release is a tag on the source, the latest `v0.1.2`. Check one out before `make` to build it, and `mega version` says which build you have.
+Releases are source tags. To build the latest release, check out `v0.1.3` and run `make`. Run `mega version` to see which build you have.
 
 If you run [push](https://github.com/michaelquigley/push), `make push` builds mega and publishes the binary to your configured depot under `mega`. Central needs only that binary. Machines running Claude Code also need the matching bridge and dependencies locally. Set [`claude.shim`](#configuration) if the bridge is at a different path there. Restart each service when you want it to use the new build.
 

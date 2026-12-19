@@ -1,5 +1,4 @@
 building:
-  - filter-projects-by-environment.md
 horizon:
   - t3-code.md
   - reply-with-text-block-pasted-and-misattributed.md
@@ -47,5 +46,7 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
+  - leave-the-environment-out-of-the-reply-recipient.md
+  - filter-projects-by-environment.md
   - central-application.md
 inbox:

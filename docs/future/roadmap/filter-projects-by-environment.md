@@ -1,6 +1,6 @@
 ---
 title: filter projects by environment
-state: building
+state: evaluating
 created: 2026-12-19
 tags: [enhancement]
 ---

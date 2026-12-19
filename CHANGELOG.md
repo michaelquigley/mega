@@ -2,25 +2,23 @@
 
 ## Unreleased
 
-FEATURE: a central application, one page for several machines. `mega central` serves it behind your own HTTPS proxy, with a login, and `mega central password` sets the login. Add a machine on its Environments page and run `mega enroll` on it with the token shown. It then connects whenever mega runs there, and can be renamed or revoked from the page. The page shows the projects and conversations of all your machines as one mega's, each with its machine's name, and one needs-you list across them. The reply box names its conversation as a machine's own page does, and the conversation's header names the machine. You can work in any of those conversations and projects from there, and each command goes only to its own machine. Central has workspaces and stars of its own, which can hold projects from any of your machines and leave each machine's own arrangement as it is. You can register a project on any live machine from there, into one of central's workspaces too. You can also shut down one machine's mega from the Environments page once every agent on it is idle, as you would on its own page, and it comes back into the same places when it starts again. A mega running by itself works as before. The README's Central section says how to install it, and the guide gives an nginx configuration and a systemd unit for it.
+## v0.1.3
 
-FEATURE: on central's page, the side panel's filter also matches the name of the machine each project is on. Typing `twenty` shows the projects on `twentytwo`, and `twenty mega` its `mega`, even before it has a conversation.
+FEATURE: [`mega central`](README.md#central) lets you work with agents on several machines in one browser tab, with a single **Needs you** list. Connect each machine with `mega enroll` and keep using its local page as before.
+
+FEATURE: central has its own workspaces and stars, so you can group projects across machines without changing how you arrange them locally. You can filter projects by machine name and shut down mega on any one machine when its agents are idle.
+
+FEATURE: a crossed-out pencil on the control bar tells you when Codex is running in a read-only sandbox.
+
+CHANGE: if mega can't confirm that a prompt arrived, it keeps your draft and warns you to check the conversation before sending it again. It never resends the prompt automatically.
+
+CHANGE: the collapsed rail highlights the current project. Each ring's segments follow the order of the conversations in its pop-out.
 
 CHANGE: `make push` builds mega and publishes the binary to your configured push depot.
 
-CHANGE: a mega enrolled at a central now gives central a moment to hear that it stopped before it exits, at most ten seconds, and none when central is out of reach.
+FIX: if the connection drops mid-reply, mega waits for the complete reply so you don't see gaps in the text.
 
-CHANGE: when the answer to a prompt you sent is lost, for example because the connection dropped, or the harness never confirms it, the reply box keeps your text and warns that it is not known whether the prompt arrived. Check the conversation before sending it again; mega never sends it again by itself. The warning stays when you switch conversations, until you send again or dismiss it. A request card answered in another tab, or whose answer the harness never confirmed, now stays disabled, with its reason, until the page catches up.
-
-CHANGE: the bar across the top of a page that has lost track of mega, and the same notice in a dialog, now say "Showing last known status." A reply that is still arriving keeps arriving under it.
-
-FIX: a reply that was arriving when the page lost contact with mega no longer carries on with words missing from the middle. It appears whole once it is finished.
-
-CHANGE: a ring on the collapsed rail now reads in the order its pop-out lists the conversations, starting just left of the top and running clockwise, so with two conversations the first is on the left. The ring of the project you are in is filled, so you can see where you are with the panel collapsed.
-
-FEATURE: while Codex runs in a read-only sandbox, a crossed-out pencil on the control bar says so, since editing the checkout may then need your approval. It shows from the moment the runtime starts, before any prompt. mega changes nothing about the sandbox.
-
-FIX: reading a long conversation's history no longer holds up the rest of mega. While the read ran, about a third of a second for a 39 MiB history, prompts, answers and live updates in every conversation could wait for it.
+FIX: loading a long conversation's history no longer delays prompts, answers or live updates in other conversations.
 
 ## v0.1.2
 

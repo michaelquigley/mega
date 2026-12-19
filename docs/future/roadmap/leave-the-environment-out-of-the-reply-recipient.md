@@ -1,6 +1,6 @@
 ---
 title: leave the environment out of the reply recipient
-state: inbox
+state: evaluating
 created: 2026-12-19
 tags: [enhancement]
 ---
