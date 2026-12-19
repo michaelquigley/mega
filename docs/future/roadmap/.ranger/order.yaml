@@ -1,7 +1,8 @@
 building:
-  - central-application.md
+  - filter-projects-by-environment.md
 horizon:
   - t3-code.md
+  - reply-with-text-block-pasted-and-misattributed.md
   - connect-an-environment-to-central-over-zrok.md
   - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
@@ -46,10 +47,5 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
-  - codex-approval-policy.md
-  - rail-ring-ordering.md
-  - conversationring-indicator.md
-  - copy-with-citation.md
-  - path-searching-in-new-conversation.md
-  - markdown-links.md
+  - central-application.md
 inbox:

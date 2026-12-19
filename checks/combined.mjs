@@ -123,6 +123,67 @@ const [rowHeight] = await tall(nav(a).locator('.project-item'))
 check((await tall(waits(a))).every((h) => h === rowHeight), 'on one row as tall as the tree’s')
 check(/^\(4\) mega$/.test(await a.title()), `the tab counts them (${await a.title()})`)
 check((await nav(a).getByRole('button', { name: 'Register a project' }).isEnabled()) && (await a.getByRole('button', { name: /Shut down/ }).count()) === 0 && (await a.getByRole('button', { name: 'Plan limits' }).count()) === 0, 'the panel registers, and nothing shuts down or shows limits from it')
+
+// the side panel's filter matches the machine named on each project row
+// (filter-projects-by-environment), as it matches the project's name: each
+// word in part, without regard to case, in the machine's name or anything
+// else the filter reads. a project of one name on both, with no
+// conversation, is found on one machine by the two names. twentytwo's shared
+// is folded, and fortyfive's retry is open.
+const idleCheckout = t.checkout('idle')
+const idle = {}
+for (const name of Object.keys(machines)) idle[name] = (await post(name, '/api/projects', { name: 'idle', checkout: idleCheckout })).id
+const fbox = nav(a).getByRole('textbox', { name: 'Filter the conversations' })
+const filterClear = nav(a).getByRole('button', { name: 'Clear the filter' })
+const rowsShown = async () => (await nav(a).locator('.projects .project-row').evaluateAll((rs) => rs.map((r) => `${r.querySelector('.tree-label').textContent} ${r.querySelector('.owner-name').textContent}`))).sort().join()
+const conversationsShown = async () => (await nav(a).locator('.projects [data-conversation]').evaluateAll((ls) => ls.map((l) => l.dataset.conversation))).sort().join()
+const expect = (...ids) => ids.sort().join()
+must(await soon(async () => (await rowsShown()) === 'idle fortyfive,idle twentytwo,shared fortyfive,shared twentytwo'), `each machine has an idle project (${await rowsShown()})`)
+await projectRow(a, 'twentytwo').filter({ hasText: 'shared' }).locator('.fold').click()
+await openAt(a, 'fortyfive', c.retry)
+const needsTitles = () => waits(a).evaluateAll((rows) => rows.map((r) => r.getAttribute('title')).join(' | '))
+// opening retry reads it, so it leaves the needs-you list first.
+must(await soon(async () => (await waits(a).count()) === 3), `retry, opened, is read and leaves the needs-you list (${await needsTitles()})`)
+const unfiltered = { needs: await needsTitles(), conversations: await conversationsShown() }
+must(unfiltered.conversations === expect(q('fortyfive', c.retry), q('fortyfive', c.cache)), `twentytwo's shared is folded (${unfiltered.conversations})`)
+check((await fbox.getAttribute('title')).startsWith('Filter the conversations by title, type, working context, project or environment:'), `the box's title says it matches the environment (${await fbox.getAttribute('title')})`)
+await fbox.fill('twenty')
+check(
+  (await soon(async () => (await rowsShown()) === 'idle twentytwo,shared twentytwo')) && (await conversationsShown()) === expect(q('twentytwo', c.ask), q('twentytwo', c.survey)),
+  `part of a machine's name shows its projects, the one without conversations too, and every conversation in them, through the fold (${await rowsShown()} | ${await conversationsShown()})`,
+)
+check((await needsTitles()) === unfiltered.needs && unfiltered.needs.includes('fortyfive'), `the needs-you list keeps fortyfive’s, which the filter hides (${await needsTitles()})`)
+check(a.url().includes(`#/c/${q('fortyfive', c.retry)}`) && (await a.locator('.conversation-head .owner-name').innerText()) === 'fortyfive', 'and the open conversation, hidden by it, stays open')
+await fbox.fill('TWENTY idl')
+check(
+  (await soon(async () => (await rowsShown()) === 'idle twentytwo')) && (await conversationsShown()) === '' && (await nav(a).locator('.filter-none').count()) === 0,
+  `a machine's name and the project's, in part and in another case, find the one project with no conversations (${await rowsShown()})`,
+)
+await fbox.fill('shar twenty')
+check(
+  (await soon(async () => (await rowsShown()) === 'shared twentytwo')) && (await conversationsShown()) === expect(q('twentytwo', c.ask), q('twentytwo', c.survey)),
+  `the project's name and the machine's, in either order, find that machine's project of that name with all its conversations (${await rowsShown()})`,
+)
+await fbox.fill('forty cache')
+check(
+  (await soon(async () => (await rowsShown()) === 'shared fortyfive')) && (await conversationsShown()) === expect(q('fortyfive', c.cache)),
+  `a machine's name with a conversation's keeps only that conversation (${await conversationsShown()})`,
+)
+await fbox.fill('twenty')
+await nav(a).getByRole('button', { name: 'survey', exact: true }).click()
+check(
+  (await soon(async () => (await rowsShown()) === 'shared twentytwo')) && (await conversationsShown()) === expect(q('twentytwo', c.survey)),
+  `with a type pressed, a machine's name keeps its conversations of that type, and no project without one (${await rowsShown()} | ${await conversationsShown()})`,
+)
+await filterClear.click()
+check(
+  (await soon(async () => (await rowsShown()) === 'idle fortyfive,idle twentytwo,shared fortyfive,shared twentytwo')) && (await conversationsShown()) === unfiltered.conversations,
+  'cleared, every project is back, twentytwo’s shared folded as before',
+)
+await projectRow(a, 'twentytwo').filter({ hasText: 'shared' }).locator('.fold').click()
+for (const name of Object.keys(machines)) await fetch(`${machines[name].url}/api/projects/${idle[name]}`, { method: 'DELETE' })
+must(await soon(async () => (await rowsShown()) === 'shared fortyfive,shared twentytwo'), 'the idle projects are gone again')
+
 const switcher = (page) => nav(page).getByRole('button', { name: /Switch workspace/ })
 const menu = (page) => page.getByRole('dialog', { name: 'Workspaces' })
 await switcher(a).click()

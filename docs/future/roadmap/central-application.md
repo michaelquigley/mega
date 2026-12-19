@@ -1,6 +1,6 @@
 ---
 title: central application
-state: building
+state: evaluating
 created: 2026-11-06
 tags: [epic]
 ---

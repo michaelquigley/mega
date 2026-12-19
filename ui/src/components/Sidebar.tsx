@@ -130,17 +130,19 @@ export function Sidebar(props: SidebarProps) {
   const ownerIds = new Map(projects.map((project) => [project.id, project.owner]))
   const waiting = needsYou.map((id) => byId.get(id)).filter((c): c is Conversation => c !== undefined)
   // the filter, while on: the conversations it keeps, matched on their
-  // project's name too, and the projects that hold one or are named by what
-  // is typed, which are all the tree shows.
+  // project's names too, its own and on central's page its machine's, and the
+  // projects that hold one or are named by what is typed, which are all the
+  // tree shows.
   const filterState = useSyncExternalStore(filter.subscribe, filter.get)
   const filtering = filterOn(filterState)
+  const namesOf = new Map(projects.map((project) => [project.id, [project.name, ownerOf(project.owner).name].filter((name): name is string => name !== undefined)]))
   const kept = new Set(
     conversations
-      .filter((conversation) => !filtering || matches(conversation, projectNames.get(conversation.project_id) ?? '', filterState))
+      .filter((conversation) => !filtering || matches(conversation, namesOf.get(conversation.project_id) ?? [], filterState))
       .map((conversation) => conversation.id),
   )
   const shownProjects = filtering
-    ? projects.filter((project) => named(project.name, filterState) || conversations.some((c) => c.project_id === project.id && kept.has(c.id)))
+    ? projects.filter((project) => named(namesOf.get(project.id) ?? [], filterState) || conversations.some((c) => c.project_id === project.id && kept.has(c.id)))
     : projects
   const { starred, rest } = treeGroups(shownProjects)
 

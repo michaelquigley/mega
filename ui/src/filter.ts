@@ -34,23 +34,25 @@ export const filterOn = (filter: Filter): boolean => words(filter.text).length >
 
 // matches is whether a conversation is kept: every word typed is found in
 // what it is called, one of its working contexts, one of its types' names or
-// its project's name, and, with types pressed, it holds one of them.
-export function matches(conversation: Conversation, project: string, filter: Filter): boolean {
+// one of its project's names, and, with types pressed, it holds one of them.
+// a project's names are its own and, on central's page, its machine's.
+export function matches(conversation: Conversation, project: string[], filter: Filter): boolean {
   if (filter.types.length > 0 && !conversation.types.some((type) => filter.types.includes(type))) {
     return false
   }
-  const said = [conversation.title, ...conversation.working_contexts, ...conversation.types, project].map((s) => s.toLowerCase())
+  const said = [conversation.title, ...conversation.working_contexts, ...conversation.types, ...project].map((s) => s.toLowerCase())
   return words(filter.text).every((word) => said.some((s) => s.includes(word)))
 }
 
-// named is whether a project's own name holds every word typed, with no
-// type pressed, which shows it though none of its conversations is kept: so
-// a project with none is found by its name. a pressed type still keeps only
+// named is whether a project's names, its own and its machine's, hold every
+// word typed between them, with no type pressed, which shows it though none
+// of its conversations is kept: so a project with none is found by its name,
+// and on central's page by its machine's too. a pressed type still keeps only
 // the projects holding a conversation of that type.
-export function named(project: string, filter: Filter): boolean {
+export function named(project: string[], filter: Filter): boolean {
   const typed = words(filter.text)
-  const name = project.toLowerCase()
-  return filter.types.length === 0 && typed.length > 0 && typed.every((word) => name.includes(word))
+  const names = project.map((name) => name.toLowerCase())
+  return filter.types.length === 0 && typed.length > 0 && typed.every((word) => names.some((name) => name.includes(word)))
 }
 
 // contextsShown is the working contexts a conversation is shown under in the

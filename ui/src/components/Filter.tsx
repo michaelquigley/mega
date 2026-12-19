@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type Ref } from 'react'
+import { onCentral } from '../central'
 import { filter, filterOn, filterShortcut } from '../filter'
 import { IconButton } from './Icon'
 import { TypeGlyph } from './Naming'
@@ -20,7 +21,7 @@ export function FilterBox({ types, inputRef }: { types: string[]; inputRef: Ref<
           value={current.text}
           placeholder="Filter"
           aria-label="Filter the conversations"
-          title={`Filter the conversations by title, type, working context or project: ${filterShortcut} puts the cursor here, and Escape clears it`}
+          title={`Filter the conversations by title, type, working context${onCentral ? ', project or environment' : ' or project'}: ${filterShortcut} puts the cursor here, and Escape clears it`}
           spellCheck={false}
           autoComplete="off"
           onChange={(event) => filter.setText(event.target.value)}

@@ -1,6 +1,6 @@
 ---
 title: reply with text block pasted and misattributed
-state: inbox
+state: horizon
 created: 2026-12-19
 tags: [defect]
 ---

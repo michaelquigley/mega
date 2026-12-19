@@ -2168,7 +2168,7 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   const needsSame = async () => JSON.stringify(await needsNow()) === JSON.stringify(needsBefore)
 
   check((await fbox.inputValue()) === '' && (await clearControl.count()) === 0, 'the filter starts off: its box empty, and no clear control')
-  check((await fbox.getAttribute('title')).includes('Ctrl+`'), `the box's title names its key: "${await fbox.getAttribute('title')}"`)
+  check((await fbox.getAttribute('title')) === 'Filter the conversations by title, type, working context or project: Ctrl+` puts the cursor here, and Escape clears it', `the box's title names what it matches and its key, and no environment on a standalone page: "${await fbox.getAttribute('title')}"`)
   const toggleFacts = await sf.locator('.filter-type').evaluateAll((bs) =>
     bs.map((b) => ({ name: b.getAttribute('title'), glyph: !!b.querySelector('svg'), letter: b.querySelector('.type-letter')?.textContent ?? null, pressed: b.getAttribute('aria-pressed') })),
   )
@@ -2216,6 +2216,11 @@ await api('PATCH', `/api/projects/${parking.id}`, { starred: false })
   await fbox.fill('filter-empty')
   await until('the empty project', async () => JSON.stringify(await shown()) === '["filter-empty"]')
   check((await rowsIn('filter-empty')).length === 0 && (await fp.locator('.filter-none').count()) === 0, 'a project with no conversations is found by its name, with no rows and no line saying nothing matches')
+  // a standalone page names no environment (filter-projects-by-environment),
+  // so the mega's own name, in its footer, is not matched.
+  await fbox.fill('side-check')
+  await until('the mega’s own name', async () => (await shown()).length === 0)
+  check((await fp.locator('.filter-none').count()) === 1, 'on a standalone page the mega’s own name finds nothing, as no project or conversation holds it')
 
   // types pressed: alone, two together, and with a word.
   await fbox.fill('')
