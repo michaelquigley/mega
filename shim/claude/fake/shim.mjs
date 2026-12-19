@@ -395,9 +395,15 @@ async function turn(text) {
   }
 }
 
+// receipts: a check that counts what reached the harness makes an empty
+// receipts.jsonl beside the shim, and each prompt and answer frame is added to
+// it as it arrives, before anything is decided about it. without the file
+// nothing is written.
+const receipts = join(store, 'receipts.jsonl')
 const lines = createInterface({ input: process.stdin })
 lines.on('line', (line) => {
   const frame = JSON.parse(line)
+  if ((frame.type === 'prompt' || frame.type === 'answer') && existsSync(receipts)) appendFileSync(receipts, JSON.stringify({ session, ...frame }) + '\n')
   if (frame.type === 'prompt') {
     if (first === null && fresh) {
       first = frame.text

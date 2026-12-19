@@ -14,10 +14,11 @@ export const username = 'the-operator'
 // central makes one under the suite's scratch, to listen on port and be
 // reached at frontPort. it starts nothing. its certificate is made for the
 // run, unless tls gives a key, a certificate and the root the machines are to
-// trust it by.
-export function central(t, { port: centralPort, frontPort, tls }) {
+// trust it by. it is the suite's binary unless bin names another, and lives in
+// the scratch directory name.
+export function central(t, { port: centralPort, frontPort, tls, bin = t.bin, name = 'central' }) {
   const origin = `https://localhost:${frontPort}`
-  const dir = join(t.dir, 'central')
+  const dir = join(t.dir, name)
   mkdirSync(dir)
   const { key, cert, trust = cert } = tls ?? certificate(dir)
   const config = join(dir, 'central.yaml')
@@ -34,12 +35,13 @@ export function central(t, { port: centralPort, frontPort, tls }) {
     XDG_DATA_HOME: join(t.dir, 'xdg/data'),
   }
   const setPassword = (to, name = username) =>
-    spawnSync(t.bin, ['central', 'password', '--config', config], { env, input: `${name}\n${to}\n${to}\n`, encoding: 'utf8' })
+    spawnSync(bin, ['central', 'password', '--config', config], { env, input: `${name}\n${to}\n${to}\n`, encoding: 'utf8' })
 
   let running = null
   const out = openSync(join(dir, 'central.out'), 'a')
-  const start = async () => {
-    running = spawn(t.bin, ['central', '--config', config], { env, stdio: ['ignore', out, out] })
+  // start runs bin, or another build on the same config and data.
+  const start = async (build = bin) => {
+    running = spawn(build, ['central', '--config', config], { env, stdio: ['ignore', out, out] })
     const started = running
     await until('central to answer', async () => {
       if (started.exitCode !== null) throw new Error(`central exited ${started.exitCode}; see ${dir}/central.out`)
@@ -58,7 +60,7 @@ export function central(t, { port: centralPort, frontPort, tls }) {
 
   // the machines: megas as the suite's own is, each with its data, log and
   // trust in this run's certificate, or the root tls named.
-  const machine = (name, port, { types = [] } = {}) => {
+  const machine = (name, port, { types = [], bin: machineBin = bin } = {}) => {
     const at = join(t.dir, name)
     mkdirSync(at)
     const settings = join(at, 'mega.yaml')
@@ -80,8 +82,9 @@ export function central(t, { port: centralPort, frontPort, tls }) {
       env: its,
       log: () => readFileSync(join(at, 'state/mega/mega.log'), 'utf8'),
       credential: () => /^credential: (\S+)$/m.exec(readFileSync(join(at, 'data/enrollment.yaml'), 'utf8'))[1],
-      start: async () => {
-        running = spawn(t.bin, ['--config', settings], { env: its, stdio: 'ignore' })
+      // start runs the machine's binary, or another build on its data.
+      start: async (build = machineBin) => {
+        running = spawn(build, ['--config', settings], { env: its, stdio: 'ignore' })
         running.exited = new Promise((r) => running.once('exit', (code) => r(code)))
         await until(`${name} to answer`, async () => (await fetch(`${url}/api/state`)).ok)
       },
@@ -105,7 +108,7 @@ export function central(t, { port: centralPort, frontPort, tls }) {
         writeFileSync(held, readFileSync(held, 'utf8').replace(/^(central: .*):\d+$/m, `$1:${other}`))
       },
       // the command as the page gives it, with the token pasted at its prompt.
-      enroll: (command, token) => spawnSync(t.bin, [...command.split(' ').slice(1), '--config', settings], { env: its, input: `${token}\n`, encoding: 'utf8' }),
+      enroll: (command, token) => spawnSync(machineBin, [...command.split(' ').slice(1), '--config', settings], { env: its, input: `${token}\n`, encoding: 'utf8' }),
     }
   }
 
