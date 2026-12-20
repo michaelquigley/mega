@@ -23,14 +23,21 @@
 // selection's fill, with an active conversation of it open or its own page,
 // never an archived one, and so has a ring whose pop-out is open, so two are filled
 // while another project's is open. a long list on a short window scrolls under the
-// heading.
+// heading. New conversation, the glyph beside Close, there in an empty
+// project's pop-out too, closes it and opens the launch dialog for that
+// project, named under its heading, with the panel still collapsed: Cancel
+// leaves the conversation and its draft, a launch opens the new
+// conversation, and a project whose checkout is missing holds it disabled
+// with the reason its page gives.
 //
 // what it saves, for an eye to judge, in shots/:
 //   switcher-{light,dark}.png        a project of five, beside the rail
 //   switcher-busy-{light,dark}.png   a busier project
 //   switcher-empty-{light,dark}.png  a project with none
+//   switcher-launch-{light,dark}.png the launch dialog opened from it
 //   switcher-rail-{light,dark}.png   the rail alone, the open one's ring filled
 //   switcher-short.png               the busier one on a short window
+import { renameSync } from 'node:fs'
 import { ringPlaced, ringPlaces, roomOK, rowRoom, suite } from './lib/mega.mjs'
 
 const t = await suite('switcher', { types: ['design', 'planning', 'implementation', 'review'] })
@@ -149,7 +156,27 @@ for (const scheme of ['light', 'dark']) {
   await ring('quiet').click()
   await popOut.getByRole('link', { name: 'quiet' }).waitFor()
   await p.waitForTimeout(200)
+  // New conversation, its glyph alone, between the heading and Close, on
+  // the heading's line.
+  const head = await popOut.locator('.pop-out-head').evaluate((h) => {
+    const [title, glyph, close] = h.children
+    const mid = (e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2
+    return {
+      order: [...h.children].map((e) => e.tagName === 'H2' ? 'heading' : e.getAttribute('aria-label')).join(),
+      glyph: glyph.querySelector('svg') !== null && glyph.textContent.trim() === '' && glyph.title === 'New conversation',
+      level: Math.abs(mid(title) - mid(glyph)) <= 1 && Math.abs(mid(glyph) - mid(close)) <= 1,
+      right: close.getBoundingClientRect().left - glyph.getBoundingClientRect().right,
+    }
+  })
+  check(head.order === 'heading,New conversation,Close conversations in quiet' && head.glyph && head.level && head.right >= 0, `${scheme}: New conversation is a glyph alone, between the heading and Close, on its line: ${JSON.stringify(head)}`)
   await p.screenshot({ path: `${shots}/switcher-empty-${scheme}.png`, clip: await clip() })
+  await popOut.getByRole('button', { name: 'New conversation' }).click()
+  const launching = p.locator('dialog[open]')
+  await launching.getByRole('button', { name: 'Launch', exact: true }).waitFor()
+  check((await launching.locator('.launch-destination').innerText()) === 'quiet', `${scheme}: the launch dialog names the project under its heading`)
+  await launching.screenshot({ path: `${shots}/switcher-launch-${scheme}.png` })
+  await p.keyboard.press('Escape')
+  await launching.waitFor({ state: 'detached' })
   await p.close()
 }
 
@@ -313,6 +340,8 @@ const focused = () => page.evaluate(() => document.activeElement?.closest('[data
 await page.keyboard.press('Tab')
 check((await focused()) === 'ranger', 'Tab reaches the heading’s link first')
 await page.keyboard.press('Tab')
+check((await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'New conversation', 'then New conversation')
+await page.keyboard.press('Tab')
 await page.keyboard.press('Tab')
 check((await focused()) === rCards, 'then, past the close button, the rows, at the current conversation')
 await page.keyboard.press('ArrowDown')
@@ -377,6 +406,52 @@ await until('voice guide opened', async () => page.url().endsWith(`#/c/${gWrite}
 await page.waitForTimeout(1500)
 const left = await convOf(mTriage)
 check(left.attention === 'unread' && left.read_seq < left.last_seq, `left for another conversation by a row, the conversation left keeps its output unread: ${left.attention}, read ${left.read_seq} of ${left.last_seq}`)
+
+// New conversation in a pop-out opens the launch dialog for its project
+// with the panel collapsed; Cancel leaves the conversation and its draft.
+const launching = page.locator('dialog[open]')
+const reading = page.url()
+await box.fill('a draft kept across the launch dialog')
+const kept = async () => page.url() === reading && (await box.inputValue()) === 'a draft kept across the launch dialog' && (await rail.count()) === 1
+await ring('mega').click()
+await popOut.getByRole('button', { name: 'New conversation' }).click()
+await launching.waitFor()
+const opened = { popOut: await shown(), heading: await launching.locator('h2').textContent(), destination: await launching.locator('.launch-destination').innerText(), kept: await kept() }
+check(!opened.popOut && opened.heading === 'New conversation' && opened.destination === 'mega' && opened.kept, `New conversation closes the pop-out and opens the launch dialog for its project, named under the heading, the panel collapsed: ${JSON.stringify(opened)}`)
+await until('the cursor in the opening prompt', () => page.evaluate(() => document.activeElement?.tagName === 'TEXTAREA' && document.activeElement.closest('dialog') !== null))
+await launching.getByRole('button', { name: 'Cancel' }).click()
+await launching.waitFor({ state: 'detached' })
+check(await kept(), 'Cancel leaves the conversation and its draft as they were, the panel collapsed')
+
+// an empty project's pop-out has it too, and a launch opens the new
+// conversation there, the panel still collapsed.
+await ring('quiet').click()
+await popOut.locator('.ring-none').waitFor()
+await popOut.getByRole('button', { name: 'New conversation' }).click()
+await launching.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nstarted from the rail')
+await launching.getByRole('button', { name: 'Launch', exact: true }).click()
+await until('the new conversation open', async () => page.url() !== reading && /#\/c\//.test(page.url()) && (await launching.count()) === 0)
+const started = await convOf(page.url().split('/').at(-1))
+check(started.project_id === quiet.id && (await rail.count()) === 1, 'a launch from an empty project’s pop-out opens the new conversation in that project, the panel collapsed')
+await page.goto(reading)
+await box.waitFor()
+check((await box.inputValue()) === 'a draft kept across the launch dialog', 'and the draft left behind is kept')
+await box.fill('')
+
+// a project whose checkout is missing holds New conversation disabled, with
+// the reason its page gives.
+renameSync(quiet.checkout, `${quiet.checkout}-away`)
+await page.reload()
+await ring('quiet').click()
+const held = popOut.locator('.pop-out-head button:not([aria-label^="Close"])')
+await until('the missing checkout seen', async () => (await held.getAttribute('aria-label')).startsWith('The checkout is missing'))
+const heldFor = await held.getAttribute('aria-label')
+check((await held.isDisabled()) && (await held.getAttribute('title')) === heldFor, `a missing checkout holds it disabled, its reason as its name: "${heldFor}"`)
+await page.keyboard.press('Escape')
+await page.goto(`${url}/#/p/${quiet.id}`)
+await page.locator('.project-page').waitFor()
+check((await page.locator(`.project-actions button[aria-label="${heldFor}"]:disabled`).count()) === 2, 'the same reason as the project page’s New conversation and Adopt')
+renameSync(`${quiet.checkout}-away`, quiet.checkout)
 await page.close()
 
 const sp = await t.page({ width: 1280, height: 420, init: collapsed })

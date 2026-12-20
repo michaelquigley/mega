@@ -14,13 +14,15 @@ import { IconButton, type IconName } from './Icon'
 // onOpenChange, as the tags' control is so that its key can open it; closed
 // that way with the focus inside it, it gives the focus back to its button
 // too. its item is a glyph, or a face of its own, as a project's ring is;
-// its heading is its title, or what heading gives in its place, as a link.
+// its heading is its title, or what heading gives in its place, as a link,
+// and beside its close control stand any actions it is given.
 export function PopOut({
   icon,
   face,
   label,
   title,
   heading,
+  actions,
   side,
   word,
   pressed,
@@ -39,6 +41,8 @@ export function PopOut({
   label: string
   title: string
   heading?: ReactNode
+  // controls in the heading, before its close control.
+  actions?: ReactNode
   // up from the side panel's foot, down from its head, or right of the rail:
   // right, level with the item's foot; beside, with the heading level with
   // the item.
@@ -197,6 +201,7 @@ export function PopOut({
         >
           <div className="pop-out-head">
             <h2>{heading ?? title}</h2>
+            {actions}
             <IconButton icon="close" label={`Close ${title.charAt(0).toLowerCase()}${title.slice(1)}`} onClick={() => close(true)} />
           </div>
           {children}

@@ -44,6 +44,10 @@ interface SidePanelProps {
   // what the page is waiting for while it has no connection or no state.
   waiting: Waiting[]
   onRegister: () => void
+  // the rail's New conversation: why it waits for a project, or null, and
+  // the launch dialog for the project.
+  launchHeld: (project: Project) => string | null
+  onLaunch: (projectId: string) => void
   // the rail's count: the next waiting conversation, as Ctrl+/ opens it.
   onNextWaiting: () => void
   // the shutdown gate, the page's own shutdown, and the gate's controls.

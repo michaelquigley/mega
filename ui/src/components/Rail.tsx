@@ -7,7 +7,7 @@ import { RailGate } from './Gate'
 import { ProjectRing } from './AttentionMark'
 import { ringTitle } from '../attention'
 import { missingReason } from '../checkout'
-import { Icon } from './Icon'
+import { Icon, IconButton } from './Icon'
 import { Owners, placed } from '../owners'
 import { Owned, OwnerName } from './Owner'
 import { contextGroups, inRowOrder, rowName } from '../naming'
@@ -33,6 +33,10 @@ interface RailProps {
   shutDownAt: Date | null
   // whether a project is in the tab's workspace, for the gate's names.
   shows: (projectId: string) => boolean
+  // why a new conversation in a project waits, or null, as its page's New
+  // conversation says it; and the launch dialog for the project, opened.
+  launchHeld: (project: Project) => string | null
+  onLaunch: (projectId: string) => void
   // the workspace switcher's glyph, at the rail's head.
   switcher: ReactNode
   footer: ReactNode
@@ -50,10 +54,12 @@ interface RailProps {
 // pressing a ring opens a pop-out beside it of its project's active
 // conversations, as the unfolded tree shows them with no filter, those at
 // rest too. a row pressed closes it and opens its conversation, and the
-// heading, the project's name, is a link to the project's page. one is open at a time.
-// none of them expands the panel. the rings scroll between the count and
-// the pinned footer.
-export function Rail({ projects, conversations, needsYou, selection, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, shows, switcher, footer }: RailProps) {
+// heading, the project's name, is a link to the project's page. beside its
+// close control, New conversation closes it and opens the launch dialog for
+// that project, on its own machine, waiting as the project's page does. one
+// is open at a time. none of them expands the panel. the rings scroll
+// between the count and the pinned footer.
+export function Rail({ projects, conversations, needsYou, selection, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, shows, launchHeld, onLaunch, switcher, footer }: RailProps) {
   const ownerOf = useContext(Owners)
   // the starred projects, or every project while the workspace stars none.
   const { starred, rest } = treeGroups(projects)
@@ -151,6 +157,7 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
           // which the ring's segments follow.
           const groups = contextGroups(inProject)
           const { unheaded, headings } = groups
+          const held = launchHeld(project)
           return (
             <Owned key={project.id} owner={owner}>
               <li>
@@ -188,6 +195,17 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
                       </a>{' '}
                       <OwnerName owner={owner} />
                     </>
+                  }
+                  actions={
+                    <IconButton
+                      icon="add_comment"
+                      label={held ?? 'New conversation'}
+                      disabled={held !== null}
+                      onClick={() => {
+                        setOpenRing(null)
+                        onLaunch(project.id)
+                      }}
+                    />
                   }
                   side="beside"
                   className="ring-pop-out"

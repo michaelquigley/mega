@@ -11,10 +11,15 @@ import { ContextsField, TypeToggles } from './Naming'
 import { PathList } from './PathList'
 import { IconButton } from './Icon'
 import { DialogStaleNotice } from './DialogStaleNotice'
-import { useOpened } from '../owners'
+import { useOpened, type Owner } from '../owners'
+import { OwnerName } from './Owner'
 
 interface LaunchDialogProps {
   projectId: string
+  // where the conversation starts, said under the heading: the project's
+  // name, while the page lists it, and its machine on central.
+  project: string | undefined
+  owner: Owner
   // why each harness that cannot run from mega's environment cannot, by
   // harness; such a harness is offered disabled, with its reason.
   unavailable: Record<string, string>
@@ -32,7 +37,7 @@ interface LaunchDialogProps {
 // offers only concrete values, except claude's mode with no copy (below),
 // which the service copies at creation. claude settings that name no effort level
 // preselect none, and Launch waits until one is chosen.
-export function LaunchDialog({ projectId, unavailable, types, held, onClose, onLaunched }: LaunchDialogProps) {
+export function LaunchDialog({ projectId, project, owner, unavailable, types, held, onClose, onLaunched }: LaunchDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const promptRef = useRef<HTMLTextAreaElement>(null)
   const [harness, setHarness] = useState(() => harnesses.find((h) => !unavailable[h.value])?.value ?? 'claude')
@@ -116,6 +121,11 @@ export function LaunchDialog({ projectId, unavailable, types, held, onClose, onL
           <IconButton icon="close" label="Cancel" onClick={onClose} />
         </div>
         <DialogStaleNotice />
+        {project !== undefined && (
+          <p className="launch-destination">
+            {project} <OwnerName owner={owner} />
+          </p>
+        )}
         {/* the harness and its permission mode share a row, and the model
             and its effort another, the model the wider; each pair stacks
             in a narrow window, and one with a control left out is the

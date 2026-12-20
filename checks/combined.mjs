@@ -12,8 +12,9 @@
 // real ones cannot be made to do.
 //
 // README.md says what each part checks. it saves shots/{navigator,
-// navigator-dark,conversation,project,rail,apart,apart-rail,apart-conversation,
-// apart-narrow,environments,workspace,unavailable,unreported,register}.png.
+// navigator-dark,conversation,project,rail,rail-launch,rail-launch-dark,apart,
+// apart-rail,apart-conversation,apart-narrow,environments,workspace,unavailable,
+// unreported,register}.png.
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { central, username } from './lib/central.mjs'
@@ -249,6 +250,57 @@ await ring('twentytwo').click()
 check((await a.locator('.ring-pop-out .pop-out-head h2').innerText()).replace(/\s+/g, ' ') === 'shared twentytwo', 'and so does its pop-out’s heading')
 await t.shot(a, 'rail')
 await a.keyboard.press('Escape')
+// New conversation in twentytwo's pop-out, with a conversation of
+// fortyfive's open and a draft in it: the launch dialog for twentytwo's
+// project, named with its machine, offering twentytwo's types and asking
+// twentytwo's project for its models; Cancel leaves the conversation and the
+// draft, and a launch opens the new conversation on twentytwo, the rail
+// folded throughout.
+const reading = a.url()
+check(reading.includes(`#/c/${env.fortyfive}.`), 'a conversation of fortyfive’s is open')
+await box.fill('a draft kept across the launch dialog')
+const popped = a.locator('.ring-pop-out [role="dialog"]')
+const railDialog = a.locator('dialog[open]')
+const folded = async () => (await a.locator('nav.rail').count()) === 1
+const kept = async () => a.url() === reading && (await box.inputValue()) === 'a draft kept across the launch dialog' && (await folded())
+const modelsOf = (name) => asked.filter((r) => r === `POST /api/projects/${q(name, project[name])}/models`).length
+const modelsBefore = { fortyfive: modelsOf('fortyfive'), twentytwo: modelsOf('twentytwo') }
+await ring('twentytwo').click()
+await popped.getByRole('button', { name: 'New conversation' }).click()
+await railDialog.waitFor()
+check(
+  (await popped.count()) === 0 && (await railDialog.locator('.launch-destination').innerText()).replace(/\s+/g, ' ') === 'shared twentytwo' && (await kept()),
+  'New conversation in twentytwo’s pop-out opens the launch dialog for shared on twentytwo, the rail folded',
+)
+const launchTypes = (await railDialog.locator('.type-toggle').allInnerTexts()).map((x) => x.trim().toLowerCase())
+check(
+  launchTypes.some((x) => x.includes('survey')) && (await soon(() => modelsOf('twentytwo') > modelsBefore.twentytwo)) && modelsOf('fortyfive') === modelsBefore.fortyfive,
+  `it offers twentytwo’s types and asks twentytwo’s project for its models, never fortyfive’s (${launchTypes.join(', ')})`,
+)
+await railDialog.getByRole('button', { name: 'Launch', exact: true }).waitFor()
+await t.shot(a, 'rail-launch')
+await a.emulateMedia({ colorScheme: 'dark' })
+await t.shot(a, 'rail-launch-dark')
+await a.emulateMedia({ colorScheme: 'light' })
+await railDialog.getByRole('button', { name: 'Cancel' }).click()
+await railDialog.waitFor({ state: 'detached' })
+check(await kept(), 'Cancel leaves fortyfive’s conversation and its draft, the rail folded')
+const countsBefore = { fortyfive: (await local('fortyfive', '/api/state')).conversations.length, twentytwo: (await local('twentytwo', '/api/state')).conversations.length }
+await ring('twentytwo').click()
+await popped.getByRole('button', { name: 'New conversation' }).click()
+await railDialog.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nstarted from the rail')
+await railDialog.getByRole('button', { name: 'Launch', exact: true }).click()
+check(await soon(async () => a.url().includes(`#/c/${env.twentytwo}.`) && (await railDialog.count()) === 0), 'a launch opens the new conversation on twentytwo')
+const fromRail = a.url().split(`#/c/${env.twentytwo}.`)[1]
+const countsAfter = { fortyfive: await local('fortyfive', '/api/state'), twentytwo: await local('twentytwo', '/api/state') }
+check(
+  countsAfter.twentytwo.conversations.find((x) => x.id === fromRail)?.project_id === project.twentytwo && countsAfter.twentytwo.conversations.length === countsBefore.twentytwo + 1 && countsAfter.fortyfive.conversations.length === countsBefore.fortyfive && (await folded()),
+  'in twentytwo’s project, with nothing started on fortyfive, the rail still folded',
+)
+await rest('twentytwo', fromRail)
+await a.evaluate((hash) => (window.location.hash = hash), reading.split('#')[1])
+check(await soon(async () => (await box.inputValue()) === 'a draft kept across the launch dialog'), 'and fortyfive’s conversation keeps its draft')
+await box.fill('')
 await a.keyboard.press('Control+Quote')
 
 // limits, a machine's own.
@@ -427,6 +479,16 @@ check((await free(a)) && (await a.getByRole('button', { name: 'More' }).isEnable
 await t.shot(a, 'apart')
 await a.keyboard.press('Control+Quote')
 check((await ring('twentytwo').getAttribute('title')).startsWith('Last known: ') && !(await ring('fortyfive').getAttribute('title')).startsWith('Last known'), 'the rail says which is last known')
+// its pop-out's New conversation waits, as its project's page's does, and
+// never falls back to fortyfive, whose own is live.
+const newIn = popped.locator('.pop-out-head button:not([aria-label^="Close"])')
+await ring('twentytwo').click()
+const awayFor = await newIn.getAttribute('aria-label')
+check((await newIn.isDisabled()) && awayFor.startsWith('twentytwo is offline'), `the lost machine’s pop-out holds New conversation, its reason as its name: "${awayFor}"`)
+await a.keyboard.press('Escape')
+await ring('fortyfive').click()
+check((await newIn.isEnabled()) && (await newIn.getAttribute('aria-label')) === 'New conversation', 'the live machine’s is offered')
+await a.keyboard.press('Escape')
 await t.shot(a, 'apart-rail')
 await a.waitForTimeout(1100)
 await a.keyboard.press('Control+Quote')
@@ -468,6 +530,7 @@ await a.locator('.project-page').waitFor()
 // its settings were opened earlier, and the page keeps them so.
 if (!(await a.locator('.project-workspaces').isVisible())) await a.getByText('Project settings').click()
 check((await a.locator('.project-actions button:not(:disabled)').count()) === 0 && (await a.locator('.project-workspaces input:not(:disabled)').count()) === 1, 'its project’s commands wait, and its workspaces do not')
+check((await a.locator('.project-actions button').filter({ hasText: 'New conversation' }).getAttribute('aria-label')) === awayFor, 'with the reason the rail’s New conversation gave')
 await a.getByRole('button', { name: 'Star shared in all projects' }).click()
 await ask('PATCH', `/api/workspaces/${hqID}/projects/${q('twentytwo', project.twentytwo)}`, { starred: true })
 check(await soon(async () => (await arranged()) === 'fortyfive* twentytwo* | twentytwo'), `its project is arranged at central while it is away (${await arranged()})`)

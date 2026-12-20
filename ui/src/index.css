@@ -1204,6 +1204,12 @@ dialog .actions {
   position: sticky;
 }
 
+/* in a dialog that scrolls, a control brought into view, as focus brings
+   it, stops above the actions row, not under it. */
+dialog {
+  scroll-padding-bottom: 60px;
+}
+
 /* a conversation row is indented one level: its mark starts under its
    project's name, past the fold control (20px), the row's padding (8px), the
    project's mark (11px) and the gap after it (6px). the row itself, and so its
@@ -3486,6 +3492,19 @@ dialog.adopt-dialog .actions {
   margin: 0;
 }
 
+/* the project a new conversation starts in, under the launch dialog's
+   heading (LaunchDialog.tsx), with its machine on central as a ring's
+   pop-out names it. */
+.launch-destination {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.launch-destination .owner-name {
+  display: inline;
+  margin-left: 4px;
+}
+
 /* a ring's pop-out (Rail.tsx): the project's name, a link to its page, over
    its active conversations as the tree's 24px rows. a
    long list scrolls under the heading. the ring whose pop-out is open has
@@ -3508,9 +3527,11 @@ dialog.adopt-dialog .actions {
 }
 
 /* the heading is the project's name as the tree writes it, not a section's
-   capitals: Alpha and alpha are two projects. */
+   capitals: Alpha and alpha are two projects. it takes the room the New
+   conversation glyph and Close leave it, at the heading's right. */
 .ring-pop-out .pop-out-head h2 {
   color: var(--text);
+  flex: 1 1 auto;
   font-size: inherit;
   letter-spacing: normal;
   min-width: 0;

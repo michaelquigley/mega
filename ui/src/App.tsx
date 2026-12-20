@@ -678,6 +678,10 @@ export function App({ session }: { session?: StreamSession }) {
     const machine = machines.find((m) => m.id === owner)
     return machine ? machineHold(machine.name, owners(machine.id).live ? machine.shutdown : undefined, stops.get(machine.id)) : null
   }
+  // launchHeld is why a new conversation in a project waits, or null: the
+  // project page's New conversation and the rail's say the same.
+  const launchHeld = (project: Project): string | null =>
+    heldBy ?? heldOn(project.owner) ?? owners(project.owner).waits ?? missingReason(project) ?? environmentReason(project)
   // a machine whose gate turns idle while the tab watches is announced once
   // for each arming, by name; one already idle when the tab opens is not.
   // an arming is told by its armed_at, and the last announced is kept for
@@ -860,6 +864,8 @@ export function App({ session }: { session?: StreamSession }) {
   // so that the unavailable view's button can open it too.
   const [switcherOpen, setSwitcherOpen] = useState(false)
   const selectedProject = selection?.kind === 'project' ? projects.find((p) => p.id === selection.id) : undefined
+  // the project the launch dialog starts a conversation in.
+  const launchProject = launching ? projects.find((p) => p.id === launching) : undefined
   const selectedConversation = selectedConversationId
     ? conversations.find((c) => c.id === selectedConversationId)
     : undefined
@@ -919,7 +925,7 @@ export function App({ session }: { session?: StreamSession }) {
           stale={stale || !owner.live}
           onLaunch={() => setLaunching(selectedProject.id)}
           onAdopt={() => setAdopting(selectedProject.id)}
-          heldBy={heldBy ?? heldOn(selectedProject.owner) ?? owner.waits ?? missingReason(selectedProject) ?? environmentReason(selectedProject)}
+          heldBy={launchHeld(selectedProject)}
           claudeCannotRun={claudeCannotRun(selectedProject, owner.harnesses)}
         />
       </Owned>
@@ -991,6 +997,8 @@ export function App({ session }: { session?: StreamSession }) {
             }
           }}
           onNextWaiting={openNextWaiting}
+          launchHeld={launchHeld}
+          onLaunch={setLaunching}
           gate={gate}
           shutDownAt={shutDownAt}
           shutDownHeard={shutDownHeard}
@@ -1056,11 +1064,13 @@ export function App({ session }: { session?: StreamSession }) {
           </Owned>
         )}
         {launching && (
-          <Owned owner={owners(projects.find((p) => p.id === launching)?.owner)}>
+          <Owned owner={owners(launchProject?.owner)}>
             <LaunchDialog
               projectId={launching}
-              unavailable={Object.fromEntries((projects.find((p) => p.id === launching)?.environment?.missing ?? []).map((m) => [m.harness, m.reason]))}
-              types={session ? owners(projects.find((p) => p.id === launching)?.owner).types : offeredTypes}
+              project={launchProject?.name}
+              owner={owners(launchProject?.owner)}
+              unavailable={Object.fromEntries((launchProject?.environment?.missing ?? []).map((m) => [m.harness, m.reason]))}
+              types={session ? owners(launchProject?.owner).types : offeredTypes}
               held={heldContexts(active, launching)}
               onClose={() => setLaunching(null)}
               onLaunched={(conversation) => {
