@@ -104,8 +104,9 @@
      green, apart from the faded grey and from the blue of unread and
      working. */
   --live: light-dark(#0f6d30, #46d97a);
-  /* waiting on the operator: a request's mark, the needs-you count and a
-     request's segment on the rail. its own colour, apart from the notices'
+  /* waiting on the operator: a request's mark, a request's segment on the
+     rail, and the rail's needs-you count and the switcher's squares while a
+     request waits in what they cover. its own colour, apart from the notices'
      yellow, which a light panel can only deepen to a brown. */
   --waiting: light-dark(#d6336c, #f783ac);
   /* the side panel's icons: the fold control, the filter's toggles, a
@@ -443,12 +444,19 @@ pre {
 }
 
 /* while it counts something, a solid badge in the colour for waiting, and a
-   control: it opens the next waiting conversation. */
+   control: it opens the next waiting conversation. in the accent, unread's
+   colour, while all it counts is output; its figure is 6.84 against the
+   light accent and 7.53 against the dark. */
 .rail-count.waiting {
   background: var(--waiting);
   border-color: var(--waiting);
   color: light-dark(#fff, #1b1c1e);
   font-weight: 600;
+}
+
+.rail-count.waiting.unread {
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .rail-count.waiting:hover,
@@ -1311,12 +1319,18 @@ dialog {
 }
 
 /* a request's square; the workspace switcher's square for a workspace that
-   needs the operator, a request or unread output, is drawn the same. */
+   needs the operator is drawn the same, in unread's accent while all that
+   waits there is output. */
 .mark-request,
 .mark-needs-you {
   background: var(--waiting);
   border-color: var(--waiting);
   border-radius: 2px;
+}
+
+.mark-needs-you.unread {
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .mark-unread {
@@ -3631,6 +3645,11 @@ dialog.adopt-dialog .actions {
   right: -3px;
   top: -2px;
   width: 7px;
+}
+
+/* all that waits outside is output: unread's accent, as the glyph is. */
+.workspace-outside-mark.unread {
+  background: var(--accent);
 }
 
 .workspace-switch:is(:hover, :focus-visible) .workspace-outside-mark {

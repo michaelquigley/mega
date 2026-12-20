@@ -24,7 +24,10 @@
 // "Show activity outside this workspace" on and off, in the needs-you list,
 // the switcher's square, title and name on the panel and the rail, Ctrl+/,
 // the rail's count, the tab's title and mark, a shared project counted as
-// the workspace's own, and an armed shutdown waiting on a project outside; the management page, membership, stars and the
+// the workspace's own, the colour of the switcher's squares and the rail's
+// count, a request's while any in its scope asks and unread's while all is
+// output (the card's worked example, through each change), and an armed
+// shutdown waiting on a project outside; the management page, membership, stars and the
 // option saved at once, all projects' stars alone changeable, a rename and a
 // delete; a new workspace, blank, and its empty displays; registration into
 // the tab's workspace and into all projects; Project settings' Workspaces
@@ -42,6 +45,10 @@
 //   workspace-switcher-{light,dark}.png   the switcher open on the panel
 //   workspace-rail-{light,dark}.png       the rail on music, marked the same
 //   workspace-rail-switcher-{light,dark}.png  the switcher open beside it
+//   workspace-rail-unread-{light,dark}.png  the rail on music with two
+//                                         unread there, a blue count, and a
+//                                         request outside
+//   workspace-rail-outside-unread.png     the same with only output outside
 //   workspace-200.png                     the switcher at 200px, a long name
 import { roomOK, rowRoom, suite } from './lib/mega.mjs'
 
@@ -129,16 +136,20 @@ const expand = async (p) => {
 }
 const memberOf = async (w, p) => (await readState()).workspaces.find((x) => x.id === w.id)?.members.find((m) => m.project_id === p.id)
 const needsYouMark = 'data:image/svg+xml,' + encodeURIComponent(await (await fetch(`${url}/favicon-needs-you.svg`)).text())
-// the colour for waiting, from a request's square made for the purpose.
-const waitingColour = (p) =>
-  p.evaluate(() => {
+// the colour of a mark, from one made for the purpose: a request's square,
+// the colour for waiting, or unread's dot, the accent.
+const markColour = (p, kind) =>
+  p.evaluate((kind) => {
     const s = document.createElement('span')
-    s.className = 'mark mark-request'
+    s.className = `mark mark-${kind}`
     document.body.append(s)
     const colour = getComputedStyle(s).backgroundColor
     s.remove()
     return colour
-  })
+  }, kind)
+const waitingColour = (p) => markColour(p, 'request')
+// which mark's colour a colour is: request, unread, or the colour itself.
+const kindOf = async (p, colour) => (colour === (await markColour(p, 'request')) ? 'request' : colour === (await markColour(p, 'unread')) ? 'unread' : colour)
 // the switcher's face, on the panel or the rail, as it shows: the square for
 // what waits outside, its size, corners and colour, where it sits against
 // the layers glyph's upper right, and the face's title and accessible name.
@@ -157,19 +168,20 @@ const switcherNow = (p) =>
     }
   })
 // whether the switcher says what waits outside as it should: with n waiting
-// there, a 7px square with 1px corners in the colour for waiting, 3px past
-// the glyph's right and 2px above it, and the count after its name and key
-// in both title and accessible name; with none, no square and no count.
-const switcherSays = async (p, name, n) => {
+// there, a 7px square with 1px corners, in the colour of a request's mark
+// while one of them asks and of unread's while all is output, 3px past the
+// glyph's right and 2px above it, and the count after its name and key in
+// both title and accessible name; with none, no square and no count.
+const switcherSays = async (p, name, n, kind = 'request') => {
   const s = await switcherNow(p)
   const label = `${name}. Switch workspace (Ctrl+|)${n > 0 ? `. ${n} waiting outside this workspace` : ''}`
-  const look = n > 0 ? JSON.stringify(s.look) === JSON.stringify(['7px', '7px', '1px', await waitingColour(p)]) && JSON.stringify(s.at) === '[3,-2]' : s.look === null
+  const look = n > 0 ? JSON.stringify(s.look) === JSON.stringify(['7px', '7px', '1px', await markColour(p, kind)]) && JSON.stringify(s.at) === '[3,-2]' : s.look === null
   return { ok: s.square === n > 0 && look && s.title === label && s.label === label, said: s }
 }
 // the open list as it shows: each row's name, its square and what it says,
 // where the name and the square sit, its check, the room either side of its
-// highlight, and the two glyphs under the divider; and the colour for
-// waiting.
+// highlight, and the two glyphs under the divider; and the colours of a
+// request's mark and of unread's.
 const menuNow = async (p) => {
   const rows = await pop(p)
     .locator('.workspace-choice')
@@ -200,18 +212,20 @@ const menuNow = async (p) => {
         return { name: b.getAttribute('aria-label'), title: b.getAttribute('title'), words: b.innerText.trim(), top: Math.round(r.top), left: r.left - line.left, right: line.right - r.right }
       })
     })
-  return { rows, rooms, actions, waiting: await waitingColour(p) }
+  return { rows, rooms, actions, waiting: await waitingColour(p), unread: await markColour(p, 'unread') }
 }
 const marked = (menu) => menu.rows.filter((r) => r.square).map((r) => r.name)
+// the marked rows, each with what its square's colour says waits there.
+const markedAs = (menu) => menu.rows.filter((r) => r.square).map((r) => `${r.name}: ${r.colour === menu.waiting ? 'request' : r.colour === menu.unread ? 'unread' : r.colour}`)
 // the list's look, whatever is marked: the names and the squares' places
 // each in one line, a square only where its row says "Needs you", in the
-// colour for waiting, the current one alone checked, 10px either side of
+// colour of a request's mark or unread's, the current one alone checked, 10px either side of
 // every highlight, and Manage and New as two glyphs, named and titled,
 // side by side and centred.
 const menuLooks = (menu, current) =>
   new Set(menu.rows.map((r) => r.nameX)).size === 1 &&
   new Set(menu.rows.map((r) => r.slotX)).size === 1 &&
-  menu.rows.every((r) => (r.square ? r.title === 'Needs you' && r.description === 'Needs you' && r.colour === menu.waiting : r.description === null)) &&
+  menu.rows.every((r) => (r.square ? r.title === 'Needs you' && r.description === 'Needs you' && (r.colour === menu.waiting || r.colour === menu.unread) : r.description === null)) &&
   JSON.stringify(menu.rows.filter((r) => r.checked || r.current).map((r) => r.name)) === JSON.stringify([current]) &&
   menu.rows.find((r) => r.name === current).checked &&
   menu.rooms.every(roomOK) &&
@@ -248,12 +262,13 @@ for (const colorScheme of ['light', 'dark']) {
   await p.close()
 }
 check(true, 'the management page, the panel, the rail and the switcher on each saved in both palettes')
-// chorus waits in music and notes in hq: their rows and all projects are
-// marked, demo is not, on the panel and beside the rail, in each palette.
+// chorus waits in music and notes in hq, each on a request: their rows and
+// all projects are marked in a request's colour, demo is not, on the panel
+// and beside the rail, in each palette.
 for (const { where, menu } of menus) {
   check(
-    JSON.stringify(marked(menu)) === '["all projects","hq","music"]' && menuLooks(menu, 'music'),
-    `${where}: all projects, hq and music marked, demo not; names and squares aligned, music checked, 10px either side, Manage and New as two glyphs: ${JSON.stringify(menu)}`,
+    JSON.stringify(markedAs(menu)) === '["all projects: request","hq: request","music: request"]' && menuLooks(menu, 'music'),
+    `${where}: all projects, hq and music marked for a request, demo not; names and squares aligned, music checked, 10px either side, Manage and New as two glyphs: ${JSON.stringify(menu)}`,
   )
 }
 
@@ -746,8 +761,8 @@ await t.idle(maps)
 await until('maps unread marks music, hq and all projects', async () => JSON.stringify(marked(await menuNow(ap))) === '["all projects","hq","music"]')
 const lit = await menuNow(ap)
 check(
-  menuLooks(lit, 'demo') && !(await elsewhere(ap)) && (await ap.locator('.needs-you').getByText('nothing waiting.').count()) === 1,
-  `with demo's option off, the open list marks music and hq, which share atlas, and all projects, for maps' unread output; the panel still shows demo alone: ${JSON.stringify(lit.rows)}`,
+  JSON.stringify(markedAs(lit)) === '["all projects: unread","hq: unread","music: unread"]' && menuLooks(lit, 'demo') && !(await elsewhere(ap)) && (await ap.locator('.needs-you').getByText('nothing waiting.').count()) === 1,
+  `with demo's option off, the open list marks music and hq, which share atlas, and all projects, in unread's colour for maps' unread output; the panel still shows demo alone: ${JSON.stringify(lit.rows)}`,
 )
 // with only that shared project waiting, hq, which shows activity outside
 // it, holds maps itself: its switcher has no square and no count.
@@ -763,7 +778,7 @@ await reader.close()
 await prompt(odds, 'ask')
 await until('odds waiting', async () => (await convOf(odds)).pending.length === 1)
 await until('all projects alone marked', async () => JSON.stringify(marked(await menuNow(ap))) === '["all projects"]')
-check(true, 'a request in loose, in no named workspace, marks all projects alone')
+check(JSON.stringify(markedAs(await menuNow(ap))) === '["all projects: request"]', 'a request in loose, in no named workspace, marks all projects alone, in its colour')
 await ap.keyboard.press('Escape')
 await until('the list closed', async () => (await pop(ap).count()) === 0)
 const closedSays = async () => ({
@@ -781,6 +796,111 @@ check(
 )
 await ap.close()
 await answer(odds)
+
+// the card's worked example (needs-you-indicator-color): each indicator in
+// the colour of what waits in its own scope, a request's while any there
+// asks and unread's while all of it is output. maps and verse, in music,
+// reply unread, and notes, in hq, asks: music's rail counts a blue 2, its
+// switcher's outside square, on the rail and the panel, is a request's, and
+// the open list marks all projects and hq, which holds notes and shares
+// maps, for the request and music for output. chorus asking in music turns
+// the rail; answered, it turns back while the replies stay unread. notes
+// answered and replying unread turns the outside square; all read, nothing
+// is marked; chorus asking alone, the rail is a request's again, with
+// nothing outside.
+await until('nothing waits before the example', async () => (await readState()).needs_you.length === 0)
+const ex = await t.page({ width: 1280, height: 900 })
+await open(ex, at(music.id))
+await collapse(ex)
+const replies = async (id, text) => {
+  await prompt(id, `echo\n${text}`)
+  await t.idle(id)
+}
+const readTo = async (id) => must((await api('POST', `/api/conversations/${id}/read`, { seq: (await convOf(id)).last_seq })).status < 300, `reading ${id}`)
+const asks = async (id) => {
+  await prompt(id, 'ask')
+  await until(`${id} asking`, async () => (await convOf(id)).pending.length === 1)
+}
+// contrast of two computed rgb colours, as WCAG reckons it.
+const contrast = (a, b) => {
+  const lum = (c) => {
+    const [r, g, bl] = c.match(/\d+/g).slice(0, 3).map((v) => {
+      const x = Number(v) / 255
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+  }
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+// the rail as the example reads it: the count, quiet or in a mark's colour,
+// with its figure's contrast against it, and the outside square's colour,
+// or null with none.
+const exRail = async (p) => {
+  const c = await rail(p)
+    .locator('.rail-count')
+    .evaluate((e) => ({ text: e.textContent, control: e.tagName === 'BUTTON', title: e.getAttribute('title'), background: getComputedStyle(e).backgroundColor, figure: getComputedStyle(e).color }))
+  const s = await switcherNow(p)
+  return {
+    count: c.text,
+    rail: c.control ? await kindOf(p, c.background) : 'quiet',
+    readable: !c.control || contrast(c.background, c.figure) >= 4.5,
+    title: c.title,
+    outside: s.look ? await kindOf(p, s.look[3]) : null,
+  }
+}
+const exMenu = async (p) => {
+  await rail(p).locator('.rail-switch').click()
+  await pop(p).waitFor()
+  const menu = await menuNow(p)
+  await p.keyboard.press('Escape')
+  await until('the list closed', async () => (await pop(p).count()) === 0)
+  return { marks: markedAs(menu), looks: menuLooks(menu, 'music') }
+}
+// waits for the rail to show want, then reads the open list.
+const example = async (what, want, menu) => {
+  const pick = (r) => JSON.stringify({ count: r.count, rail: r.rail, outside: r.outside, readable: r.readable })
+  await until(what, async () => pick(await exRail(ex)) === JSON.stringify({ ...want, readable: true }))
+  const m = await exMenu(ex)
+  check(m.looks && JSON.stringify(m.marks) === JSON.stringify(menu), `${what}: the rail counts ${want.count} (${want.rail}), outside ${want.outside}, and the open list marks ${JSON.stringify(m.marks)}`)
+}
+
+await replies(maps, 'a reply in music')
+await replies(verse, 'another reply in music')
+await asks(notes)
+await example('two unread in music and a request in hq', { count: '2', rail: 'unread', outside: 'request' }, ['all projects: request', 'hq: request', 'music: unread'])
+const exTitle = (await exRail(ex)).title
+check(exTitle === '2 conversations need you. Open the next (Ctrl+/)', `the count's title is unchanged: "${exTitle}"`)
+await expand(ex)
+const exPanelFace = await switcherSays(ex, 'music', 1, 'request')
+check(exPanelFace.ok, `on the panel, the switcher's outside square is a request's too: ${JSON.stringify(exPanelFace.said)}`)
+await collapse(ex)
+await ex.screenshot({ path: `${t.dir}/shots/workspace-rail-unread-light.png`, clip: { x: 0, y: 0, width: 480, height: 300 } })
+const exDark = await t.page({ width: 1280, height: 900, colorScheme: 'dark' })
+await open(exDark, at(music.id))
+await collapse(exDark)
+const darkRail = await exRail(exDark)
+check(darkRail.count === '2' && darkRail.rail === 'unread' && darkRail.outside === 'request' && darkRail.readable, `the same in the dark palette, the blue count readable: ${JSON.stringify(darkRail)}`)
+await exDark.screenshot({ path: `${t.dir}/shots/workspace-rail-unread-dark.png`, clip: { x: 0, y: 0, width: 480, height: 300 } })
+await exDark.close()
+
+await asks(chorus)
+await example('a request arrives in music', { count: '3', rail: 'request', outside: 'request' }, ['all projects: request', 'hq: request', 'music: request'])
+await answer(chorus)
+await example('the last request in music answered, the replies unread', { count: '2', rail: 'unread', outside: 'request' }, ['all projects: request', 'hq: request', 'music: unread'])
+await answer(notes)
+await replies(notes, 'a reply in hq')
+await example('only output, in music and outside', { count: '2', rail: 'unread', outside: 'unread' }, ['all projects: unread', 'hq: unread', 'music: unread'])
+await ex.screenshot({ path: `${t.dir}/shots/workspace-rail-outside-unread.png`, clip: { x: 0, y: 0, width: 480, height: 300 } })
+await readTo(maps)
+await readTo(verse)
+await readTo(notes)
+await example('everything read', { count: '0', rail: 'quiet', outside: null }, [])
+await asks(chorus)
+await example('a request in music alone', { count: '1', rail: 'request', outside: null }, ['all projects: request', 'music: request'])
+await answer(chorus)
+await until('nothing waits after the example', async () => (await readState()).needs_you.length === 0)
+await ex.close()
 await prompt(notes, 'ask')
 await until('notes waiting again', async () => JSON.stringify((await readState()).needs_you) === JSON.stringify([notes]))
 must((await api('PATCH', `/api/workspaces/${demo.id}`, { show_outside: true })).status === 200, 'demo shows what waits outside it again')

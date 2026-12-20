@@ -10,7 +10,9 @@
 // the toggle on a project's page and absent from the tree, moving a project
 // to its group, seen in a second page's tree and rail from the stream alone,
 // and a refused star said on the page; the panel's width resized within its
-// bounds and kept; the rail: the count,
+// bounds and kept; the rail: the count, in a request's colour while any it
+// counts asks, beside unread output too, in unread's while all is output,
+// and quiet at zero,
 // a ring for each starred project in tree order, or for every project while
 // none is starred, the working segment, its width, kept across a reload, and
 // a ring's pop-out opening its project's page from its heading with the
@@ -188,13 +190,30 @@ check((await box.inputValue()) === 'another draft' && (await page.getByRole('but
 // ring shows.
 const alphaMark = rail.locator('.rail-mark[aria-label^="Alpha:"]')
 const railCount = rail.locator('.rail-count')
+// the colour the rail's count is in: a request's mark while any it counts
+// asks, unread's while all of it is output, or quiet, a label, at zero.
+const countKind = (loc) =>
+  loc.evaluate((c) => {
+    const colour = (kind) => {
+      const s = document.createElement('span')
+      s.className = `mark mark-${kind}`
+      document.body.append(s)
+      const v = getComputedStyle(s).backgroundColor
+      s.remove()
+      return v
+    }
+    const bg = getComputedStyle(c).backgroundColor
+    return c.tagName !== 'BUTTON' ? 'quiet' : bg === colour('request') ? 'request' : bg === colour('unread') ? 'unread' : bg
+  })
 // the idler's harness is still running between turns.
 const alphaIdle = 'Alpha: 1 idle with the harness running'
 await until('the idler has no unread output', async () => (await alphaMark.getAttribute('title')) === alphaIdle)
 const beforeOutput = Number(await railCount.textContent())
+const beforeKind = await countKind(railCount)
 await prompt(I, 'echo\nnew output while the rail is open')
 await until('unread output on the rail', async () => (await alphaMark.getAttribute('title')) === 'Alpha: 1 unread' && Number(await railCount.textContent()) === beforeOutput + 1)
-check(page.url().endsWith(`#/c/${U}`), 'a reply in an unopened conversation adds its unread mark and count to the rail')
+const mixedKind = await countKind(railCount)
+check(page.url().endsWith(`#/c/${U}`) && beforeKind === 'request' && mixedKind === 'request', `a reply in an unopened conversation adds its unread mark and count to the rail, whose count stays a request's colour while the asker and unread ask: ${beforeKind}, then ${mixedKind}`)
 await api('POST', `/api/conversations/${I}/read`, { seq: (await convOf(I)).last_seq })
 await until('the idler is read', async () => (await alphaMark.getAttribute('title')) === alphaIdle && Number(await railCount.textContent()) === beforeOutput)
 await page.locator('.conversation-head h1').click()
@@ -316,7 +335,7 @@ await page.getByRole('button', { name: /^Collapse the side panel/ }).click()
 await rail.waitFor()
 const count = rail.locator('.rail-count')
 const needing = (await readState()).needs_you.length
-check(needing === 2 && (await count.textContent()) === '2' && (await count.getAttribute('class')).includes('waiting') && (await count.getAttribute('title')) === '2 conversations need you. Open the next (Ctrl+/)', `the rail counts what needs you: "${await count.getAttribute('title')}"`)
+check(needing === 2 && (await count.textContent()) === '2' && (await count.getAttribute('class')).includes('waiting') && (await countKind(count)) === 'request' && (await count.getAttribute('title')) === '2 conversations need you. Open the next (Ctrl+/)', `the rail counts what needs you, two requests, in a request's colour: "${await count.getAttribute('title')}"`)
 const railNames = await rail.locator('.rail-mark').evaluateAll((ms) => ms.map((m) => m.getAttribute('aria-label').split(':')[0]))
 check(JSON.stringify(railNames) === JSON.stringify(['beta', 'gamma']), `a ring for each starred project, in tree order, and none for the rest: ${JSON.stringify(railNames)}`)
 check((await rail.locator('.rail-mark[aria-label^="gamma:"] .ring-working').count()) === 1 && (await rail.locator('.rail-mark[aria-label^="gamma:"]').getAttribute('title')) === 'gamma: 1 working', "gamma's ring is one working segment")
@@ -1766,7 +1785,10 @@ const rpRail = rp.locator('nav.rail')
 await rpRail.waitFor()
 const rpMark = rpRail.locator('.rail-mark[aria-label^="parking:"]')
 await until('parking on the rail', async () => (await rpMark.count()) === 1)
-check((await rpRail.locator('.rail-count').textContent()) === '1' && (await rpMark.getAttribute('title')) === 'parking: 1 unread', 'and a third, collapsed to the rail, counts it and marks its project unread on its ring')
+check(
+  (await rpRail.locator('.rail-count').textContent()) === '1' && (await countKind(rpRail.locator('.rail-count'))) === 'unread' && (await rpMark.getAttribute('title')) === 'parking: 1 unread',
+  "and a third, collapsed to the rail, counts it in unread's colour, all that waits being output, and marks its project unread on its ring",
+)
 
 const archived = await api('POST', `/api/conversations/${parked}/archive`)
 check(archived.status === 204 && typeof (await convOf(parked)).archived_at === 'string', `the archive answers 204 and the state read carries archived_at: ${archived.status}`)
@@ -1774,7 +1796,10 @@ await until('the tree without parked', async () => JSON.stringify(await apChildr
 await until('needs-you empty', async () => (await apNeeds.getByText('nothing waiting.').count()) === 1)
 check((await apNeeds.locator('.section-head').textContent()) === 'Needs you', 'the second browser, from the stream alone, drops parked from the tree and the needs-you list, whose heading loses its count')
 await until('the rail without it', async () => (await rpRail.locator('.rail-count').textContent()) === '0')
-check((await rpMark.getAttribute('title')) === 'parking: 2 idle' && (await rpMark.locator('.ring-idle').count()) === 1 && (await rpRail.locator('.rail-count').evaluate((e) => e.tagName)) === 'SPAN', `and the rail's count and its project's ring lose it, and at zero the count is not a control: "${await rpMark.getAttribute('title')}"`)
+check(
+  (await rpMark.getAttribute('title')) === 'parking: 2 idle' && (await rpMark.locator('.ring-idle').count()) === 1 && (await rpRail.locator('.rail-count').evaluate((e) => e.tagName)) === 'SPAN' && (await countKind(rpRail.locator('.rail-count'))) === 'quiet',
+  `and the rail's count and its project's ring lose it, and at zero the count is a quiet label, not a control: "${await rpMark.getAttribute('title')}"`,
+)
 check((await convOf(parked)).attention === 'idle' && (await readState()).needs_you.length === 0, 'an archived conversation raises no attention, unread as its log is')
 
 // the project's page: the active ones, and under them "Archived", with when.
@@ -1804,7 +1829,10 @@ await archivedRow.getByRole('button', { name: 'Re-activate parked' }).click()
 await until('the archived section gone', async () => (await archivedSection.count()) === 0)
 await until('parked back in its place', async () => JSON.stringify(await apChildren()) === '["keep-one","parked","keep-two"]')
 await until('the rail counting it again', async () => (await rpRail.locator('.rail-count').textContent()) === '1')
-check(!('archived_at' in (await convOf(parked))) && (await rpMark.getAttribute('title')) === 'parking: 1 unread', 'Re-activate on its row brings it back to its place in the tree, unread again, and the rail counts it again')
+check(
+  !('archived_at' in (await convOf(parked))) && (await rpMark.getAttribute('title')) === 'parking: 1 unread' && (await countKind(rpRail.locator('.rail-count'))) === 'unread',
+  "Re-activate on its row brings it back to its place in the tree, unread again, and the rail counts it again, in unread's colour",
+)
 await ap.close()
 await rp.close()
 await api('PATCH', `/api/projects/${parking.id}`, { starred: false })

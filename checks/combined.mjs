@@ -458,10 +458,76 @@ await a.getByRole('checkbox', { name: 'Include shared on fortyfive' }).click()
 const starIn = a.getByRole('button', { name: 'Star shared on fortyfive in hq' })
 must(await soon(() => starIn.isVisible()), 'fortyfive’s project joins it')
 await starIn.click()
+// on central too, each indicator is coloured by what waits in its own scope
+// (needs-you-indicator-color). hq holds fortyfive's shared alone, where all
+// that waits is output, and twentytwo's request is outside it: the folded
+// rail counts hq's in unread's colour, the switcher's outside square is a
+// request's, and the open list marks all projects for the request and hq
+// for output. once twentytwo's shared joins hq, the request is hq's own:
+// the count turns and the square goes. retry, open in no tab, replies for
+// the purpose, and is read afterwards.
+await prompt('fortyfive', c.retry, 'echo\nan answer for hq')
+await rest('fortyfive', c.retry)
+const waitsIn = async (name) => {
+  const now = await combined()
+  return now.conversations.filter((x) => x.project_id === q(name, project[name]) && now.needs_you.includes(x.id)).map((x) => x.attention)
+}
+must(await soon(async () => (await waitsIn('fortyfive')).length > 0 && (await waitsIn('fortyfive')).every((w) => w === 'unread')) && (await waitsIn('twentytwo')).includes('request'), `fortyfive's shared holds output alone and twentytwo's a request (${await waitsIn('fortyfive')} | ${await waitsIn('twentytwo')})`)
+const kindIn = (page, colour) =>
+  page.evaluate((colour) => {
+    const of = (kind) => {
+      const s = document.createElement('span')
+      s.className = `mark mark-${kind}`
+      document.body.append(s)
+      const v = getComputedStyle(s).backgroundColor
+      s.remove()
+      return v
+    }
+    return colour === null ? null : colour === of('request') ? 'request' : colour === of('unread') ? 'unread' : colour
+  }, colour)
+const railWaits = async (page) => {
+  const r = await page.locator('nav.rail').evaluate((n) => {
+    const count = n.querySelector('.rail-count')
+    const square = n.querySelector('.rail-switch .workspace-outside-mark')
+    return { count: count.textContent, control: count.tagName === 'BUTTON', background: getComputedStyle(count).backgroundColor, outside: square && getComputedStyle(square).backgroundColor }
+  })
+  return { count: r.count, rail: r.control ? await kindIn(page, r.background) : 'quiet', outside: await kindIn(page, r.outside) }
+}
+const menuWaits = async (page) => {
+  await page.locator('nav.rail .rail-switch').click()
+  await menu(page).waitFor()
+  const rows = await menu(page)
+    .locator('.workspace-choice')
+    .evaluateAll((as) =>
+      as.map((x) => {
+        const square = x.querySelector('.mark-needs-you')
+        return { name: x.querySelector('.workspace-choice-name').textContent, colour: square && getComputedStyle(square).backgroundColor }
+      }),
+    )
+  const marks = []
+  for (const r of rows) if (r.colour) marks.push(`${r.name}: ${await kindIn(page, r.colour)}`)
+  await page.keyboard.press('Escape')
+  return marks
+}
+await a.keyboard.press('Control+Quote')
+await a.locator('nav.rail').waitFor()
+const hqWaits = async () => ({ ...(await railWaits(a)), menu: await menuWaits(a) })
+const hqAlone = String((await waitsIn('fortyfive')).length)
+check(
+  await soon(async () => ((r) => r.rail === 'unread' && r.count === hqAlone && r.outside === 'request' && JSON.stringify(r.menu) === '["all projects: request","hq: unread"]')(await hqWaits())),
+  `on central's hq, holding fortyfive's output alone, the rail's count is unread's colour, the outside square a request's, and the list marks all projects for the request and hq for output: ${JSON.stringify(await hqWaits())}`,
+)
 await b.evaluate((hash) => (window.location.hash = hash), `#/p/${q('twentytwo', project.twentytwo)}`)
 await b.locator('.project-page').waitFor()
 await b.getByText('Project settings').click()
 await b.locator('.project-workspaces').getByRole('checkbox', { name: 'hq' }).click()
+check(
+  await soon(async () => ((r) => r.rail === 'request' && r.outside === null && JSON.stringify(r.menu) === '["all projects: request","hq: request"]')(await hqWaits())),
+  `with twentytwo's request in hq too, the count is a request's and nothing is outside: ${JSON.stringify(await hqWaits())}`,
+)
+await a.keyboard.press('Control+Quote')
+await nav(a).waitFor()
+await post('fortyfive', `/api/conversations/${c.retry}/read`, { seq: (await local('fortyfive', '/api/state')).conversations.find((x) => x.id === c.retry).last_seq })
 check(await soon(() => a.getByRole('checkbox', { name: 'Include shared on twentytwo' }).isChecked()), 'twentytwo’s, joined from the other tab’s project settings, shows here at once')
 await b.getByRole('button', { name: 'Star shared in all projects' }).click()
 const hqID = (await combined()).workspaces.find((w) => w.name === 'hq')?.id

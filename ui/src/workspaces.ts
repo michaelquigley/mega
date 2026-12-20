@@ -35,30 +35,51 @@ export interface View {
   projects: Project[]
   // the waiting conversations in those projects, in the service's order.
   waiting: string[]
+  // what those show (Wait), the rail's count in its colour.
+  waits: Wait | null
   // how many wait in projects outside, counted only while the workspace
   // shows activity outside it; 0 in all projects, which has no outside.
   outside: number
+  // what those outside show, null while none is counted.
+  outsideWaits: Wait | null
+}
+
+// Wait is what an indicator over some waiting conversations shows, in the
+// colour of the mark it names: request while any of them has a pending
+// request, and unread while all that waits is output. with nothing waiting
+// it shows nothing (null).
+export type Wait = 'request' | 'unread'
+
+// waitsOf is what the waiting conversations ids show, by their attention in
+// state.
+function waitsOf(state: State, ids: string[]): Wait | null {
+  if (ids.length === 0) {
+    return null
+  }
+  const asking = new Set(ids)
+  return state.conversations.some((c) => c.attention === 'request' && asking.has(c.id)) ? 'request' : 'unread'
 }
 
 // viewOf is the view of state through the workspace id; before the first
 // read there is nothing to show.
 export function viewOf(state: State | null, id: string | null): View {
   if (state === null) {
-    return { id, workspace: null, unavailable: false, name: id === null ? allProjects : '', projects: [], waiting: [], outside: 0 }
+    return { id, workspace: null, unavailable: false, name: id === null ? allProjects : '', projects: [], waiting: [], waits: null, outside: 0, outsideWaits: null }
   }
   if (id === null) {
-    return { id, workspace: null, unavailable: false, name: allProjects, projects: state.projects, waiting: state.needs_you, outside: 0 }
+    return { id, workspace: null, unavailable: false, name: allProjects, projects: state.projects, waiting: state.needs_you, waits: waitsOf(state, state.needs_you), outside: 0, outsideWaits: null }
   }
   const workspace = state.workspaces.find((w) => w.id === id) ?? null
   if (workspace === null) {
-    return { id, workspace: null, unavailable: true, name: 'Workspace unavailable', projects: [], waiting: [], outside: 0 }
+    return { id, workspace: null, unavailable: true, name: 'Workspace unavailable', projects: [], waiting: [], waits: null, outside: 0, outsideWaits: null }
   }
   const stars = new Map(workspace.members.map((m) => [m.project_id, m.starred]))
   const projects = state.projects.filter((p) => stars.has(p.id)).map((p) => ({ ...p, starred: stars.get(p.id) === true }))
   const inside = new Set(projects.map((p) => p.id))
   const projectOf = new Map(state.conversations.map((c) => [c.id, c.project_id]))
   const waiting = state.needs_you.filter((id) => inside.has(projectOf.get(id) ?? ''))
-  return { id, workspace, unavailable: false, name: workspace.name, projects, waiting, outside: workspace.show_outside ? state.needs_you.length - waiting.length : 0 }
+  const outside = workspace.show_outside ? state.needs_you.filter((id) => !inside.has(projectOf.get(id) ?? '')) : []
+  return { id, workspace, unavailable: false, name: workspace.name, projects, waiting, waits: waitsOf(state, waiting), outside: outside.length, outsideWaits: waitsOf(state, outside) }
 }
 
 // shows is whether the view holds a project.
@@ -97,24 +118,25 @@ export function restoring(state: State | null, id: string | null, remembered: st
   return { kind: 'conversation', id: conversation.id }
 }
 
-// needing is the workspaces whose needs-you list holds anything, by id, null
-// for all projects: the projects of what waits, a request or unread output
-// alike, and each named workspace with any of them as a member, so a shared
-// project marks every workspace it is in; all projects whenever anything
-// waits, in a project of no named workspace too. it is for the switcher's
-// list, which asks about every workspace whatever the tab's workspace shows
-// of activity outside it, and widens nothing the panel shows.
-export function needing(state: State | null): ReadonlySet<string | null> {
-  const found = new Set<string | null>()
+// needing is what waits in each workspace whose needs-you list holds
+// anything (waitsOf), by id, null for all projects: a named workspace's is
+// what waits in its members' projects, so a shared project marks every
+// workspace it is in, and all projects' is everything that waits, in a
+// project of no named workspace too. it is for the switcher's list, which
+// asks about every workspace whatever the tab's workspace shows of activity
+// outside it, and widens nothing the panel shows.
+export function needing(state: State | null): ReadonlyMap<string | null, Wait> {
+  const found = new Map<string | null, Wait>()
   if (!state || state.needs_you.length === 0) {
     return found
   }
-  found.add(null)
+  found.set(null, waitsOf(state, state.needs_you)!)
   const projectOf = new Map(state.conversations.map((c) => [c.id, c.project_id]))
-  const waiting = new Set(state.needs_you.map((id) => projectOf.get(id)))
   for (const workspace of state.workspaces) {
-    if (workspace.members.some((m) => waiting.has(m.project_id))) {
-      found.add(workspace.id)
+    const members = new Set(workspace.members.map((m) => m.project_id))
+    const waits = waitsOf(state, state.needs_you.filter((id) => members.has(projectOf.get(id) ?? '')))
+    if (waits !== null) {
+      found.set(workspace.id, waits)
     }
   }
   return found

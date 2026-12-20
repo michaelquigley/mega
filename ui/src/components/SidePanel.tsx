@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { isFilterFocus } from '../filter'
-import { isSwitcherKey, type View } from '../workspaces'
+import { isSwitcherKey, type View, type Wait } from '../workspaces'
 import { dialogOpen } from '../modal'
 import { clampWidth, readCollapsed, readWidth, saveCollapsed, saveWidth } from '../prefs'
 import type { Selection } from '../selection'
@@ -25,7 +25,7 @@ interface SidePanelProps {
   // the named workspaces, for the switcher, and what its choices do; and
   // which workspaces need the operator, for its open list alone.
   workspaces: Workspace[]
-  needs: ReadonlySet<string | null>
+  needs: ReadonlyMap<string | null, Wait>
   onSwitch: (id: string | null) => void
   // absent on central, which has none to manage yet.
   onManage?: () => void
@@ -219,7 +219,7 @@ export function SidePanel(props: SidePanelProps) {
   if (collapsed) {
     return (
       <div className="side collapsed">
-        <Rail {...props} switcher={switcher} footer={footer} onExpand={() => collapse(false)} />
+        <Rail {...props} waits={props.view.waits} switcher={switcher} footer={footer} onExpand={() => collapse(false)} />
         {aboutPanel}
       </div>
     )

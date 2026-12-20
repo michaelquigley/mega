@@ -5,7 +5,7 @@ import { workspaceHref } from '../selection'
 import { Owners, placed } from '../owners'
 import { byName } from '../tree'
 import type { Project, State, Workspace } from '../types'
-import { allProjects, switcherShortcut, workspaceOrder, type View } from '../workspaces'
+import { allProjects, switcherShortcut, workspaceOrder, type View, type Wait } from '../workspaces'
 import { Icon, IconButton } from './Icon'
 import { OwnerName } from './Owner'
 import { PopOut } from './PopOut'
@@ -13,9 +13,10 @@ import { PopOut } from './PopOut'
 interface SwitcherProps {
   workspaces: Workspace[]
   view: View
-  // the workspaces whose needs-you lists hold anything (needing), marked in
-  // the list while it is open, and whether the state is last known.
-  needs: ReadonlySet<string | null>
+  // what waits in each workspace whose needs-you list holds anything
+  // (needing), marked in the list while it is open, and whether the state is
+  // last known.
+  needs: ReadonlyMap<string | null, Wait>
   stale: boolean
   // on the rail: a glyph alone, its list beside the rail; else a line with
   // the workspace's name, its list below it.
@@ -32,12 +33,14 @@ interface SwitcherProps {
 // WorkspaceSwitcher is the side panel's line above the needs-you list, and
 // the rail's glyph at its head: the tab's workspace, which opens the list of
 // them, all projects first and the named workspaces by name, each that needs
-// the operator marked with the square for waiting at its left, the current
+// the operator marked with a square at its left, in a request's colour while
+// one waits there and unread's while only output does, the current
 // one checked at its right, then Manage workspace and New workspace as two
 // glyphs side by side. the marks are only in the open list. closed, the
 // switcher says of other workspaces only what waits outside this one, while
 // it shows activity outside it (view.outside): a small square at the layers
-// glyph's upper right, and the count in its title and accessible name. each
+// glyph's upper right, coloured the same by what waits outside
+// (view.outsideWaits), and the count in its title and accessible name. each
 // choice is a link
 // to the workspace's address, so a middle or modified press opens it in a
 // new tab with nothing selected, and an ordinary press switches in place.
@@ -48,14 +51,14 @@ export function WorkspaceSwitcher({ workspaces, view, needs, stale, rail, open, 
   const glyph = (
     <span className="workspace-glyph">
       <Icon name="layers" />
-      {outside && <span className={`workspace-outside-mark${stale ? ' mark-stale' : ''}`} aria-hidden="true" />}
+      {outside && <span className={`workspace-outside-mark${view.outsideWaits === 'unread' ? ' unread' : ''}${stale ? ' mark-stale' : ''}`} aria-hidden="true" />}
     </span>
   )
   const choice = (id: string | null, name: string) => {
     const current = id === view.id
     // the square, said as the choice's description; a quiet row keeps its
     // place empty, so the names line up.
-    const needed = needs.has(id)
+    const needed = needs.get(id)
     const needsText = stale ? 'Last known: needs you' : 'Needs you'
     const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
@@ -70,7 +73,7 @@ export function WorkspaceSwitcher({ workspaces, view, needs, stale, rail, open, 
     return (
       <li key={id ?? ''}>
         <a className="workspace-choice" href={workspaceHref(id)} aria-current={current ? 'true' : undefined} aria-description={needed ? needsText : undefined} onClick={onClick}>
-          <span className="workspace-needs">{needed && <span className={`mark mark-needs-you${stale ? ' mark-stale' : ''}`} title={needsText} aria-hidden="true" />}</span>
+          <span className="workspace-needs">{needed && <span className={`mark mark-needs-you${needed === 'unread' ? ' unread' : ''}${stale ? ' mark-stale' : ''}`} title={needsText} aria-hidden="true" />}</span>
           <span className="workspace-choice-name">{name}</span>
           {current && <Icon name="check" />}
         </a>

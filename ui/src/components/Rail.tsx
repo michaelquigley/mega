@@ -15,12 +15,15 @@ import { lastInstructed } from '../instructed'
 import { oneStop, onRowKey } from '../rows'
 import { PopOut } from './PopOut'
 import { RowFace } from './Sidebar'
+import type { Wait } from '../workspaces'
 
 interface RailProps {
   projects: Project[]
   conversations: Conversation[]
-  // the waiting conversations in the tab's workspace.
+  // the waiting conversations in the tab's workspace, and what they show:
+  // the count is in a request's colour while any has one, else unread's.
   needsYou: string[]
+  waits: Wait | null
   selection: Selection | null
   stale: boolean
   loaded: boolean
@@ -50,7 +53,8 @@ interface RailProps {
 // has one. the ring of the project the operator is in has the selection's
 // fill, as an open pop-out's ring has. the count is what
 // the needs-you list shows, the workspace's alone; while it counts
-// something, pressing it opens the next waiting conversation, as Ctrl+/ does.
+// something, pressing it opens the next waiting conversation, as Ctrl+/ does,
+// and it is in a request's colour while any of them has one, else unread's.
 // pressing a ring opens a pop-out beside it of its project's active
 // conversations, as the unfolded tree shows them with no filter, those at
 // rest too. a row pressed closes it and opens its conversation, and the
@@ -59,7 +63,7 @@ interface RailProps {
 // that project, on its own machine, waiting as the project's page does. one
 // is open at a time. none of them expands the panel. the rings scroll
 // between the count and the pinned footer.
-export function Rail({ projects, conversations, needsYou, selection, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, shows, launchHeld, onLaunch, switcher, footer }: RailProps) {
+export function Rail({ projects, conversations, needsYou, waits, selection, stale, loaded, knowledge, onExpand, onNextWaiting, gate, shutDownAt, shows, launchHeld, onLaunch, switcher, footer }: RailProps) {
   const ownerOf = useContext(Owners)
   // the starred projects, or every project while the workspace stars none.
   const { starred, rest } = treeGroups(projects)
@@ -128,7 +132,7 @@ export function Rail({ projects, conversations, needsYou, selection, stale, load
       {loaded && waiting > 0 ? (
         <button
           type="button"
-          className={`rail-count waiting${stale ? ' stale' : ''}`}
+          className={`rail-count waiting${waits === 'unread' ? ' unread' : ''}${stale ? ' stale' : ''}`}
           title={`${said}. Open the next (Ctrl+/)`}
           aria-label={`${said}. Open the next (Ctrl+/)`}
           onClick={onNextWaiting}
