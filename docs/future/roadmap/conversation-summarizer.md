@@ -5,17 +5,20 @@ created: 2026-12-07
 tags: [feature, spike]
 ---
 
-it would be really useful if we could have a tool in mega that spawns an ephemeral agent just to summarize a conversation into an outline with a small amount of expandable detail for each section.
+Give me an outline of one conversation on request, with a little expandable detail under each heading. Let me get back to the messages behind a point. Try it on a long-running design conversation when a fresh agent is about to take over.
 
-in practice, in HQ, this will likely run against local inference... a qwen3.8 or qwen4 model, or similar.
+## First use
 
-maybe we access conversation summaries from the project page.
+Michael proposed an ephemeral agent, probably using local inference at HQ, with the summary reachable from the project page. See what a successor still misses after reading the outline and the day's journal. In the first [design hand-off](agents-roles-and-lifecycles-in-a-project.md#when-a-conversation-ends) the successor missed details about the part of mega under discussion.
 
-## background
+- Does the job need a harness or just a call to a model? Decide where it runs and which endpoint can read that conversation. Earlier proposals named different hosts. The pi adapter already runs a local model.
+- Start by comparing prompts and replies with a reading that also includes tool results. Most of a log can be tool output.
+- Decide where an outline lives, how to mark it stale and what remains useful if a source message cannot be loaded. A [jump into history](search-over-what-was-said.md) should leave newer output unread.
 
-Noted by the planning agent on 2026-12-08.
+## Later, a re-entry briefing
 
-- **`re-entry-briefing`, in horizon, is kin.** It is the same reading made by local inference, at the end of every turn and for a whole project. This card is one conversation, when asked.
-- **What it would settle before it has a shape:** what the ephemeral agent is, a conversation of mega's own on a harness or a call to a model with no harness; what it reads, prompts and replies only or what tools printed as well, which is most of a log; and where a summary is kept and when it goes stale.
-- **The pi adapter already runs a local model.** Michael's pi default is the local model on his host `eleven`, and pi's round trips use it.
-- **A long-running design conversation's wind-down wants the same thing.** The practice on `agents-roles-and-lifecycles-in-a-project` has the outgoing conversation write where things stand; its first trial, on 2026-12-05, found that what a successor misses is about the surface being worked.
+After a circuit elsewhere, what changed across the project, which decisions were made, and who is waiting on Michael? First compare a plain list of what finished and what was asked with a short reading that relates the conversations. The test is how much rereading it saves.
+
+The earlier proposal had the environment generate the reading at turn end from a bounded recent window and the previous briefing. Cache it as derived state, with links to the messages it relies on. Mark it stale as soon as there is new activity and make failure or uncertainty visible. Native requests and runtime facts always take precedence. A briefing cannot send, approve, resume or edit anything, and its failure blocks no work.
+
+Leave automatic generation, grouping closely spaced turns, the context budget and dismissal for that later decision.

@@ -33,13 +33,14 @@ A Claude API failure is different. It arrives with subtype `success` and `is_err
 - **The page prints it** after the status, whole, as the runtime error line does.
 - **Only on a failed turn.** An interrupted Claude turn also carries `error_during_execution`, and that is not a reason to show.
 
-## to settle when it is built
+## Settled 2026-12-19
 
-- **Turns already logged.** Failed pi turns and refused prompts gain their reason at once. Old Codex and Claude rows would read `Turn ended: error: failed`, or even `error: success`. This changes what a log holds, so it owes a conversion or a stated rule. Proposed: convert nothing, and have the page leave out those bare status words.
-- **A Claude API failure.** Printing `result` repeats the reply above it. Proposed: print it anyway, since the line should always say why.
+- **Turns already logged.** Leave the logs as they are. Show a reason already in `text`, including those from pi and refused prompts. Omit bare status words such as `failed`, `success` and `error_during_execution`. An old row with only a status still reads `Turn ended: error`.
+- **A Claude API failure.** Show the reason from `result` even when it repeats the reply immediately above. The failure line should make sense on its own.
 
 ## done when
 
 - The `conversation` suite shows the reason for a failed turn on the fake Claude and the fake Codex, and for a refused prompt. Each step fails on the tree before the change.
 - Adapter tests cover Codex's `turn.error`, Claude's `errors`, and a Claude API failure.
+- Check an old failure with only a status, a Claude failure that repeats the reply, and an interrupted turn that carries an error subtype.
 - A failed turn that gives no reason still reads `Turn ended: error`.

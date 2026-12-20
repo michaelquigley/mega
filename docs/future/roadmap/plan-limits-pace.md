@@ -21,7 +21,9 @@ Take a five-hour window from 10 AM to 3 PM. At noon the harness reports 60% used
 
 The 1 PM reading means the window has caught up with the usage we know about. Another conversation on the same account could have spent more since noon. At 3 PM the old figure goes away as it does today.
 
-## Proposed panel
+## The panel, settled 2026-12-19
+
+Show pace wherever Plan limits opens today. On a single machine that is at the foot of the side panel or rail. On central it is under each machine in Environments. Keep the existing clock, including the pause when showing the last known state.
 
 The [sketch](../../../work/mega-plan-limits.html) puts the two panels side by side. Move the clock through the afternoon. The fill stays at the last reported share. A thin mark crosses the bar as time passes. Where the fill extends beyond the mark, usage is over pace. Where it falls short, usage is under pace.
 
@@ -41,3 +43,5 @@ Subtract that duration from the reset to infer the start. Two hours into five is
 ## Deferred and why
 
 No history of resets, predictions or alerts. An even rate is a reference for deciding what to do next. A burst of work can be deliberate, and the last figure alone says nothing about what comes next.
+
+[One view of a plan across environments](plan-limits-across-accounts-and-environments.md) needs a way to tell which account each machine is using. Pace can ship independently.

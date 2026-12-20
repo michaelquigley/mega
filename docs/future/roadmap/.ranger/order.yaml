@@ -1,44 +1,34 @@
 building:
 horizon:
-  - t3-code.md
   - reply-with-text-block-pasted-and-misattributed.md
   - connect-an-environment-to-central-over-zrok.md
-  - strange-streaming-in-claude.md
   - start-up-reads-every-log.md
-  - request-and-what-ran-follow-ups.md
   - mega-as-the-development-hub.md
   - the-orchestration-framework-is-extracted.md
-  - a-bigger-documentation-update.md
   - mega-stops-mirroring-claudes-settings.md
   - adoption-does-not-sort-claudes-bookkeeping.md
   - a-request-nobody-answered-has-one-outcome.md
   - a-workspace-that-can-be-rebuilt-elsewhere.md
-  - relocate-a-projects-checkout.md
-  - moving-conversations-between-hosts.md
   - sandboxed-ephemeral-environments.md
   - change-digestion.md
   - agents-roles-and-lifecycles-in-a-project.md
-  - hand-off-between-conversations.md
-  - re-entry-briefing.md
   - updating-harnesses-from-mega.md
   - search-over-what-was-said.md
-  - working-contexts-from-rangers-items.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
   - plan-limits-pace.md
   - new-conversation-on-rail-pop-out.md
   - needs-you-indicator-color.md
   - archive-and-release-in-one-step.md
+  - ranger-in-mega.md
   - a-failed-turn-says-why.md
   - a-killed-claude-says-what-it-was-running.md
   - claudes-automatic-denials-are-dropped.md
   - mega-installs-without-its-checkout.md
   - queued-operator-messages.md
-  - the-incubator.md
   - conversation-summarizer.md
   - dfw-window-mode.md
   - mega-on-macos-and-windows.md
-  - mega-on-windows-under-cygwin.md
   - project-mcp-servers-and-hooks-run-without-approval.md
   - the-checks-run-in-a-browser-michael-does-not-use.md
   - reviewing-changes-from-outside.md
@@ -46,7 +36,4 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
-  - leave-the-environment-out-of-the-reply-recipient.md
-  - filter-projects-by-environment.md
-  - central-application.md
 inbox:

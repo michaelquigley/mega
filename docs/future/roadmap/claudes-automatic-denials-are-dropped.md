@@ -29,11 +29,13 @@ The dropped messages were never recorded, so their type is inferred:
 - `system/permission_denied` is the only message found in the Agent SDK 0.3.318 types with a string `message`.
 - Five of the sixteen on `fortyfive` could be matched to a conversation's log. All five came within five seconds of a denied Bash call, and each turn's result lists one Bash denial.
 
-## not here
+## Scope, 2026-12-19
 
-Showing an automatic denial as its own row, or counting them, is a feature and needs its own card.
+Keep the notice and Claude's reason available through the existing [native events toggle](../../../ui/src/components/InputPanel.tsx). The tool result already shows the rejection. Leave the ordinary conversation view, Needs you and Claude's permission handling alone.
+
+Keep the warning when the [adapter](../../../internal/harness/claude/runtime.go) cannot read another SDK message. Preserve the original message as a native event subject to the same session check as a message the adapter understands.
 
 ## done when
 
 - A recorded-shape test feeds `system/permission_denied` through the adapter and gets a native event with the whole message in `raw`.
-- A Claude message that cannot be read is kept as a native event, with the warning still logged.
+- A Claude message that cannot be read is kept as a native event, with the warning still logged. A message naming a different session stays out of the conversation.

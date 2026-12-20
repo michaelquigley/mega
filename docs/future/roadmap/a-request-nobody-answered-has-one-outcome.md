@@ -5,27 +5,16 @@ created: 2026-11-30
 tags: [story]
 ---
 
-A request can end in six ways in mega's record: answered, unconfirmed, and four that all mean nobody answered it: aborted, expired, unanswered and lost. The question for this card is whether the four need telling apart, and with it whether mega should relay a pi dialog at all.
+Use one outcome for a request nobody answered if doing so simplifies the implementation. Michael is happy with that change on those terms (2026-12-19). Keep `answered` and `unconfirmed` distinct. An answer sent without confirmation might have been taken.
 
-One of three places where mega reconstructs something a harness knows and does not tell it, named on 2026-11-30. See `mega-stops-mirroring-claudes-settings` for how they came up. Each is a product decision, and not polish.
+## What would get simpler?
 
-## what mega reconstructs
+Today [the record](../../../internal/model/request.go) distinguishes `aborted`, `expired`, `unanswered` and `lost`. The [pi adapter](../../../internal/harness/pi/runtime.go) sometimes has to choose between them. If an interrupt or exit and a deadline almost coincide, `settleLocked` checks the deadline again so expiry wins. One outcome would remove that choice and the need to pass the reason into that function.
 
-Claude and Codex signal how a request ended. pi does not: a dialog with a time limit ends silently in pi, and the adapter infers it from a timer of its own. So for pi the choice among the four outcomes is the adapter's inference, made from whichever of a deadline, an abort, an exit and a late answer it sees first.
+Most of the code still has a job. Pi lets a timed dialog lapse silently, so mega needs the timer to take it off the page and a deadline check to refuse a late answer. A run can still abort or exit with a dialog pending. [Recovery](../../../internal/service/recovery.go) must still close out unresolved requests after a restart.
 
-## why it cannot be exact
+## What the operator would lose
 
-Two of those can fall within the same moment, and an inference can always be made one step finer. The batch for pass 7 drew six findings on this one question, in a row, each exposed by the fix before it. The canon's `pending-requests-distinct-from-history` now says the question is not a finding.
+[History](../../../ui/src/components/EventList.tsx) can say that pi went on after a timeout, that ending the runtime kept the command from running, or that a request was lost on restart. In particular, `unanswered` already tells the reader the command did not run. Reusing that word for every case would make a promise mega cannot keep. Preserving the reasons in another field would bring the distinction back.
 
-## what weighs against the machinery
-
-Michael, 2026-11-30: "i don't think i've ever seen a pi dialog in real world use." pi raises no dialog itself; only an extension can. His pi has none that does, and every pi dialog mega has handled came from the test fixture. About 60 lines of the pi adapter are about dialogs and about 27 about deadlines and timers, and two of pi's seven round trips are about a dialog.
-
-One more place the record is off, found on 2026-11-30 while "answering a question moves the last instructed pointer" (a card closed on 2026-12-08) was built: Dismiss on a pi dialog is recorded with the outcome `answered`, and its row in the history reads "Question: answered". It was left as it is, and a dismissal moves the last-instructed marker as an answer does.
-
-## directions, not designs
-
-- **One outcome for not answered.** The record says a request was not answered, and a note says why where mega knows. The pairs a reviewer can test against each other go.
-- **Mega does not relay a pi dialog.** It cancels one at once and says so. Pending pi requests, deadlines, Dismiss and both dialog round trips go. The cost is that pi with a gating extension cannot be used through mega, since every gated command would be refused.
-
-The second is the larger, and it is a statement about what mega supports. Neither is sized.
+Leave the record alone for now. Revisit if a change removes more of the machinery while keeping history truthful. Any change needs a rule for existing logs. Keep relaying pi dialogs. Dropping support for extensions that ask before running a command is a separate product decision.

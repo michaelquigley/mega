@@ -5,7 +5,7 @@ created: 2026-12-16
 tags: [feature]
 ---
 
-Offer zrok as a way to connect an environment to the [central application](central-application.md) when the environment cannot reach central directly. Keep the same projects, conversations and attention in the operator's browser.
+Offer zrok as a way to connect an environment to [central](../../current/mega.md#central) when the environment has no direct route to it. Keep the same projects, conversations and attention in the operator's browser.
 
 ## why
 

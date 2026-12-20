@@ -5,50 +5,25 @@ created: 2026-11-14
 tags: [epic, spike]
 ---
 
-Everything short of credentials that an operator needs to stand their mega workspace up again, on the same host after a loss or on a different one, is kept by mega in a form it can restore from: the harnesses' configuration, and each conversation with its history and its native session.
+Let an operator recover a workspace after losing a machine, move a conversation to another host, or tell mega that a checkout has moved. Find out first what each harness needs to resume the exact session under a different path.
 
-## why
+## Three reasons to move
 
-Michael, 2026-11-14, widening the card for configuration snapshots: "it might also be useful to back up conversations and anything short of credentials that would allow a user to reconstruct a harness environment on a different host. this would close a workflow resiliency gap... and it could also serve as the foundation for moving sessions between hosts."
+**The checkout moved on this machine.** The original cutover needed a hand edit of `registry.yaml`, and the first edit named the wrong path. Give the operator a deliberate operation on a project at rest. Check the destination and keep the project's identity, conversations, reading positions, workspace memberships and stars. Show any steps the operator must take in the harness's own store before a conversation can resume. Leave native trust and store edits to the operator.
 
-The gap is real. A week of work now lives in three places per conversation: mega's registry, mega's event log, and the harness's own session store, which mega neither owns nor copies. Lose the disk, or a harness migration goes wrong, and the conversations are gone. And the two hosts mega runs on are two islands.
+**The conversation needs to run on another machine.** [Central](../../current/mega.md#central) already lets an operator reach it where it runs. Git carries the work and the journal to a fresh conversation. Moving the session itself matters when the operator needs the history and the same native session running elsewhere. Would they carry a file or ask two megas to transfer it? Try losing the reply after the destination accepted it. There must be only one writer. Consider a read-only pointer left at the source, as in [T3's hand-off test](https://github.com/pingdotgg/t3code/blob/v0.1.16/apps/server/src/peer/handoff/ThreadHandoff.test.ts#L562-L658).
 
-## the unit: a conversation bundle
+**The machine is gone.** Recover the projects, arrangement, conversations and harness configuration on a replacement. [Configuration snapshots](../../current/mega.md#configuration-snapshots) cover one part. Central's last report is held in memory and leaves out the checkout, registry, logs and native sessions. Account separately for central's own workspaces and stars. The toolchain, project environment, MCP servers, review canon and any memory outside the repository all matter to a usable restore.
 
-One conversation, complete and self-describing: its registry entry, its event log, the native session the harness needs to resume it, and the facts needed to make it work somewhere else, such as the checkout path it was recorded under and the harness version that wrote it. The same bundle serves three purposes:
+## One conversation first
 
-- **Backup.** Every conversation bundled on a schedule, beside the configuration snapshots.
-- **Moving between hosts.** One bundle carried from one mega to another, which is `moving-conversations-between-hosts`.
-- **Relocating a checkout.** A bundle restored under another path on the same host, which is `relocate-a-projects-checkout`.
+Try a bundle containing the conversation's registry entry, mega's event log, the native session and the facts needed to restore it, including the original path and harness build. Export and import one on the same machine before tackling routine backups or transfer between machines.
 
-## layers, smallest first
+- Claude keys its store by the checkout path. The [moved-store probe](../../../probes/claude/moved-store.mjs) found the session again after the store directory was renamed. Check how a changed path affects trust and resumption.
+- Codex records a working directory and takes one at resume. Is the rollout sufficient, or does the thread need its databases too? For pi, check the session file and its branches.
+- Try an older and a newer harness build. Establish when a copy is consistent while a harness can still write. A conversation that looks idle may still have a runtime.
+- For routine backups, avoid a full copy of every store each time. Existing snapshots keep unchanged content once and record a manifest.
 
-1. Configuration snapshots. Built on 2026-11-15.
-2. The bundle: export and import of one conversation on one host, with the path rewrite. The shared spike.
-3. Routine backup of the whole workspace as bundles, to a place the operator names.
-4. Restore on another host, and a move between two running megas.
+## What stays with the operator
 
-## what makes it hard
-
-- **Size.** Configuration is a few megabytes. Mega's own logs were 185 MB after a week, and the harnesses' session stores are larger. Dated full copies will not do; this wants bundles written once and extended, or copied only when changed.
-- **Privacy.** A transcript holds whatever an agent saw: file contents, command output, anything pasted. Excluding credential files does not make a bundle free of secrets. A bundle is as private as the store it came from, stays on the machine by default, and wants encrypting before it leaves.
-- **Copying a store that is being written.** Claude's session files are appended to, and Codex keeps threads in databases. A copy has to be taken at a moment that is whole. Mega knows when a conversation is idle and when a turn ends.
-- **Paths.** Claude keys its store by the checkout's path. A session restored where the checkout lives elsewhere is not found without a rewrite. The capability report's follow-up of 2026-11-11 recorded this.
-- **Versions.** A session written by one harness version and restored under another. The harness version work of 2026-11-15 found that nearby builds read each other's stores in both directions.
-- **Two writers.** A conversation restored on a second host while still live on the first is the hazard every harness has. A move has to end the conversation where it left.
-
-## what does not travel
-
-- Credentials and logins. The operator logs in on the new host.
-- Trust. Mega never sets a trust flag, so the operator accepts each harness's trust for the checkout again.
-- Approvals of project environments. An approval is the operator's decision about what runs in one machine's shell; it is given again on the next.
-
-## spike
-
-Per harness, what the smallest native artifact is that resumes a session: for Claude the session file, for Codex whether the rollout file is enough or the databases are needed, for pi the session file and its branches. What must be rewritten for another path. Whether a session resumes under a newer and an older harness build than wrote it. Recorded in the capability report.
-
-## where this stands, 2026-11-16
-
-Layer 1 is built. Its store is worth knowing about for layer 2: each file's content is kept once under its hash and a snapshot is a folder of links plus a manifest, so an unchanged file costs nothing. A conversation bundle wants the same property, for the same reason.
-
-A note for when anything leaves the machine, from the pi adapter on 2026-11-16: snapshots already hold one known secret, the API key inside pi's `models.json`, copied as configuration by Michael's decision. Excluding credential files is not the same as holding no credentials.
+Exclude credentials and logins. Re-establish trust and approve the project's environment on the destination. Even a copy that excludes credential files can contain secrets in configuration, tool output and pasted text. Pi's `models.json` is a known example in the existing snapshots. Treat a bundle as private as the source store. Keep it local by default and settle protection in transit and at rest before moving one off the machine.

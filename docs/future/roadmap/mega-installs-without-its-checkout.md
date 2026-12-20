@@ -5,34 +5,26 @@ created: 2026-11-30
 tags: [story, spike]
 ---
 
-A mega binary that someone can install and run without the checkout it was built in, and that `push` can deliver to Michael's own hosts.
+Install or update mega with a binary from `push` or GitHub Releases. The machine running it needs no checkout of mega, even for Claude conversations.
 
-Split from "first tagged release" (a card closed on 2026-12-08) on 2026-11-30, when Michael chose to tag the source as `v0.1.0` and defer this: "i think we just tag the source for now and defer the binary and claude shim work." What follows was on that card.
+## What remains after `v0.1.3`
 
-## why
+[`make push`](../../../README.md#platforms) can deliver the binary now. Central can use it alone. A workstation running Claude Code still needs the matching bridge and its dependencies. The binary looks for `shim/claude` under the checkout it was built in unless `claude.shim` points elsewhere. Another machine may have no such path. Codex and pi do not need the bridge.
 
-Michael, 2026-11-11: "the other development host... we need to get `mega` deployed there. `mega` is deployed on twentytwo currently by just building out of the repo on that host. we want to get this working as a `push`-delivered artifact."
+## Claude setup, settled 2026-12-19
 
-- Mega runs on three of his machines, each built by hand from a checkout, each at whatever commit was pulled last.
-- External operators are building it from source, and one has sent a pull request.
+Ship mega's bridge script and its npm manifest and lockfile inside the binary. Write out the matching script under mega's data directory at first use. A change to the script alone travels with the binary.
 
-## what it takes
+On a workstation using Claude, run `mega setup claude` once. It checks Node and npm, installs the locked dependencies including the Agent SDK under mega's data directory and says what is missing if setup fails. Repeat setup only when the dependencies change. The service never runs npm on its own. If setup is missing or out of date, explain how to fix it when starting Claude. Central, Codex and pi work without this step.
 
-- **A release `push` can deliver.** CI already builds a stamped linux/amd64 binary and checks its stamp; it publishes nothing.
-- **The binary finding the Claude bridge by itself.** Today the binary is stamped with the path of the checkout it was built in and runs `shim/claude` from there, with the pinned Agent SDK installed beside it. A binary built on GitHub carries a path that existed only on the build machine: Codex and pi conversations would work, and every Claude conversation would fail to start. This is what has kept every build source-only.
+## GitHub Releases
 
-## the bridge, folded in from "claude shim distribution"
+Michael wants to offer binaries on GitHub too. Start with Linux amd64, which [CI](../../../.github/workflows/ci.yml) already builds and checks. The proposed first release attaches that tested binary to the matching GitHub release, with installation and update instructions. Keep `make push` for private distribution.
 
-That card was written on 2026-11-11 and joined this one on 2026-11-18, since neither can finish without the other.
+## Try it without a checkout
 
-- **Embed the bridge's script in the binary** and write it into the data directory at first use, so the script always matches the binary.
-- **A `setup` command** that installs the pinned Agent SDK into the data directory with npm, checks Node, and says exactly what is missing. The service refuses Claude launches with the same message until it has been run, and never installs anything by itself.
-- **Already done:** the versions mega was tested with, and the ones it finds, show in `mega version`, the version panel and the first page.
+On a clean workstation, install the release build and check that `mega version` matches the tag. Start Claude after setup. Replace the binary with a build that changes only the bridge script and check that the next conversation uses the new script without another setup. Then change a pinned dependency and check that mega directs the operator to setup before launching Claude again. Try the same installation path with a binary delivered by `push`.
 
-## spike
+## Deferred
 
-What the Agent SDK's licence allows for redistribution, which decides between installing on the operator's machine and bundling. Its package names its own licence file, not an open one. Whether the SDK's optional platform package, which bundles a Claude binary, can stand in for a separate install. One question from the old card is answered: a Claude Code newer than the pinned SDK works, across the tested range.
-
-## not in this card
-
-Replacing the bridge altogether, which waits for a Go SDK or a stable control protocol, as the seam census in `docs/current/design.md` records. Prebuilt binaries for macOS, which wait on `mega-on-macos-and-windows`.
+Keep Claude Code installed separately as today. Bundling the Agent SDK or its optional platform package would require checking redistribution terms first. Replacing the bridge altogether waits for a Go SDK or a stable control protocol, as the seam census in `docs/current/design.md` records. Prebuilt binaries for macOS wait on [platform support](mega-on-macos-and-windows.md).

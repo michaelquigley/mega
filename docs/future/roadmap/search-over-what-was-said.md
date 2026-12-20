@@ -5,26 +5,19 @@ created: 2026-12-08
 tags: [feature, spike]
 ---
 
-Find a conversation by something said in it, and then the moment it was said. The side panel's filter matches what the registry holds; this reads the logs.
+Find a conversation by something said in it, then go to the moment it was said. A result names the conversation and shows who said the matching line.
 
-Captured by the planning agent from "conversation metadata" (a card closed on 2026-12-14), where Michael deferred it on 2026-12-02, so that it outlives that card.
+## Scope
 
-## what Michael said
+Michael wants to look within one project, within a filtered set or across everything. Start from the side panel's filter and the workspace it is in. Apply that scope [before ranking](https://github.com/pingdotgg/t3code/blob/v0.1.16/apps/server/src/orchestration-v2/ThreadSearch.test.ts#L438-L475) or limiting hits, so matches elsewhere cannot crowd out the visible ones. The service reads the logs, including the opening prompt. The registry keeps no extra copy.
 
-"We should also discuss search... search would be a powerful feature in the sidebar." Asked whether it finds a conversation or a moment in one: "i think it's primarily the first, but it's also the second. i've never had the ability to search all of my conversations, so i can't cite an easy example of how i might use it... but i suspect it would be highly powerful to search conversations within a project, within specific tagged/filtered conversations, or potentially across all conversations in all projects." And: "that might be a feature we defer until we've worked out the metadata and the side panel, first." The metadata and the side panel are now worked out, and the filter is built, on "a filter in the side panel" (a card closed on 2026-12-14).
+## Cases to try
 
-## what was settled then
+- An implementer who has since been archived was the only one to explain a decision. Should the search explicitly offer archives?
+- A match is fifty turns back and a new reply is waiting. Land on the match without acknowledging that reply on the way. Going back to the latest output is a separate choice. The same trip could serve a [summary](conversation-summarizer.md) or a cited passage.
+- Only one of two machines answers. Distinguish “No matches on fortyfive” from “twentytwo unavailable”. Each machine can read only its own logs.
+- Compare prompts and replies alone with a search that includes tool output. How much of what comes back is noise?
 
-- **It finds conversations first, and moments second.** A result is a conversation with the line that matched; going to that line is the second part.
-- **Its scope is what the side panel is showing.** His three scopes, a project, a filtered set, and everything, are the filter's own. So search is the filter's box asked to read further, over whichever conversations the filter has left. The box was built as one component with that in mind.
-- **The opening prompt is read from the logs.** The registry keeps no copy of it, by his ruling: "leave it for search."
+## Cost
 
-## an index may not be needed
-
-Measured on 2026-12-02 on Michael's workspace, 35 conversations and 218 MB of logs, with the files already in memory: a plain scan of every log for a phrase took 0.04 seconds, and 0.11 ignoring case. That is a scan of raw lines, not a search that knows a prompt from a tool's output, and a cold disk is slower. At ten times the logs a scan is about a second. So it starts from reading the logs when asked, in the service, which alone can read them.
-
-## open
-
-- **What is read:** prompts and replies only, or what tools printed as well, which is most of a log and most of its noise.
-- **Whether archived conversations are reached,** which the filter does not do.
-- **`start-up-reads-every-log` is kin:** both are about what reading every log costs as kept conversations grow.
+On 2026-12-02 a warm scan of raw lines in 35 conversations (218 MB) took 0.04 seconds for a phrase and 0.11 ignoring case. Try reading logs on demand before deciding on an index. Measure again with cold files and with the real work of distinguishing messages from tool output. [Startup](start-up-reads-every-log.md) pays for a different read of those same logs.
