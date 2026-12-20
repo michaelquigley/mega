@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: Plan limits show whether each window is ahead of or behind an even pace. A mark across the bar shows how much of the window has elapsed, and the line under it gives the gap in points and the time left until the reset, on a standalone mega and for each machine on central.
+
 ## v0.1.3
 
 FEATURE: [`mega central`](README.md#central) lets you work with agents on several machines in one browser tab, with a single **Needs you** list. Connect each machine with `mega enroll` and keep using its local page as before.

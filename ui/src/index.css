@@ -3921,6 +3921,7 @@ dialog.adopt-dialog .actions {
   display: flex;
   flex-wrap: wrap;
   font-size: calc(12px * var(--fs));
+  font-variant-numeric: tabular-nums;
   gap: 2px 8px;
   padding: 3px 0;
 }
@@ -3945,20 +3946,47 @@ dialog.adopt-dialog .actions {
 }
 
 /* the share used, drawn under the figure across the window's line: an empty
-   track at 0%, full at 100%. a window with no current figure has none. */
+   track at 0%, full at 100%. a window with no current figure has none. the
+   mark crosses it at the share of the window elapsed, standing clear of the
+   fill in the page's colour: a fill past it is over pace, one short of it
+   under. */
 .limit-bar {
   background: var(--line);
   border-radius: 3px;
   flex-basis: 100%;
   height: 6px;
-  margin: 2px 0 1px;
-  overflow: hidden;
+  margin: 5px 0;
+  position: relative;
 }
 
 .limit-bar-used {
   background: var(--accent);
+  border-radius: inherit;
   display: block;
   height: 100%;
+}
+
+.limit-bar-mark {
+  background: var(--text);
+  box-shadow: 0 0 0 1px var(--bg);
+  height: 12px;
+  margin-left: -1px;
+  position: absolute;
+  top: -3px;
+  width: 2px;
+}
+
+/* under the bar: the share elapsed and the gap from it, and the time left at
+   the right, alone where there is no comparison to make. */
+.limit-pace {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.limit-left {
+  margin-left: auto;
 }
 
 /* the keyboard shortcuts: a section for where the keys work, a line per key

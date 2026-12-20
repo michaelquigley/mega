@@ -14,7 +14,9 @@ export function PlanLimits({ statuses, side, owner }: { statuses: HarnessStatus[
   const label = owner ? `Plan limits on ${owner.name}` : 'Plan limits'
   return (
     <PopOut icon="data_usage" label={label} title={label} side={side} className="plan-limits">
-      <p className="muted limits-note">{owner && !owner.live && 'Last known. '}As each harness last reported them, from whichever of its conversations ran.</p>
+      <p className="muted limits-note">
+        {owner && !owner.live && 'Last known. '}As each harness last reported them, from whichever of its conversations ran. The mark shows how much of the window has elapsed.
+      </p>
       {harnesses
         .filter((h) => h.reportsLimits)
         .map((h) => (
@@ -41,11 +43,19 @@ function HarnessLimits({ label, status }: { label: string; status: HarnessStatus
                 <span className="limit-label">{line.label}</span>
                 <span className={`limit-figure${line.stale ? ' stale' : ''}`}>{line.figure}</span>
                 {line.status && <span className="limit-status">{line.status}</span>}
-                {/* the share used, drawn; the figure beside it says it in
-                    words, so the bar is hidden from assistive technology. */}
+                {/* the share used, drawn, and the mark for the share of the
+                    window elapsed; the lines beside it say both in words, so
+                    the bar is hidden from assistive technology. */}
                 {line.bar !== null && (
                   <span className="limit-bar" aria-hidden="true">
                     <span className="limit-bar-used" style={{ width: `${line.bar}%` }} />
+                    {line.mark !== null && <span className="limit-bar-mark" style={{ left: `${line.mark}%` }} />}
+                  </span>
+                )}
+                {line.left && (
+                  <span className="limit-pace">
+                    {line.pace && <span className="limit-elapsed">{line.pace}</span>}
+                    <span className="limit-left">{line.left}</span>
                   </span>
                 )}
                 <span className="limit-times muted">{[line.resets, line.reported].filter(Boolean).join(' · ')}</span>

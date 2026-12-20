@@ -1,6 +1,6 @@
 ---
 title: plan limits pace
-state: researching
+state: building
 created: 2026-12-17
 tags: [enhancement]
 ---

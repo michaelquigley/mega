@@ -41,6 +41,9 @@
 // a bar for each current figure following it, an empty track at 0%, one past
 // its reset saying so and one with no figure, each with no bar, focus,
 // Escape, a press outside, and from the rail; saved as shots/plan-limits.png.
+// and pace: the share of each window elapsed, the figure's gap from it and
+// the time left, and the card's worked example on a page whose clock the
+// check sets, with its boundaries; saved as shots/plan-limits-pace.png.
 // and the keyboard shortcuts beside them, in the footer and on the rail, its
 // entries by where the keys work; saved as shots/shortcuts.png. and the order
 // of a project's conversations: a row dragged past a sibling, shown in the
@@ -607,6 +610,20 @@ const barOf = async (line) => {
     return Math.round((used / bar.getBoundingClientRect().width) * 100) / 100
   })
 }
+// elapsedMarkOf is where the mark for the share elapsed crosses a window's bar, as
+// a share of its track to the hundredth, or null where it has none.
+const elapsedMarkOf = async (line) => {
+  if ((await line.locator('.limit-bar-mark').count()) === 0) return null
+  return line.locator('.limit-bar').evaluate((bar) => {
+    const track = bar.getBoundingClientRect()
+    const mark = bar.querySelector('.limit-bar-mark').getBoundingClientRect()
+    return Math.round(((mark.left + mark.width / 2 - track.left) / track.width) * 100) / 100
+  })
+}
+// a fake's window resets three days after its report, in a window of seven:
+// four days of seven have gone by, 57%, and what is left is 3d, or 2d 23h
+// once a minute has passed.
+const threeDaysLeft = /^(3d|2d 23h) left$/
 await limitsItem.click()
 await popOut.waitFor()
 check(
@@ -634,11 +651,19 @@ check(
   `a claude conversation's report: its weekly window, how full, when it resets and when it was reported: "${await claudeWeek.textContent()}"`,
 )
 check((await barOf(claudeWeek)) === 0.41 && (await claudeWeek.locator('.limit-bar').getAttribute('aria-hidden')) === 'true', `beside its figure, a bar 41% filled, hidden from assistive technology since the figure says it: ${await barOf(claudeWeek)}`)
+check(
+  (await partOf(claudeWeek, 'elapsed')) === '57% elapsed · 16 points under pace' && threeDaysLeft.test(await partOf(claudeWeek, 'left')) && (await elapsedMarkOf(claudeWeek)) === 0.57,
+  `under the bar, the share of the week elapsed and the figure's gap from it, the time left at the right, and a mark across the bar at 57%: "${await partOf(claudeWeek, 'pace')}", ${await elapsedMarkOf(claudeWeek)}`,
+)
 check((await limitsOf('Codex').textContent()).includes('No report since mega started.'), 'codex still has none')
 const coder = (await t.launch(two.id, 'codex', 'hello', { name: 'codex limits' })).id
 const codexWeek = windowOf('Codex', 'Weekly')
 await until('codex\'s weekly window, while the pop-out is open', async () => (await codexWeek.count()) === 1, 30000)
 check((await partOf(codexWeek, 'label')) === 'Weekly' && (await partOf(codexWeek, 'figure')) === '12% used' && (await barOf(codexWeek)) === 0.12, `a codex conversation's push shows in the open pop-out, its bar 12% filled: "${await codexWeek.textContent()}", ${await barOf(codexWeek)}`)
+check(
+  (await partOf(codexWeek, 'elapsed')) === '57% elapsed · 45 points under pace' && threeDaysLeft.test(await partOf(codexWeek, 'left')) && (await elapsedMarkOf(codexWeek)) === 0.57,
+  `and its pace, from the length codex gives: "${await partOf(codexWeek, 'pace')}"`,
+)
 await t.idle(coder)
 await popOut.screenshot({ path: `${t.dir}/shots/plan-limits.png` })
 check((await api('POST', `/api/conversations/${reviewer}/prompt`, { text: 'limits 63' })).status === 202, 'another claude conversation reports a newer figure')
@@ -658,10 +683,14 @@ check(
   /^reset at \S.*, not reported since$/.test(pastFigure) && !(await claudeWeek.textContent()).includes('70%') && (await claudeWeek.locator('.limit-figure.stale').count()) === 1 && !((await partOf(claudeWeek, 'times')) ?? '').includes('resets'),
   `a window past its reset says when it reset and that nothing has come since, not its old figure: "${pastFigure}"`,
 )
-check((await barOf(claudeWeek)) === null, 'and has no bar')
+check((await barOf(claudeWeek)) === null && (await partOf(claudeWeek, 'pace')) === null, 'and has no bar, no pace and no time left')
 check((await api('POST', `/api/conversations/${limited}/prompt`, { text: 'limits bare' })).status === 202, 'an event with no windows')
 await until('the window with no figure', async () => (await partOf(claudeWeek, 'figure')) === 'no figure reported')
 check((await partOf(claudeWeek, 'status')) === 'near the limit' && (await claudeWeek.locator('.limit-figure.stale').count()) === 1 && (await barOf(claudeWeek)) === null, `with no figure, the status claude gives, and no bar: "${await claudeWeek.textContent()}"`)
+check(
+  (await partOf(claudeWeek, 'elapsed')) === null && threeDaysLeft.test(await partOf(claudeWeek, 'left')),
+  `and from its reset alone, the time left with nothing to compare: "${await partOf(claudeWeek, 'pace')}"`,
+)
 await page.mouse.click(700, 300)
 await until('the pop-out closed by a press outside', async () => (await popOut.count()) === 0)
 check(true, 'a press outside it closes it')
@@ -675,6 +704,75 @@ const popBox = await popOut.boundingBox()
 check(popBox.x >= railBox.x + railBox.width && (await windowOf('Codex', 'Weekly').count()) === 1, `from the rail, the pop-out opens beside it, with the same windows: rail ${JSON.stringify(railBox)}, pop-out ${JSON.stringify(popBox)}`)
 await popOut.getByRole('button', { name: 'Close plan limits' }).click()
 await until('the pop-out closed by its button', async () => (await popOut.count()) === 0)
+
+// pace through the card's worked example (plan-limits-pace.md): a five-hour
+// window, 60% used at noon, resetting at 3 PM, with no report after. a page
+// whose clock the check sets goes through the afternoon; the fill stays at
+// the figure while the mark and the words move. beside it, a window of no
+// known length and one with no reset, all three in the fake claude's one
+// report for a pace turn.
+await t.idle(limited)
+check((await api('POST', `/api/conversations/${limited}/prompt`, { text: 'limits pace' })).status === 202, 'a claude report with the windows pace needs')
+await t.idle(limited)
+const claudeWindows = (await readState()).harnesses.find((h) => h.name === 'claude').limits
+const fiveHourReport = claudeWindows.find((w) => w.minutes === 300)
+check(fiveHourReport?.name === '5-hour' && fiveHourReport.percent === 60, `the five-hour window as reported: ${JSON.stringify(fiveHourReport)}`)
+const hour = 3600 * 1000
+const threePM = Date.parse(fiveHourReport.resets_at)
+const noon = threePM - 3 * hour
+const clockPage = await t.page()
+await clockPage.clock.setFixedTime(noon)
+await clockPage.goto(url)
+await clockPage.locator('nav.sidebar .side-foot').getByRole('button', { name: 'Plan limits', exact: true }).click()
+const clockPop = clockPage.getByRole('dialog', { name: 'Plan limits' })
+await clockPop.waitFor()
+const clockWindow = (name) => clockPop.locator('section.limits-harness', { has: clockPage.locator('h3', { hasText: /^Claude Code$/ }) }).locator('li.limit', { has: clockPage.locator('.limit-label', { hasText: new RegExp(`^${name}$`) }) })
+const fiveHour = clockWindow('5-hour')
+// at sets the page's clock and waits for its next tick to show it.
+const at = async (ms, left) => {
+  await clockPage.clock.setFixedTime(ms)
+  await until(`the page's clock at ${new Date(ms).toISOString()}`, async () => (await partOf(fiveHour, 'left')) === left)
+}
+for (const [after, words, left, mark] of [
+  [0, '40% elapsed · 20 points over pace', '3h left', 0.4],
+  [hour, '60% elapsed · on pace', '2h left', 0.6],
+  [2 * hour, '80% elapsed · 20 points under pace', '1h left', 0.8],
+]) {
+  await at(noon + after, left)
+  check(
+    (await partOf(fiveHour, 'figure')) === '60% used' && (await barOf(fiveHour)) === 0.6 && (await partOf(fiveHour, 'elapsed')) === words && (await elapsedMarkOf(fiveHour)) === mark && /^resets .+ · reported .+$/.test(await partOf(fiveHour, 'times')),
+    `${after / hour} h after the report: the fill at 60%, "${await partOf(fiveHour, 'elapsed')}", "${await partOf(fiveHour, 'left')}", the mark at ${await elapsedMarkOf(fiveHour)}, and the exact times kept below: "${await partOf(fiveHour, 'times')}"`,
+  )
+  if (after === 0) await clockPop.screenshot({ path: `${t.dir}/shots/plan-limits-pace.png` })
+}
+await at(noon + 57 * 60 * 1000, '2h 3m left')
+check((await partOf(fiveHour, 'elapsed')) === '59% elapsed · 1 point over pace', `a gap of one is a point: "${await partOf(fiveHour, 'elapsed')}"`)
+await at(threePM - 30 * 1000, '1m left')
+check((await partOf(fiveHour, 'elapsed')) === '100% elapsed · 40 points under pace' && (await elapsedMarkOf(fiveHour)) === 1, `half a minute before the reset, a minute left, and the mark at the end: "${await partOf(fiveHour, 'elapsed')}", ${await elapsedMarkOf(fiveHour)}`)
+await at(threePM, null)
+check(
+  /^reset at \S.*, not reported since$/.test(await partOf(fiveHour, 'figure')) && (await barOf(fiveHour)) === null && (await partOf(fiveHour, 'pace')) === null,
+  `at the reset the old figure goes, and its pace and time left with it: "${await fiveHour.textContent()}"`,
+)
+await at(threePM - 5 * hour, '5h left')
+check((await partOf(fiveHour, 'elapsed')) === '0% elapsed · 60 points over pace' && (await elapsedMarkOf(fiveHour)) === 0, `at the window's start, as its length and reset imply it: "${await partOf(fiveHour, 'elapsed')}"`)
+await at(threePM - 5 * hour - 60 * 1000, '5h 1m left')
+check(
+  (await partOf(fiveHour, 'elapsed')) === null && (await elapsedMarkOf(fiveHour)) === null && (await barOf(fiveHour)) === 0.6,
+  `before it, the figure and the time left with nothing to compare: "${await partOf(fiveHour, 'pace')}"`,
+)
+await at(noon, '3h left')
+const overage = clockWindow('Overage')
+check(
+  (await partOf(overage, 'figure')) === '30% used' && (await barOf(overage)) === 0.3 && (await elapsedMarkOf(overage)) === null && (await partOf(overage, 'elapsed')) === null && /left$/.test(await partOf(overage, 'left')),
+  `a window of no known length: its figure and bar, the time left, and no pace: "${await overage.textContent()}"`,
+)
+const opus = clockWindow('Weekly, Opus')
+check(
+  (await partOf(opus, 'figure')) === '20% used' && (await barOf(opus)) === 0.2 && (await elapsedMarkOf(opus)) === null && (await partOf(opus, 'pace')) === null && /^reported /.test(await partOf(opus, 'times')),
+  `a window with no reset keeps the line it had: "${await opus.textContent()}"`,
+)
+await clockPage.close()
 
 // the keyboard shortcuts: an item beside the plan limits, in the footer and
 // on the rail, opening a reference to the keys mega already handles, grouped
@@ -1276,6 +1374,8 @@ for (const system of ['light', 'dark']) {
   await ppLimits.waitFor()
   const track = await ppLimits.locator('.limit-bar').first().evaluate((b) => ({ track: getComputedStyle(b).backgroundColor, used: getComputedStyle(b.firstElementChild).backgroundColor }))
   check(track.track === LINE[system] && track.used === ACCENT[system], `in the ${system} palette, a bar is the accent on the line colour's track: ${JSON.stringify(track)}`)
+  const mark = await ppLimits.locator('.limit-bar-mark').first().evaluate((m) => ({ colour: getComputedStyle(m).backgroundColor, edge: getComputedStyle(m).boxShadow }))
+  check(mark.colour === TEXT[system] && mark.edge.startsWith(BG[system]), `in the ${system} palette, the mark for the share elapsed is in the text's colour, edged in the page's: ${JSON.stringify(mark)}`)
   await ppLimits.screenshot({ path: `${t.dir}/shots/plan-limits-${system}.png` })
   await pp.keyboard.press('Escape')
   await pp.locator('nav.sidebar .side-foot').getByRole('button', { name: 'Keyboard shortcuts', exact: true }).click()

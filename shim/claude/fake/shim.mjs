@@ -58,6 +58,11 @@
 //                    seven_day at P percent (a fraction of 1, as claude code
 //                    2.1.331 sends it), resetting in three days, or an hour
 //                    ago with past
+//   limits pace      the same, but an event whose unifiedWindows hold the
+//                    three windows the pace checks need: five_hour at 60
+//                    percent resetting in three hours, overage (a window
+//                    of no known length) at 30 percent resetting in three
+//                    days, and seven_day_opus at 20 percent with no reset
 //   limits bare      the same, but an event with no unifiedWindows: its
 //                    rateLimitType, seven_day, allowed_warning, and a reset
 //   anything else    one assistant message, "ok"
@@ -356,6 +361,14 @@ async function turn(text) {
     const now = Math.floor(Date.now() / 1000)
     if (a === 'bare') {
       limitsEvent = { status: 'allowed_warning', resetsAt: now + 3 * 86400, rateLimitType: 'seven_day', overageStatus: 'rejected', isUsingOverage: false }
+    } else if (a === 'pace') {
+      const fiveHour = now + 3 * 3600
+      const unifiedWindows = {
+        five_hour: { utilization: 0.6, resetsAt: fiveHour, status: 'allowed' },
+        overage: { utilization: 0.3, resetsAt: now + 3 * 86400, status: 'allowed' },
+        seven_day_opus: { utilization: 0.2, status: 'allowed' },
+      }
+      limitsEvent = { status: 'allowed', resetsAt: fiveHour, rateLimitType: 'five_hour', overageStatus: 'rejected', isUsingOverage: false, unifiedWindows }
     } else {
       const resetsAt = b === 'past' ? now - 3600 : now + 3 * 86400
       limitsEvent = { status: 'allowed', resetsAt, rateLimitType: 'seven_day', overageStatus: 'rejected', isUsingOverage: false, unifiedWindows: { seven_day: { utilization: Number(a) / 100, resetsAt, status: 'allowed' } } }

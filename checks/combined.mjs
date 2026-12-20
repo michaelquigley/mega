@@ -262,6 +262,12 @@ const limits = async (name) => {
 }
 let figures = { fortyfive: await limits('fortyfive'), twentytwo: await limits('twentytwo') }
 check(figures.fortyfive.includes('41% used') && figures.twentytwo.includes('73% used') && !/Last known/.test(figures.fortyfive + figures.twentytwo), 'each machine’s plan limits are its own')
+// the fake codex's week resets three days after its report: four days of
+// seven have gone by.
+check(
+  figures.fortyfive.includes('57% elapsed · 16 points under pace') && figures.twentytwo.includes('57% elapsed · 16 points over pace'),
+  `each with its own pace: ${JSON.stringify(figures)}`,
+)
 
 // a second tab, opened on a link, and a rename.
 const b = await t.page({ beside: a })
@@ -428,6 +434,35 @@ check((await clock.innerText()) === stood, `the lost machine’s clock stands st
 await a.getByRole('button', { name: 'Environments', exact: true }).click()
 figures = { fortyfive: await limits('fortyfive'), twentytwo: await limits('twentytwo') }
 check(figures.twentytwo.includes('73% used') && figures.twentytwo.includes('Last known.') && !figures.fortyfive.includes('Last known'), 'its limits are kept, as last known')
+// a tab whose clock stands an hour before fortyfive's reset, days after the
+// loss: fortyfive's pace is read at that clock, and twentytwo's where its
+// clock stopped.
+{
+  const week = (name) => {
+    const harness = latest.environments.find((e) => e.name === name).harnesses.find((h) => h.name === 'codex')
+    return harness.limits.find((w) => w.minutes === 10080)
+  }
+  const latest = await combined()
+  const fortyfiveWeek = week('fortyfive')
+  const later = await t.page({ fixtureTLS: true })
+  await later.context().addCookies(await a.context().cookies())
+  await later.clock.setFixedTime(Date.parse(fortyfiveWeek.resets_at) - 3600 * 1000)
+  await later.goto(origin)
+  await later.getByRole('button', { name: 'Environments', exact: true }).click()
+  const paceOn = async (name) => {
+    await later.getByRole('button', { name: `Plan limits on ${name}` }).click()
+    const line = later.getByRole('dialog', { name: `Plan limits on ${name}` }).locator('section.limits-harness', { has: later.locator('h3', { hasText: /^Codex$/ }) }).locator('.limit-pace')
+    const said = await line.innerText()
+    await later.keyboard.press('Escape')
+    return said.replace(/\s+/g, ' ')
+  }
+  const paces = { fortyfive: await paceOn('fortyfive'), twentytwo: await paceOn('twentytwo') }
+  check(
+    paces.fortyfive === `99% elapsed · ${99 - fortyfiveWeek.percent} points under pace 1h left` && /^57% elapsed · 16 points over pace (3d|2d 23h) left$/.test(paces.twentytwo),
+    `the live machine's pace moves with the clock, and the lost machine's stands where its clock stopped: ${JSON.stringify(paces)}`,
+  )
+  await later.close()
+}
 await a.evaluate((hash) => (window.location.hash = hash), `#/p/${q('twentytwo', project.twentytwo)}`)
 await a.locator('.project-page').waitFor()
 // its settings were opened earlier, and the page keeps them so.
