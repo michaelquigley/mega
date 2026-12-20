@@ -1,6 +1,6 @@
 ---
 title: archive and release in one step
-state: researching
+state: building
 created: 2026-12-18
 ---
 

@@ -1,5 +1,5 @@
 building:
-  - needs-you-indicator-color.md
+  - archive-and-release-in-one-step.md
 horizon:
   - reply-with-text-block-pasted-and-misattributed.md
   - connect-an-environment-to-central-over-zrok.md
@@ -17,7 +17,6 @@ horizon:
   - search-over-what-was-said.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - archive-and-release-in-one-step.md
   - ranger-in-mega.md
   - a-failed-turn-says-why.md
   - a-killed-claude-says-what-it-was-running.md
@@ -34,6 +33,7 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
+  - needs-you-indicator-color.md
   - central-goes-blank-when-opening-this-mega.md
   - new-conversation-on-rail-pop-out.md
   - plan-limits-pace.md
