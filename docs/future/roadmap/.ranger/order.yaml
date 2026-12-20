@@ -1,5 +1,4 @@
 building:
-  - archive-and-release-in-one-step.md
 horizon:
   - reply-with-text-block-pasted-and-misattributed.md
   - connect-an-environment-to-central-over-zrok.md
@@ -33,6 +32,7 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
+  - archive-and-release-in-one-step.md
   - needs-you-indicator-color.md
   - central-goes-blank-when-opening-this-mega.md
   - new-conversation-on-rail-pop-out.md
