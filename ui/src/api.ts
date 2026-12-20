@@ -266,8 +266,9 @@ export const updateConversation = (id: string, name: string, types: string[], wo
 
 export const removeConversation = (id: string, view: View) => request<void>('DELETE', conversationPath(id), undefined, undefined, viewed(view))
 
-// archiveConversation takes a conversation at rest off the active list, kept
-// whole; reactivateConversation brings it back, in its place.
+// archiveConversation takes a conversation off the active list, kept whole,
+// releasing an idle runtime first and answering once it has exited;
+// reactivateConversation brings it back, in its place.
 export const archiveConversation = (id: string, view: View) => request<void>('POST', `${conversationPath(id)}/archive`, undefined, undefined, viewed(view))
 export const reactivateConversation = (id: string, view: View) => request<void>('POST', `${conversationPath(id)}/reactivate`, undefined, undefined, viewed(view))
 

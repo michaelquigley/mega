@@ -493,6 +493,9 @@ func (s *Service) send(conversationID, text string) error {
 	uuid := registry.NewUUID()
 	ev := &model.Event{Kind: model.EventUser, Origin: model.OriginManaged, Text: text, NativeID: uuid}
 	s.record(l, ev)
+	if !l.turnActive {
+		l.unstarted[uuid] = true
+	}
 	s.changed()
 	rt := l.runtime
 	s.mu.Unlock()
@@ -516,6 +519,9 @@ func (s *Service) send(conversationID, text string) error {
 		s.mu.Lock()
 		if s.live[conversationID] == l {
 			s.record(l, row)
+			// no turn follows a prompt refused or handled; any other
+			// prompt still on its way keeps its own place.
+			delete(l.unstarted, uuid)
 		}
 		s.mu.Unlock()
 	}

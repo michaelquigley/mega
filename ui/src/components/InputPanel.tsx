@@ -497,15 +497,23 @@ export function InputPanel(props: InputPanelProps) {
   // archived: read, renamed, removed or re-activated, and nothing else. the
   // reply box and its bar give way to a line saying so, with Re-activate.
   const archivedAt = conversation.archived_at ? new Date(conversation.archived_at) : null
-  // why Archive waits, or null: only a conversation at rest is archived.
+  // why Archive waits, or null. a conversation at rest is archived, and so
+  // is one whose runtime is running idle: the service releases the runtime
+  // and archives it once it has exited. unread output is no reason to wait.
   const archiveWait =
     pending.length > 0
       ? 'Answer its pending request before archiving it'
       : state === 'unsupervised'
         ? 'Resume it before archiving it'
-        : state !== 'none'
-          ? 'Release its runtime before archiving it'
-          : null
+        : state === 'starting'
+          ? 'Wait for its runtime to start before archiving it'
+          : state === 'stopping'
+            ? 'Wait for its runtime to stop before archiving it'
+            : active
+              ? 'Wait for its turn to finish before archiving it'
+              : background.length > 0
+                ? 'Wait for its background work to finish before archiving it'
+                : null
   const reactivate = () => {
     setMenu(false)
     void attempt(() => reactivateConversation(conversation.id, view))
@@ -513,7 +521,10 @@ export function InputPanel(props: InputPanelProps) {
   const archive = () => {
     setMenu(false)
     // archived, the conversation leaves the side panel, and the page goes to
-    // its project's, where it is listed under Archived.
+    // its project's, where it is listed under Archived. an idle runtime is
+    // released first, so the answer comes once it has exited; a refusal, or
+    // a runtime that would not stop, leaves the conversation open with the
+    // reason.
     void attempt(() => archiveConversation(conversation.id, view)).then((archived) => {
       if (archived) {
         select({ kind: 'project', id: conversation.project_id })

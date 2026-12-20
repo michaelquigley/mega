@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+CHANGE: Archive works on a conversation whose agent has finished, with no Release first. Mega releases the idle runtime, waits for it to stop and archives the conversation in the one click. Archive still waits while a turn, a request or background work is outstanding, and says which.
+
 CHANGE: The Needs you count on the collapsed side panel and the workspace switcher's marks take a request's colour only while an agent waits for your answer. When all that waits is unread output they are blue, as an unread conversation's mark is.
 
 FEATURE: Plan limits show whether each window is ahead of or behind an even pace. A mark across the bar shows how much of the window has elapsed, and the line under it gives the gap in points and the time left until the reset, on a standalone mega and for each machine on central.

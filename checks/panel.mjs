@@ -52,10 +52,13 @@
 // then scroll, and closing the path list first; Page Up and Page Down
 // scrolling the history from an empty box and ending following, and the
 // box's own with a draft; and the allow keys from a box the switch focused
-// and from the history. and archive from the More menu: disabled saying
-// why while a runtime runs, going to the project's page, the archived
-// conversation opened with its history and no reply box, its menu,
-// Re-activate and a prompt going through, and an archived one removed.
+// and from the history. and archive from the More menu: enabled on an idle
+// runtime and disabled saying why while work holds it, refused when another
+// tab started work since the menu opened, and in one press releasing the
+// idle runtime and going to the project's page; the archived conversation
+// opened with its history and no reply box, its menu, Re-activate and a
+// prompt going through on its session, a released one archived as before,
+// and an archived one removed.
 import { mkdirSync, renameSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { roomOK, rowRoom, suite } from './lib/mega.mjs'
@@ -1254,25 +1257,37 @@ for (const [id, name] of [
   check(picked.value === `look at ${join(sandbox, 'shot one.png')} `, `for ${name}, the pick is the bare absolute path: "${picked.value}"`)
 }
 
-// archive, from the More menu: disabled and saying why while a runtime runs;
-// at rest, archiving goes to the project's page, which lists it. opened from
-// there, the history with no reply box, a line saying it is archived with
-// Re-activate, and a More menu of Re-activate, the rename, removal and the
-// native events. Re-activate brings the reply box back, and a prompt goes
-// through; an archived conversation is removed as any is.
+// archive, from the More menu: enabled on a runtime running idle, and
+// disabled saying why while a turn is in flight, a request is pending or a
+// background job runs. pressed on an idle runtime, the service releases it
+// and archives in the one request, refusing it, with the turn left alone, if
+// another tab started work since the menu opened. archiving goes to the
+// project's page, which lists it. opened from there, the history with no
+// reply box, a line saying it is archived with Re-activate, and a More menu
+// of Re-activate, the rename, removal and the native events. Re-activate
+// brings the reply box back, and a prompt goes through on the same session; a
+// released conversation is archived as before, and an archived one removed
+// as any is.
 const A = await t.register('archive', t.checkout('archive'))
 const runner = (await t.launch(A.id, 'claude', 'echo\nhello', { name: 'runner' })).id
 const shelf = (await t.launch(A.id, 'claude', 'echo\nhello', { name: 'shelf' })).id
 for (const id of [runner, shelf]) await t.idle(id)
 const moreButton = page.getByRole('button', { name: 'More', exact: true })
 const archiveItem = page.getByRole('menuitem', { name: 'Archive', exact: true })
+const archiveTitle = async () => {
+  await moreButton.click()
+  await archiveItem.waitFor()
+  const title = (await archiveItem.isDisabled()) ? await archiveItem.getAttribute('title') : null
+  await page.keyboard.press('Escape')
+  return title
+}
 await go(runner)
 await until('runner open', async () => (await page.locator('.conversation-head h1').textContent()) === 'runner')
 await moreButton.click()
 await archiveItem.waitFor()
 check(
-  (await archiveItem.isDisabled()) && (await archiveItem.getAttribute('title')) === 'Archive: Release its runtime before archiving it',
-  `with its runtime running, Archive sits beside Remove, disabled, saying why: "${await archiveItem.getAttribute('title')}"`,
+  (await convOf(runner)).state === 'running' && !(await archiveItem.isDisabled()) && (await archiveItem.getAttribute('title')) === 'Archive',
+  `with its runtime running idle, Archive is enabled with nothing to wait for: "${await archiveItem.getAttribute('title')}"`,
 )
 const items = async () => page.locator('.menu [role^=menuitem]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
 const activeItems = await items()
@@ -1281,18 +1296,65 @@ check(moreRooms.length > 0 && moreRooms.every(roomOK), `the More menu gives each
 check(activeItems.indexOf('Archive') + 1 === activeItems.indexOf('Remove from mega'), `Archive sits just before "Remove from mega": ${JSON.stringify(activeItems)}`)
 await page.keyboard.press('Escape')
 
-await api('POST', `/api/conversations/${shelf}/release`)
-await until('shelf released', async () => (await convOf(shelf)).state === 'none')
+// work holds it: a turn in flight, a pending request, a background job.
+must((await api('POST', `/api/conversations/${runner}/prompt`, { text: 'hold' })).status === 202, 'runner holds a turn')
+await until('the turn in flight on the page', async () => (await convOf(runner)).turn_active && (await page.locator('.conversation-head .state').textContent()) !== 'Idle')
+const whileTurn = await archiveTitle()
+check(whileTurn === 'Archive: Wait for its turn to finish before archiving it', `a turn in flight disables Archive, saying why: "${whileTurn}"`)
+await interrupt(runner)
+must((await api('POST', `/api/conversations/${runner}/prompt`, { text: 'ask' })).status === 202, 'runner asks')
+await until('the request pending', async () => (await convOf(runner)).pending.length === 1)
+const whileAsked = await archiveTitle()
+check(whileAsked === 'Archive: Answer its pending request before archiving it', `a pending request disables Archive, saying why: "${whileAsked}"`)
+must((await api('POST', `/api/conversations/${runner}/answer`, { request_id: (await convOf(runner)).pending[0].id, decision: 'deny' })).status < 300, 'the request denied')
+await t.idle(runner)
+must((await api('POST', `/api/conversations/${runner}/prompt`, { text: 'background 1 600000' })).status === 202, 'runner starts a background job')
+await t.idle(runner)
+await until('the background job on the page', async () => ((await convOf(runner)).background ?? []).length === 1)
+const whileBackground = await archiveTitle()
+check(whileBackground === 'Archive: Wait for its background work to finish before archiving it', `a background job disables Archive, saying why: "${whileBackground}"`)
+check((await api('POST', `/api/conversations/${runner}/archive`)).status === 409 && (await convOf(runner)).state === 'running', 'and the service refuses it, the runtime left running')
+
+// shelf is idle as the menu opens; another tab starts a turn before the
+// archive reaches the service, which refuses it and leaves the turn running.
 await go(shelf)
-await until('shelf open, at rest', async () => (await page.locator('.conversation-head h1').textContent()) === 'shelf' && (await page.locator('.conversation-head .state').textContent()) === 'No runtime')
+await until('shelf open, running idle', async () => (await page.locator('.conversation-head h1').textContent()) === 'shelf' && (await convOf(shelf)).state === 'running')
+const shelfSession = (await convOf(shelf)).native_id
 await moreButton.click()
 await archiveItem.waitFor()
-check(!(await archiveItem.isDisabled()), 'at rest, Archive is enabled')
+check(!(await archiveItem.isDisabled()), 'shelf idle: Archive is enabled')
+await page.route(`**/api/conversations/${shelf}/archive`, async (route) => {
+  must((await api('POST', `/api/conversations/${shelf}/prompt`, { text: 'hold' })).status === 202, 'another tab holds a turn in shelf')
+  await until('the other tab’s turn in flight', async () => (await convOf(shelf)).turn_active)
+  await route.continue()
+})
+await archiveItem.click()
+const panelError = page.locator('.panel-cluster p.error')
+await until('the refusal shown', async () => (await panelError.count()) === 1)
+const refusal = (await panelError.textContent()) ?? ''
+const shelfHeld = await convOf(shelf)
+check(
+  /turn in flight/.test(refusal) && page.url().endsWith(`#/c/${shelf}`) && shelfHeld.state === 'running' && shelfHeld.turn_active && !('archived_at' in shelfHeld),
+  `work started since the menu opened: the archive refused, saying "${refusal}", the conversation still open and its turn still running`,
+)
+await page.unroute(`**/api/conversations/${shelf}/archive`)
+await page.screenshot({ path: `${t.dir}/shots/archive-refused.png` })
+await interrupt(shelf)
+
+// idle again: one press releases the runtime and archives it.
+await until('shelf idle on the page', async () => (await convOf(shelf)).state === 'running' && !(await convOf(shelf)).turn_active)
+await moreButton.click()
+await archiveItem.waitFor()
+check(!(await archiveItem.isDisabled()), 'idle again, Archive is enabled')
 await archiveItem.click()
 await until("the project's page", async () => page.url().endsWith(`#/p/${A.id}`))
 const shelved = page.locator('.detail .disclosure.archived li', { hasText: 'shelf' })
 await until('shelf under Archived', async () => (await shelved.count()) === 1)
-check(typeof (await convOf(shelf)).archived_at === 'string', "archiving shows the project's page, which lists it under Archived")
+const shelvedConv = await convOf(shelf)
+check(
+  typeof shelvedConv.archived_at === 'string' && shelvedConv.state === 'none' && shelvedConv.native_id === shelfSession,
+  "one press released the idle runtime and archived it, keeping its session, and the project's page lists it under Archived",
+)
 
 await page.locator('.detail .disclosure.archived > summary').click()
 await shelved.locator('.tree-item').click()
@@ -1321,11 +1383,20 @@ await box.fill('echo\nagain')
 await box.press('Control+Enter')
 await until('the reply to the prompt', () => replyShown('again'), 30000)
 await t.idle(shelf)
-check(!('archived_at' in (await convOf(shelf))), 'and a prompt sent from it goes through, the reply shown')
+const resumed = await convOf(shelf)
+check(!('archived_at' in resumed) && resumed.native_id === shelfSession, 'and a prompt sent from it goes through on the same session, the reply shown')
 
+// released first, it is archived as before.
 await api('POST', `/api/conversations/${shelf}/release`)
 await until('shelf released again', async () => (await convOf(shelf)).state === 'none')
-must((await api('POST', `/api/conversations/${shelf}/archive`)).status === 204, 'shelf archived again')
+await until('shelf at rest on the page', async () => (await page.locator('.conversation-head .state').textContent()) === 'No runtime')
+await moreButton.click()
+await archiveItem.waitFor()
+check(!(await archiveItem.isDisabled()), 'at rest, Archive is enabled')
+await archiveItem.click()
+await until("the project's page again", async () => page.url().endsWith(`#/p/${A.id}`) && typeof (await convOf(shelf)).archived_at === 'string')
+check(true, 'a released conversation is archived from the menu, as before')
+await go(shelf)
 await until('the archived bar', async () => (await page.locator('.archived-bar').count()) === 1)
 await moreButton.click()
 await page.getByRole('menuitem', { name: 'Remove from mega' }).click()

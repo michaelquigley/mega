@@ -102,6 +102,13 @@ type live struct {
 
 	state      string // displayed: "", starting, running, or stopping
 	turnActive bool
+	// unstarted holds the prompts sent to an idle runtime, by message
+	// identity, whose turn has not been declared yet: for that moment the
+	// work is the runtime's and not yet on the page, and an archive must not
+	// release it. a turn's start covers every prompt sent before it, and its
+	// end, or the runtime's, leaves none; a prompt the harness refused or
+	// handled leaves only itself. it lives only here, and is never shown.
+	unstarted map[string]bool
 	// turnStartedAt is when the turn in flight began; zero when none is. it
 	// lives only here, beside turnActive, and is never stored.
 	turnStartedAt time.Time
@@ -224,7 +231,7 @@ func (s *Service) liveLocked(conversationID string) (*live, error) {
 		log.Close()
 		return nil, err
 	}
-	l := &live{id: conversationID, log: log, seen: make(map[string]bool), pendingAt: make(map[string]time.Time), answering: make(map[string]bool)}
+	l := &live{id: conversationID, log: log, seen: make(map[string]bool), pendingAt: make(map[string]time.Time), answering: make(map[string]bool), unstarted: make(map[string]bool)}
 	for _, ev := range evs {
 		if ev.NativeID != "" {
 			l.seen[ev.NativeID] = true
@@ -546,7 +553,11 @@ func (k *sink) TurnStarted() {
 	s, l := k.s, k.l
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !k.relays() || l.turnActive {
+	if !k.relays() {
+		return
+	}
+	clear(l.unstarted)
+	if l.turnActive {
 		return
 	}
 	l.turnActive, l.turnStartedAt = true, time.Now().UTC()
@@ -562,6 +573,7 @@ func (k *sink) TurnStarted() {
 // callers hold s.mu and have recorded the turn_end.
 func (s *Service) turnEndedLocked(l *live) {
 	l.turnActive, l.turnStartedAt = false, time.Time{}
+	clear(l.unstarted)
 	l.turnAsked, l.turnRan = model.TurnSettings{}, nil
 	l.interrupting = false
 	s.changed()
@@ -829,6 +841,7 @@ func (k *sink) Exited(err error) {
 	}
 	s.transition(l, ev, "", func() {
 		l.turnActive, l.turnStartedAt, l.facts, l.background = false, time.Time{}, nil, nil
+		clear(l.unstarted)
 		l.mcp, l.mcpReported = nil, false
 		l.turnAsked, l.turnRan = model.TurnSettings{}, nil
 		l.interrupting = false

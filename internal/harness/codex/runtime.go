@@ -635,10 +635,13 @@ func (r *runtime) turnCompleted(params map[string]any) {
 	// conversation, and the reply box answers it. no question of this turn
 	// can be raised meanwhile, since that too happens on the reader.
 	r.abortQuestions(func(q *question) bool { return q.turn == n.Turn.ID })
-	r.sink.Event(&model.Event{Kind: model.EventTurnEnd, Origin: model.OriginManaged, Status: turnStatus(n.Turn.Status), Text: n.Turn.Status, Raw: params})
+	// the commands that outlive the turn are reported before its end, so
+	// the service sees either the turn or the background work throughout,
+	// never neither: an archive between the two would release the runtime.
 	if moved {
 		r.sink.Background(jobs)
 	}
+	r.sink.Event(&model.Event{Kind: model.EventTurnEnd, Origin: model.OriginManaged, Status: turnStatus(n.Turn.Status), Text: n.Turn.Status, Raw: params})
 }
 
 // runningCommand is a shell command codex started and has not reported

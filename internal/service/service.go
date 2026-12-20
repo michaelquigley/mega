@@ -92,6 +92,9 @@ type Service struct {
 	// failRecord, when a test sets it, runs before each event is appended and
 	// fails the append with what it returns. it runs under s.mu.
 	failRecord func(*model.Event) error
+	// archiveExited, when a test sets it, runs once a runtime an archive
+	// released has exited, before the archive takes s.mu again.
+	archiveExited func()
 	// onScan is Options.OnScan.
 	onScan func(conversationID string, seq int64)
 	// exit ends the process at a failed write (Options.Exit).

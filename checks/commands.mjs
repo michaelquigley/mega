@@ -348,6 +348,25 @@ const offered = async (name) => {
 const typesOn = { twentytwo: await offered('twentytwo'), fortyfive: await offered('fortyfive') }
 check(typesOn.twentytwo.some((x) => x.includes('survey')) && !typesOn.fortyfive.some((x) => x.includes('survey')), `a type only twentytwo names is offered on its project alone (${typesOn.twentytwo.join(', ')} | ${typesOn.fortyfive.join(', ')})`)
 
+// Archive from central's page on an idle running conversation: the machine
+// that owns it releases the runtime and archives it in the one request, and
+// the page goes to the project's own page on that machine.
+c.shelved = await launch('twentytwo', 'echo\nready to archive')
+await rest('twentytwo', c.shelved)
+await openAt('twentytwo', c.shelved)
+must(await soon(() => sendButton.isVisible()), 'an idle conversation on twentytwo is open')
+const fortyfiveSeq = (await conv('fortyfive', c.talk)).last_seq
+await a.getByRole('button', { name: 'More' }).click()
+const archiveItem = a.getByRole('menuitem', { name: 'Archive', exact: true })
+check(await soon(() => archiveItem.isEnabled()), 'its runtime running idle, Archive is enabled')
+await archiveItem.click()
+check(await soon(() => a.url().endsWith(`#/p/${q('twentytwo', project.twentytwo)}`)), 'archiving goes to the project’s page on twentytwo')
+const shelvedThere = await conv('twentytwo', c.shelved)
+check(typeof shelvedThere.archived_at === 'string' && shelvedThere.state === 'none', `on twentytwo it is archived with its runtime released (${shelvedThere.state})`)
+const archivedAsked = of('POST', `/api/conversations/${q('twentytwo', c.shelved)}/archive`)
+check(archivedAsked.length === 1 && archivedAsked[0].view === (await standing('twentytwo')).view && sent.filter((r) => r.path.endsWith(`/${q('twentytwo', c.shelved)}/release`)).length === 0, 'in one request from twentytwo’s view, and no Release')
+check((await conv('fortyfive', c.talk)).last_seq === fortyfiveSeq, 'and fortyfive had none of it')
+
 // an answer codex never confirmed, its card taken off by a state read before
 // the machine's complete reply, harness_failed, came: the history says Codex
 // did not confirm it, the conversation shows the machine's reason, and

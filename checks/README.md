@@ -69,13 +69,14 @@ Where things go:
   - a launch dialog left open across a newer report, asking for its model list once and never again, nor for paths at an `@` typed in it, and unable to launch.
 
   It saves `shots/{navigator,navigator-dark,conversation,project,rail,rail-launch,rail-launch-dark,central-about,central-about-dark,apart,apart-rail,apart-conversation,apart-narrow,environments,environment-version,environment-version-dark,environment-version-lost,environment-version-lost-dark,workspace,unavailable,unreported,register}.png`.
-- **`commands.mjs`** (85 steps): commands from central's page to the machine that owns them, and from a standalone page. Central, its front end and two machines, `fortyfive` and `twentytwo`, run as in `combined`, on the four ports above the suite's own and a UDP relay on the fifth. The page's requests are watched as they leave it, with the view each carries, and a reply is held, lost or replaced in the page's routing. Each command's arrival is counted on the machine. It takes about a minute, most of it one break of `twentytwo`'s link. It checks:
+- **`commands.mjs`** (91 steps): commands from central's page to the machine that owns them, and from a standalone page. Central, its front end and two machines, `fortyfive` and `twentytwo`, run as in `combined`, on the four ports above the suite's own and a UDP relay on the fifth. The page's requests are watched as they leave it, with the view each carries, and a reply is held, lost or replaced in the page's routing. Each command's arrival is counted on the machine. It takes about a minute, most of it one break of `twentytwo`'s link. It checks:
   - a prompt reaching only its machine, once, carrying that machine's view;
   - an answer lost on the way to the page, and one central lost: the draft kept with a warning naming the machine and the link, there again after switching conversations, dismissed by the operator, and the prompt never sent again; a refusal, the service's or the harness's, shown as an error with no warning; a prompt the harness never confirmed (`prompt_unconfirmed`) warned of by harness and machine, with nothing said of a link, reaching the machine once, its draft kept; a 200 in place of mega's 202, and an error without mega's code, each warned of as not its answer with the draft kept;
   - Send waiting for a held reply in its conversation, left and opened again; a late acceptance leaving a newer edit alone, and clearing an unedited draft while another conversation is open;
   - a read acknowledgment whose answer is lost not sent again, and newer output acknowledged afresh;
   - across one break of `twentytwo`'s link: an open dialog waiting while the machine is out of reach and saying both that it shows the last known status and that it was opened from an earlier report, then unable to save; an interrupt held from before the break refused as stale with the turn going on; the open conversation's model list asked again from the newer view and none asked of the other machine; the dialog opened again saving once, and an interrupt from the new view arriving;
   - the four lookups (models, paths, discovery and preview) as POSTs from their own machine's view, never GETs; the launch dialog offering its own machine's types;
+  - Archive on an idle running conversation on `twentytwo`, from central's page: one request from `twentytwo`'s view and no Release, the runtime released and the conversation archived there, the page going to the project's page on `twentytwo`, and `fortyfive` untouched;
   - an answer Codex never confirmed, its card taken off by a state read before the machine's whole `harness_failed` reply came through central: the history saying Codex did not confirm it, the reason in the conversation with nothing said of a loss, asked once;
   - an answer whose card a state read took off before its lost reply came, shown in the conversation as lost, the answer asked once;
   - a draft kept across a lost page link and a restart of central under the same sign-in, and gone once the sign-in is replaced;
@@ -224,7 +225,7 @@ Where things go:
   - the override;
   - values only on request;
   - a project with no file.
-- **`panel.mjs`** (170 steps): the input panel. Its config names `~/Sandbox` and `~/Screenshots`, in its scratch `HOME`, beyond the checkout. It checks the following:
+- **`panel.mjs`** (182 steps): the input panel. Its config names `~/Sandbox` and `~/Screenshots`, in its scratch `HOME`, beyond the checkout. It checks the following:
   - the reply box resting at one line with the cursor in it when the page loads on a conversation, and its title naming Ctrl+Space;
   - focus alone leaving it at one line, the first character opening it to its height, and a draft opening it on focus;
   - the line above the panel staying put as the box opens and closes, and a view at the bottom staying there;
@@ -269,11 +270,13 @@ Where things go:
   - while following, a move up with no input event at all during a streaming reply, the position set from the page, keeping the view where it was put. That stands in for the find bar and for a scrollbar the page cannot see;
   - `@~/` opening the list of the named directory, shown with `~`, its own files newest first and then a newer one deeper, with nothing from a dot-directory or outside it, and a directory not named never listed; `@~/Screenshots/`, the second named directory, looked in and listing its own files; the pick written per harness, `@"~/Sandbox/shots/shot one.png"` for Claude and the bare absolute path for Codex and pi;
   - archive, from the More menu:
-    - Archive just before "Remove from mega", disabled with its title saying why while the runtime runs, and enabled once it is released;
-    - archiving going to the project's page, which lists it under "Archived";
+    - Archive just before "Remove from mega", enabled on a runtime running idle, and disabled with its title saying why while a turn is in flight, a request is pending or a background job runs, the service refusing it too;
+    - work another tab started after the menu showed the conversation idle, held in the page's routing until the turn is in flight: the archive refused, the reason under the reply box, the conversation still open and its turn running, saved as `shots/archive-refused.png`;
+    - one press on an idle runtime releasing it and archiving, keeping its session, and going to the project's page, which lists it under "Archived";
     - the archived conversation, opened from there: its history, no reply box, its header saying "Archived" and when, a line in the reply box's place saying it takes no prompt until it is re-activated, and no row for it in the side panel, saved as `shots/archived-conversation.png`;
     - its More menu holding Re-activate, Name, types and contexts, Remove from mega and the native events, and a prompt sent anyway refused as a conflict;
-    - Re-activate bringing back the reply box, and a prompt sent from it going through;
+    - Re-activate bringing back the reply box, and a prompt sent from it going through on the same session;
+    - a released conversation archived from the menu, as before;
     - an archived conversation removed as any is, the Archived disclosure going with its last row;
   - a name is optional, in the change dialog: its name "Optional"; with the name emptied and no type or context left, Save waiting and a note saying why, saved as `shots/naming-nothing.png`; a type chosen letting Save go; and saved, no name, the header calling it by its types in words.
 

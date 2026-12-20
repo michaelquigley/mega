@@ -763,28 +763,25 @@ func TestArchiveOnTheWire(t *testing.T) {
 	rt.Emit(&model.Event{Kind: model.EventRuntime, Status: model.StatusStarted, Facts: &model.RuntimeFacts{Session: rt.NativeID()}})
 	path := "/api/conversations/" + id
 	if status, body := f.do(t, http.MethodPost, path+"/archive", ""); status != http.StatusConflict || body["code"] != "conflict" {
-		t.Errorf("archive with a runtime: %d %v", status, body)
+		t.Errorf("archive with a turn in flight: %d %v", status, body)
 	}
 	if _, ok := f.conversation(t, id)["archived_at"]; ok {
 		t.Error("archived_at on an active conversation")
 	}
-	if status, _ := f.do(t, http.MethodPost, path+"/release", ""); status != http.StatusAccepted {
-		t.Fatalf("release: %d", status)
-	}
-	deadline := time.Now().Add(2 * time.Second)
-	for f.conversation(t, id)["state"] != "none" {
-		if time.Now().After(deadline) {
-			t.Fatal("the runtime never stopped")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	rt.Emit(&model.Event{Kind: model.EventTurnEnd, Status: model.TurnSuccess})
 
+	// idle, its runtime is released and the conversation archived in the
+	// one request, answered once the runtime has exited.
 	if status, body := f.do(t, http.MethodPost, path+"/archive", ""); status != http.StatusNoContent {
 		t.Fatalf("archive: %d %v", status, body)
 	}
-	at, _ := f.conversation(t, id)["archived_at"].(string)
+	archived := f.conversation(t, id)
+	at, _ := archived["archived_at"].(string)
 	if _, err := time.Parse(time.RFC3339Nano, at); err != nil {
 		t.Errorf("archived_at = %q: %v", at, err)
+	}
+	if archived["state"] != "none" || !rt.Exited() {
+		t.Errorf("state %v, runtime exited %v", archived["state"], rt.Exited())
 	}
 	for _, refused := range []struct{ path, body string }{
 		{"/prompt", `{"text":"again"}`},

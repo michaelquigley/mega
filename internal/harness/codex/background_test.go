@@ -42,6 +42,11 @@ func TestCommandOutlivingItsTurnIsBackgroundUntilItCompletes(t *testing.T) {
 	if len(done) != 0 {
 		t.Errorf("after the command completed: %+v", done)
 	}
+	// the command is background before the turn's end is reported, so the
+	// service never sees the runtime with neither a turn nor the command.
+	if sink.backgroundAt[0] != completedAt || sink.events[completedAt].Kind != model.EventTurnEnd {
+		t.Errorf("background reported after %d events, the turn's end at %d (%s)", sink.backgroundAt[0], completedAt, sink.events[completedAt].Kind)
+	}
 	// after the turn's end: the command's call and result, with the
 	// identities a history import gives the same item, and no turn started:
 	// the one start is the turn's own, before anything it reported.
