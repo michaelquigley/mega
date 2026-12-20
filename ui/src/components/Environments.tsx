@@ -6,6 +6,7 @@ import { asSentence } from '../harnesses'
 import type { Owner, OwnerOf } from '../owners'
 import type { StreamState } from '../stream'
 import type { Environment, State } from '../types'
+import { EnvironmentAbout } from './About'
 import { CopyButton } from './Copy'
 import { Dialog } from './Dialog'
 import { BlockerList } from './Gate'
@@ -39,8 +40,8 @@ interface EnvironmentsProps {
 }
 
 // Environments is central's page of the machines enrolled with it: adding,
-// renaming and revoking them, shutting one down, each one's plan limits, and
-// signing out.
+// renaming and revoking them, shutting one down, each one's plan limits and
+// version, and signing out.
 export function Environments({ state, owners, stale, link, shows, stops, onShutDown, onEnded }: EnvironmentsProps) {
   const { environments = [], protocol = 0, enroll_at = '' } = state
   const [leaving, setLeaving] = useState(false)
@@ -156,6 +157,7 @@ function EnvironmentRow({
   const { id, name } = environment
   const [doing, setDoing] = useState<'rename' | 'revoke' | null>(null)
   const [draft, setDraft] = useState(name)
+  const [showingVersion, setShowingVersion] = useState(false)
   const done = () => setDoing(null)
 
   const rename = (event: FormEvent) => {
@@ -181,6 +183,7 @@ function EnvironmentRow({
           <Owned owner={owner}>
             <PlanLimits statuses={environment.harnesses} side="down" owner={owner} />
           </Owned>
+          <IconButton icon="info" label={`Version on ${name}`} disabled={!owner.live} onClick={() => setShowingVersion(true)} />
           <IconButton
             icon="edit"
             label={`Rename ${name}`}
@@ -194,6 +197,7 @@ function EnvironmentRow({
           <IconButton icon="link_off" label={`Revoke ${name}`} disabled={stale} onClick={() => setDoing('revoke')} />
         </div>
       )}
+      {showingVersion && <EnvironmentAbout id={id} owner={owner} onClose={() => setShowingVersion(false)} />}
       <MachineGate environment={environment} owner={owner} stale={stale} attempt={attempt} shows={shows} stop={stop} onShutDown={onShutDown} />
       {doing === 'revoke' && (
         <div className="environment-revoke">

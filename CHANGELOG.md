@@ -6,6 +6,10 @@ FEATURE: Plan limits show whether each window is ahead of or behind an even pace
 
 FEATURE: A project's pop-out on the collapsed side panel has a New conversation button beside Close. It opens the launch dialog for that project, on its own machine on central, which now names where the conversation will start, and the side panel stays collapsed.
 
+FEATURE: Each machine on central's Environments page has a Version button beside its plan limits. It shows the build of mega that machine runs, with its harness versions, read from that machine as the dialog opens.
+
+FIX: The version dialog on central, from the collapsed side panel's information button or the version at the foot of the side panel, no longer leaves a blank page. It shows central's own build and log file.
+
 ## v0.1.3
 
 FEATURE: [`mega central`](README.md#central) lets you work with agents on several machines in one browser tab, with a single **Needs you** list. Connect each machine with `mega enroll` and keep using its local page as before.

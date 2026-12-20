@@ -281,9 +281,9 @@ export interface TurnRecord {
   differs?: string[]
 }
 
-// About is what the service says of its own build (GET /api/version): what
-// 'mega version' prints, where it logs, the Claude Agent SDK beside the shim,
-// and the identity of the interface it serves. it is not mega's state.
+// About is what a mega says of its own build: what 'mega version' prints,
+// where it logs and the identity of the interface it serves. it is all
+// central answers on GET /api/version. it is not mega's state.
 export interface About {
   version: string
   developer: boolean
@@ -294,21 +294,30 @@ export interface About {
   target: string
   log_file: string
   logs_to_file: boolean
-  claude_sdk: string
   interface: string
   // what this mega is called, so megas open side by side are not mistaken
   // for each other: the config's name, or the machine's hostname, as
-  // name_from says; both absent where there is none.
+  // name_from says; both absent where there is none, as at central.
   name?: string
   name_from?: 'config' | 'hostname'
-  // each harness's tested range, by name ("2.1.318 to 2.1.326"), and what
-  // the service's start-up check found, with each version against it.
+}
+
+// MachineAbout is what a machine's service answers on GET /api/version, on
+// its own page or through central for one environment: its build, with the
+// Claude Agent SDK beside the shim, each harness's tested range by name
+// ("2.1.318 to 2.1.326") and what the service's start-up check found, each
+// version against it.
+export interface MachineAbout extends About {
+  claude_sdk: string
   tested: Record<string, string>
   harnesses?: HarnessStatus[]
   // where the configuration snapshots are and when the newest was taken, by
   // name and time only; absent when none are kept (snapshots.keep: 0).
   snapshots?: { dir: string; count: number; newest?: { name: string; taken: string; reason: string } }
 }
+
+// isMachine is whether a version answer is a machine's, not central's.
+export const isMachine = (about: About): about is MachineAbout => 'tested' in about
 
 // State is everything this mega holds, as the service last confirmed it.
 export interface State {

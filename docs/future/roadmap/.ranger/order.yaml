@@ -1,4 +1,5 @@
 building:
+  - central-goes-blank-when-opening-this-mega.md
 horizon:
   - reply-with-text-block-pasted-and-misattributed.md
   - connect-an-environment-to-central-over-zrok.md
@@ -34,5 +35,7 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
+  - new-conversation-on-rail-pop-out.md
   - plan-limits-pace.md
 inbox:
+  - plan-limits-across-accounts-and-environments.md

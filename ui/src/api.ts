@@ -1,5 +1,5 @@
 import { onCentral } from './central'
-import type { About, Conversation, ConversationMcp, History, Invocation, Models, Project, State, Workspace } from './types'
+import type { About, Conversation, ConversationMcp, History, Invocation, MachineAbout, Models, Project, State, Workspace } from './types'
 
 export class ApiError extends Error {
   readonly code: string
@@ -84,8 +84,12 @@ export async function getState(signal?: AbortSignal): Promise<{ state: State; bu
   return { state, build }
 }
 
-// getAbout reads what the service says of its own build.
-export const getAbout = () => request<About>('GET', '/api/version')
+// getAbout reads what the service says of its own build: a machine's on its
+// own page, and central's own on central's.
+export const getAbout = () => request<About | MachineAbout>('GET', '/api/version')
+
+// getAboutOn reads one machine's own build through central, while it is live.
+export const getAboutOn = (machine: string) => request<MachineAbout>('GET', `/api/environments/${encodeURIComponent(machine)}/version`)
 
 // createProject registers a checkout, and with a workspace's id admits it
 // there in the same write.

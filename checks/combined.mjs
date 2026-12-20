@@ -12,8 +12,10 @@
 // real ones cannot be made to do.
 //
 // README.md says what each part checks. it saves shots/{navigator,
-// navigator-dark,conversation,project,rail,rail-launch,rail-launch-dark,apart,
-// apart-rail,apart-conversation,apart-narrow,environments,workspace,unavailable,
+// navigator-dark,conversation,project,rail,rail-launch,rail-launch-dark,
+// central-about,central-about-dark,apart,apart-rail,apart-conversation,
+// apart-narrow,environments,environment-version,environment-version-dark,
+// environment-version-lost,environment-version-lost-dark,workspace,unavailable,
 // unreported,register}.png.
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -260,6 +262,8 @@ const reading = a.url()
 check(reading.includes(`#/c/${env.fortyfive}.`), 'a conversation of fortyfive’s is open')
 await box.fill('a draft kept across the launch dialog')
 const popped = a.locator('.ring-pop-out [role="dialog"]')
+// a modal dialog, found by its heading: <dialog> has no name of its own.
+const titled = (page, title) => page.locator('dialog[open]').filter({ has: page.locator('.dialog-head h2').getByText(title, { exact: true }) })
 const railDialog = a.locator('dialog[open]')
 const folded = async () => (await a.locator('nav.rail').count()) === 1
 const kept = async () => a.url() === reading && (await box.inputValue()) === 'a draft kept across the launch dialog' && (await folded())
@@ -300,8 +304,53 @@ check(
 await rest('twentytwo', fromRail)
 await a.evaluate((hash) => (window.location.hash = hash), reading.split('#')[1])
 check(await soon(async () => (await box.inputValue()) === 'a draft kept across the launch dialog'), 'and fortyfive’s conversation keeps its draft')
+
+// This mega on central, from the folded rail's glyph and the expanded
+// footer's version, with fortyfive's conversation and its draft open:
+// central's own build and log, nothing of a machine's, and closing it leaves
+// the same page and draft.
+{
+  const own = await ask('GET', '/api/version')
+  const about = titled(a, 'This mega')
+  const said = async () => {
+    await about.waitFor({ timeout: 5000 })
+    return about.evaluate((d) => Object.fromEntries([...d.querySelectorAll('.about dt')].map((dt) => [dt.textContent, dt.nextElementSibling.textContent])))
+  }
+  const centrals = (rows) =>
+    rows.Version === own.version + (own.developer ? ' (developer build)' : '') &&
+    rows['Log file'].startsWith(own.log_file) &&
+    own.log_file.endsWith('central.log') &&
+    rows['This page'] === 'Running the interface this mega serves.' &&
+    !('Claude Agent SDK' in rows) &&
+    !('Configuration snapshots' in rows) &&
+    ['Claude', 'Codex', 'pi'].every((h) => !(h in rows))
+  const open = async () => a.url() === reading && (await box.count()) === 1 && (await box.inputValue()) === 'a draft kept across the launch dialog'
+  await a.locator('nav.rail .rail-version').click()
+  const railRows = await said().catch(() => null)
+  check(railRows !== null && centrals(railRows), `the rail’s glyph shows central’s build and log, and nothing of a machine’s: ${JSON.stringify(railRows)}`)
+  // a page that cannot show it is loaded again for the rest of the suite.
+  const recover = async () => {
+    await a.reload()
+    await a.locator('.conversation').waitFor()
+  }
+  if (railRows) {
+    await t.shot(a, 'central-about')
+    await a.emulateMedia({ colorScheme: 'dark' })
+    await t.shot(a, 'central-about-dark')
+    await a.emulateMedia({ colorScheme: 'light' })
+    await about.getByRole('button', { name: 'Close' }).click()
+  }
+  check((await about.count()) === 0 && (await open()) && (await folded()), 'closing it leaves fortyfive’s conversation, its draft and the folded rail')
+  if (!railRows) await recover()
+  await a.keyboard.press('Control+Quote')
+  await a.locator('.side-foot .version-label').click()
+  const footRows = await said().catch(() => null)
+  check(footRows !== null && centrals(footRows), `so does the expanded footer’s version: ${JSON.stringify(footRows)}`)
+  if (footRows) await a.keyboard.press('Escape')
+  check((await about.count()) === 0 && (await open()) && !(await folded()), 'and Escape leaves the same page with the draft')
+  if (!footRows) await recover()
+}
 await box.fill('')
-await a.keyboard.press('Control+Quote')
 
 // limits, a machine's own.
 await a.getByRole('button', { name: 'Environments', exact: true }).click()
@@ -320,6 +369,63 @@ check(
   figures.fortyfive.includes('57% elapsed · 16 points under pace') && figures.twentytwo.includes('57% elapsed · 16 points over pace'),
   `each with its own pace: ${JSON.stringify(figures)}`,
 )
+
+// each machine's own version, beside its plan limits: read from that machine
+// through central as the dialog opens, with its harnesses and snapshots and
+// no This page. the two run one build, so the name and the log file say whose
+// it is.
+const versionOn = (page, name) => titled(page, `Version on ${name}`)
+const versionRows = (page, name) =>
+  versionOn(page, name)
+    .locator('.about')
+    .evaluate((dl) => Object.fromEntries([...dl.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling.textContent])))
+const versionAsked = (name) => asked.filter((r) => r === `GET /api/environments/${env[name]}/version`).length
+const theirs = {}
+for (const name of ['fortyfive', 'twentytwo']) {
+  const own = await local(name, '/api/version')
+  const before = { fortyfive: versionAsked('fortyfive'), twentytwo: versionAsked('twentytwo') }
+  const button = a.getByRole('button', { name: `Version on ${name}` })
+  check((await button.getAttribute('title')) === `Version on ${name}` && (await button.isEnabled()), `${name}’s row offers its version, named for it`)
+  await button.click()
+  await versionOn(a, name).locator('.about').waitFor()
+  const rows = await versionRows(a, name)
+  theirs[name] = rows
+  const other = name === 'fortyfive' ? 'twentytwo' : 'fortyfive'
+  check(
+    versionAsked(name) === before[name] + 1 &&
+      versionAsked(other) === before[other] &&
+      rows.Name.startsWith(name) &&
+      rows.Version === own.version + (own.developer ? ' (developer build)' : '') &&
+      rows['Log file'].startsWith(own.log_file) &&
+      rows['Claude Agent SDK'] === own.claude_sdk &&
+      rows.Codex.startsWith('Version ') &&
+      'Configuration snapshots' in rows &&
+      !('This page' in rows),
+    `it is read from ${name} alone and shows ${name}’s own build, log, harnesses and snapshots, without This page: ${JSON.stringify(rows)}`,
+  )
+  if (name === 'twentytwo') {
+    await t.shot(a, 'environment-version')
+    await a.emulateMedia({ colorScheme: 'dark' })
+    await t.shot(a, 'environment-version-dark')
+    await a.emulateMedia({ colorScheme: 'light' })
+  }
+  await versionOn(a, name).getByRole('button', { name: 'Close' }).click()
+  check((await versionOn(a, name).count()) === 0, 'Close closes it')
+}
+check(theirs.fortyfive.Version === theirs.twentytwo.Version && theirs.fortyfive['Log file'] !== theirs.twentytwo['Log file'], 'the two run one build, each with its own log file')
+// a read that fails says so, and keeps Close.
+{
+  const failing = await t.page({ beside: a })
+  await failing.route('**/api/environments/*/version', (route) => route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ code: 'not_live', message: 'the machine did not answer' }) }))
+  await failing.goto(origin)
+  await failing.getByRole('button', { name: 'Environments', exact: true }).click()
+  await failing.getByRole('button', { name: 'Version on fortyfive' }).click()
+  const said = await versionOn(failing, 'fortyfive').getByRole('alert').innerText()
+  check(said === 'The version on fortyfive could not be read. The machine did not answer.' && (await versionOn(failing, 'fortyfive').locator('.about').count()) === 0, `a failed read says so, and shows nothing in its place: "${said}"`)
+  await versionOn(failing, 'fortyfive').getByRole('button', { name: 'Close' }).click()
+  check((await versionOn(failing, 'fortyfive').count()) === 0, 'and Close closes it')
+  await failing.close()
+}
 
 // a second tab, opened on a link, and a rename.
 const b = await t.page({ beside: a })
@@ -455,8 +561,33 @@ const slow = Array.from({ length: 90 }, (_, i) => `word${i}`).join(' ')
 await prompt('twentytwo', other, `stream 600 7\n${slow}`)
 await prompt('twentytwo', third, `stream 600 7\n${slow}`)
 must((await soon(() => tail(a).isVisible())) && (await soon(() => tail(b).isVisible())), 'both stream')
+// twentytwo's version, open in a tab of its own as its link goes.
+const watching = await t.page({ beside: a })
+await watching.goto(origin)
+await watching.getByRole('button', { name: 'Environments', exact: true }).click()
+await watching.getByRole('button', { name: 'Version on twentytwo' }).click()
+await versionOn(watching, 'twentytwo').locator('.about').waitFor()
+const readLive = await versionRows(watching, 'twentytwo')
 wire.lose()
 check(await soon(async () => (await held(a).innerText()).startsWith('twentytwo is offline'), 45000), 'a machine’s link lost, its conversation says it is offline')
+{
+  const open = versionOn(watching, 'twentytwo')
+  const notice = open.locator('p.notice[role="status"]')
+  check(await soon(async () => (await notice.count()) === 1 && (await notice.innerText()).startsWith('Showing last known status.')), 'twentytwo’s open version says it is last known')
+  const readLost = await versionRows(watching, 'twentytwo')
+  check(JSON.stringify(readLost) === JSON.stringify(readLive) && readLost.Name.startsWith('twentytwo'), 'and keeps what was read of twentytwo, nothing else in its place')
+  await t.shot(watching, 'environment-version-lost')
+  await watching.emulateMedia({ colorScheme: 'dark' })
+  await t.shot(watching, 'environment-version-lost-dark')
+  await watching.emulateMedia({ colorScheme: 'light' })
+  await open.getByRole('button', { name: 'Close' }).click()
+  check((await open.count()) === 0 && (await watching.getByRole('button', { name: 'Version on twentytwo' }).isDisabled()), 'Close closes it, and twentytwo’s version waits while it is offline')
+  await watching.getByRole('button', { name: 'Version on fortyfive' }).click()
+  await versionOn(watching, 'fortyfive').locator('.about').waitFor()
+  const rows = await versionRows(watching, 'fortyfive')
+  check(rows.Name.startsWith('fortyfive') && rows['Log file'] === theirs.fortyfive['Log file'], `fortyfive’s still opens, with its own: ${JSON.stringify(rows)}`)
+  await watching.close()
+}
 check((await tail(a).count()) === 0 && (await a.locator('.stale-bar').count()) === 0, 'its words go, and the page as a whole is not stale')
 check((await a.locator('.title-row .state').innerText()).includes('(last known)') && (await a.locator('.message').count()) > 0, 'what it showed stays, marked last known')
 check((await waits(a).allTextContents()).every((w) => !w.includes('twentytwo')) && !(await a.title()).includes(`(${(await combined()).conversations.length})`), 'nothing of it waits for the operator')

@@ -174,7 +174,7 @@ The launcher runs `mega daemon` through your interactive shell, from wherever th
 
 ## Central
 
-`mega central` gives one page for the work on several machines. It runs on a host every machine can reach, behind an HTTPS proxy there, and the mega on each machine enrolls with it and connects out to it over UDP. Its page shows every enrolled machine's projects and conversations and works them, with workspaces and stars of its own, registers projects on the machine you choose, and shuts a machine's mega down once every agent there is idle. Each machine's own page works as before, with central or without it.
+`mega central` gives one page for the work on several machines. It runs on a host every machine can reach, behind an HTTPS proxy there, and the mega on each machine enrolls with it and connects out to it over UDP. Its page shows every enrolled machine's projects and conversations and works them, with workspaces and stars of its own, registers projects on the machine you choose, and shuts a machine's mega down once every agent there is idle. Its own version panel shows central's build, and Version on the Environments page shows a machine's build and harness versions. Each machine's own page works as before, with central or without it.
 
 To install it on a Linux host with systemd and nginx:
 

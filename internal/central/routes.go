@@ -52,7 +52,7 @@ var routes = []route{
 	{service: "GET /api/state", place: own, browser: "getState"},
 	{service: "GET /api/version", place: own, browser: "getAbout"},
 	{service: "GET /api/stream", place: own, browser: "useStream"},
-	{service: "GET /api/version", place: read, at: "GET /api/environments/{id}/version"},
+	{service: "GET /api/version", place: read, at: "GET /api/environments/{id}/version", browser: "getAboutOn"},
 	{service: "GET /api/folders", place: read, at: "GET /api/environments/{id}/folders", args: []string{"path"}},
 	{service: "GET /api/conversations/{id}/events", place: read, browser: "getHistory", args: []string{"since", "before", "turns", "native"}},
 	{service: "GET /api/conversations/{id}/events/{seq}/invocation", place: read, browser: "getInvocation"},
