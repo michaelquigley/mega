@@ -16,7 +16,6 @@ horizon:
   - search-over-what-was-said.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - new-conversation-on-rail-pop-out.md
   - needs-you-indicator-color.md
   - archive-and-release-in-one-step.md
   - ranger-in-mega.md
@@ -35,4 +34,5 @@ researching:
   - imported-turns-carry-their-own-times.md
   - a-requests-payload-has-a-declared-shape.md
 evaluating:
+  - plan-limits-pace.md
 inbox:

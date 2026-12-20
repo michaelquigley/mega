@@ -1,6 +1,6 @@
 ---
 title: new conversation on rail pop-out
-state: researching
+state: building
 created: 2026-12-17
 ---
 
