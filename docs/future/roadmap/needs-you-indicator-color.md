@@ -1,6 +1,6 @@
 ---
 title: needs you indicator color
-state: researching
+state: building
 created: 2026-12-17
 ---
 

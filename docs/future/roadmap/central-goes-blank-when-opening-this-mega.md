@@ -1,6 +1,6 @@
 ---
 title: central goes blank when opening this mega
-state: building
+state: evaluating
 created: 2026-12-20
 tags: [defect, enhancement]
 ---
