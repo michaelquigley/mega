@@ -71,7 +71,7 @@ func (s *Server) act(rt route) func(http.ResponseWriter, *http.Request, Session)
 				return
 			}
 		}
-		answer, err := s.dispatch(r.Context(), owner, generation, method, path, passed(r, rt.args), body)
+		answer, err := s.dispatch(r.Context(), owner, generation, method, path, rt.query(r), body)
 		if err != nil {
 			if r.Context().Err() != nil {
 				return

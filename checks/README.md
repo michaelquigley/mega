@@ -597,6 +597,22 @@ Each suite also checks that the page raised no errors and fetched nothing off 12
 
 `make checks` runs only the files directly in `checks/`. `ranger/embed.mjs` is the Ranger integration spike's check, run by hand against the builds `probes/ranger/build.sh` makes, as `probes/ranger/README.md` says; it needs the spike's patched builds.
 
+`ranger/transport.mjs` (84 steps in Firefox, 83 in Chromium) is run by hand, `node checks/ranger/transport.mjs`, because it needs the real Ranger. It exports the sibling checkout's `HEAD` into scratch with that checkout's built `ui/dist` and builds it there. `RANGER_SRC` names another checkout, and `RANGER_BIN` names a built binary. It checks a project's Ranger namespace ([Ranger](../docs/current/mega.md#ranger)) on a machine's own page and through central. A central of its own runs with three machines enrolled. `fortyfive` and `twentytwo` run Ranger, each with a v2 project called `shared` in its own checkout. `fortyfive` also has a v1 board, the default in its Ranger's config, and later a broken checkout, and `twentytwo` has a slow one. `eleven` leaves Ranger off. `twentytwo` reaches central through a relay that can be cut. The suite's own mega enables Ranger with no binary. Playwright serves a disposable host page on each page's origin. The page imports Ranger's module from the project's namespace and mounts it, with a fetch that adds central's token and the view it was opened from to a change. It checks the following:
+  - the installed module read locally and through central;
+  - the convention read as Ranger answers it, 200 for v2 and Ranger's own 400 for v1, and a v1 search with its query;
+  - board's project named under shared's namespace, the index, the standalone page and another project's file, refused by mega;
+  - each machine's `shared` answering from its own checkout;
+  - Ranger off, `ranger_disabled`, and Ranger not running, `ranger_unavailable` with its reason;
+  - a broken checkout answering Ranger's failure beside a working one, and answering once repaired, with no restart;
+  - a read held by a FIFO in one checkout while the other project on that machine answers;
+  - for v2, locally and through central: the stage's PNG and the card's SVG shown in place from the right checkout, running nothing; the SVG, an HTML file and an unknown file opened in a new tab downloading whole; Markdown opened directly shown as text; the stage text read through the host's fetch; a save changing only that machine's checkout; a save over an edit made elsewhere refused as Ranger's conflict with the draft open; a card dragged to another lane;
+  - the v1 board through central: search, a card's SVG diagram, a drag, and a move over an edit made elsewhere refused as Ranger's conflict;
+  - a move made at twentytwo whose answer the check replaces in the page with central's `outcome_unknown`, as central answers a lost one: made once, shown and never asked again. Central's own handling of a lost answer is in its Go tests;
+  - `twentytwo` cut: a read refused as `environment_not_live` while `fortyfive` answers; the convention read showing Ranger's retry with neither convention open; once back, a save from the view before the break refused as stale with nothing sent, and saved from the live view; and the retry opening the shell;
+  - `fortyfive`'s Ranger replaced by one that fails and restarted: a read refused with its reason, then started again and answering.
+
+  `RANGER_TRANSPORT_FIREFOX` runs the pages in a Firefox build Playwright drives, installed into scratch as `probes/ranger/README.md` says. It saves `shots/{local-item,central-item,central-board,retry}.png`.
+
 The other surfaces' suites were lost with `/tmp` on 2026-11-12. Each is rebuilt by the first batch that changes its surface. The roadmap card `ui-test-runner` listed which lost checks covered which surface; it was retired in commit 32aaefe, and `git show 32aaefe^:docs/future/roadmap/ui-test-runner.md` reads it.
 
 ## Adding a suite

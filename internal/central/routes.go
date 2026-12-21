@@ -7,6 +7,7 @@ import (
 
 	"github.com/michaelquigley/df/dd"
 
+	"github.com/michaelquigley/mega/internal/ranger"
 	"github.com/michaelquigley/mega/internal/server"
 )
 
@@ -40,6 +41,9 @@ type route struct {
 	// args are the query arguments passed on. nothing else of the browser's
 	// request is, but a body.
 	args []string
+	// ranger is a route under a project's Ranger namespace, whose path after
+	// it and whole query are passed on, as ranger.Route allows.
+	ranger bool
 	// body makes the body asked with the machine's, and answer makes a
 	// successful answer central's. nil passes either on as it is.
 	body   func(owner string, raw []byte) ([]byte, error)
@@ -107,6 +111,16 @@ var routes = []route{
 	// read.
 	{service: "POST /api/ranger/start", place: action, at: "POST /api/environments/{id}/ranger/start", browser: "startRanger"},
 	{service: "POST /api/ranger/restart", place: action, at: "POST /api/environments/{id}/ranger/restart", browser: "restartRanger"},
+	// a project's Ranger, under its namespace: reads passed on and changes as
+	// actions, at the machine the project's id names. ranger.Route says what
+	// passes, here before anything is sent and at the machine again, and the
+	// machine carries it to the Ranger it runs. Ranger's operations are
+	// Ranger's: a new one needs no route here. the page's Ranger module asks
+	// them through the fetch its host gives it.
+	{service: "GET /api/projects/{id}/ranger/{path...}", place: read, browser: "Ranger's module", ranger: true},
+	{service: "POST /api/projects/{id}/ranger/{path...}", place: action, browser: "Ranger's module", ranger: true},
+	{service: "PUT /api/projects/{id}/ranger/{path...}", place: action, browser: "Ranger's module", ranger: true},
+	{service: "PATCH /api/projects/{id}/ranger/{path...}", place: action, browser: "Ranger's module", ranger: true},
 	// a machine's shutdown gate is armed and cancelled as any action is. the
 	// shutdown itself is central's own, which waits to hear the machine stop
 	// (shutdown.go).
@@ -144,6 +158,15 @@ func (rt route) target(r *http.Request) (owner, path string, err error) {
 		return "", "", errNotHere
 	}
 	path = strings.Replace(path, "{id}", local, 1)
+	if rt.ranger {
+		// the path after the namespace is Ranger's, never read for another
+		// route's placeholders.
+		at := r.PathValue("path")
+		if _, err := ranger.Route(r.Method, local, at, r.URL.EscapedPath()); err != nil {
+			return "", "", err
+		}
+		return owner, strings.Replace(path, "{path...}", at, 1), nil
+	}
 	if strings.Contains(path, "{seq}") {
 		seq := r.PathValue("seq")
 		if strings.Trim(seq, "0123456789") != "" || seq == "" {

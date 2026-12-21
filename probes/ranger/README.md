@@ -37,6 +37,15 @@ RANGER_SPIKE_FIREFOX=${TMPDIR:-/tmp}/mega-ranger-spike/pw/firefox-1572/firefox/f
 probes/ranger/managed.sh                     # scratch in $TMPDIR/mega-ranger-managed, or under the first argument
 ```
 
+## The transport, with the real binary
+
+`checks/ranger/transport.mjs` checks stage 2 of the card, a project's Ranger namespace locally and through central, against the real `ranger`, which it builds into its scratch from the sibling checkout's `HEAD`. [`checks/README.md`](../../checks/README.md) says what it covers. It takes a Firefox installed as above through `RANGER_TRANSPORT_FIREFOX`:
+
+```sh
+node checks/ranger/transport.mjs             # Chromium; scratch in $TMPDIR/mega-ranger-checks/ranger-transport
+RANGER_TRANSPORT_FIREFOX=${TMPDIR:-/tmp}/mega-ranger-spike/pw/firefox-1572/firefox/firefox node checks/ranger/transport.mjs
+```
+
 ## Changing the trial
 
 Apply a patch to a clone at its revision, change it, and write the patch back:

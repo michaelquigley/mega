@@ -1030,6 +1030,17 @@ func (s *Service) view(conversationID string) (ConversationView, error) {
 	return s.viewLocked(conv), nil
 }
 
+// Registered says whether a project is registered, as not_found when it is
+// not: what a project's Ranger is asked for must be one of mega's.
+func (s *Service) Registered(projectID string) error {
+	if err := s.lockOpen(); err != nil {
+		return err
+	}
+	defer s.mu.Unlock()
+	_, err := s.projectLocked(projectID)
+	return err
+}
+
 // projectLocked finds a project. callers hold s.mu.
 func (s *Service) projectLocked(id string) (model.Project, error) {
 	for _, project := range s.reg.Snapshot().Projects {

@@ -40,8 +40,9 @@ type station struct {
 	svc       *service.Service
 	fake      *harnesstest.Harness
 	untrusted atomic.Bool
-	// api is what central reaches.
+	// api is what central reaches, and srv the server it is from.
 	api http.Handler
+	srv *server.Server
 	// onScan, when set, runs at each event a history read passes.
 	onScan atomic.Pointer[func(id string, seq int64)]
 	// asked are the requests that came from central, and over is sent the
@@ -92,7 +93,8 @@ func newStation(t *testing.T, checkout string, types ...string) *station {
 		t.Fatal(err)
 	}
 	t.Cleanup(s.svc.Close)
-	api := server.New(s.svc, server.About{Version: "v-" + strings.Join(types, "-")}).LinkHandler()
+	s.srv = server.New(s.svc, server.About{Version: "v-" + strings.Join(types, "-")})
+	api := s.srv.LinkHandler()
 	s.api = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		s.asked = append(s.asked, r)

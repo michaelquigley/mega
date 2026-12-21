@@ -46,6 +46,8 @@ type Ranger interface {
 	Status() ranger.Status
 	Start() (ranger.Status, error)
 	Restart() (ranger.Status, error)
+	// URL is the running Ranger's address, local to this mega, or empty.
+	URL() string
 }
 
 // SetRanger gives the server the Ranger this mega runs. a server given none
@@ -152,6 +154,10 @@ var routes = []struct {
 	{"POST /api/conversations/{id}/read", (*Server).read},
 	{"POST /api/ranger/start", (*Server).startRanger},
 	{"POST /api/ranger/restart", (*Server).restartRanger},
+	{"GET /api/projects/{id}/ranger/{path...}", (*Server).passRanger},
+	{"POST /api/projects/{id}/ranger/{path...}", (*Server).passRanger},
+	{"PUT /api/projects/{id}/ranger/{path...}", (*Server).passRanger},
+	{"PATCH /api/projects/{id}/ranger/{path...}", (*Server).passRanger},
 	{"POST /api/shutdown/arm", (*Server).armShutdown},
 	{"POST /api/shutdown/cancel", (*Server).cancelShutdown},
 	{"POST /api/shutdown", (*Server).shutDown},
