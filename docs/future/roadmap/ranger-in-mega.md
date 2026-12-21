@@ -5,7 +5,7 @@ created: 2026-12-19
 tags: [epic, spike]
 ---
 
-Run the [integration spike](#what-to-try-first) and recommend how to embed Ranger in mega. Try a dynamically loaded JavaScript module first. Compare an iframe on the same trip. Stop with the evidence and a recommendation before building the integration.
+Bring Ranger into mega using the [embedded module](#embedded-interface-settled-2026-12-21). Ranger can now serve an environment's projects headlessly. Next, have it [announce its address and build](#startup-announcement-2026-12-21) so mega can manage the process. Then connect the pane and its reads and writes through mega.
 
 ## The aim
 
@@ -20,6 +20,8 @@ Michael leaves two browser tabs open today. He can switch to one, do something t
 A single glyph opens Ranger for the project in mega's main pane. The navigator stays put. A conversation and Ranger take turns using the whole pane. Leave a split view out. Selecting the project name still opens its project page.
 
 Keep both drafts and both places. Leave a reply half written while reading a card. Leave an item half edited while answering an agent. Return to the same conversation or the same item, with the edit, reading position and way back to the filtered list intact. Switching views should take no save or discard decision. Keep each project's place separate, including when two environments use the same project name.
+
+Try opening a v2 item from a saved search, starting an edit, answering an agent, returning by the glyph and pressing **Save**. The same search should reopen with its query and filters. The [spike's glyph](../../../probes/ranger/mega-spike.patch) restores only the fragment, so Save stays on the item. Keep Ranger's `history.state` with each project's last address and restore them together. Leave the contents to Ranger. An item link opened in a fresh tab has no search to return to.
 
 The [navigation sketch](../../../work/mega-ranger.html) tries the glyph beside the project name in the tree and in the rail pop-out. Try Ranger's binoculars. The drawing is open. Ranger's columns already mean the Roadmap view, one of several places the glyph could take you.
 
@@ -85,40 +87,65 @@ Bring ranger closer to mega's design language in ranger itself, so the standalon
 
 Try the v1 board and a v2 item editor beside a mega project page. Match the type scale, spacing, controls and focus treatment. Switch palettes with the editor open. Can ranger use the same names for text, borders, selection and emphasis as mega while keeping its own way of marking uncommitted work?
 
-If a small set of shared rules emerges, write it down for the next extension. Start with the CSS variables an extension can expect, how it fills the space mega gives it and how its controls behave. Keep the board, queue and stage interactions in ranger. The design system can take shape before we decide how to load an extension.
+If a small set of shared rules emerges, write it down for the next extension. Start with the CSS variables an extension can expect, how it fills the space mega gives it and how its controls behave. Keep the board, queue and stage interactions in Ranger.
 
 ## What to try first
 
-Can Ranger ship its own project view, fit into mega's main pane and upgrade independently with little work in either application? Use one browser check and change only how the view is loaded. The [sketch](../../../work/mega-ranger.html) shows the intended interaction. Use the actual applications for the comparison.
+The [integration spike](../../research/ranger-in-mega.md) is complete. Its [browser check](../../../checks/ranger/embed.mjs) and [patches](../../../probes/ranger/README.md) are the evidence. With the same v2 editor, the module preserved the address, focus and editor scroll in Chromium and Firefox. The iframe lost the item address in a second tab and could take over Back while hidden. Without the shadow root, Ranger's CSS broke mega's layout.
 
-### Stage 1. Reach a real v2 item through central
+### Decisions after the spike, 2026-12-20
 
-Work from disposable copies of mega and Ranger. At planning time the commits are `3e269b0` and `5675cf5`. Ranger has concurrent edits to search, the shell and the API. The committed version has the search and editor this trial needs. Record the two revisions used. Build into scratch and leave both working applications and the operator's installs alone.
+- Load Ranger's JavaScript module dynamically. Ranger renders into a shadow root with its own React root. Take colours and faces from the host's CSS variables.
+- Mega owns the tab and the prefix `#/r/<id>`. Ranger owns the route after it and renders links with the host's address. In mega, check that reloading the tab and opening an item link in a new tab both reach the right item on the right machine.
+- Keep the pane mounted across ordinary switches. Ranger ignores navigation when the fragment belongs to another view. It polls only while the tab is visible and the fragment belongs to this project. In mega, verify that project and item reads stop and resume both when switching tabs and when switching to a conversation and back.
+- Run one headless Ranger per enabled environment with a project list supplied by mega. Keep the standalone daemon independent.
+- Give each project its own module URL. Accept one download per opened project in a tab for now. This keeps each project's location and shadow root separate.
+- Include writes in the first usable integration. Keep Ranger's save and conflict behaviour and [central's existing rules for commands](../../../internal/central/dispatch.go).
 
-Borrow the signed-in central, two machines and fake conversations from [combined](../../../checks/combined.mjs). Give both machines a project called `shared`, this time in **different** scratch directories. Use the same v2 item slug on both with different text. A few tagged items with just `index.md` will exercise search without fetching plans or attachments. Make the results long enough to scroll.
+### Embedded interface, settled 2026-12-21
 
-Have the check start one loopback `ranger serve` per machine on its one fixture. Use a fixed mapping in the trial from each registered project to its server. Start with the project index, the v2 project and one item. Pass those reads and the built UI assets through [central's read routes](../../../internal/central/routes.go) and [existing link](../../../internal/central/forward.go). The browser sees only central. Prove which checkout answered from the item text. Cut one link, check that a fresh read there fails and the other still works, then reconnect.
+Use Ranger's embedded entry as described in its `docs/current/ui-and-serve.md`. Read `{base}embed/manifest.json` under the project's own base URL. Import the file named by `manifest["src/embed.tsx"].file` relative to `{base}embed/`.
 
-### Stage 2. Compare the two views
+```ts
+const view = await mount(element, { project, hashPrefix, fetch })
+```
 
-Use the same project button and pane for both. Keep the view mounted while answering a conversation. A trial button is enough.
+Mega supplies the element, the project's configured Ranger name, its route prefix and a function that takes a browser `Request` and returns a `Promise<Response>`. Ranger derives its base URL from the module URL as in the spike. Switching views leaves the mount alone. Call `view.unmount()` when the pane goes away or its build is replaced.
 
-- **Module first.** Give Ranger a second Vite entry that mounts its existing `V2Shell` into an element with its own React root. Pass the project, base URL and palette. Leave the standalone entry intact. Look at `ui/src/api.ts`, `nav.ts` and `style.css` in Ranger. Its client assumes `/api/v1`, navigation writes browser history and the layout claims the viewport. Mega already uses the query and hash for [its own selection](../../../ui/src/selection.ts).
-- **Iframe comparison.** Serve the same view as a single-project page without the standalone header or project selector. Find out how little communication it takes to follow the palette and reach [mega's Ctrl+/ handler](../../../ui/src/App.tsx) with focus inside Ranger.
+Ranger uses the supplied fetch function for API reads and writes and for file text under `/future/`. Mega binds it to the selected project and handles central's sign-in and machine generation checks. The browser loads images and follows attachment links directly.
 
-Start each trial with the original Ranger builds and one fake request waiting on twentytwo.
+Pass through the status of the project's first `v2/project` read. Ranger opens v2 on 200 and the v1 board on the 400 the API reserves for a convention mismatch. On any other answer or a failed request, Ranger shows the failure and offers **retry**. In the central check, interrupt the link after the module loads but before that read completes, then retry once the environment is back.
 
-1. On fortyfive, search by word and tag. Open the matching item. Press browser Back once and check the query, filter and list position. Reopen it and leave an edit half written.
-2. With the cursor in that edit, press Ctrl+/. Answer the fake request on twentytwo, start a reply draft and return to Ranger. Switch back again. Check both drafts, cursor positions and where each view was scrolled. Record what Back does after the switch. Check focus, the tab title and both palettes with the rail open and folded.
-3. Discard the trial edit. Replace only fortyfive's Ranger with a second build carrying a visible difference. Reopen its view in the same mega tab. Check the new UI appeared on fortyfive and the original still works on twentytwo. Check for stale styles or a shortcut firing twice. The check can restart Ranger itself.
+### Headless Ranger, settled 2026-12-21
 
-### How to decide
+Ranger `6d4aff2` added a choice of starting directory or project list to `ranger serve`. Both modes run in the foreground on loopback without a tray. The standalone `ranger daemon` stays independent.
 
-Prefer the module if both work with comparable effort. Choose the iframe if it prevents a demonstrated problem or saves substantial ongoing work, counting its own shortcut and theme handling. If neither works simply, show the smallest failing example and bring the decision back. Avoid building a framework to make either pass.
+- `ranger serve` means `ranger serve --project .`. Accept a relative or absolute directory and use Ranger's usual upward discovery from there. A missing directory should give an error before discovery can pick up a parent project.
+- `ranger serve --config <file>` uses the daemon's existing config format and reads the supplied file on each request that lists or looks up projects. Loading the page or the embedded module alone says nothing about whether Ranger can read the config. Skip directory discovery. A bad config prevents startup. An unavailable checkout leaves the others usable.
+- Reject an explicit `--project` together with `--config`, even when the operator typed `--project .`. The implicit default allows `--config` alone.
+- In config mode, an explicit `--port` wins over the configured port. With `--port 0` the system picks a free port. The listener stays put when the project list changes. In single-project mode, zero still selects Ranger's default port.
 
-Keep the browser check under `checks/ranger/` so ordinary mega checks still run without Ranger. Keep any build driver and trial changes needed to reproduce it under `probes/ranger/`. Report the rerun command, results for each approach, what each project would have to maintain, and the smallest first change to ship. Review before removing scratch.
+Mega will supply its own config file for each enabled environment. Ranger's `checks/embed.mjs` exercises `serve --config` with both conventions and checks that a project list change reaches the next index read without restarting Ranger.
 
-Leave Ranger writes and attachments to a later trial. Editing without saving tests the switch. V2 exercises the navigation question. A v1 pass, process management, Curation summaries and the design system can follow the choice.
+### Startup announcement, 2026-12-21
+
+Michael chose one JSON line from the running Ranger after it binds. Give `serve` an opt-in flag. For a generated file named `ranger.yaml`, mega would run
+
+```sh
+ranger serve --config ranger.yaml --port 0 --announce-json
+```
+
+Reserve stdout for exactly one newline-terminated object. Send logs and diagnostics to stderr throughout, including verbose output and shutdown. A developer build might announce
+
+```json
+{"url":"http://127.0.0.1:43127","build":"v0.1.x [developer build]"}
+```
+
+`url` comes from the bound listener. `build` is Ranger's `build.String()`, which includes the version and commit on a stamped build. Mega displays that string as supplied. Keep the address local to the owning mega and use the announcement only for the lifetime of that process. Installing a new binary leaves the displayed build alone until Ranger restarts.
+
+The line confirms the bind. Individual checkouts can still be unavailable. A bad config or failed bind should exit with an error on stderr and no announcement. Without the flag, keep today's output.
+
+In a disposable checkout, launch with the flags above, read the line while Ranger is running and fetch the project index at the announced URL. Check that stdout stays quiet through shutdown. Try a busy port and verify that no address is announced.
 
 ## What central trusts, settled 2026-12-20
 
@@ -130,10 +157,10 @@ Revisit this design before accepting code from a [sandboxed environment](sandbox
 
 The [owning environment](../../current/mega.md#what-central-knows) resolves the selected project ID to its registered checkout. Ranger supplies the UI and handles convention detection, refresh and file operations. Central carries the interaction over the existing link. The browser needs no route to a workstation, and mega keeps no second roadmap.
 
-- At `5675cf5`, Ranger's `cmd/ranger/serve.go` builds the same HTTP routes for one project and for the daemon. Try serving the interface and assets under a project URL supplied by mega. Check the project index, navigation under `/p/`, API calls under `/api/v1/` and attachments under `/roadmap/` and `/future/`.
+- Under each project's base URL, carry `embed/`, `api/v1/projects/{project}/`, `roadmap/{project}/` and `future/{project}/`. The embedded view needs no project index. Open a project other than the server default and verify that a save changes only that checkout. Exercise both the v2 editor and the v1 board that mega's own roadmap uses.
 - Give each embedded view access to just its own project. Try a v1 and a v2 checkout alongside a broken one, then repair it without restarting. Check that a slow checkout leaves the other usable.
 - How do we confine the view to the selected checkout? Keep [central's routing](../../../internal/central/routes.go) explicit. The browser should never supply a host, port or checkout path. Work out how to serve repository attachments safely alongside a signed-in mega page.
-- Which gestures are essential on the first pass? Try reading an item first, then moving one card. For writes keep ranger's file and order checks and [central's command rules](../../../internal/central/dispatch.go). Edit the card elsewhere before the move, then in a separate trial lose the reply after a successful move. A conflict needs a fresh read. An uncertain move must never be repeated automatically.
+- Exercise writes through central. Move a card, then repeat the trial with the card edited elsewhere before the move. In a separate trial lose the reply after a successful move. A conflict needs a fresh read. An uncertain move must never be repeated automatically.
 
 ## What carries over
 
