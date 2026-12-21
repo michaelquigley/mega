@@ -27,7 +27,15 @@ Each run starts its own central, front end, relay and two machines on the ports 
 RANGER_SPIKE_FIREFOX=${TMPDIR:-/tmp}/mega-ranger-spike/pw/firefox-1572/firefox/firefox node checks/ranger/embed.mjs module
 ```
 
-`make checks` never runs this suite: the runner takes only the files directly in `checks/`, and ordinary mega has no Ranger.
+`make checks` never runs this suite: the runner takes only the files directly in `checks/`, and it needs the spike's patched builds.
+
+## The managed Ranger, with the real binary
+
+`managed.sh` is not part of the spike. It checks the Ranger mega runs (stage 1 of the card, [Ranger](../../docs/current/mega.md#ranger)) against the real `ranger`, where `checks/ranger.mjs` uses a fake. It exports the sibling checkout's `HEAD` (or `RANGER_SRC`'s) into scratch, copies in that checkout's built `ui/dist`, and builds it there twice, stamped `v0.1.98-probe` and `v0.1.99-probe`, leaving the checkout as it was. A scratch mega on `127.0.0.1:18620` (`MEGA_PROBE_PORT`) with Ranger enabled then registers two disposable checkouts with a v1 roadmap each. It checks that the first starts Ranger and the second reaches Ranger's index with no restart, that beta's board comes from beta's checkout, that Restart answers the other build and replaces the process, that Start leaves a running Ranger alone, and that mega's orderly stop leaves no Ranger running.
+
+```sh
+probes/ranger/managed.sh                     # scratch in $TMPDIR/mega-ranger-managed, or under the first argument
+```
 
 ## Changing the trial
 

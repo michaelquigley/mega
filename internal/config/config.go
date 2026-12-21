@@ -51,6 +51,8 @@ type Config struct {
 	Claude Claude
 	Codex  Codex
 	Pi     Pi
+	// Ranger is the Ranger this mega runs over its projects, when enabled.
+	Ranger Ranger
 	// Environment is how each project's shell environment is resolved.
 	Environment Environment
 	// Snapshots bounds the configuration snapshots kept under the data
@@ -114,6 +116,14 @@ type Pi struct {
 	Binary string
 }
 
+// Ranger is whether this mega runs a Ranger over its registered projects,
+// off unless the operator enables it, and the executable: a bare name looked
+// up on the operator's PATH, or a path.
+type Ranger struct {
+	Enabled bool
+	Binary  string
+}
+
 // Codex locates the codex executable, whose app-server the codex adapter runs.
 type Codex struct {
 	Binary string
@@ -137,6 +147,7 @@ func Load(configPath, dataOverride, listenOverride string) (*Config, error) {
 		Claude:    Claude{Node: "node", Shim: defaultClaudeShim, Executable: DefaultClaudeExecutable},
 		Codex:     Codex{Binary: "codex"},
 		Pi:        Pi{Binary: "pi"},
+		Ranger:    Ranger{Binary: "ranger"},
 		Snapshots: Snapshots{Keep: defaultSnapshotKeep, KeepAtVersion: defaultSnapshotKeepAtVersion},
 	}
 	if configPath != "" {
@@ -174,7 +185,7 @@ func Load(configPath, dataOverride, listenOverride string) (*Config, error) {
 		}
 		cfg.Data = defaultData
 	}
-	paths := []*string{&cfg.Data, &cfg.Claude.Shim, &cfg.Claude.Executable, &cfg.ProjectsRoot}
+	paths := []*string{&cfg.Data, &cfg.Claude.Shim, &cfg.Claude.Executable, &cfg.ProjectsRoot, &cfg.Ranger.Binary}
 	for i := range cfg.PathSearch.Directories {
 		paths = append(paths, &cfg.PathSearch.Directories[i])
 	}
@@ -214,6 +225,12 @@ func (c *Config) Validate() error {
 	}
 	if c.ProjectsRoot != "" && !filepath.IsAbs(c.ProjectsRoot) {
 		return fmt.Errorf("projects_root: '%s' is not absolute; name a directory from / or ~/", c.ProjectsRoot)
+	}
+	if c.Ranger.Enabled && strings.TrimSpace(c.Ranger.Binary) == "" {
+		return fmt.Errorf("ranger: binary is empty; name the Ranger executable, or remove binary for 'ranger' on the PATH")
+	}
+	if strings.Contains(c.Ranger.Binary, "/") && !filepath.IsAbs(c.Ranger.Binary) {
+		return fmt.Errorf("ranger: binary '%s' is a relative path; name it from / or ~/, or give a bare name found on the PATH", c.Ranger.Binary)
 	}
 	for _, dir := range c.PathSearch.Directories {
 		if !filepath.IsAbs(dir) {
@@ -302,6 +319,11 @@ func (c *Config) RegistryPath() string {
 // directory's only writer.
 func (c *Config) LockPath() string {
 	return filepath.Join(c.Data, lockFile)
+}
+
+// RangerConfigPath is the config mega writes for the Ranger it runs.
+func (c *Config) RangerConfigPath() string {
+	return filepath.Join(c.Data, "ranger", "ranger.yaml")
 }
 
 // EnrollmentPath is this installation's place at a central application:

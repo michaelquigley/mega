@@ -342,7 +342,9 @@ export async function requireScratchPort(port) {
   return port
 }
 
-export async function suite(name, { bare = false, tz, searchDirs = [], megaName = 'mega-check', projectsRoot, types = [] } = {}) {
+// ranger enables the Ranger the mega runs, with its binary at
+// <dir>/ranger/bin/ranger, where the suite installs one (lib/ranger.mjs).
+export async function suite(name, { bare = false, tz, searchDirs = [], megaName = 'mega-check', projectsRoot, types = [], ranger = false } = {}) {
   const port = checkPort()
   if (reserved(port)) {
     cannotRun(`port ${port} is the operator’s mega, the default or the one before it; checks use another (MEGA_CHECK_PORT)`)
@@ -425,6 +427,7 @@ export async function suite(name, { bare = false, tz, searchDirs = [], megaName 
         ...(searchDirs.length > 0 ? ['path_search:', '  directories:', ...searchDirs.map((d) => `    - ${d}`)] : []),
         ...(projectsRoot ? [`projects_root: ${projectsRoot}`] : []),
         ...(types.length > 0 ? ['types:', ...types.map((type) => `  - ${type}`)] : []),
+        ...(ranger ? ['ranger:', '  enabled: true', `  binary: ${join(dir, 'ranger/bin/ranger')}`] : []),
         '',
       ].join('\n'),
     )

@@ -1,11 +1,13 @@
-import { Fragment, useEffect, useState } from 'react'
-import { getAbout, getAboutOn } from '../api'
+import { Fragment, useContext, useEffect, useRef, useState } from 'react'
+import { getAbout, getAboutOn, restartRanger, startRanger, unanswered, type View } from '../api'
 import { dateTime } from '../zone'
 import { newerLabel } from '../build'
 import { asSentence, harnesses } from '../harnesses'
 import type { Owner } from '../owners'
-import { isMachine, type About, type HarnessStatus, type MachineAbout } from '../types'
+import { PageStale } from '../pageState'
+import { isMachine, type About, type HarnessStatus, type MachineAbout, type RangerStatus } from '../types'
 import { Dialog } from './Dialog'
+import { IconButton } from './Icon'
 import { Owned } from './Owner'
 
 // AboutPanel is what 'mega version' prints, from the service's build
@@ -17,7 +19,10 @@ import { Owned } from './Owner'
 // service again as it opens, since a snapshot may have been taken since the
 // page connected. the harnesses come from the state when it has them,
 // which the service announces again when a version read goes stale and is
-// read anew, so the panel follows an update while it is open.
+// read anew, so the panel follows an update while it is open. it takes the
+// version the page reads again on each connection, since a service that came
+// back may run another Ranger. Ranger's commands wait while the page is last
+// known, and after it, until a version read made since has come.
 export function AboutPanel({
   about: connected,
   harnesses: live,
@@ -29,15 +34,57 @@ export function AboutPanel({
   newer: boolean
   onClose: () => void
 }) {
+  const stale = useContext(PageStale)
   const [about, setAbout] = useState(connected)
+  // confirmed: what is shown was read since the page was last last-known.
+  const [confirmed, setConfirmed] = useState(false)
+  const [wasStale, setWasStale] = useState(stale)
+  if (wasStale !== stale) {
+    setWasStale(stale)
+    if (stale) {
+      setConfirmed(false)
+    }
+  }
+  const [given, setGiven] = useState(connected)
+  if (given !== connected) {
+    setGiven(connected)
+    setAbout(connected)
+    setConfirmed(true)
+  }
+  // losses counts the times the page has gone last known, so a read asked
+  // before one is not taken for what runs after it.
+  const losses = useRef(0)
   useEffect(() => {
-    getAbout().then(setAbout, () => undefined)
+    if (stale) {
+      losses.current++
+    }
+  }, [stale])
+  useEffect(() => {
+    const at = losses.current
+    getAbout().then(
+      (read) => {
+        if (losses.current === at) {
+          setAbout(read)
+          setConfirmed(true)
+        }
+      },
+      () => undefined,
+    )
   }, [])
   return (
     <Dialog title="This mega" wide onClose={onClose}>
       <dl className="about">
         <BuildRows about={about} who="This mega" />
         {isMachine(about) && <MachineRows about={about} statuses={live ?? about.harnesses} />}
+        {isMachine(about) && about.ranger && (
+          <RangerRows
+            initial={about.ranger}
+            name={about.name}
+            view={undefined}
+            able={!stale && confirmed}
+            reread={() => getAbout().then((again) => (isMachine(again) ? again.ranger : undefined))}
+          />
+        )}
         <dt>This page</dt>
         <dd>{newer ? newerLabel : 'Running the interface this mega serves.'}</dd>
       </dl>
@@ -67,17 +114,31 @@ export function EnvironmentAbout({ id, owner, onClose }: { id: string; owner: Ow
   return (
     <Owned owner={owner}>
       <Dialog title={`Version on ${name}`} wide onClose={onClose}>
-        {read === null && <p className="muted">Reading the version on {name}…</p>}
-        {read && 'failed' in read && (
-          <p className="error" role="alert">
-            The version on {name} could not be read. {read.failed}.
-          </p>
-        )}
-        {read && 'about' in read && (
-          <dl className="about">
-            <BuildRows about={read.about} who={name} />
-            <MachineRows about={read.about} statuses={read.about.harnesses} />
-          </dl>
+        {(opened) => (
+          <>
+            {read === null && <p className="muted">Reading the version on {name}…</p>}
+            {read && 'failed' in read && (
+              <p className="error" role="alert">
+                The version on {name} could not be read. {read.failed}.
+              </p>
+            )}
+            {read && 'about' in read && (
+              <dl className="about">
+                <BuildRows about={read.about} who={name} />
+                <MachineRows about={read.about} statuses={read.about.harnesses} />
+                {read.about.ranger && (
+                  <RangerRows
+                    initial={read.about.ranger}
+                    machine={id}
+                    name={name}
+                    view={opened.view}
+                    able={opened.current && opened.view !== undefined}
+                    reread={() => getAboutOn(id).then((again) => again.ranger)}
+                  />
+                )}
+              </dl>
+            )}
+          </>
         )}
       </Dialog>
     </Owned>
@@ -176,6 +237,93 @@ function MachineRows({ about, statuses }: { about: MachineAbout; statuses: Harne
           <>
             None yet, in <code>{snapshots.dir}</code>
           </>
+        )}
+      </dd>
+    </>
+  )
+}
+
+// RangerRows is the Ranger a machine runs: the build the running process
+// announced, with Restart Ranger, or why none runs, with Start Ranger, or
+// that it waits for a project. a command answers how Ranger stands after it.
+// one whose answer was lost is never asked again: Ranger's status is read
+// again instead. on central the machine is the id, and a command carries the
+// view the dialog was opened from, so a machine lost or moved on since takes
+// none, as the dialog's notice says. able is whether a command may be asked
+// now, of what is shown.
+function RangerRows({
+  initial,
+  machine,
+  name,
+  view,
+  able,
+  reread,
+}: {
+  initial: RangerStatus
+  machine?: string
+  name?: string
+  view: View
+  able: boolean
+  reread: () => Promise<RangerStatus | undefined>
+}) {
+  const [status, setStatus] = useState(initial)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  // a new read of the dialog's version brings Ranger's status with it.
+  const [given, setGiven] = useState(initial)
+  if (given !== initial) {
+    setGiven(initial)
+    setStatus(initial)
+  }
+  const restarting = status.state === 'running'
+  const verb = restarting ? 'restarted' : 'started'
+  const act = async () => {
+    setBusy(true)
+    setNote(null)
+    try {
+      setStatus(await (restarting ? restartRanger : startRanger)(machine, view))
+    } catch (failure: unknown) {
+      const lost = unanswered(name ?? 'this mega', failure)
+      const why = failure instanceof Error ? failure.message : String(failure)
+      const again = await reread().catch(() => undefined)
+      if (again) {
+        setStatus(again)
+      }
+      setNote(
+        lost
+          ? `Whether Ranger ${verb} is not known: ${lost}. ${again ? 'Its status was read again.' : 'Its status could not be read again.'}`
+          : `Ranger was not ${verb}. ${asSentence(why)}.`,
+      )
+    }
+    setBusy(false)
+  }
+  const unable = busy || !able
+  const on = name ? ` on ${name}` : ''
+  return (
+    <>
+      <dt>Ranger</dt>
+      <dd data-ranger={status.state}>
+        {status.state === 'running' && <span data-ranger-build="">{status.build}</span>}
+        {status.state === 'starting' && 'Starting…'}
+        {status.state === 'stopping' && 'Stopping…'}
+        {status.state === 'idle' && 'Starts when a project is registered.'}
+        {status.state === 'failed' && <span className="notice-text">Not running. {asSentence(status.reason)}.</span>}
+        {(status.state === 'running' || status.state === 'failed') && (
+          <span className="ranger-command">
+            <IconButton
+              icon={restarting ? 'refresh' : 'play_arrow'}
+              label={restarting ? 'Restart Ranger' : 'Start Ranger'}
+              word={busy ? (restarting ? 'Restarting…' : 'Starting…') : restarting ? 'Restart Ranger' : 'Start Ranger'}
+              disabled={unable}
+              onClick={() => void act()}
+            />
+            {restarting && <span className="muted">Save any Ranger edits{on} before restarting.</span>}
+          </span>
+        )}
+        {note && (
+          <span className="error" role="alert">
+            {note}
+          </span>
         )}
       </dd>
     </>

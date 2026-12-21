@@ -343,3 +343,55 @@ func TestTypes(t *testing.T) {
 		t.Errorf("none left: %q, %v", cfg.Types, err)
 	}
 }
+
+// Ranger is off with 'ranger' as its binary unless the config enables it;
+// the binary may be a path from ~, and an enabled Ranger needs one.
+func TestRanger(t *testing.T) {
+	root := isolate(t)
+	t.Setenv("HOME", root)
+	cfg, err := Load("", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Ranger != (Ranger{Binary: "ranger"}) {
+		t.Errorf("default ranger = %+v", cfg.Ranger)
+	}
+	if got, want := cfg.RangerConfigPath(), filepath.Join(cfg.Data, "ranger", "ranger.yaml"); got != want {
+		t.Errorf("ranger config path = %q, want %q", got, want)
+	}
+	for _, c := range []struct {
+		yaml string
+		want Ranger
+	}{
+		{"ranger:\n  enabled: true\n", Ranger{Enabled: true, Binary: "ranger"}},
+		{"ranger:\n  enabled: true\n  binary: ~/bin/ranger\n", Ranger{Enabled: true, Binary: filepath.Join(root, "bin", "ranger")}},
+		{"ranger:\n  binary: /opt/ranger\n", Ranger{Binary: "/opt/ranger"}},
+	} {
+		path := filepath.Join(t.TempDir(), "mega.yaml")
+		if err := os.WriteFile(path, []byte(c.yaml), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := Load(path, "", "")
+		if err != nil {
+			t.Fatalf("%q: %v", c.yaml, err)
+		}
+		if cfg.Ranger != c.want {
+			t.Errorf("%q: ranger = %+v, want %+v", c.yaml, cfg.Ranger, c.want)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "mega.yaml")
+	if err := os.WriteFile(path, []byte("ranger:\n  enabled: true\n  binary: \"\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path, "", ""); err == nil || !strings.Contains(err.Error(), "ranger") {
+		t.Errorf("an enabled ranger with no binary: %v", err)
+	}
+	// a relative path would be looked for from one directory and run from
+	// another.
+	if err := os.WriteFile(path, []byte("ranger:\n  enabled: true\n  binary: bin/ranger\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path, "", ""); err == nil || !strings.Contains(err.Error(), "relative path") {
+		t.Errorf("a relative ranger binary: %v", err)
+	}
+}

@@ -400,8 +400,9 @@ for (const name of ['fortyfive', 'twentytwo']) {
       rows['Claude Agent SDK'] === own.claude_sdk &&
       rows.Codex.startsWith('Version ') &&
       'Configuration snapshots' in rows &&
-      !('This page' in rows),
-    `it is read from ${name} alone and shows ${name}’s own build, log, harnesses and snapshots, without This page: ${JSON.stringify(rows)}`,
+      !('This page' in rows) &&
+      !('Ranger' in rows),
+    `it is read from ${name} alone and shows ${name}’s own build, log, harnesses and snapshots, without This page or Ranger, which it leaves off: ${JSON.stringify(rows)}`,
   )
   if (name === 'twentytwo') {
     await t.shot(a, 'environment-version')

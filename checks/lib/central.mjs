@@ -59,8 +59,9 @@ export function central(t, { port: centralPort, frontPort, tls, bin = t.bin, nam
   process.on('exit', () => running?.kill('SIGKILL'))
 
   // the machines: megas as the suite's own is, each with its data, log and
-  // trust in this run's certificate, or the root tls named.
-  const machine = (name, port, { types = [], bin: machineBin = bin } = {}) => {
+  // trust in this run's certificate, or the root tls named. ranger names the
+  // Ranger binary of a machine of a suite that enables one.
+  const machine = (name, port, { types = [], bin: machineBin = bin, ranger } = {}) => {
     const at = join(t.dir, name)
     mkdirSync(at)
     const settings = join(at, 'mega.yaml')
@@ -69,7 +70,8 @@ export function central(t, { port: centralPort, frontPort, tls, bin = t.bin, nam
       readFileSync(join(t.dir, 'mega.yaml'), 'utf8')
         .replace(/^listen: .*$/m, `listen: 127.0.0.1:${port}`)
         .replace(/^data: .*$/m, `data: ${join(at, 'data')}`)
-        .replace(/^name: .*$/m, `name: ${name}`) + (types.length > 0 ? ['types:', ...types.map((type) => `  - ${type}`), ''].join('\n') : ''),
+        .replace(/^name: .*$/m, `name: ${name}`)
+        .replace(/^(ranger:\n  enabled: true\n  binary: ).*$/m, (line, head) => (ranger ? `${head}${ranger}` : line)) + (types.length > 0 ? ['types:', ...types.map((type) => `  - ${type}`), ''].join('\n') : ''),
     )
     const its = { ...env, XDG_STATE_HOME: join(at, 'state'), SSL_CERT_FILE: trust }
     let running = null

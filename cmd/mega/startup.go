@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/michaelquigley/mega/internal/harness/claude"
 	"github.com/michaelquigley/mega/internal/harness/codex"
 	"github.com/michaelquigley/mega/internal/harness/pi"
+	"github.com/michaelquigley/mega/internal/ranger"
 	"github.com/michaelquigley/mega/internal/registry"
 	"github.com/michaelquigley/mega/internal/server"
 	"github.com/michaelquigley/mega/internal/service"
@@ -45,6 +47,11 @@ type instance struct {
 	// central is this mega's connection to the central application it is
 	// enrolled at. with no enrollment it dials nothing.
 	central *enrollment.Connector
+	// ranger is the Ranger this mega runs over its projects, nil where it is
+	// not enabled, and rangerDone ends its following of the projects.
+	ranger     *ranger.Manager
+	rangerDone chan struct{}
+	rangerOnce sync.Once
 }
 
 // start brings mega up to the point of serving: the port, the lock, the
@@ -123,19 +130,29 @@ func start(cfg *config.Config) (*instance, error) {
 	dl.Debugf("codex: binary='%s'", cfg.Codex.Binary)
 	dl.Infof("project environments resolve through '%s', within %s", resolver.Shell, resolver.Timeout)
 	srv := server.New(svc, about(cfg, claudeHarness))
+	rangerManager := newRanger(cfg, resolver)
+	rangerDone := make(chan struct{})
+	if rangerManager != nil {
+		srv.SetRanger(rangerManager)
+		// Ranger starts in the background once the projects are read, so
+		// mega serves without waiting for it, and works whatever comes of it.
+		go followProjects(svc, rangerManager, rangerDone)
+	}
 	connector := enrollment.NewConnector(cfg.EnrollmentPath(), srv.LinkHandler(), centralRoots)
 	if _, err := connector.Reload(); err != nil {
 		// the work here needs no central, so mega starts without it.
 		dl.Errorf("not connecting to central: %v", err)
 	}
 	return &instance{
-		cfg:      cfg,
-		listener: listener,
-		lock:     lock,
-		svc:      svc,
-		server:   &http.Server{Handler: srv.Handler(connector.Reload), ReadHeaderTimeout: 10 * time.Second},
-		url:      url,
-		central:  connector,
+		cfg:        cfg,
+		listener:   listener,
+		lock:       lock,
+		svc:        svc,
+		server:     &http.Server{Handler: srv.Handler(connector.Reload), ReadHeaderTimeout: 10 * time.Second},
+		url:        url,
+		central:    connector,
+		ranger:     rangerManager,
+		rangerDone: rangerDone,
 	}, nil
 }
 
@@ -155,6 +172,12 @@ var centralRoots *x509.CertPool
 // for drained. a page asking keeps its answer.
 func (i *instance) stop() (deadline context.Context, drained func()) {
 	i.central.StopRedial()
+	// Ranger stops alongside, and is waited for with the rest.
+	rangerStopped := make(chan struct{})
+	go func() {
+		defer close(rangerStopped)
+		i.stopRanger()
+	}()
 	release, cancel := context.WithTimeout(context.Background(), service.ReleaseTimeout)
 	i.svc.Shutdown(release)
 	cancel()
@@ -167,8 +190,19 @@ func (i *instance) stop() (deadline context.Context, drained func()) {
 	}()
 	return deadline, func() {
 		<-done
+		<-rangerStopped
 		cancel()
 	}
+}
+
+// stopRanger stops the Ranger this mega runs, if any, and its following of
+// the projects. it is safe to call again.
+func (i *instance) stopRanger() {
+	if i.ranger == nil {
+		return
+	}
+	i.rangerOnce.Do(func() { close(i.rangerDone) })
+	i.ranger.Close()
 }
 
 // exitAtFailedWrite ends mega at the first write to the record that fails,
@@ -183,6 +217,7 @@ func exitAtFailedWrite(reason error) {
 // release lets the data directory go once nothing more will be written, and
 // no connection to central will be made again.
 func (i *instance) release() {
+	i.stopRanger()
 	i.central.Close()
 	if err := i.lock.Release(); err != nil {
 		dl.Warnf("releasing the data directory: %v", err)

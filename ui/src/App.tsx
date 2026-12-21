@@ -435,8 +435,17 @@ export function App({ session }: { session?: StreamSession }) {
     setOpenStream(openStreamRef.current)
     setSynced(false)
     void refresh()
-    // a service that came back may be another build.
-    getAbout().then(setAbout, () => undefined)
+    // a service that came back may be another build. a read a later
+    // connection overtook is of a service that may be gone.
+    const at = connection.current
+    getAbout().then(
+      (read) => {
+        if (connection.current === at) {
+          setAbout(read)
+        }
+      },
+      () => undefined,
+    )
   }, [refresh])
 
   const onFrame = useCallback(

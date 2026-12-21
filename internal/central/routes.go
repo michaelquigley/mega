@@ -102,6 +102,11 @@ var routes = []route{
 	{service: "PUT /api/workspaces/{id}/projects/{projectID}", place: own, browser: "joinWorkspace"},
 	{service: "DELETE /api/workspaces/{id}/projects/{projectID}", place: own, browser: "leaveWorkspace"},
 	{service: "PATCH /api/workspaces/{id}/projects/{projectID}", place: own, browser: "starInWorkspace"},
+	// the Ranger a machine runs is started and restarted as any action is,
+	// at the machine its path names; its status is on that machine's version
+	// read.
+	{service: "POST /api/ranger/start", place: action, at: "POST /api/environments/{id}/ranger/start", browser: "startRanger"},
+	{service: "POST /api/ranger/restart", place: action, at: "POST /api/environments/{id}/ranger/restart", browser: "restartRanger"},
 	// a machine's shutdown gate is armed and cancelled as any action is. the
 	// shutdown itself is central's own, which waits to hear the machine stop
 	// (shutdown.go).

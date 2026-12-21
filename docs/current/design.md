@@ -64,6 +64,8 @@ Each machine stays the only authority on its own work, and central repeats what 
 
 Central's page is the same interface as a standalone mega's, not a second one. A machine is named beside each project and is not a level of its own in the navigator, since the operator works on projects and the machine is where one happens to be. The reply box's recipient leaves it out and reads as on a standalone page, since the conversation's header names the machine and the bar's width belongs to the title. The side panel's filter matches that name as it matches the project's, so typing part of a machine's name narrows the panel to its projects; a lasting grouping is a workspace. Losing a machine dims what is on it and leaves the rest alone.
 
+**Ranger** is the first tool mega runs beside its harnesses, and it stays optional ([Ranger](mega.md#ranger)). An environment that enables it in its own configuration runs one Ranger over its registered projects, from a config mega writes, so registering a project is all it takes; central needs nothing. mega keeps the process's address to itself and shows the build the running process announced, so what is shown is what runs. A Ranger that fails to start or exits is reported and left stopped until the operator starts it, because restarting by itself would hide a fault and mega's own work never depends on it. The pane, its reads and writes through mega and the marks on the navigator are on the roadmap's `ranger-in-mega` card.
+
 ## When things stop
 
 What each stop does is in [Conversations and runtimes](mega.md#conversations-and-runtimes). What follows is what mega will not claim, and why.

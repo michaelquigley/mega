@@ -1,5 +1,5 @@
 import { onCentral } from './central'
-import type { About, Conversation, ConversationMcp, History, Invocation, MachineAbout, Models, Project, State, Workspace } from './types'
+import type { About, Conversation, ConversationMcp, History, Invocation, MachineAbout, Models, Project, RangerStatus, State, Workspace } from './types'
 
 export class ApiError extends Error {
   readonly code: string
@@ -90,6 +90,14 @@ export const getAbout = () => request<About | MachineAbout>('GET', '/api/version
 
 // getAboutOn reads one machine's own build through central, while it is live.
 export const getAboutOn = (machine: string) => request<MachineAbout>('GET', `/api/environments/${encodeURIComponent(machine)}/version`)
+
+// the Ranger a machine runs: this mega's on its own page, and on central's
+// the machine's the id names, from the view the dialog was opened in. each
+// answers how Ranger stands after it. start leaves a running Ranger alone;
+// restart replaces it.
+const rangerPath = (machine: string | undefined) => (machine === undefined ? '/api/ranger' : `/api/environments/${encodeURIComponent(machine)}/ranger`)
+export const startRanger = (machine: string | undefined, view: View) => request<RangerStatus>('POST', `${rangerPath(machine)}/start`, undefined, undefined, viewed(view))
+export const restartRanger = (machine: string | undefined, view: View) => request<RangerStatus>('POST', `${rangerPath(machine)}/restart`, undefined, undefined, viewed(view))
 
 // createProject registers a checkout, and with a workspace's id admits it
 // there in the same write.

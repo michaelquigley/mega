@@ -788,6 +788,15 @@ pre {
   overflow-wrap: anywhere;
 }
 
+/* Ranger's command sits under its build, with the reminder beside it. */
+.ranger-command {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+}
+
 /* the projects take what room the panel has left. */
 .projects {
   display: flex;

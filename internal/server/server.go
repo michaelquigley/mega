@@ -16,6 +16,7 @@ import (
 	"github.com/michaelquigley/df/dd"
 	"github.com/michaelquigley/df/dl"
 
+	"github.com/michaelquigley/mega/internal/ranger"
 	"github.com/michaelquigley/mega/internal/service"
 	"github.com/michaelquigley/mega/ui"
 )
@@ -36,6 +37,22 @@ type Server struct {
 	upgrader  websocket.Upgrader
 	// zone is the time zone the service runs in (TimeZone), read once.
 	zone string
+	// ranger is the Ranger this mega runs, nil where it is not enabled.
+	ranger Ranger
+}
+
+// Ranger is the Ranger this mega runs over its projects (ranger.Manager).
+type Ranger interface {
+	Status() ranger.Status
+	Start() (ranger.Status, error)
+	Restart() (ranger.Status, error)
+}
+
+// SetRanger gives the server the Ranger this mega runs. a server given none
+// has no Ranger: its version read says nothing of one, and a command to
+// start one is refused.
+func (s *Server) SetRanger(r Ranger) {
+	s.ranger = r
 }
 
 // New returns a server over svc, answering for its build with about.
@@ -133,6 +150,8 @@ var routes = []struct {
 	{"POST /api/conversations/{id}/resume", (*Server).resume},
 	{"POST /api/conversations/{id}/start", (*Server).start},
 	{"POST /api/conversations/{id}/read", (*Server).read},
+	{"POST /api/ranger/start", (*Server).startRanger},
+	{"POST /api/ranger/restart", (*Server).restartRanger},
 	{"POST /api/shutdown/arm", (*Server).armShutdown},
 	{"POST /api/shutdown/cancel", (*Server).cancelShutdown},
 	{"POST /api/shutdown", (*Server).shutDown},

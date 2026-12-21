@@ -314,6 +314,18 @@ export interface MachineAbout extends About {
   // where the configuration snapshots are and when the newest was taken, by
   // name and time only; absent when none are kept (snapshots.keep: 0).
   snapshots?: { dir: string; count: number; newest?: { name: string; taken: string; reason: string } }
+  // the Ranger this machine runs over its projects; absent where it is not
+  // enabled, as from a mega built before it.
+  ranger?: RangerStatus
+}
+
+// RangerStatus is a machine's Ranger as it stands: idle with no project to
+// serve, starting, running the build it announced, stopping as mega stops it,
+// or failed, with why.
+export interface RangerStatus {
+  state: 'idle' | 'starting' | 'running' | 'stopping' | 'failed'
+  build?: string
+  reason?: string
 }
 
 // isMachine is whether a version answer is a machine's, not central's.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: A mega can run Ranger over its registered projects. Set `ranger.enabled` in its `mega.yaml`; mega starts one Ranger once a project is registered, keeps its project list in step and stops it with mega. The version dialog, This mega or Version on a machine on central's Environments page, shows the build Ranger is running with Restart Ranger, or why it is not running with Start Ranger.
+
 CHANGE: Archive works on a conversation whose agent has finished, with no Release first. Mega releases the idle runtime, waits for it to stop and archives the conversation in the one click. Archive still waits while a turn, a request or background work is outstanding, and says which.
 
 CHANGE: The Needs you count on the collapsed side panel and the workspace switcher's marks take a request's colour only while an agent waits for your answer. When all that waits is unread output they are blue, as an unread conversation's mark is.

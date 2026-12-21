@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/michaelquigley/mega/internal/harness"
+	"github.com/michaelquigley/mega/internal/ranger"
 )
 
 // BuildHeader carries the identity of the interface this service serves on
@@ -56,6 +57,9 @@ type versionView struct {
 	// Snapshots is where the configuration snapshots are and when the newest
 	// was taken, by name and time only; absent when none are kept.
 	Snapshots *snapshotsView `dd:",+omitempty"`
+	// Ranger is the Ranger this mega runs, as it stands; absent where it is
+	// not enabled, as from a mega built before it.
+	Ranger *ranger.Status `dd:",+omitempty"`
 }
 
 // snapshotsView is the configuration snapshot store: where it is, how many
@@ -98,6 +102,10 @@ func (s *Server) getVersion(w http.ResponseWriter, r *http.Request) {
 		if sum.Newest != nil {
 			view.Snapshots.Newest = &snapshotView{Name: sum.Newest.Name, Taken: sum.Newest.Taken, Reason: sum.Newest.Reason}
 		}
+	}
+	if s.ranger != nil {
+		status := s.ranger.Status()
+		view.Ranger = &status
 	}
 	writeJSON(w, r, http.StatusOK, view)
 }
