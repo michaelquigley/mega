@@ -1,0 +1,30 @@
+diff --git a/ui/src/V2Shell.tsx b/ui/src/V2Shell.tsx
+index 7bebacc..b9b913f 100644
+--- a/ui/src/V2Shell.tsx
++++ b/ui/src/V2Shell.tsx
+@@ -135,6 +135,7 @@ export function V2Shell({ project, embedded = false }: { project: string; embedd
+         )}
+         {index && <ProjectSelector index={index} current={project} />}
+         <SurfaceNav project={project} current={route.surface} data={data} />
++        <span className="build-mark">build B</span>
+         <CaptureIcon onClick={() => setCaptureOpen(true)} />
+       </header>
+       {notice && (
+diff --git a/ui/src/style.css b/ui/src/style.css
+index c8c9ea2..c731e73 100644
+--- a/ui/src/style.css
++++ b/ui/src/style.css
+@@ -1252,3 +1252,13 @@ html.embedded #root {
+   color: var(--text);
+   font: 15px/1.5 var(--ranger-serif);
+ }
++
++/* build B (spike): a visibly different build. */
++.build-mark {
++  font-family: var(--ranger-mono);
++  color: var(--dirty);
++}
++
++.surface-current {
++  text-decoration: underline wavy;
++}

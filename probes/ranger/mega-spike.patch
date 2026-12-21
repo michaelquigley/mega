@@ -1,0 +1,509 @@
+diff --git a/internal/central/forward.go b/internal/central/forward.go
+index 59f55ee..b31c40d 100644
+--- a/internal/central/forward.go
++++ b/internal/central/forward.go
+@@ -21,6 +21,10 @@ func (s *Server) pass(rt route) func(http.ResponseWriter, *http.Request, Session
+ 			refuseTarget(w, r, err)
+ 			return
+ 		}
++		if rt.query {
++			s.forwardQuery(w, r, owner, path, r.URL.Query())
++			return
++		}
+ 		s.forward(w, r, owner, path, rt.args...)
+ 	}
+ }
+@@ -51,12 +55,17 @@ func passed(r *http.Request, arguments []string) url.Values {
+ // conversation is the machine's to say, since its report here may be older
+ // than what is asked for. the read ends with the browser's.
+ func (s *Server) forward(w http.ResponseWriter, r *http.Request, owner, path string, arguments ...string) {
++	s.forwardQuery(w, r, owner, path, passed(r, arguments))
++}
++
++// forwardQuery is forward with the query given whole.
++func (s *Server) forwardQuery(w http.ResponseWriter, r *http.Request, owner, path string, query url.Values) {
+ 	conn, err := s.environments.live(owner)
+ 	if err != nil {
+ 		refuseAsked(w, r, err)
+ 		return
+ 	}
+-	resp, err := get(r.Context(), conn, path, passed(r, arguments))
++	resp, err := get(r.Context(), conn, path, query)
+ 	if err != nil {
+ 		if r.Context().Err() == nil {
+ 			dl.Warnf("environment '%s' did not answer '%s %s': %v", owner, r.Method, path, err)
+diff --git a/internal/central/routes.go b/internal/central/routes.go
+index ada3020..60290bd 100644
+--- a/internal/central/routes.go
++++ b/internal/central/routes.go
+@@ -38,8 +38,9 @@ type route struct {
+ 	// route no page calls yet.
+ 	browser string
+ 	// args are the query arguments passed on. nothing else of the browser's
+-	// request is, but a body.
+-	args []string
++	// request is, but a body. query passes the whole query on (spike).
++	args  []string
++	query bool
+ 	// body makes the body asked with the machine's, and answer makes a
+ 	// successful answer central's. nil passes either on as it is.
+ 	body   func(owner string, raw []byte) ([]byte, error)
+@@ -58,6 +59,9 @@ var routes = []route{
+ 	{service: "GET /api/conversations/{id}/events/{seq}/invocation", place: read, browser: "getInvocation"},
+ 	{service: "GET /api/conversations/{id}/mcp", place: read, browser: "getMcp"},
+ 	{service: "GET /api/projects/{id}/environment/approved", place: read, browser: "getApprovedVersion"},
++	// the Ranger spike: a project's Ranger, read through its machine, which
++	// says what passes (internal/server/ranger_spike.go).
++	{service: "GET /api/projects/{id}/ranger/{path...}", place: read, browser: "RangerPane", query: true},
+ 
+ 	// the four reads that can run the checkout's activation are actions, and
+ 	// POST at central, so a change's guards stand in front of them.
+@@ -139,6 +143,9 @@ func (rt route) target(r *http.Request) (owner, path string, err error) {
+ 		return "", "", errNotHere
+ 	}
+ 	path = strings.Replace(path, "{id}", local, 1)
++	if strings.Contains(path, "{path...}") {
++		path = strings.Replace(path, "{path...}", r.PathValue("path"), 1)
++	}
+ 	if strings.Contains(path, "{seq}") {
+ 		seq := r.PathValue("seq")
+ 		if strings.Trim(seq, "0123456789") != "" || seq == "" {
+diff --git a/internal/server/ranger_spike.go b/internal/server/ranger_spike.go
+new file mode 100644
+index 0000000..75a9ce7
+--- /dev/null
++++ b/internal/server/ranger_spike.go
+@@ -0,0 +1,73 @@
++package server
++
++import (
++	"io"
++	"net/http"
++	"net/url"
++	"os"
++	"regexp"
++	"strconv"
++	"strings"
++
++	"github.com/michaelquigley/df/dl"
++)
++
++// the Ranger spike (docs/research/ranger-in-mega.md): a project's Ranger,
++// read through mega. MEGA_SPIKE_RANGER maps checkouts to the loopback
++// Ranger server that serves each, as checkout=url pairs separated by
++// commas; a project whose checkout is not named has no Ranger. the page
++// names the project by its id and nothing else: never a host, a port or a
++// path. only reads go through, and only of what the trial needs: the
++// embedded build's files, the project index, and a v2 project's reads.
++// attachments (/roadmap/, /future/) and writes are refused.
++func rangerSpikeServers() map[string]string {
++	servers := map[string]string{}
++	for _, pair := range strings.Split(os.Getenv("MEGA_SPIKE_RANGER"), ",") {
++		if checkout, at, ok := strings.Cut(pair, "="); ok {
++			servers[checkout] = strings.TrimSuffix(at, "/")
++		}
++	}
++	return servers
++}
++
++var rangerSpikeReads = regexp.MustCompile(`^(embed/[A-Za-z0-9._-]+|api/v1/projects|api/v1/projects/[a-z0-9-]+/v2/[A-Za-z0-9._/-]+)$`)
++
++func (s *Server) rangerSpike(w http.ResponseWriter, r *http.Request) {
++	checkout, err := s.svc.ProjectCheckout(r.PathValue("id"))
++	if err != nil {
++		writeError(w, r, err)
++		return
++	}
++	at, ok := rangerSpikeServers()[checkout]
++	if !ok {
++		writeJSON(w, r, http.StatusNotFound, &errorBody{Code: "ranger_unavailable", Message: "this project has no Ranger"})
++		return
++	}
++	path := r.PathValue("path")
++	if !rangerSpikeReads.MatchString(path) || strings.Contains(path, "..") {
++		writeJSON(w, r, http.StatusNotFound, &errorBody{Code: "not_found", Message: "Ranger's trial passes no such read"})
++		return
++	}
++	target := at + "/" + (&url.URL{Path: path}).EscapedPath()
++	if r.URL.RawQuery != "" {
++		target += "?" + r.URL.RawQuery
++	}
++	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, target, nil)
++	if err != nil {
++		writeError(w, r, err)
++		return
++	}
++	resp, err := http.DefaultClient.Do(req)
++	if err != nil {
++		dl.Warnf("ranger at '%s' did not answer '%s': %v", at, path, err)
++		writeJSON(w, r, http.StatusBadGateway, &errorBody{Code: "ranger_not_answering", Message: "Ranger did not answer"})
++		return
++	}
++	defer resp.Body.Close()
++	w.Header().Set("Content-Type", resp.Header.Get("Content-Type"))
++	if resp.ContentLength >= 0 {
++		w.Header().Set("Content-Length", strconv.FormatInt(resp.ContentLength, 10))
++	}
++	w.WriteHeader(resp.StatusCode)
++	_, _ = io.Copy(w, resp.Body)
++}
+diff --git a/internal/server/server.go b/internal/server/server.go
+index f157c59..a26fe02 100644
+--- a/internal/server/server.go
++++ b/internal/server/server.go
+@@ -137,6 +137,7 @@ var routes = []struct {
+ 	{"POST /api/shutdown/cancel", (*Server).cancelShutdown},
+ 	{"POST /api/shutdown", (*Server).shutDown},
+ 	{"GET /api/stream", (*Server).stream},
++	{"GET /api/projects/{id}/ranger/{path...}", (*Server).rangerSpike},
+ }
+ 
+ // reloadPattern is the one route outside the API: only this machine may ask
+diff --git a/internal/service/ranger_spike.go b/internal/service/ranger_spike.go
+new file mode 100644
+index 0000000..0a90bfd
+--- /dev/null
++++ b/internal/service/ranger_spike.go
+@@ -0,0 +1,15 @@
++package service
++
++// ProjectCheckout is a registered project's checkout (spike: ranger in
++// mega, which maps a checkout to the Ranger server that serves it).
++func (s *Service) ProjectCheckout(projectID string) (string, error) {
++	if err := s.lockOpen(); err != nil {
++		return "", err
++	}
++	project, err := s.projectLocked(projectID)
++	s.mu.Unlock()
++	if err != nil {
++		return "", err
++	}
++	return project.Checkout, nil
++}
+diff --git a/ui/src/App.tsx b/ui/src/App.tsx
+index 6e265c2..a4316e4 100644
+--- a/ui/src/App.tsx
++++ b/ui/src/App.tsx
+@@ -31,6 +31,7 @@ import { dialogOpen, popOutOpen, useDialogOpen, usePopOutOpen } from './modal'
+ import { defaultTypes, heldContexts } from './naming'
+ import { needing, restoring, shown, viewOf } from './workspaces'
+ import { lastConversation } from './prefs'
++import { RangerPane, rememberRanger } from './components/RangerPane'
+ 
+ // how many turns a conversation opens with, and how many more Show earlier adds.
+ const TURNS = 10
+@@ -882,8 +883,23 @@ export function App({ session }: { session?: StreamSession }) {
+     }
+   }, [view.id, shownConversationId])
+ 
++  // the Ranger spike: each project whose Ranger this tab has opened, kept
++  // mounted, and the one shown.
++  const rangerShown = selection?.kind === 'ranger' && projects.some((p) => p.id === selection.id) ? selection.id : null
++  const [rangers, setRangers] = useState<string[]>([])
++  if (rangerShown && !rangers.includes(rangerShown)) {
++    setRangers([...rangers, rangerShown])
++  }
++  useEffect(() => {
++    if (rangerShown) {
++      rememberRanger(rangerShown)
++    }
++  })
++
+   let main
+-  if (selectedConversation && conversationProject) {
++  if (rangerShown) {
++    main = null
++  } else if (selectedConversation && conversationProject) {
+     const { live, waits, types } = selectedOwner
+     // until what the page missed is read, it is still catching up.
+     const behind = session !== undefined && !!log?.loaded && !(caughtUpOn?.id === selectedConversation.id && caughtUpOn.link === link)
+@@ -1014,7 +1030,7 @@ export function App({ session }: { session?: StreamSession }) {
+         />
+         {/* the main column takes focus, never by Tab, so that Escape from the
+             reply box hands the keys to the history and they scroll it. */}
+-        <main className="main" tabIndex={-1}>
++        <main className={rangerShown ? 'main ranger-main' : 'main'} tabIndex={-1}>
+           <ShutdownBanner
+             gate={gate}
+             shutDownAt={shutDownAt}
+@@ -1041,6 +1057,9 @@ export function App({ session }: { session?: StreamSession }) {
+           />
+           {loadError && state !== null && shutDownAt === null && <p className="error main-error">{session ? "central's" : "mega's"} state could not be read: {loadError}</p>}
+           {main}
++          {rangers.map((id) => (
++            <RangerPane key={id} id={id} shown={id === rangerShown} />
++          ))}
+         </main>
+         {registering && (
+           <RegisterProjectDialog
+diff --git a/ui/src/components/RangerPane.tsx b/ui/src/components/RangerPane.tsx
+new file mode 100644
+index 0000000..1dc823f
+--- /dev/null
++++ b/ui/src/components/RangerPane.tsx
+@@ -0,0 +1,174 @@
++import { useEffect, useRef, useState } from 'react'
++
++// the Ranger spike (docs/research/ranger-in-mega.md): a project's Ranger in
++// the main pane, loaded through the project's machine as a module or in a
++// frame. once opened it stays mounted, hidden while the pane shows
++// something else, so its drafts and its place are kept; each project's last
++// place is what its glyph opens. mega-spike-ranger in this browser's storage
++// says how it loads: module (the default), unscoped (the module with its
++// styles in the document, kept to show what that does) or frame.
++export type RangerMode = 'module' | 'unscoped' | 'frame'
++export const rangerMode = (): RangerMode => (localStorage.getItem('mega-spike-ranger') as RangerMode | null) ?? 'module'
++
++const base = (id: string) => `/api/projects/${encodeURIComponent(id)}/ranger/`
++const prefix = (id: string) => `#/r/${encodeURIComponent(id)}`
++
++// each project's last place in its Ranger, as the address had it.
++const places = new Map<string, string>()
++
++export function rememberRanger(id: string) {
++  if (window.location.hash.startsWith(prefix(id))) {
++    places.set(id, window.location.hash)
++  }
++}
++
++export function openRanger(id: string) {
++  window.location.hash = places.get(id) ?? prefix(id)
++}
++
++// the build Ranger serves now: its manifest names the hashed entries, so a
++// new build is a new name.
++type Built = { module: string; key: string }
++
++async function built(id: string): Promise<Built> {
++  const r = await fetch(`${base(id)}embed/manifest.json`, { cache: 'no-store' })
++  if (!r.ok) {
++    throw new Error(`Ranger's build could not be read (${r.status})`)
++  }
++  const manifest = (await r.json()) as Record<string, { file: string }>
++  const module = manifest['src/embed.tsx'].file
++  return { module, key: `${module} ${manifest['frame.html'].file}` }
++}
++
++// mega's palette and faces, which a frame cannot inherit.
++const shared = ['--bg', '--panel', '--text', '--muted', '--line', '--accent', '--error', '--serif', '--mono']
++
++function paint(doc: Document) {
++  const from = getComputedStyle(document.documentElement)
++  for (const name of shared) {
++    doc.documentElement.style.setProperty(name, from.getPropertyValue(name))
++  }
++  doc.documentElement.style.colorScheme = from.colorScheme
++}
++
++function faces(doc: Document) {
++  const rules: string[] = []
++  for (const sheet of document.styleSheets) {
++    for (const rule of sheet.cssRules) {
++      if (rule instanceof CSSFontFaceRule) {
++        rules.push(rule.cssText)
++      }
++    }
++  }
++  const style = doc.createElement('style')
++  style.textContent = rules.join('\n')
++  doc.head.append(style)
++}
++
++export function RangerPane({ id, shown }: { id: string; shown: boolean }) {
++  const mode = useRef(rangerMode()).current
++  const host = useRef<HTMLDivElement>(null)
++  const frame = useRef<HTMLIFrameElement>(null)
++  const [build, setBuild] = useState<Built | null>(null)
++  const [error, setError] = useState<string | null>(null)
++  // what had the keys in Ranger, given them again when it is shown.
++  const focused = useRef<HTMLElement | null>(null)
++
++  // on each showing, the build Ranger serves now. a new one replaces the
++  // view, and anything unsaved in it.
++  useEffect(() => {
++    if (!shown) {
++      return
++    }
++    let current = true
++    built(id).then(
++      (now) => current && setBuild((was) => (was?.key === now.key ? was : now)),
++      (e) => current && setError(e instanceof Error ? e.message : String(e)),
++    )
++    return () => {
++      current = false
++    }
++  }, [id, shown])
++
++  useEffect(() => {
++    if (shown) {
++      focused.current?.focus({ preventScroll: true })
++    }
++  }, [shown])
++
++  // the module, in a React root of Ranger's own.
++  useEffect(() => {
++    const element = host.current
++    if (mode === 'frame' || !build || !element) {
++      return
++    }
++    let gone = false
++    let mounted: { unmount(): void } | null = null
++    const onFocus = () => {
++      const active = mode === 'module' ? element.shadowRoot?.activeElement : document.activeElement
++      if (active instanceof HTMLElement) {
++        focused.current = active
++      }
++    }
++    element.addEventListener('focusin', onFocus)
++    import(/* @vite-ignore */ `${base(id)}embed/${build.module}`)
++      .then((ranger) => ranger.mount(element, { hashPrefix: prefix(id), isolate: mode === 'module' }))
++      .then(
++        (handle: { unmount(): void }) => {
++          if (gone) {
++            handle.unmount()
++          } else {
++            mounted = handle
++          }
++        },
++        (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
++      )
++    return () => {
++      gone = true
++      element.removeEventListener('focusin', onFocus)
++      mounted?.unmount()
++      focused.current = null
++    }
++  }, [id, build, mode])
++
++  // the frame: mega's palette and faces on its root, and mega's shortcuts
++  // for keys pressed in it.
++  const onLoad = () => {
++    const win = frame.current?.contentWindow
++    const doc = frame.current?.contentDocument
++    if (!win || !doc) {
++      return
++    }
++    paint(doc)
++    faces(doc)
++    const palette = new MutationObserver(() => paint(doc))
++    palette.observe(document.documentElement, { attributes: true })
++    win.addEventListener('pagehide', () => palette.disconnect())
++    win.addEventListener('keydown', (event) => {
++      if (!event.ctrlKey) {
++        return
++      }
++      const offered = new KeyboardEvent('keydown', { key: event.key, code: event.code, ctrlKey: true, shiftKey: event.shiftKey, altKey: event.altKey, metaKey: event.metaKey, bubbles: true, cancelable: true })
++      if (!window.dispatchEvent(offered)) {
++        event.preventDefault()
++      }
++    })
++    win.addEventListener('focusin', () => {
++      const active = doc.activeElement as HTMLElement | null
++      if (active && active !== doc.body) {
++        focused.current = active
++      }
++    })
++  }
++
++  return (
++    <div className={shown ? 'ranger-pane' : 'ranger-pane ranger-hidden'} data-ranger={id} data-mode={mode}>
++      {error && <p className="error">{error}</p>}
++      {mode === 'frame' ? (
++        build && <iframe key={build.key} ref={frame} className="ranger-frame" title="Ranger" src={`${base(id)}embed/frame.html#/`} onLoad={onLoad} />
++      ) : (
++        <div ref={host} className="ranger-host" />
++      )}
++    </div>
++  )
++}
+diff --git a/ui/src/components/Sidebar.tsx b/ui/src/components/Sidebar.tsx
+index 69ab038..0a54d71 100644
+--- a/ui/src/components/Sidebar.tsx
++++ b/ui/src/components/Sidebar.tsx
+@@ -20,6 +20,7 @@ import { Types } from './Naming'
+ import { contextGroups, rowName } from '../naming'
+ import { contextsShown, filter, filterOn, matches, named } from '../filter'
+ import { FilterBox } from './Filter'
++import { openRanger } from './RangerPane'
+ 
+ interface SidebarProps {
+   projects: Project[]
+@@ -320,6 +321,8 @@ export function Sidebar(props: SidebarProps) {
+                 </span>
+               )}
+             </button>
++            {/* the Ranger spike's glyph: the project's Ranger, where it was left. */}
++            <IconButton className="ranger-glyph" icon="layers" label={`Ranger for ${name}`} aria-current={isSelected('ranger', project.id) ? 'true' : undefined} onClick={() => openRanger(project.id)} />
+           </div>
+           {!folded && unheaded.length > 0 && <ul className="tree-children">{unheaded.map((conversation) => conversationRow(project, null, conversation))}</ul>}
+           {!folded && headings.length > 0 && (
+diff --git a/ui/src/index.css b/ui/src/index.css
+index 662af83..9f90cb6 100644
+--- a/ui/src/index.css
++++ b/ui/src/index.css
+@@ -4418,3 +4418,30 @@ kbd {
+   min-width: 0;
+   padding: 0;
+ }
++
++/* the Ranger spike: a project's Ranger fills the main pane, and stays
++   mounted, hidden, while the pane shows something else. */
++.main.ranger-main {
++  overflow: hidden;
++  padding: 0;
++}
++
++.ranger-pane {
++  height: 100%;
++}
++
++.ranger-pane.ranger-hidden {
++  display: none;
++}
++
++.ranger-host,
++.ranger-frame {
++  border: 0;
++  display: block;
++  height: 100%;
++  width: 100%;
++}
++
++.project-row .ranger-glyph[aria-current='true'] {
++  color: var(--accent);
++}
+diff --git a/ui/src/selection.ts b/ui/src/selection.ts
+index 17029e7..947e0d3 100644
+--- a/ui/src/selection.ts
++++ b/ui/src/selection.ts
+@@ -10,7 +10,9 @@ import { onCentral } from './central'
+ // tab's workspace (workspace, id ''); or the page that creates one
+ // (new-workspace, id ''). central also has the page of its machines
+ // (environments, id '').
+-export type Selection = { kind: 'project' | 'conversation' | 'workspace' | 'new-workspace' | 'environments'; id: string }
++// the Ranger spike adds a project's Ranger (ranger, the project's id), whose
++// own place follows in the hash: #/r/<id>/i/<slug>.
++export type Selection = { kind: 'project' | 'conversation' | 'workspace' | 'new-workspace' | 'environments' | 'ranger'; id: string }
+ 
+ export function parseHash(): Selection | null {
+   if (onCentral && window.location.hash === '#/environments') {
+@@ -22,6 +24,10 @@ export function parseHash(): Selection | null {
+   if (window.location.hash === '#/w/new') {
+     return { kind: 'new-workspace', id: '' }
+   }
++  const ranger = /^#\/r\/([^/?#]+)/.exec(window.location.hash)
++  if (ranger) {
++    return { kind: 'ranger', id: decodeURIComponent(ranger[1]) }
++  }
+   const match = /^#\/(p|c)\/(.+)$/.exec(window.location.hash)
+   if (!match) {
+     return null
+@@ -37,6 +43,8 @@ export function hashOf(selection: Selection): string {
+       return '#/w/new'
+     case 'environments':
+       return '#/environments'
++    case 'ranger':
++      return `#/r/${encodeURIComponent(selection.id)}`
+     default:
+       return `#/${selection.kind === 'project' ? 'p' : 'c'}/${encodeURIComponent(selection.id)}`
+   }

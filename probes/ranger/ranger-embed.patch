@@ -1,0 +1,691 @@
+diff --git a/ui/frame.html b/ui/frame.html
+new file mode 100644
+index 0000000..2faae24
+--- /dev/null
++++ b/ui/frame.html
+@@ -0,0 +1,11 @@
++<!doctype html>
++<html lang="en">
++  <head>
++    <meta charset="UTF-8" />
++    <title>ranger</title>
++  </head>
++  <body>
++    <div id="root"></div>
++    <script type="module" src="/src/frame.tsx"></script>
++  </body>
++</html>
+diff --git a/ui/package.json b/ui/package.json
+index eea72e8..fca09b2 100644
+--- a/ui/package.json
++++ b/ui/package.json
+@@ -5,7 +5,7 @@
+   "type": "module",
+   "scripts": {
+     "dev": "vite",
+-    "build": "tsc -b && vite build",
++    "build": "tsc -b && vite build && vite build -c vite.embed.config.ts",
+     "preview": "vite preview",
+     "gen:api": "openapi-typescript ../internal/api/specs/ranger.yml -o src/api/schema.d.ts",
+     "test": "vitest run"
+diff --git a/ui/src/App.tsx b/ui/src/App.tsx
+index b0cb3c0..c159c51 100644
+--- a/ui/src/App.tsx
++++ b/ui/src/App.tsx
+@@ -52,7 +52,7 @@ export default function App() {
+ // board, as it always rendered, takes everything else: a v1 project, an
+ // unknown one, one whose convention could not be detected, and an index
+ // that fails.
+-function ProjectRoute({ project }: { project: string }) {
++export function ProjectRoute({ project, embedded = false }: { project: string; embedded?: boolean }) {
+   const [convention, setConvention] = useState<number | null | undefined>(undefined);
+   useEffect(() => {
+     fetchProjects().then(
+@@ -61,7 +61,7 @@ function ProjectRoute({ project }: { project: string }) {
+     );
+   }, [project]);
+   if (convention === undefined) return <div className="fatal">loading…</div>;
+-  return convention === 2 ? <V2Shell project={project} /> : <ProjectBoard project={project} />;
++  return convention === 2 ? <V2Shell project={project} embedded={embedded} /> : <ProjectBoard project={project} />;
+ }
+ 
+ function DefaultRedirect() {
+diff --git a/ui/src/V2ItemPage.tsx b/ui/src/V2ItemPage.tsx
+index 665b9e1..2217236 100644
+--- a/ui/src/V2ItemPage.tsx
++++ b/ui/src/V2ItemPage.tsx
+@@ -28,6 +28,7 @@ import {
+ import { RawEditor, rawDraftOf, StructuredEditor, type RawDraft } from "./V2Editor";
+ import { ItemLink, Marks, Target, ViewToggles } from "./V2Surfaces";
+ import type { V2Actions } from "./V2Shell";
++import { find, here, server } from "./where";
+ 
+ type Loaded = {
+   item: V2Item;
+@@ -95,8 +96,9 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
+   // page's text is in.
+   const ready = loaded !== null;
+   useEffect(() => {
+-    if (!ready || !window.location.hash) return;
+-    document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView();
++    const hash = here()?.hash;
++    if (!ready || !hash) return;
++    find(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+   }, [ready]);
+ 
+   if (error && !editing) {
+@@ -331,7 +333,7 @@ export function ItemPage({ actions, slug, data }: { actions: V2Actions; slug: st
+                 <ul className="file-list">
+                   {item.files.map((f) => (
+                     <li key={f}>
+-                      <a href={`/future/${project}/${[slug, ...f.split("/")].map(encodeURIComponent).join("/")}`} target="_blank" rel="noreferrer">
++                      <a href={`${server}future/${project}/${[slug, ...f.split("/")].map(encodeURIComponent).join("/")}`} target="_blank" rel="noreferrer">
+                         {f}
+                       </a>
+                     </li>
+diff --git a/ui/src/V2Shell.tsx b/ui/src/V2Shell.tsx
+index 23a1f72..7bebacc 100644
+--- a/ui/src/V2Shell.tsx
++++ b/ui/src/V2Shell.tsx
+@@ -35,10 +35,11 @@ export type V2Actions = {
+ // once the index has loaded, a failed index read keeps the last list in
+ // the selector and shows its error until a read succeeds; a failed project
+ // read replaces the surface, unless an editor is open, when the error shows
+-// above the surface and the draft stays mounted.
+-export function V2Shell({ project }: { project: string }) {
++// above the surface and the draft stays mounted. embedded, the host has the
++// project and the tab: no mark, no selector, no index and no title.
++export function V2Shell({ project, embedded = false }: { project: string; embedded?: boolean }) {
+   const api = useMemo(() => makeV2Api(project), [project]);
+-  const location = new URL(usePathAndQuery(), window.location.href);
++  const location = new URL(usePathAndQuery() || "/", "http://route.invalid");
+   const route: Route = routeFromPath(location.pathname) ?? { project, surface: "roadmap" };
+   const [index, setIndex] = useState<ProjectIndex | null>(null);
+   const [indexError, setIndexError] = useState<string | null>(null);
+@@ -51,6 +52,7 @@ export function V2Shell({ project }: { project: string }) {
+   const writes = useRef(0);
+ 
+   const refreshIndex = useCallback(() => {
++    if (embedded) return;
+     fetchProjects().then(
+       (idx) => {
+         setIndex((prev) => freshest(prev, idx));
+@@ -58,7 +60,7 @@ export function V2Shell({ project }: { project: string }) {
+       },
+       (err) => setIndexError(err instanceof Error ? err.message : String(err)),
+     );
+-  }, []);
++  }, [embedded]);
+ 
+   const reload = useCallback(async () => {
+     const version = writes.current;
+@@ -108,10 +110,10 @@ export function V2Shell({ project }: { project: string }) {
+   const actions = useMemo(() => ({ api, apply, holdDraft: setDraftOpen }), [api, apply]);
+ 
+   useEffect(() => {
+-    document.title = `${project} — ranger`;
+-  }, [project]);
++    if (!embedded) document.title = `${project} — ranger`;
++  }, [project, embedded]);
+ 
+-  if (!index && indexError) {
++  if (!embedded && !index && indexError) {
+     return (
+       <div className="fatal">
+         <h1>ranger</h1>
+@@ -119,17 +121,19 @@ export function V2Shell({ project }: { project: string }) {
+       </div>
+     );
+   }
+-  if (!index) {
++  if (!embedded && !index) {
+     return <div className="fatal">loading…</div>;
+   }
+ 
+   return (
+-    <div className="app">
++    <div className={embedded ? "app embedded" : "app"}>
+       <header>
+-        <span className="mark" title="ranger">
+-          <RangerMark />
+-        </span>
+-        <ProjectSelector index={index} current={project} />
++        {!embedded && (
++          <span className="mark" title="ranger">
++            <RangerMark />
++          </span>
++        )}
++        {index && <ProjectSelector index={index} current={project} />}
+         <SurfaceNav project={project} current={route.surface} data={data} />
+         <CaptureIcon onClick={() => setCaptureOpen(true)} />
+       </header>
+diff --git a/ui/src/api.ts b/ui/src/api.ts
+index a78c360..43705d4 100644
+--- a/ui/src/api.ts
++++ b/ui/src/api.ts
+@@ -1,5 +1,6 @@
+ import createClient from "openapi-fetch";
+ import type { components, paths } from "./api/schema";
++import { server } from "./where";
+ 
+ export type Board = components["schemas"]["board"];
+ export type Lane = components["schemas"]["lane"];
+@@ -32,7 +33,7 @@ export type V2FieldEdits = Omit<
+   "expectedHash"
+ >;
+ 
+-export const client = createClient<paths>({ baseUrl: "/api/v1" });
++export const client = createClient<paths>({ baseUrl: `${server}api/v1` });
+ 
+ // every mutation resolves to one of four outcomes the board knows how to
+ // handle: a fresh board (with the landing filename for the rename family),
+@@ -235,7 +236,7 @@ export function makeV2Api(project: string) {
+     // route has nothing to serve.
+     async fetchText(slug: string, path: string): Promise<string | null> {
+       const segments = [slug, ...path.split("/")].map(encodeURIComponent).join("/");
+-      const response = await fetch(`/future/${project}/${segments}`, { cache: "no-store" });
++      const response = await fetch(`${server}future/${project}/${segments}`, { cache: "no-store" });
+       if (!response.ok) return null;
+       return response.text();
+     },
+diff --git a/ui/src/embed.tsx b/ui/src/embed.tsx
+new file mode 100644
+index 0000000..de682fc
+--- /dev/null
++++ b/ui/src/embed.tsx
+@@ -0,0 +1,53 @@
++import { StrictMode } from "react";
++import { createRoot } from "react-dom/client";
++import { ProjectRoute } from "./App";
++import { fetchProjects } from "./api";
++import { embed } from "./where";
++import css from "./style.css?inline";
++
++// the module entry (spike): a host imports this file from under the prefix
++// it serves Ranger at, and mounts the one project Ranger's server there
++// has into an element of its own, with a React root of Ranger's own. the
++// route lives in the host's fragment after hashPrefix.
++//
++// isolate (the default) renders into a shadow root on the element, with
++// Ranger's styles adopted there: neither application's rules reach the
++// other's elements, and the host's palette and faces arrive by
++// inheritance. isolate false renders into the element itself with Ranger's
++// styles in the document, which is kept only to show what that does.
++
++export type Mounted = { unmount(): void };
++
++export async function mount(element: HTMLElement, { hashPrefix, isolate = true }: { hashPrefix: string; isolate?: boolean }): Promise<Mounted> {
++  const project = (await fetchProjects()).default;
++  let container: HTMLElement = element;
++  let root: Document | ShadowRoot = document;
++  let style: HTMLStyleElement | null = null;
++  if (isolate) {
++    const shadow = element.shadowRoot ?? element.attachShadow({ mode: "open" });
++    const sheet = new CSSStyleSheet();
++    sheet.replaceSync(css);
++    shadow.adoptedStyleSheets = [sheet];
++    container = document.createElement("div");
++    container.style.height = "100%";
++    shadow.replaceChildren(container);
++    root = shadow;
++  } else {
++    style = document.createElement("style");
++    style.textContent = css;
++    document.head.append(style);
++  }
++  embed(hashPrefix, project, root);
++  const react = createRoot(container);
++  react.render(
++    <StrictMode>
++      <ProjectRoute project={project} embedded />
++    </StrictMode>,
++  );
++  return {
++    unmount() {
++      react.unmount();
++      style?.remove();
++    },
++  };
++}
+diff --git a/ui/src/frame.tsx b/ui/src/frame.tsx
+new file mode 100644
+index 0000000..28ddbf3
+--- /dev/null
++++ b/ui/src/frame.tsx
+@@ -0,0 +1,26 @@
++import "@fontsource-variable/source-serif-4/index.css";
++import "@fontsource-variable/source-code-pro/index.css";
++import { StrictMode } from "react";
++import { createRoot } from "react-dom/client";
++import { ProjectRoute } from "./App";
++import { fetchProjects } from "./api";
++import { embed } from "./where";
++import "./style.css";
++
++// the frame entry (spike): the one project Ranger's server here has, as a
++// page of its own for a host to put in an iframe, without the standalone
++// header's mark or project selector. its route is in its own fragment.
++document.documentElement.classList.add("embedded");
++fetchProjects().then(
++  (index) => {
++    embed("#", index.default, document);
++    createRoot(document.getElementById("root")!).render(
++      <StrictMode>
++        <ProjectRoute project={index.default} embedded />
++      </StrictMode>,
++    );
++  },
++  (err) => {
++    document.getElementById("root")!.textContent = err instanceof Error ? err.message : String(err);
++  },
++);
+diff --git a/ui/src/main.tsx b/ui/src/main.tsx
+index 10b5951..9460966 100644
+--- a/ui/src/main.tsx
++++ b/ui/src/main.tsx
+@@ -1,6 +1,8 @@
+ import { StrictMode } from "react";
+ import { createRoot } from "react-dom/client";
+ import App from "./App";
++import "@fontsource-variable/source-serif-4/index.css";
++import "@fontsource-variable/source-code-pro/index.css";
+ import "./style.css";
+ 
+ createRoot(document.getElementById("root")!).render(
+diff --git a/ui/src/markdown.ts b/ui/src/markdown.ts
+index fcf98d1..54df594 100644
+--- a/ui/src/markdown.ts
++++ b/ui/src/markdown.ts
+@@ -1,5 +1,6 @@
+ import { defaultUrlTransform } from "react-markdown";
+ import { itemPath } from "./route";
++import { server } from "./where";
+ 
+ // relative urls in item bodies resolve against the current project's
+ // roadmap directory — the reading obsidian and github give them — via the
+@@ -14,7 +15,7 @@ import { itemPath } from "./route";
+ // backslash separators, and percent-encoded dot segments alike before the
+ // request ever leaves, which no route-side check can see.
+ export function makeRoadmapUrl(project: string): (url: string) => string {
+-  const prefix = `/roadmap/${project}/`;
++  const prefix = `${server}roadmap/${project}/`;
+   return resolveRelativeUrlWithinPrefix(prefix, prefix);
+ }
+ 
+@@ -56,7 +57,7 @@ export function makeFutureUrl(
+   dir: string,
+   isItem: (name: string) => boolean,
+ ): (url: string, key?: string) => string {
+-  const prefix = `/future/${project}/`;
++  const prefix = `${server}future/${project}/`;
+   const encodedDir = dir.split("/").map(encodeURIComponent).join("/");
+   const confined = resolveRelativeUrlWithinPrefix(prefix, prefix + encodedDir);
+   return (url: string, key?: string) => {
+diff --git a/ui/src/nav.ts b/ui/src/nav.ts
+index f7ea468..45a0cb2 100644
+--- a/ui/src/nav.ts
++++ b/ui/src/nav.ts
+@@ -1,5 +1,6 @@
+ import { useEffect, useState } from "react";
+ import { routeFromPath, routePath } from "./route";
++import { addressOf, embedded, find, here } from "./where";
+ 
+ // The entry belongs to this item visit. Back, Forward and reload restore
+ // its starting list, while a freshly opened item URL has no returnTo.
+@@ -16,40 +17,52 @@ export function itemReturnUrl(project: string): string | undefined {
+ // in-app navigation without a router library: a push onto the history
+ // and a popstate the shell listens for, so the back button walks the
+ // surfaces. the shell is bound to one project, so a link into another
+-// project is an ordinary page load, which mounts that project afresh. a
++// project is an ordinary page load, which mounts that project afresh;
++// embedded, where the host chooses the project, it goes nowhere. a
+ // fragment-only link scrolls even when the fragment is already current.
++// hrefs are routes, /p/{project}/...; where.ts says where they go in the
++// address.
+ export function navigate(href: string, mode: "push" | "replace" = "push"): void {
+-  const url = new URL(href, window.location.href);
+-  const from = routeFromPath(window.location.pathname);
++  const now = here();
++  if (!now) return;
++  const url = new URL(href, "http://route.invalid" + now.path + now.search);
++  const from = routeFromPath(now.path);
+   const to = routeFromPath(url.pathname);
+   if (from?.project !== to?.project) {
+-    window.location.assign(url.href);
++    if (!embedded()) window.location.assign(url.pathname + url.search + url.hash);
+     return;
+   }
+-  if (url.pathname === window.location.pathname && url.search === window.location.search) {
++  if (url.pathname === now.path && url.search === now.search) {
+     if (!url.hash) return;
+-    if (url.hash !== window.location.hash) window.history.pushState(window.history.state, "", url.href);
+-    document.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView();
++    if (url.hash !== now.hash) window.history.pushState(window.history.state, "", addressOf(url.pathname + url.search + url.hash));
++    find(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView();
+     return;
+   }
+-  const returnTo = from?.surface === "item" ? itemReturnUrl(from.project) : pathAndQuery();
++  const returnTo = from?.surface === "item" ? itemReturnUrl(from.project) : now.path + now.search;
+   const state = to?.surface === "item" && returnTo ? { returnTo } : null;
+-  const target = url.pathname + url.search + url.hash;
++  const target = addressOf(url.pathname + url.search + url.hash);
+   if (mode === "replace") window.history.replaceState(state, "", target);
+   else window.history.pushState(state, "", target);
+   window.dispatchEvent(new PopStateEvent("popstate"));
+ }
+ 
+-function pathAndQuery(): string {
+-  return window.location.pathname + window.location.search;
+-}
+-
++// usePathAndQuery is the route's path and query, which Back, Forward and
++// navigate move. embedded, the host's own moves of the fragment leave it
++// at Ranger's last route.
+ export function usePathAndQuery(): string {
+-  const [location, setLocation] = useState(pathAndQuery);
++  const read = (last: string) => {
++    const now = here();
++    return now ? now.path + now.search : last;
++  };
++  const [location, setLocation] = useState(() => read(""));
+   useEffect(() => {
+-    const onPop = () => setLocation(pathAndQuery());
+-    window.addEventListener("popstate", onPop);
+-    return () => window.removeEventListener("popstate", onPop);
++    const onMove = () => setLocation(read);
++    window.addEventListener("popstate", onMove);
++    window.addEventListener("hashchange", onMove);
++    return () => {
++      window.removeEventListener("popstate", onMove);
++      window.removeEventListener("hashchange", onMove);
++    };
+   }, []);
+   return location;
+ }
+diff --git a/ui/src/style.css b/ui/src/style.css
+index 7cfc584..c8c9ea2 100644
+--- a/ui/src/style.css
++++ b/ui/src/style.css
+@@ -1,6 +1,3 @@
+-@import "@fontsource-variable/source-serif-4";
+-@import "@fontsource-variable/source-code-pro";
+-
+ * {
+   box-sizing: border-box;
+ }
+@@ -23,13 +20,16 @@ html {
+   /* the dirty-git accent: the accent blue's red-600 sibling, a pure red
+      rather than the warn amber — dirty is its own signal, not a warning */
+   --dirty: #dc2626;
++  /* the faces, which an embedded view takes from its host */
++  --ranger-serif: "Source Serif 4 Variable", serif;
++  --ranger-mono: "Source Code Pro Variable", monospace;
+ }
+ 
+ body {
+   margin: 0;
+   background: var(--bg);
+   color: var(--text);
+-  font: 0.9375rem/1.5 "Source Serif 4 Variable", serif;
++  font: 0.9375rem/1.5 var(--ranger-serif);
+ }
+ 
+ .app {
+@@ -275,7 +275,7 @@ textarea {
+ 
+ .modal textarea {
+   min-height: 8rem;
+-  font-family: "Source Code Pro Variable", monospace;
++  font-family: var(--ranger-mono);
+ }
+ 
+ .modal-item {
+@@ -311,7 +311,7 @@ textarea {
+ }
+ 
+ .meta-mono {
+-  font-family: "Source Code Pro Variable", monospace;
++  font-family: var(--ranger-mono);
+   font-size: 0.75rem;
+ }
+ 
+@@ -382,7 +382,7 @@ textarea {
+   border: 1px solid var(--card-edge);
+   border-radius: 3px;
+   padding: 0.05rem 0.3rem;
+-  font-family: "Source Code Pro Variable", monospace;
++  font-family: var(--ranger-mono);
+   font-size: 0.85em;
+ }
+ 
+@@ -424,7 +424,7 @@ textarea {
+ .raw-editor {
+   flex: 1;
+   resize: none;
+-  font-family: "Source Code Pro Variable", monospace;
++  font-family: var(--ranger-mono);
+   font-size: 0.85rem;
+   white-space: pre-wrap;
+   overflow-wrap: break-word;
+@@ -587,14 +587,14 @@ textarea {
+ 
+ .card-milestone {
+   margin-top: 0.45rem;
+-  font-family: "Source Code Pro Variable", monospace;
++  font-family: var(--ranger-mono);
+   font-size: 0.65rem;
+   color: var(--dim);
+ }
+ 
+ .milestone-pill {
+   font-size: 0.68rem;
+-  font-family: "Source Code Pro Variable", monospace;
++  font-family: var(--ranger-mono);
+   padding: 0.1rem 0.5rem;
+   border-radius: 4px;
+   background: var(--card);
+@@ -628,7 +628,7 @@ textarea {
+ 
+ .subsystem-pill {
+   font-size: 0.61rem;
+-  font-family: "Source Code Pro Variable", monospace;
++  font-family: var(--ranger-mono);
+   padding: 0.1rem 0.5rem;
+   border-radius: 4px;
+   border: 1px solid transparent;
+@@ -645,7 +645,7 @@ textarea {
+ }
+ 
+ .subsystem-text {
+-  font-family: "Source Code Pro Variable", monospace;
++  font-family: var(--ranger-mono);
+   font-size: 0.6rem;
+   font-weight: 500;
+   border: 1px solid transparent;
+@@ -723,7 +723,7 @@ textarea {
+   background: var(--card);
+   border: 1px solid var(--card-edge);
+   border-radius: 4px;
+-  font: 400 0.9rem/1.5 "Source Serif 4 Variable", serif;
++  font: 400 0.9rem/1.5 var(--ranger-serif);
+ }
+ 
+ .search-filters {
+@@ -819,7 +819,7 @@ a.v2-card {
+ 
+ /* what git reports, in the dirty accent: the words beside the edge */
+ .git-mark {
+-  font-family: "Source Code Pro Variable", monospace;
++  font-family: var(--ranger-mono);
+   font-size: 0.65rem;
+   color: var(--dirty);
+   align-self: center;
+@@ -989,7 +989,7 @@ a.v2-card {
+ .file-list {
+   margin: 0;
+   padding-left: 1.2rem;
+-  font-family: "Source Code Pro Variable", monospace;
++  font-family: var(--ranger-mono);
+   font-size: 0.75rem;
+ }
+ 
+@@ -1194,7 +1194,7 @@ a.v2-card {
+ 
+ .field-source {
+   margin: 0;
+-  font-family: "Source Code Pro Variable", monospace;
++  font-family: var(--ranger-mono);
+   font-size: 0.75rem;
+   white-space: pre-wrap;
+ }
+@@ -1216,3 +1216,39 @@ a.v2-card {
+   border: 1px solid #d99a9a;
+   border-radius: 4px;
+ }
++
++/* embedded in a host application (spike: mega). the view fills the element
++   the host gives it, in the host's palette, faces and scale: the host's
++   --bg, --text and --accent are Ranger's own names, and the rest map onto
++   the host's, with Ranger's light values where a host has none. as a
++   module the view is in a shadow root, where :root and body match nothing;
++   in a frame, the host copies its palette onto the frame's root. */
++:host {
++  display: block;
++  height: 100%;
++}
++
++html.embedded {
++  font-size: 100%;
++}
++
++html.embedded,
++html.embedded body,
++html.embedded #root {
++  height: 100%;
++  margin: 0;
++}
++
++.app.embedded {
++  --lane: var(--panel, #e9ebef);
++  --card: var(--bg, #ffffff);
++  --card-edge: var(--line, #d6dae1);
++  --dim: var(--muted, #69707d);
++  --dirty: var(--error, #dc2626);
++  --ranger-serif: var(--serif, "Source Serif 4 Variable", serif);
++  --ranger-mono: var(--mono, "Source Code Pro Variable", monospace);
++  height: 100%;
++  background: var(--bg);
++  color: var(--text);
++  font: 15px/1.5 var(--ranger-serif);
++}
+diff --git a/ui/src/where.ts b/ui/src/where.ts
+new file mode 100644
+index 0000000..74d0d14
+--- /dev/null
++++ b/ui/src/where.ts
+@@ -0,0 +1,77 @@
++// where is the page's view of Ranger's own place: the server its reads
++// go to, and where in the address its route lives.
++//
++// standalone, the route is the address's path, /p/{project}/..., and the
++// server is the origin's root. embedded in another application (spike:
++// mega), Ranger's code is loaded from under a prefix that application
++// chose, and the server is the directory above Ranger's own chunks; the
++// route lives in the address's fragment after a prefix the host gives,
++// with the project left out, since an embedded view shows one project:
++// #/r/{id}/i/{slug}?q=... while the host shows Ranger, anything else
++// while it shows something of its own.
++
++// server is the path every read is under, ending in a slash: the
++// directory above the chunk this module was built into. the standalone
++// build's chunks are in /assets/ and the embedded build's in
++// {prefix}/embed/, so it is / and {prefix}/ respectively.
++export const server = serverOf(import.meta.url);
++
++function serverOf(at: string): string {
++  try {
++    const url = new URL("../", at);
++    return url.protocol === "http:" || url.protocol === "https:" ? url.pathname : "/";
++  } catch {
++    return "/";
++  }
++}
++
++// prefix is the fragment the host gives an embedded route, such as
++// #/r/{id}; null standalone. project is the one project it shows.
++let prefix: string | null = null;
++let project = "";
++// root is where Ranger's elements are, for an id lookup: the document, or
++// the shadow root an embedded view renders into.
++let root: Document | ShadowRoot | null = null;
++
++// embed makes the route the fragment after hashPrefix, for one project.
++export function embed(hashPrefix: string, shown: string, into: Document | ShadowRoot): void {
++  prefix = hashPrefix;
++  project = shown;
++  root = into;
++}
++
++export const embedded = (): boolean => prefix !== null;
++
++// Here is a route as Ranger reads it: /p/{project}/..., the query and
++// the fragment within it.
++export type Here = { path: string; search: string; hash: string };
++
++// here is the current route, or null when the address is the host's and
++// not Ranger's: an embedded view keeps its last route then.
++export function here(): Here | null {
++  if (prefix === null) {
++    return { path: window.location.pathname, search: window.location.search, hash: window.location.hash };
++  }
++  const fragment = window.location.hash;
++  if (fragment !== prefix && !fragment.startsWith(prefix + "/") && !fragment.startsWith(prefix + "?")) return null;
++  const rest = fragment.slice(prefix.length);
++  const url = new URL(rest || "/", "http://route.invalid");
++  const path = url.pathname === "/" ? `/p/${project}` : `/p/${project}${url.pathname}`;
++  return { path, search: url.search, hash: url.hash };
++}
++
++// addressOf is what goes in the address for a route href: the href
++// itself standalone, and the page's path and query with the route in the
++// fragment embedded.
++export function addressOf(href: string): string {
++  if (prefix === null) return href;
++  const url = new URL(href, "http://route.invalid");
++  const own = `/p/${project}`;
++  const rest = url.pathname === own ? "" : url.pathname.startsWith(own + "/") ? url.pathname.slice(own.length) : url.pathname;
++  return window.location.pathname + window.location.search + prefix + rest + url.search + url.hash;
++}
++
++// find is an element of Ranger's by id.
++export function find(id: string): HTMLElement | null {
++  return (root ?? document).getElementById(id);
++}
+diff --git a/ui/vite.embed.config.ts b/ui/vite.embed.config.ts
+new file mode 100644
+index 0000000..8205340
+--- /dev/null
++++ b/ui/vite.embed.config.ts
+@@ -0,0 +1,22 @@
++import { defineConfig } from "vite";
++import react from "@vitejs/plugin-react";
++
++// the embedded build (spike): the module entry a host imports and the
++// frame page a host puts in an iframe, into dist/embed beside the
++// standalone build, with relative URLs so they load from under whatever
++// prefix the host serves Ranger at. manifest.json names the hashed entry,
++// so a host can tell a new build from the one it loaded.
++export default defineConfig({
++  plugins: [react()],
++  base: "./",
++  build: {
++    outDir: "dist/embed",
++    emptyOutDir: true,
++    assetsDir: "",
++    manifest: "manifest.json",
++    rollupOptions: {
++      input: { frame: "frame.html", embed: "src/embed.tsx" },
++      preserveEntrySignatures: "exports-only",
++    },
++  },
++});

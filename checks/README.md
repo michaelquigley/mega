@@ -580,6 +580,8 @@ Where things go:
 
 Each suite also checks that the page raised no errors and fetched nothing off 127.0.0.1.
 
+`make checks` runs only the files directly in `checks/`. `ranger/embed.mjs` is the Ranger integration spike's check, run by hand against the builds `probes/ranger/build.sh` makes, as `probes/ranger/README.md` says; ordinary mega has no Ranger to run it against.
+
 The other surfaces' suites were lost with `/tmp` on 2026-11-12. Each is rebuilt by the first batch that changes its surface. The roadmap card `ui-test-runner` listed which lost checks covered which surface; it was retired in commit 32aaefe, and `git show 32aaefe^:docs/future/roadmap/ui-test-runner.md` reads it.
 
 ## Adding a suite
