@@ -1,6 +1,6 @@
 ---
 title: ranger in mega
-state: researching
+state: evaluating
 created: 2026-12-19
 tags: [epic, spike]
 ---
