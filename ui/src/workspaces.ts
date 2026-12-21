@@ -91,12 +91,13 @@ export function showsConversation(view: View, conversations: Conversation[], id:
   return conversation !== undefined && shows(view, conversation.project_id)
 }
 
-// shown is the selection as the main column may show it: a project or a
-// conversation outside the view is not shown, nor read, and the column is
-// left clear; the workspace's own pages are shown while it exists.
+// shown is the selection as the main column may show it: a project, its
+// Ranger or a conversation outside the view is not shown, nor read, and the
+// column is left clear; the workspace's own pages are shown while it exists.
 export function shown(view: View, conversations: Conversation[], selection: Selection | null): Selection | null {
   switch (selection?.kind) {
     case 'project':
+    case 'ranger':
       return shows(view, selection.id) ? selection : null
     case 'conversation':
       return showsConversation(view, conversations, selection.id) ? selection : null

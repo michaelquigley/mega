@@ -66,7 +66,17 @@ import extension from '@material-design-icons/svg/outlined/extension.svg?raw'
 import warning from '@material-design-icons/svg/outlined/warning_amber.svg?raw'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
+// Ranger's binoculars, which Material has no glyph for: drawn after Ranger's
+// own mark (work/mega-ranger.html), filled so it takes the text colour as
+// the others do.
+const binoculars =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
+  '<path d="M2 12.5 7 4a1.8 1.8 0 0 1 3.4 1l-1 5.5a5.8 5.8 0 0 0-7.4 2Zm20 0L17 4a1.8 1.8 0 0 0-3.4 1l1 5.5a5.8 5.8 0 0 1 7.4 2ZM11 6a1 1 0 0 1 2 0v3h-2Z"/>' +
+  '<path fill-rule="evenodd" d="M6.5 10.1a5.4 5.4 0 0 1 0 10.8 5.4 5.4 0 0 1 0-10.8Zm0 2.2a3.2 3.2 0 0 0 0 6.4 3.2 3.2 0 0 0 0-6.4ZM17.5 10.1a5.4 5.4 0 0 1 0 10.8 5.4 5.4 0 0 1 0-10.8Zm0 2.2a3.2 3.2 0 0 0 0 6.4 3.2 3.2 0 0 0 0-6.4Z"/>' +
+  '<path d="M10.6 11.2a1.4 1.4 0 0 1 2.8 0 1.4 1.4 0 0 1-2.8 0Z"/></svg>'
+
 const icons = {
+  binoculars,
   data_usage: dataUsage,
   dark_mode: darkMode,
   light_mode: lightMode,

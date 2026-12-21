@@ -80,7 +80,14 @@ func TestRangerThroughCentral(t *testing.T) {
 	oneRanger, twoRanger := one.runRanger(t, "fortyfive"), two.runRanger(t, "twentytwo")
 	one.join(h, "fortyfive", one.api)
 	two.join(h, "twentytwo", two.api)
-	c := h.until("both live", func(c combined) bool { return c.Environments[0].Live && c.Environments[1].Live })
+	c := h.until("both live", func(c combined) bool { return c.Environments[0].Live && c.Environments[1].Live && len(c.Projects) == 2 })
+	// each project's Ranger name is its machine's own, beside the id central
+	// qualifies.
+	for _, p := range c.Projects {
+		if p.RangerProject != project || p.ID != p.Owner+"."+project {
+			t.Errorf("a project at central: %s on %s, Ranger's %q", p.ID, p.Owner, p.RangerProject)
+		}
+	}
 	at := func(s *station, rest string) string {
 		return "/api/projects/" + s.id + "." + project + "/ranger/" + rest
 	}

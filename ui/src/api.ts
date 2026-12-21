@@ -99,6 +99,25 @@ const rangerPath = (machine: string | undefined) => (machine === undefined ? '/a
 export const startRanger = (machine: string | undefined, view: View) => request<RangerStatus>('POST', `${rangerPath(machine)}/start`, undefined, undefined, viewed(view))
 export const restartRanger = (machine: string | undefined, view: View) => request<RangerStatus>('POST', `${rangerPath(machine)}/restart`, undefined, undefined, viewed(view))
 
+// rangerFetch is the fetch a project's Ranger is mounted with (RangerPane):
+// its reads go as Ranger asks them, and a change carries central's token and
+// the view it was asked from, as any action of the page's does, so central
+// sends nothing from a view of the machine that is out of date. a standalone
+// page adds nothing.
+export function rangerFetch(request: Request, view: View): Promise<Response> {
+  if (request.method === 'GET' || request.method === 'HEAD' || (!csrf && view === undefined)) {
+    return fetch(request)
+  }
+  const headers = new Headers(request.headers)
+  if (csrf) {
+    headers.set('Mega-CSRF', csrf)
+  }
+  if (view !== undefined) {
+    headers.set('Mega-Generation', view)
+  }
+  return fetch(new Request(request, { headers }))
+}
+
 // createProject registers a checkout, and with a workspace's id admits it
 // there in the same write.
 export const createProject = (name: string, checkout: string, workspaceId?: string) =>

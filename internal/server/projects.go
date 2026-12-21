@@ -22,6 +22,11 @@ type ProjectView struct {
 	// Environment is the project's environment as it stands now; it comes
 	// with the state read.
 	Environment *environmentView `dd:",+omitempty"`
+	// RangerProject is the project's name in the Ranger this mega runs,
+	// where Ranger is enabled, whether or not it is running now; absent
+	// where it is not. central passes it on as it is, beside the id it
+	// qualifies, since Ranger knows the project by the machine's own name.
+	RangerProject string `dd:",+omitempty"`
 }
 
 func newProjectView(project model.Project) *ProjectView {
@@ -198,6 +203,10 @@ func (s *Server) getState(w http.ResponseWriter, r *http.Request) {
 		pv := newProjectView(project)
 		if st, ok := state.Environments[project.ID]; ok {
 			pv.Environment = newEnvironmentView(st)
+		}
+		if s.ranger != nil {
+			// the name the manager writes into Ranger's config (ranger.Manager).
+			pv.RangerProject = project.ID
 		}
 		view.Projects = append(view.Projects, pv)
 	}

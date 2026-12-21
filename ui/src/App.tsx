@@ -31,6 +31,8 @@ import { dialogOpen, popOutOpen, useDialogOpen, usePopOutOpen } from './modal'
 import { defaultTypes, heldContexts } from './naming'
 import { needing, restoring, shown, viewOf } from './workspaces'
 import { lastConversation } from './prefs'
+import { RangerPane } from './components/RangerPane'
+import { rangerReplacements } from './rangers'
 
 // how many turns a conversation opens with, and how many more Show earlier adds.
 const TURNS = 10
@@ -846,7 +848,7 @@ export function App({ session }: { session?: StreamSession }) {
   // one the state does not list is not removed while its machine is out of
   // reach, or, never seen here, while any machine it could be on is: away is
   // those machines, and the page waits for them.
-  const target = addressed.selection?.kind === 'conversation' || addressed.selection?.kind === 'project' ? addressed.selection : null
+  const target = addressed.selection?.kind === 'conversation' || addressed.selection?.kind === 'project' || addressed.selection?.kind === 'ranger' ? addressed.selection : null
   const listed = target && projectAt(state, target)
   const [last, setLast] = useState<{ id: string; project: string; owner?: string } | null>(null)
   if (target && listed && last?.id !== target.id) {
@@ -891,8 +893,47 @@ export function App({ session }: { session?: StreamSession }) {
     }
   }, [view.id, shownConversationId])
 
+  // the projects whose Ranger this tab has opened, each kept mounted in the
+  // main pane while it shows something else, and the one shown. a pane goes
+  // once its project is gone from the state or its machine stops offering
+  // Ranger; one loaded from a Ranger this tab has since restarted goes too,
+  // or is mounted afresh if it is the one shown (rangers.ts).
+  const rangerProject = selection?.kind === 'ranger' ? projects.find((p) => p.id === selection.id) : undefined
+  const rangerShown = rangerProject?.ranger_project ? rangerProject.id : null
+  const replacements = useSyncExternalStore(rangerReplacements.subscribe, rangerReplacements.get)
+  const [rangers, setRangers] = useState<{ id: string; epoch: number }[]>([])
+  if (state !== null) {
+    const epochOf = (project: Project) => replacements.get(project.owner ?? '') ?? 0
+    const kept: { id: string; epoch: number }[] = []
+    for (const pane of rangers) {
+      const project = state.projects.find((p) => p.id === pane.id)
+      if (project?.ranger_project && (pane.epoch === epochOf(project) || pane.id === rangerShown)) {
+        kept.push({ id: pane.id, epoch: epochOf(project) })
+      }
+    }
+    if (rangerProject && rangerShown && !kept.some((pane) => pane.id === rangerShown)) {
+      kept.push({ id: rangerShown, epoch: epochOf(rangerProject) })
+    }
+    if (kept.length !== rangers.length || kept.some((pane, i) => pane.id !== rangers[i].id || pane.epoch !== rangers[i].epoch)) {
+      setRangers(kept)
+    }
+  }
+
   let main
-  if (selectedConversation && conversationProject) {
+  if (rangerShown) {
+    main = null
+  } else if (rangerProject) {
+    const owner = owners(rangerProject.owner)
+    main = (
+      <section className="workspace-empty" role="status">
+        <h1>Ranger is not enabled</h1>
+        <p className="muted">
+          {owner.name ? `${owner.name} does not run Ranger` : 'This mega does not run Ranger'}, so <a href={`#/p/${encodeURIComponent(rangerProject.id)}`}>{rangerProject.name}</a> has no roadmap view here.
+          {owner.name ? ' It is enabled in each machine’s own config.' : ' Set ranger.enabled in its config and restart it.'}
+        </p>
+      </section>
+    )
+  } else if (selectedConversation && conversationProject) {
     const { live, waits, types } = selectedOwner
     // until what the page missed is read, it is still catching up.
     const behind = session !== undefined && !!log?.loaded && !(caughtUpOn?.id === selectedConversation.id && caughtUpOn.link === link)
@@ -942,7 +983,7 @@ export function App({ session }: { session?: StreamSession }) {
   } else if (state === null) {
     main = <Unknown knowledge={knowledge} error={loadError} waiting={[streamWaiting, stateWaiting]} />
   } else if (target && away.length > 0) {
-    main = <Away kind={target.kind === 'project' ? 'project' : 'conversation'} away={away} known={lastHere !== null} />
+    main = <Away kind={target.kind === 'conversation' ? 'conversation' : 'project'} away={away} known={lastHere !== null} />
   } else if (selection?.kind === 'workspace') {
     main = <ManageWorkspace key={view.id ?? ''} state={state} view={view} onDeleted={() => switchWorkspace(null, null)} />
   } else if (selection?.kind === 'new-workspace') {
@@ -1023,7 +1064,7 @@ export function App({ session }: { session?: StreamSession }) {
         />
         {/* the main column takes focus, never by Tab, so that Escape from the
             reply box hands the keys to the history and they scroll it. */}
-        <main className="main" tabIndex={-1}>
+        <main className={rangerShown ? 'main ranger-main' : 'main'} tabIndex={-1}>
           <ShutdownBanner
             gate={gate}
             shutDownAt={shutDownAt}
@@ -1050,6 +1091,17 @@ export function App({ session }: { session?: StreamSession }) {
           />
           {loadError && state !== null && shutDownAt === null && <p className="error main-error">{session ? "central's" : "mega's"} state could not be read: {loadError}</p>}
           {main}
+          {rangers.map(({ id, epoch }) => {
+            const project = state?.projects.find((p) => p.id === id)
+            const owner = owners(project?.owner)
+            return (
+              project && (
+                <Owned key={`${id} ${epoch}`} owner={owner}>
+                  <RangerPane project={project} owner={owner} shown={id === rangerShown} />
+                </Owned>
+              )
+            )
+          })}
         </main>
         {registering && (
           <RegisterProjectDialog
@@ -1096,7 +1148,7 @@ export function App({ session }: { session?: StreamSession }) {
 
 // projectAt is the project a selection is, or is in, while the state lists it.
 function projectAt(state: State | null, { kind, id }: Selection): Project | undefined {
-  const project = kind === 'project' ? id : state?.conversations.find((c) => c.id === id)?.project_id
+  const project = kind === 'conversation' ? state?.conversations.find((c) => c.id === id)?.project_id : id
   return state?.projects.find((p) => p.id === project)
 }
 

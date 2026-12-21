@@ -314,3 +314,33 @@ func TestRangerLostAnswer(t *testing.T) {
 		t.Errorf("a Ranger not listening: %d %v", status, body)
 	}
 }
+
+// the state read names each project's Ranger project where Ranger is
+// enabled, and nowhere it is not, so the page can offer
+// Ranger without asking it anything.
+func TestRangerProjectOnTheState(t *testing.T) {
+	projectsOf := func(f *fixture) []any {
+		t.Helper()
+		_, body := f.do(t, http.MethodGet, "/api/state", "")
+		projects, _ := body["projects"].([]any)
+		if len(projects) == 0 {
+			t.Fatalf("no projects: %v", body)
+		}
+		return projects
+	}
+
+	f, _, id := rangerFixture(t, &rangerSide{})
+	for _, p := range projectsOf(f) {
+		if p := p.(map[string]any); p["id"] == id && p["ranger_project"] != id {
+			t.Errorf("enabled: %v", p)
+		}
+	}
+
+	off := start(t)
+	off.do(t, http.MethodPost, "/api/projects", createBody("alpha", off.checkout))
+	for _, p := range projectsOf(off) {
+		if _, ok := p.(map[string]any)["ranger_project"]; ok {
+			t.Errorf("disabled: %v", p)
+		}
+	}
+}

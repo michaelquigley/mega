@@ -18,6 +18,10 @@ export interface Project {
   // owner is the machine the project is on, by its environment's id, on
   // central's page; absent on a standalone mega's, which is the one machine.
   owner?: string
+  // ranger_project is the project's name in the Ranger its machine runs,
+  // where that machine has Ranger enabled, running or not; absent where it
+  // has not, or is too old to say.
+  ranger_project?: string
 }
 
 // ProjectEnvironment is a project's shell environment: the repository's

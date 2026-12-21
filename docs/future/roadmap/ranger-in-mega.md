@@ -5,7 +5,7 @@ created: 2026-12-19
 tags: [epic, spike]
 ---
 
-Bring Ranger into mega using the [embedded module](#embedded-interface-settled-2026-12-21). In stage 1 (`da75af1`), an enabled environment [runs Ranger](../../current/mega.md#ranger) over its projects. Stage 2 carries each project's reads and writes [through its environment](#through-the-environment). The pane and Curation indicators follow.
+Bring Ranger into mega using the [embedded module](#embedded-interface-settled-2026-12-21). In stage 1 (`da75af1`), an enabled environment [runs Ranger](../../current/mega.md#ranger) over its projects. Stage 2 (`ae47b9f`) carries each project's reads and writes [through its environment](#through-the-environment). [Stage 3](#stage-3-ranger-in-the-main-pane) opens the pane. Curation follows.
 
 ## The aim
 
@@ -188,6 +188,24 @@ An [SVG used as an image](https://developer.mozilla.org/en-US/docs/Web/SVG/Guide
 - Read a v1 board and edit a v2 item locally and through central. Search with a query, load an item's files and check that the replies retain Ranger's convention and error handling. Try a broken checkout beside a working one, then repair it without restarting. Check that a slow checkout leaves the other usable.
 - Move a card, then repeat with the card edited elsewhere before the move. Ranger's conflict needs a fresh read. Ask from an outdated machine view and verify that central sends nothing. Lose the reply after a successful move and verify that the move is never repeated automatically.
 - On both the local page and signed-in central, read a stage file with a relative PNG screenshot and a card with an SVG diagram. Check that the images load from the right checkout. Open a direct link to that same SVG, an HTML file and an unrecognized file type. Verify that each downloads and the file contents survive the trip.
+
+## Stage 3, Ranger in the main pane
+
+Open, edit and save on the real mega page, locally and through central. Start with the [binoculars](#switching-views-settled-2026-12-20) in the tree and the rail pop-out. Give the glyph the name **Ranger**. A press in the pop-out closes it and leaves the rail folded. Keep the project and, on central, the machine identifiable with the rail folded. Leave Curation, its marks and workspace options for the next stage.
+
+Try one optional `ranger_project` on each project in the [state read](../../../internal/server/projects.go). An enabled machine gives it the local ID it wrote into Ranger's config, even when Ranger is stopped. Central qualifies the outer ID as usual and leaves this name alone. Use the outer ID for the address, module URL and place in this tab, and the local name for `mount`. An older or disabled machine omits the field. Showing the navigator should load no Ranger code or roadmap data.
+
+Make Ranger a [selection](../../../ui/src/selection.ts) subject to the same [workspace](../../../ui/src/workspaces.ts) as the project. Open the [module](#embedded-interface-settled-2026-12-21) on first use. Keep the tab's workspace query when following a link. Restore the fragment and its history state together when returning by the glyph. A direct link, Back or Forward opens the place it names. Drafts need only survive switches in this tab.
+
+If the manifest, import or mount fails, keep the navigator usable and offer **Retry** in the pane. Once mounted, let Ranger show its own errors. Keep an edit through a link break. A save from a stale view must reach no checkout. Give the operator a way to resume on the live view with the draft intact, then explicitly save again. Never replay the change. A deliberate [Ranger restart](#restart-ranger-after-an-update) can discard that machine's mounts and load the new build on demand.
+
+### Stage 3 checks
+
+Use a real Ranger with mega's own navigator and pane. The [transport check](../../../checks/ranger/transport.mjs) supplies fixtures and a relay. Its substitute host cannot exercise the switch.
+
+- On central give both machines a project called `shared`. Start from a saved search on twentytwo. Edit an item, use Ctrl+/ to answer a request on fortyfive, then return by the glyph. Check editor focus, cursor and scroll. Save once. Only twentytwo changes and the filtered search returns. Try a conflict too.
+- Leave a reply half written and scroll up in its conversation. Open Ranger and let more output arrive. It stays unread. Return to the draft and the same passage. When starting at the bottom, keep following new output on return.
+- Check v1 and v2, Back, Forward, a link in another tab, hidden polling, both palettes and both rail positions. Try a disabled environment, a project with no roadmap, a stopped Ranger and a broken link. Check the first read's retry and a stale save. Restart Ranger on one machine with a different build and keep the other machine's edit open.
 
 ## What carries over
 

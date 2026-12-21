@@ -6,11 +6,22 @@ import { onCentral } from './central'
 // bookmark or a second tab opens the same place. folds and filters are kept
 // out of it.
 
-// a selection: a project or a conversation by id; the management page of the
-// tab's workspace (workspace, id ''); or the page that creates one
-// (new-workspace, id ''). central also has the page of its machines
-// (environments, id '').
-export type Selection = { kind: 'project' | 'conversation' | 'workspace' | 'new-workspace' | 'environments'; id: string }
+// a selection: a project or a conversation by id; a project's Ranger, by the
+// project's id (ranger), whose own route follows in the hash, as
+// #/r/<id>/i/<slug>; the management page of the tab's workspace (workspace,
+// id ''); or the page that creates one (new-workspace, id ''). central also
+// has the page of its machines (environments, id '').
+export type Selection = { kind: 'project' | 'conversation' | 'ranger' | 'workspace' | 'new-workspace' | 'environments'; id: string }
+
+// rangerPrefix is the start of a project's Ranger address, which Ranger is
+// given as its hash prefix: its route continues it with / or ?.
+export const rangerPrefix = (id: string) => `#/r/${encodeURIComponent(id)}`
+
+// rangerOf is the project whose Ranger a hash is, or null.
+function rangerOf(hash: string): string | null {
+  const match = /^#\/r\/([^/?#]+)(?:[/?#]|$)/.exec(hash)
+  return match ? decodeURIComponent(match[1]) : null
+}
 
 export function parseHash(): Selection | null {
   if (onCentral && window.location.hash === '#/environments') {
@@ -21,6 +32,10 @@ export function parseHash(): Selection | null {
   }
   if (window.location.hash === '#/w/new') {
     return { kind: 'new-workspace', id: '' }
+  }
+  const ranger = rangerOf(window.location.hash)
+  if (ranger !== null) {
+    return { kind: 'ranger', id: ranger }
   }
   const match = /^#\/(p|c)\/(.+)$/.exec(window.location.hash)
   if (!match) {
@@ -37,13 +52,44 @@ export function hashOf(selection: Selection): string {
       return '#/w/new'
     case 'environments':
       return '#/environments'
+    case 'ranger':
+      return rangerPrefix(selection.id)
     default:
       return `#/${selection.kind === 'project' ? 'p' : 'c'}/${encodeURIComponent(selection.id)}`
   }
 }
 
 export function select(selection: Selection) {
+  remember()
   window.location.hash = hashOf(selection)
+}
+
+// each project's last place in its Ranger in this tab: the hash and the
+// history entry's state together, since Ranger keeps in the state the list an
+// item was opened from, which its Save returns to. it is noted whenever the
+// page reads an address that is a Ranger's, and as mega itself moves the tab
+// away, and is kept for this page's life only.
+const places = new Map<string, { hash: string; state: unknown }>()
+
+function remember() {
+  const id = rangerOf(window.location.hash)
+  if (id !== null) {
+    places.set(id, { hash: window.location.hash, state: window.history.state })
+  }
+}
+
+// openRanger opens a project's Ranger where this tab left it, with that
+// place's history state, in a new history entry, or at its start if it has
+// not been opened here; the tab's workspace stays as it is. Ranger and the
+// page both hear of it as of Back or Forward.
+export function openRanger(id: string) {
+  remember()
+  const place = places.get(id) ?? { hash: rangerPrefix(id), state: null }
+  if (window.location.hash === place.hash) {
+    return
+  }
+  window.history.pushState(place.state, '', window.location.pathname + window.location.search + place.hash)
+  window.dispatchEvent(new PopStateEvent('popstate', { state: place.state }))
 }
 
 // the workspace the address names, or null for all projects.
@@ -76,6 +122,7 @@ function read(): Address {
     href = window.location.href
     current = { workspace: addressedWorkspace(), selection: parseHash(), restored: false }
   }
+  remember()
   return current
 }
 
@@ -110,6 +157,7 @@ export const address = {
 // what the destination opens, or null to clear the main column. only a
 // conversation it opens is marked restored.
 export function switchWorkspace(id: string | null, restore: Selection | null) {
+  remember()
   window.history.pushState(null, '', workspaceHref(id) + (restore ? hashOf(restore) : ''))
   href = window.location.href
   current = { workspace: addressedWorkspace(), selection: parseHash(), restored: restore?.kind === 'conversation' }

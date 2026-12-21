@@ -71,7 +71,7 @@ export function ConversationView(props: ConversationViewProps) {
   const loaded = log !== null && log.loaded && log.through >= (log.events.at(-1)?.seq ?? 0)
   const activity = `${log?.events.at(-1)?.seq ?? 0}:${delta.length}:${conversation.pending.map((request) => request.id).join(',')}`
   const dockRef = useRef<HTMLDivElement>(null)
-  const { newer, toLatest, isFollowing } = useLatest(articleRef, dockRef, loaded, activity, onFollowing)
+  const { newer, toLatest, isFollowing } = useLatest(conversation.id, articleRef, dockRef, loaded, activity, onFollowing)
 
   // loading earlier history keeps the view where it was: the first row in view
   // is noted before the read, and once the rows above it are in, the view

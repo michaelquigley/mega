@@ -46,6 +46,15 @@ node checks/ranger/transport.mjs             # Chromium; scratch in $TMPDIR/mega
 RANGER_TRANSPORT_FIREFOX=${TMPDIR:-/tmp}/mega-ranger-spike/pw/firefox-1572/firefox/firefox node checks/ranger/transport.mjs
 ```
 
+## The pane, with the real binary
+
+`checks/ranger/pane.mjs` checks stage 3 of the card, a project's Ranger in mega's own page, against the real `ranger`, built as the transport check builds it or named in `RANGER_BIN`, with a second build for Restart in `RANGER_BIN_B`. [`checks/README.md`](../../checks/README.md) says what it covers. It takes a Firefox installed as above through `RANGER_PANE_FIREFOX`:
+
+```sh
+RANGER_BIN=<ranger> RANGER_BIN_B=<another build> node checks/ranger/pane.mjs
+RANGER_PANE_FIREFOX=${TMPDIR:-/tmp}/mega-ranger-spike/pw/firefox-1572/firefox/firefox RANGER_BIN=<ranger> node checks/ranger/pane.mjs
+```
+
 ## Changing the trial
 
 Apply a patch to a clone at its revision, change it, and write the patch back:

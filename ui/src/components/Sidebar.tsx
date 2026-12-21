@@ -20,6 +20,7 @@ import { Types } from './Naming'
 import { contextGroups, rowName } from '../naming'
 import { contextsShown, filter, filterOn, matches, named } from '../filter'
 import { FilterBox } from './Filter'
+import { RangerGlyph } from './RangerGlyph'
 
 interface SidebarProps {
   projects: Project[]
@@ -320,6 +321,7 @@ export function Sidebar(props: SidebarProps) {
                 </span>
               )}
             </button>
+            {project.ranger_project !== undefined && <RangerGlyph project={project} current={isSelected('ranger', project.id)} />}
           </div>
           {!folded && unheaded.length > 0 && <ul className="tree-children">{unheaded.map((conversation) => conversationRow(project, null, conversation))}</ul>}
           {!folded && headings.length > 0 && (

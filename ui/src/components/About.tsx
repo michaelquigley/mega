@@ -9,6 +9,7 @@ import { isMachine, type About, type HarnessStatus, type MachineAbout, type Rang
 import { Dialog } from './Dialog'
 import { IconButton } from './Icon'
 import { Owned } from './Owner'
+import { rangerReplaced } from '../rangers'
 
 // AboutPanel is what 'mega version' prints, from the service's build
 // information, with where it logs, and whether this page runs the interface
@@ -282,8 +283,15 @@ function RangerRows({
     setNote(null)
     try {
       setStatus(await (restarting ? restartRanger : startRanger)(machine, view))
+      if (restarting) {
+        rangerReplaced(machine ?? '')
+      }
     } catch (failure: unknown) {
       const lost = unanswered(name ?? 'this mega', failure)
+      if (restarting && lost) {
+        // it may have been replaced.
+        rangerReplaced(machine ?? '')
+      }
       const why = failure instanceof Error ? failure.message : String(failure)
       const again = await reread().catch(() => undefined)
       if (again) {

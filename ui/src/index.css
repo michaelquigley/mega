@@ -4427,3 +4427,79 @@ kbd {
   min-width: 0;
   padding: 0;
 }
+
+/* Ranger's binoculars beside a project's name, in the tree and a ring's
+   pop-out, in the accent while the pane shows that project's Ranger. */
+.ranger-glyph[aria-current='true'] {
+  color: var(--accent);
+}
+
+/* a project's Ranger fills the main pane (RangerPane): a strip that names
+   the project and its machine, any notice, and Ranger's own view, which
+   scrolls within itself and fills the rest. a pane not shown stays mounted,
+   hidden, with its drafts. */
+.main.ranger-main {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.main.ranger-main > :not(.ranger-pane) {
+  flex: none;
+  margin: 12px 32px 0;
+}
+
+.ranger-pane {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  margin: 0;
+  min-height: 0;
+  width: 100%;
+}
+
+/* a hidden Ranger keeps its rendering state: with display: none, Firefox
+   can lose a field's scroll and show it at its caret on return. */
+.ranger-pane.ranger-hidden {
+  content-visibility: hidden;
+  flex: none;
+  height: 0;
+}
+
+.ranger-head {
+  border-bottom: 1px solid var(--line);
+  flex: none;
+  padding: 8px 32px 7px;
+}
+
+.ranger-notice {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 6px 16px;
+  justify-content: space-between;
+  margin: 10px 32px 0;
+}
+
+.ranger-failed {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 20px 32px 0;
+}
+
+.ranger-failed .error {
+  margin: 0;
+}
+
+.ranger-loading {
+  padding: 20px 32px 0;
+}
+
+.ranger-host {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}

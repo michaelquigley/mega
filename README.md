@@ -143,7 +143,7 @@ path_search:              # directories @~/ searches beyond the checkout in any 
 | `path_search.directories` | none | Directories `@~/` or `@/` lists beyond the checkout, a folder's own files first, newest first, and nothing outside them. |
 | `projects_root` | your home directory | Where the register dialog's folder picker starts, and all it lists. A path typed in full is registered wherever it is. |
 | `types` | `design`, `planning`, `implementation` | The types a conversation is offered in the launch dialog and its More menu, and the side panel's filter has a toggle for each. A conversation keeps a type the list stops naming. |
-| `ranger.enabled` | `false` | Run one [Ranger](https://github.com/michaelquigley/ranger) over this mega's projects, from the first project registered; its build and Restart are in the version dialog. See [Ranger](docs/current/mega.md#ranger). |
+| `ranger.enabled` | `false` | Run one [Ranger](https://github.com/michaelquigley/ranger) over this mega's projects, from the first project registered; its build and Restart are in the version dialog. Each project's binoculars open its Ranger in the main pane, here and through central. See [Ranger](docs/current/mega.md#ranger) and [Ranger in the pane](docs/current/mega.md#ranger-in-the-pane). |
 | `ranger.binary` | `ranger` on your `PATH` | Another Ranger, as a path. |
 
 `mega --config FILE` reads another config file. `mega version` says what this mega is called, where it logs, each harness's tested range and the version it finds, and where the snapshots are.

@@ -14,6 +14,7 @@ import { contextGroups, inRowOrder, rowName } from '../naming'
 import { lastInstructed } from '../instructed'
 import { oneStop, onRowKey } from '../rows'
 import { PopOut } from './PopOut'
+import { RangerGlyph } from './RangerGlyph'
 import { RowFace } from './Sidebar'
 import type { Wait } from '../workspaces'
 
@@ -103,9 +104,9 @@ export function Rail({ projects, conversations, needsYou, waits, selection, stal
   }
   const leftOff = lastInstructed(conversations)
   // the project whose ring is filled: the one the tree would mark something
-  // in, its own row or an active conversation's. an archived conversation is
+  // in, its own row, its Ranger or an active conversation's. an archived conversation is
   // not among conversations, so one open fills nothing.
-  const openProject = selection?.kind === 'project' ? selection.id : selection?.kind === 'conversation' ? conversations.find((c) => c.id === selection.id)?.project_id : undefined
+  const openProject = selection?.kind === 'project' || selection?.kind === 'ranger' ? selection.id : selection?.kind === 'conversation' ? conversations.find((c) => c.id === selection.id)?.project_id : undefined
   const row = (project: Project, context: string | null, conversation: Conversation) => {
     const current = selection?.kind === 'conversation' && selection.id === conversation.id
     return (
@@ -201,15 +202,20 @@ export function Rail({ projects, conversations, needsYou, waits, selection, stal
                     </>
                   }
                   actions={
-                    <IconButton
-                      icon="add_comment"
-                      label={held ?? 'New conversation'}
-                      disabled={held !== null}
-                      onClick={() => {
-                        setOpenRing(null)
-                        onLaunch(project.id)
-                      }}
-                    />
+                    <>
+                      {project.ranger_project !== undefined && (
+                        <RangerGlyph project={project} current={selection?.kind === 'ranger' && selection.id === project.id} onOpen={() => setOpenRing(null)} />
+                      )}
+                      <IconButton
+                        icon="add_comment"
+                        label={held ?? 'New conversation'}
+                        disabled={held !== null}
+                        onClick={() => {
+                          setOpenRing(null)
+                          onLaunch(project.id)
+                        }}
+                      />
+                    </>
                   }
                   side="beside"
                   className="ring-pop-out"

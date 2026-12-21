@@ -213,6 +213,7 @@ type combined struct {
 		Starred         bool
 		Untrusted       bool
 		CheckoutMissing string `json:"checkout_missing"`
+		RangerProject   string `json:"ranger_project"`
 	}
 	Conversations []struct {
 		ID        string
