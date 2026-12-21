@@ -1394,6 +1394,22 @@ A project whose machine runs Ranger can show its Ranger in the main pane, locall
 - **Restart.** Restart Ranger in a version dialog in this tab discards that machine's panes, as its reminder warns: a hidden one goes, and the one shown is mounted afresh from the replacement's build (`ui/src/rangers.ts`). A restart whose answer was lost counts too. Start Ranger, for one not running, leaves the panes alone.
 - **Reading a conversation.** While Ranger has the pane no conversation is open, so nothing is read. A conversation left scrolled up for a Ranger goes back to the passage it was left at the next time it opens, even when another conversation opened between and its history loads again, with "Newer activity below" if more came. Until that passage is back it counts as not following, so it stays unread until the reader goes down to it. If the passage is no longer in the loaded history, say one reached through Show earlier, it opens at the newest output and is read there, as an ordinary opening is. One left at its newest output follows it on return. Its reply draft is kept, as every draft is.
 
+#### Loading Ranger's interface
+
+[RangerPane](../../ui/src/components/RangerPane.tsx) reads `embed/manifest.json` under `/api/projects/{id}/ranger/` each time it mounts a project's Ranger. It imports the file named by `manifest["src/embed.tsx"].file` relative to that `embed/` directory. Each project gets its own module URL because Ranger keeps the active project in module state.
+
+[Ranger's entry](https://github.com/michaelquigley/ranger/blob/484c99fcedad4dccbc5954739326ee2ac22f849b/ui/src/embed.tsx) mounts into the element mega gives it.
+
+```ts
+const view = await mount(element, { project, hashPrefix, fetch })
+```
+
+- `project` is the machine's local name from `ranger_project`. The URL uses the outer ID, qualified on central.
+- `hashPrefix` is `#/r/<id>` as it appears in the tab. Ranger handles navigation within that prefix and ignores it while another view has the address.
+- `fetch` takes a browser `Request` and returns a `Promise<Response>`. [mega's function](../../ui/src/api.ts) carries Ranger's API calls and reads of text under `future/`. Images and attachment links load directly from project URLs, so [the file response](#ranger) controls what the browser displays or downloads.
+
+mega sizes the element, loads the fonts and supplies [the palette and faces](../../ui/src/index.css) through `--bg`, `--panel`, `--text`, `--muted`, `--line`, `--accent`, `--error`, `--serif` and `--mono`. Ranger owns the shadow root, its stylesheet, scrolling and modals. Switching away keeps the mount. When the pane goes away, mega calls `view.unmount()` to release Ranger's listeners and timers.
+
 ## Not built, and what to watch
 
 - Refinements named but not built: SQLite if queries outgrow scanning a file (the registry stays a readable file regardless); contract-first generation of the API and its TypeScript types once the surface settles; one shared Codex app-server per environment, which would also allow live `codex --remote` attach.
