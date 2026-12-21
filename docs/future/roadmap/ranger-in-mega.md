@@ -5,7 +5,7 @@ created: 2026-12-19
 tags: [epic, spike]
 ---
 
-Bring Ranger into mega using the [embedded module](#embedded-interface-settled-2026-12-21). Ranger can now serve an environment's projects headlessly. Next, have it [announce its address and build](#startup-announcement-2026-12-21) so mega can manage the process. Then connect the pane and its reads and writes through mega.
+Bring Ranger into mega using the [embedded module](#embedded-interface-settled-2026-12-21). In stage 1 (`da75af1`), an enabled environment [runs Ranger](../../current/mega.md#ranger) over its projects. Stage 2 carries each project's reads and writes [through its environment](#through-the-environment). The pane and Curation indicators follow.
 
 ## The aim
 
@@ -129,13 +129,13 @@ Mega will supply its own config file for each enabled environment. Ranger's `che
 
 ### Startup announcement, 2026-12-21
 
-Michael chose one JSON line from the running Ranger after it binds. Give `serve` an opt-in flag. For a generated file named `ranger.yaml`, mega would run
+Ranger `a156d90` added the startup announcement. Mega runs the following command with the path to its generated config file.
 
 ```sh
 ranger serve --config ranger.yaml --port 0 --announce-json
 ```
 
-Reserve stdout for exactly one newline-terminated object. Send logs and diagnostics to stderr throughout, including verbose output and shutdown. A developer build might announce
+Ranger reserves stdout for exactly one newline-terminated object. Logs and diagnostics go to stderr throughout, including verbose output and shutdown. A developer build might announce
 
 ```json
 {"url":"http://127.0.0.1:43127","build":"v0.1.x [developer build]"}
@@ -155,12 +155,39 @@ Revisit this design before accepting code from a [sandboxed environment](sandbox
 
 ## Through the environment
 
-The [owning environment](../../current/mega.md#what-central-knows) resolves the selected project ID to its registered checkout. Ranger supplies the UI and handles convention detection, refresh and file operations. Central carries the interaction over the existing link. The browser needs no route to a workstation, and mega keeps no second roadmap.
+### Stage 2, one namespace per project, settled 2026-12-21
 
-- Under each project's base URL, carry `embed/`, `api/v1/projects/{project}/`, `roadmap/{project}/` and `future/{project}/`. The embedded view needs no project index. Open a project other than the server default and verify that a save changes only that checkout. Exercise both the v2 editor and the v1 board that mega's own roadmap uses.
-- Give each embedded view access to just its own project. Try a v1 and a v2 checkout alongside a broken one, then repair it without restarting. Check that a slow checkout leaves the other usable.
-- How do we confine the view to the selected checkout? Keep [central's routing](../../../internal/central/routes.go) explicit. The browser should never supply a host, port or checkout path. Work out how to serve repository attachments safely alongside a signed-in mega page.
-- Exercise writes through central. Move a card, then repeat the trial with the card edited elsewhere before the move. In a separate trial lose the reply after a successful move. A conflict needs a fresh read. An uncertain move must never be repeated automatically.
+Give each project the [spike's](../../research/ranger-in-mega.md) base URL, `/api/projects/{id}/ranger/`. On central, the outer ID picks the machine and its project over the existing link. The [owning environment](../../current/mega.md#what-central-knows) checks that the project is registered and uses only the Ranger it manages. The browser supplies no workstation address, port or checkout path.
+
+Mega knows which requests belong to that project and which can change it. Ranger owns the operations, their arguments, validation, file changes and conflict replies. Keep [central's routes](../../../internal/central/routes.go) explicit about reads and actions. A new Ranger operation within the same project and HTTP methods should need no new route in mega.
+
+| Under the project's base URL | What passes |
+| --- | --- |
+| `embed/` | Read the installed Ranger's manifest and module files. |
+| `api/v1/projects/{project}/` | Carry Ranger's GET requests as reads and POST, PUT and PATCH as [actions](../../../internal/central/dispatch.go). Preserve Ranger's query, request body, response status and body. |
+| `roadmap/{project}/` and `future/{project}/` | Read files from the selected checkout. Keep these separate from the installed module. |
+
+The outer ID decides which checkout the request may reach. Wherever Ranger's path repeats the project, require the local ID of that same project. Refuse a mismatch. Leave the server-wide project index and standalone UI outside this namespace.
+
+### Attachments, first pass, 2026-12-21
+
+Keep the material that explains a card beside the card. A v2 stage can show a screenshot under the paragraph that describes the interaction. A v1 card can illustrate a proposal with a diagram. Use the same rules locally and through central for files under `roadmap/{project}/` and `future/{project}/`.
+
+| Material | What the operator sees |
+| --- | --- |
+| Markdown | Ranger renders the card, design, plan and stage text. Keep Ranger's links to items and sections working. |
+| PNG, JPEG, GIF and WebP | Images appear in the text where the author placed them. |
+| SVG | Show the diagram as an image. For a direct link to the SVG file, offer a download. |
+| HTML and other attachments | Download the file. Leave a general document viewer for a demonstrated need. |
+
+An [SVG used as an image](https://developer.mozilla.org/en-US/docs/Web/SVG/Guides/SVG_as_an_image) has different browser restrictions from an SVG opened as a document. Keep repository files out of the signed-in page as executable documents. Apply the download rule to the file response itself, including when someone opens a link in a new tab. Keep the installed Ranger's `embed/` files separate so its module still loads.
+
+### Stage 2 checks
+
+- On central, open a project other than the server default. Give the other machine a project of the same name. A save must change only the chosen checkout. Try naming a second project on the same machine inside the first one's URL and verify that the request never reaches Ranger.
+- Read a v1 board and edit a v2 item locally and through central. Search with a query, load an item's files and check that the replies retain Ranger's convention and error handling. Try a broken checkout beside a working one, then repair it without restarting. Check that a slow checkout leaves the other usable.
+- Move a card, then repeat with the card edited elsewhere before the move. Ranger's conflict needs a fresh read. Ask from an outdated machine view and verify that central sends nothing. Lose the reply after a successful move and verify that the move is never repeated automatically.
+- On both the local page and signed-in central, read a stage file with a relative PNG screenshot and a card with an SVG diagram. Check that the images load from the right checkout. Open a direct link to that same SVG, an HTML file and an unrecognized file type. Verify that each downloads and the file contents survive the trip.
 
 ## What carries over
 
