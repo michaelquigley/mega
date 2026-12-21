@@ -1,0 +1,394 @@
+<div id="mega-ranger" aria-label="Ranger in mega, a navigation study">
+  <!-- Example projects and conversations. Edits and answers stay in this sketch. -->
+  <style>
+    #mega-ranger {
+      --paper:light-dark(#faf9f7,#1b1c1e); --pane:light-dark(#efeee9,#232427);
+      --ink:light-dark(#24231f,#e6e4de); --soft:light-dark(#615f58,#9b998f);
+      --hair:light-dark(#d1cec5,#38393d); --blue:light-dark(#1f5f8b,#7ab3d9);
+      --chosen:light-dark(#c3d2db,#2e3a42); --request:light-dark(#d6336c,#f783ac);
+      --live:light-dark(#0f6d30,#46d97a); --mono:'Nordwand Mono',ui-monospace,'Cascadia Code',monospace;
+      color-scheme:light dark; container-type:inline-size; color:var(--ink);
+      font:15px/1.44 'Source Serif 4',Georgia,serif; overflow-wrap:anywhere;
+    }
+    #mega-ranger * {box-sizing:border-box; min-width:0}
+    #mega-ranger .shell {position:relative;display:grid;grid-template-columns:218px minmax(0,1fr);background:var(--paper);border:1px solid var(--hair);border-radius:6px;min-height:398px}
+    #mega-ranger .folded {grid-template-columns:46px minmax(0,1fr)}
+    #mega-ranger :is(button,input,textarea) {font:inherit;color:inherit;background:none;border:none;padding:0;margin:0}
+    #mega-ranger button {display:inline-flex;align-items:center;gap:6px;text-align:left;padding:4px 7px;border-radius:4px;overflow-wrap:anywhere}
+    #mega-ranger button:hover {background:var(--chosen)}
+    #mega-ranger svg {flex:none;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+    #mega-ranger :is(h1,h2,p) {font:inherit;letter-spacing:normal;margin:0;color:inherit}
+    #mega-ranger h1 {font-size:23px;line-height:1.17;font-weight:600}
+    #mega-ranger h2 {font-size:17px;font-weight:600}
+    #mega-ranger .strip {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+    #mega-ranger .spread {justify-content:space-between}
+    #mega-ranger .meta {font:12px/1.45 var(--mono);color:var(--soft)}
+    #mega-ranger .link {color:var(--blue)}
+    #mega-ranger .face {font-weight:600;font-size:17px}
+    #mega-ranger .site {font:12px/1.4 var(--mono);color:var(--soft)}
+    #mega-ranger .tool {color:var(--blue);min-height:30px}
+    #mega-ranger .tool svg {height:20px;width:20px}
+    #mega-ranger .glyph {display:inline-flex;position:relative;flex:none}
+    #mega-ranger .curation-mark {position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:1px;background:var(--request);box-shadow:0 0 0 1.5px var(--paper)}
+    #mega-ranger .edge .curation-mark {box-shadow:0 0 0 1.5px var(--pane)}
+    #mega-ranger :is(.tool,.ring):is(:hover,[aria-current]) .curation-mark {box-shadow:0 0 0 1.5px var(--chosen)}
+    #mega-ranger .curation-row {display:grid;gap:4px;align-items:start;width:100%;padding:15px 5px;border-radius:0;border-bottom:1px solid var(--hair)}
+    #mega-ranger .curation-row .face {font-weight:400}
+    #mega-ranger .curation-row .meta {display:block}
+    #mega-ranger button[aria-current] {background:var(--chosen)}
+    #mega-ranger .edge {border-right:1px solid var(--hair);background:var(--pane);border-radius:6px 0 0 6px;padding:10px 9px;display:flex;flex-direction:column;gap:12px}
+    #mega-ranger .folded .edge {padding:8px 0;align-items:center}
+    #mega-ranger .workspace {color:var(--blue)}
+    #mega-ranger .setting {display:flex;gap:9px;align-items:center;min-height:44px}
+    #mega-ranger .setting input {accent-color:var(--blue);flex:none;width:16px;height:16px}
+    #mega-ranger .member {border-top:1px solid var(--hair);padding:6px 0}
+    #mega-ranger .attention {border-block:1px solid var(--hair);padding:9px 0}
+    #mega-ranger .attention button {width:100%}
+    #mega-ranger .badge {border-radius:12px;background:var(--request);color:light-dark(#fff,#24231f);min-width:20px;font:600 12px/20px var(--mono);text-align:center}
+    #mega-ranger .tree {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+    #mega-ranger .project {flex-wrap:wrap;gap:2px 7px}
+    #mega-ranger .branch {margin-left:8px;border-left:1px solid var(--hair);padding-left:5px}
+    #mega-ranger .branch button {width:100%;font-size:14px}
+    #mega-ranger .mark {display:inline-block;width:7px;height:7px;border-radius:100%;flex:none;background:var(--live)}
+    #mega-ranger .ask {background:var(--request);border-radius:1px;width:9px;height:9px}
+    #mega-ranger .ring {justify-content:center;width:36px;height:36px}
+    #mega-ranger .ring .circle {width:22px;height:22px;border-radius:50%;border:3px solid var(--live)}
+    #mega-ranger .ring.request .circle {border-color:var(--request)}
+    #mega-ranger .ring .curation-mark {right:-4px;top:-4px;pointer-events:none}
+    #mega-ranger .fly {position:absolute;left:49px;top:80px;width:min(295px,100% - 56px);background:var(--pane);padding:9px;z-index:2;border:1px solid var(--hair);border-radius:6px;box-shadow:0 6px 22px #0002}
+    #mega-ranger .fly.switch {top:45px;display:grid;gap:4px;width:min(218px,100% - 56px)}
+    #mega-ranger .switch button {justify-content:space-between}
+    #mega-ranger .switch hr {border:0;border-top:1px solid var(--hair);width:100%;margin:3px 0}
+    #mega-ranger .body {padding:13px 20px 23px}
+    #mega-ranger .identity {padding-bottom:8px;border-bottom:1px solid var(--hair)}
+    #mega-ranger .identity .project {padding-left:0}
+    #mega-ranger .surfaces {display:flex;flex-wrap:wrap;gap:2px;padding:10px 0;align-items:center}
+    #mega-ranger .surfaces button {font-size:14px;border-bottom:2px solid transparent;border-radius:0}
+    #mega-ranger .surfaces button[aria-current] {border-color:var(--blue);color:var(--blue);background:transparent;font-weight:600}
+    #mega-ranger .inside {max-width:665px;margin:0 auto}
+    #mega-ranger .entry {margin-top:11px;display:grid;gap:11px}
+    #mega-ranger .label {padding:1px 6px;border-radius:3px;background:var(--pane);border:1px solid var(--hair);display:inline-block}
+    #mega-ranger .stage {display:grid;grid-template-columns:auto 1fr;gap:12px;border-top:1px solid var(--hair);padding:12px 0;align-items:baseline}
+    #mega-ranger .stage p {margin-top:5px;color:var(--soft);font-size:14px}
+    #mega-ranger .status {color:var(--blue);font:12px/1.5 var(--mono)}
+    #mega-ranger .list-row {display:flex;width:100%;flex-wrap:wrap;justify-content:space-between;gap:5px;padding:10px 6px;border-bottom:1px solid var(--hair);border-radius:0}
+    #mega-ranger .group {margin-top:18px}
+    #mega-ranger .lanes {display:grid;gap:10px;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:15px}
+    #mega-ranger .lanes .meta {font-size:11px}
+    #mega-ranger .ticket {width:100%;display:block;padding:9px;margin-top:8px;background:var(--pane);border:1px solid var(--hair);font-size:14px}
+    #mega-ranger .ticket .meta {display:block;margin-top:8px}
+    #mega-ranger .bubble {background:var(--pane);padding:12px;border-radius:5px}
+    #mega-ranger .prompt {border-left:3px solid var(--request);padding:5px 12px;display:grid;gap:8px}
+    #mega-ranger :is(textarea,input[type=search]) {display:block;padding:8px 10px;border:1px solid var(--hair);border-radius:4px;background:var(--paper);width:100%}
+    #mega-ranger .search {max-width:350px;margin-top:12px}
+    #mega-ranger textarea {resize:vertical;min-height:87px}
+    #mega-ranger .action {background:var(--pane);border:1px solid var(--hair)}
+    #mega-ranger .summary {color:var(--soft);margin-top:17px}
+    #mega-ranger .bottom {margin-top:auto;align-self:flex-start}
+    #mega-ranger .folded .bottom {align-self:center}
+    @container (max-width:880px) {
+      #mega-ranger .shell:not(.folded) {grid-template-columns:184px minmax(0,1fr)}
+      #mega-ranger .lanes {grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}
+      #mega-ranger .edge {padding-inline:6px}
+      #mega-ranger .body {padding-inline:13px}
+    }
+    @container (max-width:550px) {
+      #mega-ranger .shell:not(.folded) {grid-template-columns:minmax(0,1fr)}
+      #mega-ranger .shell:not(.folded) .edge {border-width:0 0 1px 0;border-style:solid;border-color:var(--hair);gap:4px}
+      #mega-ranger .shell:not(.folded) .bottom {display:none}
+      #mega-ranger .surfaces {gap:0}
+      #mega-ranger .body {padding-inline:10px}
+      #mega-ranger h1 {font-size:21px}
+    }
+    @media (pointer:coarse) {
+      #mega-ranger button,#mega-ranger .ring {min-width:44px;min-height:44px}
+      #mega-ranger :is(input,textarea) {font-size:16px}
+    }
+  </style>
+  <div class="shell"></div>
+  <script>
+  (() => {
+    const root = document.getElementById('mega-ranger')
+    const shell = root.querySelector('.shell')
+    const projects = {
+      mega: {owner:'fortyfive', conversation:'design · planning', agent:'Codex', version:1},
+      ranger: {owner:'twentytwo', conversation:'saved searches', agent:'Claude', version:2}
+    }
+    const items = {
+      limits: ['Plan limits across accounts', 'Inbox', 'Identify when two environments share a plan and when they use different accounts.'],
+      hub: ['Mega as the development hub', 'Horizon', 'Bring the tools a project uses into reach from its conversations.'],
+      embed: ['Ranger in mega', 'Researching', 'Open a project’s roadmap from mega, wherever the checkout lives. Keep the navigator in place and return to the same conversation with its draft intact.'],
+      failed: ['A failed turn says why', 'Researching', 'Put the reason on the failure line when the harness gives one.'],
+      archive: ['Archive and release in one step', 'Evaluating', 'When the agent has finished, choose Archive once. Release the idle runtime and keep the conversation and session.'],
+      color: ['Needs you indicator color', 'Evaluating', 'Use red for a request that needs an answer. Unread output alone gets a blue mark.'],
+      search: ['Filters and search on the v2 pages', 'Building', 'Find an item by its title or body, narrow the results by kind, tag or milestone, and save a search to reopen from the project header.'],
+      trial: ['Ranger v2', 'Evaluating', 'Try the new convention on Ranger’s own work. The roadmap and queue can each hold a different selection of items.'],
+      yaml: ['YAML line breaks and patch spans', 'Pending', 'Preserve the line endings of an item when editing its fields.']
+    }
+    const keys = {mega:['limits','hub','embed','failed','archive','color'],ranger:['trial','search','yaml']}
+    const views = {mega:['Roadmap'],ranger:['Roadmap','Queue','Curation','Flags','Search']}
+    const places = {mega:{view:'Roadmap'}, ranger:{view:'Curation'}}
+    const written = 'Which project should try the v2 convention next?'
+    const stage = 'Save searches in the header'
+    // Ranger's binoculars in one colour at the size of a navigator action.
+    const binoculars = '<svg aria-hidden="true" viewBox="0 0 24 24">'+
+      '<path fill="currentColor" stroke="none" d="M2 12.5 7 4a1.8 1.8 0 0 1 3.4 1l-1 5.5a5.8 5.8 0 0 0-7.4 2Zm20 0L17 4a1.8 1.8 0 0 0-3.4 1l1 5.5a5.8 5.8 0 0 1 7.4 2ZM11 6a1 1 0 0 1 2 0v3h-2Z"/>'+
+      '<circle cx="6.5" cy="15.5" r="4.3" stroke-width="2.2"/><circle cx="17.5" cy="15.5" r="4.3" stroke-width="2.2"/>'+
+      '<circle cx="12" cy="11.2" r="1.45" stroke-width="1.2"/></svg>'
+    const icons = {
+      board:'M3 4h18v16H3z M8 4v11 M13 4v7 M17 4v9',
+      panel:'M3 4h18v16H3z M9 4v16 M16 9l-3 3 3 3',
+      layers:'M2 8l10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5',
+      back:'M20 12H4 M10 6l-6 6 6 6', close:'M6 6l12 12 M18 6 6 18',
+      edit:'M4 16l12-12 4 4-12 12-5 1z M14 6l4 4',
+      moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+      up:'M3 4h18v16H3z M9 4v16 M14 9l3 3-3 3'
+    }
+    const icon = key => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[key]+'"/></svg>'
+    const button = (action, label, face, cls='', current=false) =>
+      '<button type="button" class="cursor-interaction '+cls+'" data-go="'+action+'" aria-label="'+label+'" data-tooltip="'+label+'"'+(current?' aria-current="page"':'')+'>'+face+'</button>'
+    const project = p => button('project:'+p, 'Open '+p+' on '+projects[p].owner,
+      '<span class="face">'+p+'</span><span class="site">'+projects[p].owner+'</span>', 'project')
+    const data = {at:'ranger', page:'manage', workspace:'hq', folded:true, answered:false, palette:'auto'}
+    const showCuration = {hq:true, focus:false}
+    const drafts = {}
+    const positions = new Map()
+    const replies = {mega:'Keep interrupted turns as they are.',ranger:'Try this in another checkout as well.'}
+    const query = {mega:'',ranger:''}
+    // The two switches simulate what Ranger reports, independent of mega's conversations.
+    const style = {glyph:'Binoculars',question:true,stage:true}
+    const curation = p => projects[p].version===2 ? Number(style.question)+Number(style.stage) : 0
+    const curationLabel = n => n?', '+n+(n===1?' entry':' entries')+' awaiting curation':''
+    const marked = (face,n) => '<span class="glyph">'+face+(n?'<i class="curation-mark" aria-hidden="true"></i>':'')+'</span>'
+    let fly = null
+    function tool(p) {
+      const dirty = keys[p].some(id => id in drafts)
+      const count = curation(p)
+      const label = 'Ranger for '+p+' on '+projects[p].owner+curationLabel(count)+(dirty?', draft open':'')
+      const face = style.glyph==='Binoculars'?binoculars:icon('board')
+      return button('tool:'+p,label,marked(face,count),'tool',data.at===p && data.page==='tool')
+    }
+    const attention = p => p==='mega' && !data.answered
+    function thread(p) {
+      const title = projects[p].conversation
+      return button('chat:'+p,title+' in '+p,'<i class="mark'+(attention(p)?' ask':'')+'"></i>'+title,'',data.at===p && data.page==='chat')
+    }
+    function group(p) {
+      return '<div><div class="tree">'+project(p)+'<span class="strip">'+tool(p)+(fly===p?button('close','Close',icon('close')):'')+'</span></div><div class="branch">'+thread(p)+'</div></div>'
+    }
+    function ring(p) {
+      const count = showCuration[data.workspace]?curation(p):0
+      return button('ring:'+p,p+' on '+projects[p].owner+curationLabel(count),marked('<span class="circle"></span>',count),
+        'ring'+(attention(p)?' request':''),data.page!=='manage' && data.at===p)
+    }
+    function popup() {
+      if(!fly) return ''
+      if(fly!=='workspaces') return '<div class="fly">'+group(fly)+'</div>'
+      return '<div class="fly switch">'+Object.keys(showCuration).map(name=>
+        button('switch:'+name,name,name+(data.workspace===name?' ✓':''),'',data.workspace===name)).join('')+
+        '<hr>'+button('manage','Manage workspace','Manage workspace','link')+'</div>'
+    }
+    function manage() {
+      return '<div class="inside entry"><div class="identity"><div class="meta">Manage workspace</div><h1>'+data.workspace+'</h1></div>'+
+        '<label class="setting cursor-interaction"><input type="checkbox" class="cursor-interaction"'+(showCuration[data.workspace]?' checked':'')+'>Show curation on project rings</label>'+
+        '<h2>Projects</h2><div>'+Object.keys(projects).map(p=>'<div class="tree member">'+project(p)+tool(p)+'</div>').join('')+'</div></div>'
+    }
+    function navigator() {
+      const narrow = data.folded
+      const fold = button('fold',narrow?'Expand navigator':'Fold navigator',icon(narrow?'up':'panel'))
+      const waiting = button('chat:mega','Next waiting conversation', '<span class="badge">1</span>'+(narrow?'':'Needs you <span class="meta">Ctrl+/</span>'))
+      const switcher = button('workspaces','Switch workspace, '+data.workspace,icon('layers')+(narrow?'':'<b>'+data.workspace+'</b>'),'workspace')
+      return '<nav class="edge" aria-label="Workspace '+data.workspace+'">'+
+        (narrow?fold+switcher:'<div class="strip spread">'+switcher+fold+'</div>')+
+        (data.answered?'':'<div class="attention">'+waiting+'</div>')+
+        Object.keys(projects).map(narrow?ring:group).join('')+
+        button('theme','Switch palette',icon('moon')+(narrow?'':'<span class="meta">Palette</span>'),'bottom')+
+        popup()+'</nav>'
+    }
+    function surfaces(p,place) {
+      return '<div class="surfaces">'+views[p].map((name,i)=>{
+        const n = name==='Curation'?String(curation(p)):name==='Flags'?'0':''
+        return button('view:'+i,name+(n?' '+n:''),name+(n?' <span class="meta">'+n+'</span>':''),'',place.view===name)
+      }).join('')+'</div>'
+    }
+    const awaiting = '<span class="status">awaiting acceptance</span>'
+    function detail(p,place) {
+      const id = place.item
+      const [title,lane] = items[id]
+      const edit = id in drafts
+      const back = place.view
+      return '<div class="inside entry"><div class="strip spread">'+
+        button('up','Back to '+back,icon('back')+back,'link')+
+        (edit?'<span class="meta">Draft</span>':button('edit','Edit item',icon('edit')+'Edit','link'))+
+        '</div><h1>'+title+'</h1><div class="strip meta"><span class="label">'+lane.toLowerCase()+'</span>'+
+        (id==='search'?'story':id==='embed'?'epic · spike':'')+'</div>'+
+        (edit?'<textarea rows="3" maxlength="2000" aria-label="Item draft"></textarea><div class="strip">'+button('save','Save in sketch','Save','action')+button('cancel','Cancel edit','Cancel','link')+'</div>':'<p class="item-body"></p>')+
+        (id==='search'?'<h2>Stages</h2><div><div class="stage"><span class="meta">01</span><div class="strip spread"><strong>Search by text and metadata</strong><span class="meta">accepted</span></div></div>'+
+          '<div class="stage"><span class="meta">02</span><div><div class="strip spread"><strong>'+stage+'</strong>'+(style.stage?awaiting:'<span class="meta">accepted</span>')+'</div>'+
+          '<p>Reopen “Hover bugs” from the queue. Check that both the words and the filters come back.</p></div></div></div>':'')+
+        (id==='trial' && style.question?'<h2>Curation</h2><p>'+written+'</p>':'')+'</div>'
+    }
+    function results(p,view) {
+      const filter = p==='mega'||view==='Search'?query[p].trim().toLowerCase():''
+      const ids = keys[p].filter(id=>items[id].join(' ').toLowerCase().includes(filter))
+      if (view==='Flags') return '<p class="summary">No flags for this project.</p>'
+      if (view==='Curation') return '<div class="inside">'+
+        (style.question?button('item:trial',written,'<span class="meta">Ranger v2 · item</span><span class="face">'+written+'</span>','curation-row'):'')+
+        (style.stage?button('item:search',stage+', awaiting acceptance','<span class="meta">'+items.search[0]+' · stage 02</span><span class="strip spread"><span class="face">'+stage+'</span>'+awaiting+'</span>','curation-row'):'')+
+        (curation(p)?'':'<p class="summary">Nothing awaits curation.</p>')+'</div>'
+      if (!ids.length) return '<p class="summary">No matching items.</p>'
+      if (view==='Roadmap') {
+        const lanes = ['Inbox','Horizon',p==='mega'?'Researching':'Pending','Building','Evaluating']
+        return '<div class="lanes">'+lanes.map(lane=>{
+          const held = ids.filter(id=>items[id][1]===lane)
+          return '<div><div class="meta">'+lane+' '+held.length+'</div>'+held.map(id=>button('item:'+id,items[id][0],items[id][0]+(id==='embed'?'<span class="meta">epic · spike</span>':''),'ticket')).join('')+'</div>'
+        }).join('')+'</div>'
+      }
+      return ids.map(id=>'<div class="group meta">'+items[id][1]+'</div>'+button('item:'+id,items[id][0],items[id][0]+(id==='search' && style.stage?awaiting:''),'list-row')).join('')
+    }
+    function ranger(p) {
+      const place = places[p]
+      const search = p==='mega'||place.view==='Search'
+      const content = place.item?detail(p,place):(search?'<input type="search" class="search" maxlength="80" aria-label="Search items" placeholder="Search items">':'')+
+        '<div class="results">'+results(p,place.view)+'</div>'
+      return (p==='mega'?'':surfaces(p,place))+content
+    }
+    function chat(p) {
+      const question = '<div class="prompt"><span class="meta">Question</span><strong>Repeat the reason on the failure line if the reply already gave it?</strong><div class="strip">'+
+        button('answer:repeat','Repeat it','Repeat it','action')+button('answer:once','Show it once','Show it once','action')+'</div></div>'
+      return '<div class="inside entry"><div class="strip spread"><h1>'+projects[p].conversation+'</h1><span class="meta">'+projects[p].agent+'</span></div>'+
+        '<p class="bubble">'+(p==='mega'?'When a turn fails, show me the reason the harness gave.':'How should a saved search behave when an item changes?')+'</p>'+
+        (attention(p)?question:'<p>'+(p==='mega'?'Answered with “'+(data.answered==='repeat'?'Repeat it':'Show it once')+'”.':'Reopening it runs the search over the current items with the same filters.')+'</p>')+
+        '<label class="meta" for="mr-reply">Reply draft</label><textarea id="mr-reply" maxlength="2000"></textarea></div>'
+    }
+    function render() {
+      const p = data.at
+      shell.classList.toggle('folded',data.folded)
+      root.style.colorScheme = data.palette==='auto'?'light dark':data.palette
+      const projectPage = '<div class="entry"><h2>Conversations</h2><div>'+thread(p)+'</div></div>'
+      const body = data.page==='manage'?manage():'<div class="strip spread identity">'+project(p)+
+        (data.page==='tool'?(p==='mega'?'<span class="meta">Roadmap</span>':''):tool(p))+'</div>'+
+        (data.page==='tool'?ranger(p):data.page==='chat'?chat(p):projectPage)
+      shell.innerHTML = navigator()+'<section class="body" aria-label="Selected view">'+body+'</section>'
+      if(fly && fly!=='workspaces') {
+        const pop = shell.querySelector('.fly')
+        const target = shell.querySelector('[data-go="ring:'+fly+'"]')
+        pop.style.top = Math.min(target.offsetTop-8,shell.clientHeight-pop.offsetHeight-6)+'px'
+      }
+      const area = shell.querySelector('textarea')
+      if(area) {
+        const id = data.page==='chat'?p:places[p].item
+        area.value = data.page==='chat'?replies[p]:drafts[id]
+        const position = positions.get(id)
+        if(position) {
+          area.setSelectionRange(position.start,position.end,position.direction)
+          area.scrollTop=position.scroll
+        }
+        const rememberPlace = () => positions.set(id,{
+          start:area.selectionStart,end:area.selectionEnd,direction:area.selectionDirection,scroll:area.scrollTop
+        })
+        area.addEventListener('blur',rememberPlace)
+        area.addEventListener('select',rememberPlace)
+      }
+      const text = shell.querySelector('.item-body')
+      if(text) text.textContent = items[places[p].item][2]
+      const field = shell.querySelector('.search')
+      if(field) field.value = query[p]
+    }
+    function remember() {
+      if(window.openai?.setWidgetState) window.openai.setWidgetState({
+        modelContent:{workspace:data.workspace,showCuration:{...showCuration},project:data.page==='manage'?null:data.at,view:data.page==='tool'?places[data.at].view:data.page},
+        privateContent:{...data,places,showCuration:{...showCuration}}
+      }).catch(()=>{})
+    }
+    function restore(snapshot) {
+      const s = snapshot?.privateContent
+      if(!s || !Object.hasOwn(projects,s.at) || !['tool','chat','project','manage'].includes(s.page)) return
+      if(Object.hasOwn(showCuration,s.workspace)) data.workspace=s.workspace
+      for(const name of Object.keys(showCuration)) {
+        if(typeof s.showCuration?.[name]==='boolean') showCuration[name]=s.showCuration[name]
+      }
+      data.at=s.at
+      data.page=s.page
+      data.folded=!!s.folded
+      data.answered=['repeat','once'].includes(s.answered)?s.answered:false
+      data.palette=['light','dark'].includes(s.palette)?s.palette:'auto'
+      for(const p of Object.keys(places)) {
+        const saved=s.places?.[p]
+        if(views[p].includes(saved?.view)) places[p]={view:saved.view,item:keys[p].includes(saved.item)?saved.item:null}
+      }
+      render()
+    }
+    root.addEventListener('input',event=>{
+      const p = data.at
+      if(event.target.type==='checkbox') {
+        showCuration[data.workspace]=event.target.checked
+        render()
+        shell.querySelector('.setting input').focus()
+        remember()
+      } else if(event.target.matches('.search')) {
+        query[p]=event.target.value
+        shell.querySelector('.results').innerHTML=results(p,places[p].view)
+      } else if(data.page==='chat') replies[p]=event.target.value
+      else drafts[places[p].item]=event.target.value
+    })
+    root.addEventListener('click',event=>{
+      const control=event.target.closest('button')
+      if(!control && (!fly || event.target.closest('.fly'))) return
+      const [action,key]=(control?.dataset.go||'close').split(':')
+      const p=data.at, place=places[p], id=place.item
+      const last=fly
+      fly=null
+      switch(action) {
+        case 'fold': data.folded=!data.folded; break
+        case 'workspaces': fly=last===action?null:action; break
+        case 'switch': data.workspace=key; break
+        case 'manage': data.page='manage'; break
+        case 'theme': data.palette=(data.palette==='auto'?matchMedia('(prefers-color-scheme:dark)').matches:data.palette==='dark')?'light':'dark'; break
+        case 'ring': fly=last===key?null:key; break
+        case 'project': case 'tool': case 'chat': data.at=key; data.page=action; break
+        case 'answer': data.answered=key; break
+        case 'view': place.view=views[p][key]; place.item=null; break
+        case 'item': place.item=key; break
+        case 'up': place.item=null; break
+        case 'edit': drafts[id]=items[id][2]; break
+        case 'cancel': delete drafts[id]; positions.delete(id); break
+        case 'save': {
+          items[id][2]=drafts[id]
+          delete drafts[id]
+          positions.delete(id)
+          break
+        }
+      }
+      render()
+      if(action==='edit'||action==='tool'||action==='chat'||action==='item') shell.querySelector('textarea')?.focus({preventScroll:true})
+      if(fly) shell.querySelector(fly==='workspaces'?'.switch button':'.fly .tool').focus()
+      if(action==='switch') shell.querySelector('.workspace').focus()
+      if(action==='manage') shell.querySelector('.setting input').focus()
+      if(action==='fold') shell.querySelector('[data-go="fold"]').focus()
+      remember()
+    })
+    root.addEventListener('keydown',event=>{
+      if(event.key==='Escape' && fly) {
+        const id=fly
+        fly=null
+        render()
+        shell.querySelector(id==='workspaces'?'.workspace':'[data-go="ring:'+id+'"]').focus()
+      }
+      if(event.ctrlKey && event.code==='Slash' && !data.answered) {
+        event.preventDefault()
+        shell.querySelector('[data-go="chat:mega"]').click()
+      }
+    })
+    render()
+    restore(window.openai?.widgetState)
+    window.addEventListener('openai:set_globals',event=>restore(event.detail.globals?.widgetState))
+    if(globalThis.Tweak) {
+      const tweak=new Tweak({container:root,onChange:render})
+      tweak.addSelect(style,'glyph',{label:'Ranger glyph',options:['Binoculars','Board']})
+      tweak.addToggle(style,'question',{label:'Open question on an item'})
+      tweak.addToggle(style,'stage',{label:'Stage awaiting acceptance'})
+    }
+  })()
+  </script>
+</div>

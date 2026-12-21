@@ -1,6 +1,6 @@
 ---
 title: codex sessions leave an empty /tmp/.git on the host
-state: researching
+state: horizon
 created: 2026-11-25
 tags: [defect, spike]
 ---

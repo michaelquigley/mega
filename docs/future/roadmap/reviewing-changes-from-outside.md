@@ -1,6 +1,6 @@
 ---
 title: reviewing changes from outside
-state: researching
+state: horizon
 created: 2026-11-18
 tags: [feature, spike]
 ---

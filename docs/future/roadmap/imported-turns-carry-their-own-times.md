@@ -1,6 +1,6 @@
 ---
 title: imported turns carry their own times
-state: researching
+state: horizon
 created: 2026-11-16
 tags: [enhancement]
 ---

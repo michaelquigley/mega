@@ -1,8 +1,13 @@
 building:
 horizon:
   - reply-with-text-block-pasted-and-misattributed.md
+  - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
+  - imported-turns-carry-their-own-times.md
+  - a-requests-payload-has-a-declared-shape.md
+  - reviewing-changes-from-outside.md
   - connect-an-environment-to-central-over-zrok.md
   - start-up-reads-every-log.md
+  - plan-limits-across-accounts-and-environments.md
   - mega-as-the-development-hub.md
   - the-orchestration-framework-is-extracted.md
   - mega-stops-mirroring-claudes-settings.md
@@ -27,10 +32,6 @@ researching:
   - mega-on-macos-and-windows.md
   - project-mcp-servers-and-hooks-run-without-approval.md
   - the-checks-run-in-a-browser-michael-does-not-use.md
-  - reviewing-changes-from-outside.md
-  - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
-  - imported-turns-carry-their-own-times.md
-  - a-requests-payload-has-a-declared-shape.md
 evaluating:
   - archive-and-release-in-one-step.md
   - needs-you-indicator-color.md
@@ -38,4 +39,3 @@ evaluating:
   - new-conversation-on-rail-pop-out.md
   - plan-limits-pace.md
 inbox:
-  - plan-limits-across-accounts-and-environments.md

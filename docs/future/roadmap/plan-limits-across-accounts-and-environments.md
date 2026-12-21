@@ -1,6 +1,6 @@
 ---
 title: plan limits across accounts and environments
-state: inbox
+state: horizon
 created: 2026-12-19
 tags: [feature]
 ---
