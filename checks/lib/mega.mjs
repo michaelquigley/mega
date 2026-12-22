@@ -165,9 +165,10 @@ export async function checkFootStatus(t, page, label, material, tone, { name, wa
 // { bare: true } sets up a newcomer's machine instead: no fakes, no Claude
 // settings, a config that names no harness path, so mega looks where its
 // defaults say, and a PATH, mega's own and the scratch HOME's profile, that
-// holds this node and the system directories and no harness. the shim is the
-// checkout's own, as `make` stamps it. nothing a bare suite starts can reach a
-// real harness, since none can be found.
+// holds this node, the fake npm and the system directories and no harness.
+// Claude's bridge is the one mega manages, which waits for `mega setup
+// claude`. nothing a bare suite starts can reach a real harness, since none
+// can be found.
 const systemPath = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 // { tz } runs the service in that time zone, with TZ, so a suite can give
 // its pages another and check that times are said in the service's.
@@ -377,17 +378,18 @@ export async function suite(name, { bare = false, tz, searchDirs = [], megaName 
   const snapshots = process.env.MEGA_CHECK_DISABLE_SNAPSHOTS === '1' ? ['snapshots:', '  keep: 0'] : []
   let servicePath = process.env.PATH
   if (bare) {
-    // node alone, in a directory of its own: the one node is installed in
-    // may hold harnesses installed with npm -g. the scratch HOME's profile
-    // puts it on PATH, as a newcomer's own profile would, and holds nothing
-    // else; there are no Claude settings.
+    // node, with the fake npm (shim/claude/fake/npm), in a directory of its
+    // own: the one node is installed in may hold harnesses installed with
+    // npm -g. the scratch HOME's profile puts it on PATH, as a newcomer's own
+    // profile would, and holds nothing else; there are no Claude settings.
     mkdirSync(join(dir, 'bin'))
     symlinkSync(process.execPath, join(dir, 'bin/node'))
+    symlinkSync(join(repo, 'shim/claude/fake/npm'), join(dir, 'bin/npm'))
     servicePath = `${join(dir, 'bin')}:${systemPath}`
     writeFileSync(join(dir, 'home/.profile'), `export PATH="${join(dir, 'bin')}:$PATH"\n`)
     writeFileSync(
       config,
-      [`listen: 127.0.0.1:${port}`, `data: ${join(dir, 'data')}`, ...(megaName ? [`name: ${megaName}`] : []), ...snapshots, 'claude:', `  shim: ${join(repo, 'shim/claude')}`, 'environment:', '  shell: /bin/bash', ''].join('\n'),
+      [`listen: 127.0.0.1:${port}`, `data: ${join(dir, 'data')}`, ...(megaName ? [`name: ${megaName}`] : []), ...snapshots, 'environment:', '  shell: /bin/bash', ''].join('\n'),
     )
   } else {
     // the fake claude shim, beside the real shim's dependencies, since mega's

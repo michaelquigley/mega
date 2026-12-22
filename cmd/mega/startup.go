@@ -105,7 +105,7 @@ func start(cfg *config.Config) (*instance, error) {
 		listener.Close()
 		return nil, err
 	}
-	claudeHarness := claude.New(claude.Config{Node: cfg.Claude.Node, Shim: cfg.Claude.Shim, Executable: cfg.Claude.Executable, Where: cfg.Where(), FileRead: cfg.FileRead})
+	claudeHarness := newClaude(cfg)
 	svc, err := service.New(reg, service.Options{
 		IsUntrusted:  untrustedChecker(),
 		EventLogPath: cfg.EventLogPath,
@@ -126,7 +126,7 @@ func start(cfg *config.Config) (*instance, error) {
 		listener.Close()
 		return nil, fmt.Errorf("starting service: %w", err)
 	}
-	dl.Debugf("claude: node='%s' shim='%s' executable='%s'", cfg.Claude.Node, cfg.Claude.Shim, cfg.Claude.Executable)
+	dl.Debugf("claude: node='%s' shim='%s' executable='%s' (with no shim, the bridge in '%s')", cfg.Claude.Node, cfg.Claude.Shim, cfg.Claude.Executable, cfg.ClaudePath())
 	dl.Debugf("codex: binary='%s'", cfg.Codex.Binary)
 	dl.Infof("project environments resolve through '%s', within %s", resolver.Shell, resolver.Timeout)
 	srv := server.New(svc, about(cfg, claudeHarness))

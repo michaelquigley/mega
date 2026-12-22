@@ -4,33 +4,7 @@ Build the [design](installing-mega.md) in four stages. Stages 1 and 2 belong to 
 
 ## Stage 1. Run Claude from an installed mega
 
-**Remove the checkout default.** In [the Makefile](../../Makefile) drop `SHIM_DIR`, the shim linker flag and the `shim` prerequisite of `build`. Preserve version stamping and `make push`. Keep the checkout install for the tests and fakes that use it. Remove `defaultClaudeShim` from [config](../../internal/config/config.go). Put a small Go package beside [the bridge](../../shim/claude/shim.mjs). Embed exactly `shim.mjs`, `package.json` and `package-lock.json`. No generated copies or recursive embed.
-
-Use one constructor from [startup](../../cmd/mega/startup.go) and [version](../../cmd/mega/version.go) for the Claude configuration. An explicit `claude.shim` wins even when broken. Retain its script and SDK checks, including support for the fake shim. Advice about installing its dependencies should name that directory and `npm ci`. Refuse setup with the override in force and explain how to switch. Nothing writes through the override.
-
-**Install dependencies while stopped.** Add `setup claude` under [the Cobra root](../../cmd/mega/main.go). Use `config.Load` with the same flags and report the absolute data directory. Take [`registry.AcquireLock(cfg.LockPath())`](../../internal/registry/lock.go) as `serve` and `daemon` do. Hold it throughout setup. If busy, tell the operator to stop that environment and retry. Leave the running process and its files alone.
-
-Use one directory, `<data>/claude/`. A small file called `installed` holds the SHA-256 of the embedded `package-lock.json` from the last successful setup. A change to the script or mega's version leaves it valid.
-
-1. If the digest matches and the local SDK manifest and entry file are present, report success without running npm.
-2. Otherwise check Node via `claude.node` and npm on the invoking shell's PATH. Document Node 24. Clear `installed` before changing the tree. Write the embedded npm files and run [`npm ci`](https://docs.npmjs.com/cli/v11/commands/npm-ci/) in place with `--omit=optional --ignore-scripts --no-audit --no-fund`. Use the same install options for the checkout shim in tests and CI.
-3. Import the local SDK with the configured Node. Write `installed` last. On failure report the failed step and let the operator retry. The same command replaces dependencies on a downgrade. Setup starts no service, project activation, harness or login.
-
-**Use the bridge.** Share the same install check between setup and [the Claude adapter](../../internal/harness/claude/claude.go). Keep `Check` cheap and read-only. [State reads](../../internal/service/firstrun.go) and [project preflight](../../internal/service/environment.go) call it under the service mutex. Check Node and native Claude as now, then the managed install. A missing or stale install means a `harness.MissingError` telling the operator to stop the environment, run `mega setup claude` with the flags for that data directory and restart. The service already translates this to `executable_missing`.
-
-In `Harness.command` check only Node and the bridge dependencies. Keep the native executable check in `Check`, `Models` and `Launch`. The `list` and `messages` commands need only the SDK and Node. Test that discovery, preview and history still work while the native executable is missing and that models and launch give the existing refusal.
-
-Adjust the [project trust notice](../../ui/src/components/ProjectDetail.tsx) with copy alone. Mega cannot launch Claude yet. If Claude Code is installed, the operator can already open it in a terminal in this checkout to answer the trust prompt. Keep the existing reason or link to the environment.
-
-Only when preparing a managed command put the running build's script beside its dependencies. Compare the bytes and use [durable.Replace](../../internal/durable) on a difference or absence. Use that directory for `cmd.Dir` and the absolute script path. Preserve `place.Find`, `place.Env` and permission behavior.
-
-Keep `Locate`, `SDKVersion`, startup messages and `mega version` consistent. Only report a managed SDK for a matching install. [About](../../internal/server/about.go) keeps its startup value. Neither `mega version` nor status checks write the script.
-
-**Prove it.** Start without setup and show the remedy. Check setup refuses while the data directory is held. Stop, run setup twice and restart. A recording npm should see one call. Check a failed install leaves Claude unavailable until a successful retry. Cover the configured data path, the override and a lockfile change. Keep Codex, pi and central independent of setup.
-
-The [bare browser fixture](../../checks/lib/mega.mjs) currently points at the checkout too. Exercise the managed default in [firstrun](../../checks/firstrun.mjs). Prepare each fresh data directory that needs a working Claude before starting its service. Check the trust notice before and after project resolution. Keep the existing fake path elsewhere. Run `make test` and `make checks SUITE='firstrun side conversation combined'` on scratch copies. Run `make e2e` with the real Claude trips using one scratch managed install in place of [the hard-coded checkout](../../internal/e2e/claude_test.go). Share setup across those trips, preserve skips and clean up in [TestMain](../../internal/e2e/summary_test.go). Follow the admission rules in [AGENTS.md](../../AGENTS.md). Until the old service has been retired, an install into the working checkout's `shim/claude` can still disrupt a live launch.
-
-Update the README, shim README, current design and guide, and changelog as this lands. Cover migration from the stamped default and removal of old overrides, including the override in the guide's sample. Leave operator files alone.
+Built 2026-12-22, as [Setting up Claude](../current/mega.md#setting-up-claude) describes.
 
 ## Stage 2. Keep the build GitHub tested
 

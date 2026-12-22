@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -223,10 +224,7 @@ func builds() map[string]string {
 			find = res.Before
 		}
 	}
-	hs := []harness.Harness{codex.New(codex.Config{Binary: env("MEGA_E2E_CODEX", "codex")}), newPiHarness()}
-	if c, err := newClaudeHarness(); err == nil {
-		hs = append(hs, c)
-	}
+	hs := []harness.Harness{codex.New(codex.Config{Binary: env("MEGA_E2E_CODEX", "codex")}), newPiHarness(), newClaudeHarness()}
 	out := map[string]string{}
 	for _, h := range hs {
 		if v, ok := h.(harness.Versioner); ok {
@@ -252,16 +250,26 @@ func orUnread(v string) string {
 // of the round trips' own: codex makes one while a sandboxed command runs and
 // leaves it when the command is cut off, and anything that walks up from a
 // directory under /tmp for a repository stops at it. one that was there
-// before the run is left.
+// before the run is left. the claude bridge's scratch directory is its own,
+// from before the first round trip to after the last.
 func TestMain(m *testing.M) {
+	scratch, err := os.MkdirTemp("", "mega-e2e-claude-")
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	claudeBridge = filepath.Join(scratch, "claude")
 	before := builds()
-	_, err := os.Lstat(tmpGit)
+	_, err = os.Lstat(tmpGit)
 	tmpGitBefore := err == nil
 	code := m.Run()
 	after := builds()
 	fmt.Print(summarize(before, after))
 	if fi, err := os.Lstat(tmpGit); !tmpGitBefore && err == nil && fi.IsDir() && os.Remove(tmpGit) == nil {
 		fmt.Printf("removed an empty %s that appeared during the run\n", tmpGit)
+	}
+	if err := os.RemoveAll(scratch); err != nil {
+		fmt.Println(err)
 	}
 	os.Exit(code)
 }

@@ -27,7 +27,7 @@ check_port() {
 }
 
 # build_mega builds this checkout's mega into the scratch root. the embedded
-# UI and the shim's dependencies come from `make`.
+# UI comes from `make`.
 build_mega() {
   [[ -f $repo/ui/dist/index.html ]] || die "the UI build is missing; run 'make' first"
   mkdir -p "$probe_root"

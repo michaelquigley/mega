@@ -5,11 +5,6 @@ ifeq ($(filter-out /,$(abspath $(GOBIN))),)
 $(error GOBIN is '$(GOBIN)'; it must name a real directory)
 endif
 
-# the claude shim runs from the checkout (it needs its node_modules), so the
-# installed binary is stamped with where to find it; claude.shim overrides.
-SHIM_DIR := $(CURDIR)/shim/claude
-LDFLAGS := -X github.com/michaelquigley/mega/internal/config.defaultClaudeShim=$(SHIM_DIR)
-
 # the installed binary says its version, stamped as ci stamps one with push's
 # ci/version.sh: the v* tag on HEAD, or else the patch after the latest v* tag
 # (v0.0.0 with none) as -dev.DATE.SHORT, with the commit beside it. a tree
@@ -19,6 +14,7 @@ LDFLAGS := -X github.com/michaelquigley/mega/internal/config.defaultClaudeShim=$
 # go build alone, as the checks and the e2e use, is a developer build too.
 BUILD_PKG := github.com/michaelquigley/push/build
 BUILD_HASH := $(shell git rev-parse HEAD 2>/dev/null)
+LDFLAGS :=
 ifneq ($(BUILD_HASH),)
 BUILD_DIRTY := $(shell git status --porcelain --untracked-files=normal | head -1)
 BUILD_TAG := $(if $(BUILD_DIRTY),,$(shell git tag --points-at HEAD | grep -E '^v[0-9]' | head -1))
@@ -41,12 +37,14 @@ frontend:
 frontend-test: frontend
 	npm --prefix ui run lint
 
-# install the shim's pinned agent sdk exactly as locked.
+# install the shim's pinned agent sdk exactly as locked, as `mega setup
+# claude` does for an installed mega. only the tests and the checks' fakes use
+# this one: the binary carries the shim, and runs none from the checkout.
 shim:
-	npm --prefix shim/claude ci
+	npm --prefix shim/claude ci --omit=optional --ignore-scripts --no-audit --no-fund
 
 # depends on frontend so go:embed all:dist always has content.
-build: frontend shim
+build: frontend
 	go install -ldflags "$(LDFLAGS)" ./...
 
 # push labels the build with the host platform. An explicit GOBIN makes
@@ -62,7 +60,8 @@ test: frontend-test shim
 	go vet ./...
 
 # harness round trips against the disposable fixtures. these drive the real
-# claude code with the operator's login and cost model turns; run by hand.
+# claude code with the operator's login and cost model turns; run by hand. the
+# claude ones share one scratch `mega setup claude`, which runs npm.
 # the fixtures, and any other setting internal/e2e/doc.go names, come from
 # the environment or from e2e.local.mk, an optional, git-ignored file of make
 # assignments beside this one (MEGA_E2E_CLAUDE_FIXTURE ?= /path, so a value in
@@ -72,7 +71,7 @@ test: frontend-test shim
 E2E_VARS := MEGA_E2E_CLAUDE_FIXTURE MEGA_E2E_CODEX_FIXTURE MEGA_E2E_PI_FIXTURE MEGA_E2E_NODE MEGA_E2E_CLAUDE MEGA_E2E_CODEX MEGA_E2E_PI MEGA_E2E_CLAUDE_MODEL MEGA_E2E_CODEX_MODEL MEGA_E2E_PI_MODEL
 E2E_ENV = $(foreach v,$(E2E_VARS),$(if $($(v)),$(v)='$($(v))'))
 
-e2e: shim
+e2e:
 	$(E2E_ENV) go test -tags e2e -count=1 -v -timeout 30m ./internal/e2e/
 
 # the browser checks: every suite in checks/, or SUITE=name (or a list), each

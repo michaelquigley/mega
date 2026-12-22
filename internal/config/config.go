@@ -35,11 +35,6 @@ const (
 	DefaultClaudeExecutable = "claude"
 )
 
-// defaultClaudeShim is the shim directory, stamped at build time by the
-// Makefile (-ldflags -X) because the shim and its node_modules live in the
-// checkout, not in the binary.
-var defaultClaudeShim string
-
 // Config is the environment service's configuration.
 type Config struct {
 	Listen string
@@ -129,8 +124,9 @@ type Codex struct {
 	Binary string
 }
 
-// Claude locates what the claude adapter runs: node, the shim directory, and
-// the claude code executable the sdk drives.
+// Claude locates what the claude adapter runs: node, the operator's own shim
+// directory, empty for the bridge mega manages (ClaudePath), and the claude
+// code executable the sdk drives.
 type Claude struct {
 	Node       string
 	Shim       string
@@ -144,7 +140,7 @@ type Claude struct {
 func Load(configPath, dataOverride, listenOverride string) (*Config, error) {
 	cfg := &Config{
 		Listen:    defaultListen,
-		Claude:    Claude{Node: "node", Shim: defaultClaudeShim, Executable: DefaultClaudeExecutable},
+		Claude:    Claude{Node: "node", Executable: DefaultClaudeExecutable},
 		Codex:     Codex{Binary: "codex"},
 		Pi:        Pi{Binary: "pi"},
 		Ranger:    Ranger{Binary: "ranger"},
@@ -195,6 +191,11 @@ func Load(configPath, dataOverride, listenOverride string) (*Config, error) {
 			return nil, err
 		}
 		*path = expanded
+	}
+	// the claude bridge runs in a directory under this one, and messages name
+	// it, so it is absolute wherever the config or the flag starts from.
+	if abs, err := filepath.Abs(cfg.Data); err == nil {
+		cfg.Data = abs
 	}
 	cfg.Name = strings.TrimSpace(cfg.Name)
 	cfg.Types = typeNames(cfg.Types)
@@ -319,6 +320,12 @@ func (c *Config) RegistryPath() string {
 // directory's only writer.
 func (c *Config) LockPath() string {
 	return filepath.Join(c.Data, lockFile)
+}
+
+// ClaudePath is where the managed claude bridge runs: the dependencies 'mega
+// setup claude' installs, and the script the running build puts beside them.
+func (c *Config) ClaudePath() string {
+	return filepath.Join(c.Data, "claude")
 }
 
 // RangerConfigPath is the config mega writes for the Ranger it runs.

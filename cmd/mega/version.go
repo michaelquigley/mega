@@ -65,7 +65,7 @@ func printHarnesses() {
 	harnesses := []harness.Harness{}
 	if err == nil {
 		harnesses = append(harnesses,
-			claude.New(claude.Config{Node: cfg.Claude.Node, Shim: cfg.Claude.Shim, Executable: cfg.Claude.Executable, Where: cfg.Where(), FileRead: cfg.FileRead}),
+			newClaude(cfg),
 			codex.New(codex.Config{Binary: cfg.Codex.Binary, Where: cfg.Where()}),
 			pi.New(pi.Config{Binary: cfg.Pi.Binary, Where: cfg.Where()}))
 	}
@@ -113,7 +113,7 @@ func found(h harness.Harness) string {
 }
 
 // about is what the service answers on /api/version: aboutBuild, with what
-// this mega is called and the Claude Agent SDK beside the shim.
+// this mega is called and the Claude Agent SDK beside the bridge.
 func about(cfg *config.Config, claudeHarness *claude.Harness) server.About {
 	a := aboutBuild(logFileName)
 	a.Name, a.NameFrom = cfg.MegaName()

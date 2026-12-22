@@ -38,6 +38,10 @@
 // `make e2e` also reads them from e2e.local.mk, an optional, git-ignored
 // file of make assignments beside the Makefile, and passes on only those set.
 //
+// the claude round trips run the bridge an installed mega does: the first one
+// that is not skipped runs `mega setup claude`'s install, with the npm on the
+// PATH, in a scratch directory the rest share, removed when the run ends.
+//
 // MEGA_E2E_NODE, MEGA_E2E_CLAUDE, MEGA_E2E_CODEX, MEGA_E2E_PI and the *_MODEL variables
 // override the executables and models used. Claude Code defaults to what mega
 // runs by default, config.DefaultClaudeExecutable, found as mega finds it.

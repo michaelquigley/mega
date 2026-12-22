@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"os"
-	"path/filepath"
 
 	"github.com/michaelquigley/mega/internal/config"
 	"github.com/michaelquigley/mega/internal/environ"
@@ -18,15 +17,9 @@ func newRanger(cfg *config.Config, resolver *environ.Resolver) *ranger.Manager {
 	if !cfg.Ranger.Enabled {
 		return nil
 	}
-	// Ranger is run in the config's directory, so a relative data directory
-	// is made absolute for it.
-	file, err := filepath.Abs(cfg.RangerConfigPath())
-	if err != nil {
-		file = cfg.RangerConfigPath()
-	}
 	return ranger.New(ranger.Options{
 		Binary: cfg.Ranger.Binary,
-		File:   file,
+		File:   cfg.RangerConfigPath(),
 		Where:  cfg.Where(),
 		Find: func(ctx context.Context) ([]string, error) {
 			home, err := os.UserHomeDir()

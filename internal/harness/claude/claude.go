@@ -22,9 +22,10 @@ import (
 	"github.com/michaelquigley/mega/internal/model"
 )
 
-const shimScript = "shim.mjs"
-
-// Config locates node, the shim directory, and the claude code executable.
+// Config locates node, the bridge, and the claude code executable. Shim is
+// the operator's own bridge directory (claude.shim), and empty runs the one
+// mega manages in Managed, an absolute path under the data directory. Setup
+// is the command that installs its dependencies there, for a reason.
 // ManagedSettings overrides where managed settings are read; empty is
 // DefaultManagedSettings. Where says where these are set, such as "in
 // '/home/me/.config/mega/mega.yaml', the config file mega read", for a
@@ -32,6 +33,8 @@ const shimScript = "shim.mjs"
 type Config struct {
 	Node            string
 	Shim            string
+	Managed         string
+	Setup           string
 	Executable      string
 	ManagedSettings string
 	Where           string
@@ -56,9 +59,9 @@ func (h *Harness) Name() string {
 	return model.HarnessClaude
 }
 
-// Check reports whether node and the shim can be found: node on find's PATH
-// (or at its configured path), the claude executable the same way, the shim
-// script and its installed sdk.
+// Check reports whether node, the claude executable and the bridge can be
+// found: node on find's PATH (or at its configured path), the claude
+// executable the same way, and the bridge with its dependencies installed.
 func (h *Harness) Check(find []string) error {
 	if err := harness.FindExecutable(model.HarnessClaude, h.cfg.Node, find, h.advice("install Node.js", "claude.node")); err != nil {
 		return err
@@ -66,40 +69,7 @@ func (h *Harness) Check(find []string) error {
 	if _, err := h.executable(find); err != nil {
 		return err
 	}
-	if _, err := h.script(); err != nil {
-		return &harness.MissingError{Harness: model.HarnessClaude, Executable: "the claude shim", Reason: err.Error()}
-	}
-	return nil
-}
-
-func (h *Harness) script() (string, error) {
-	if h.cfg.Shim == "" {
-		return "", errors.New("the claude shim directory is not configured (claude.shim)")
-	}
-	path := filepath.Join(h.cfg.Shim, shimScript)
-	if _, err := os.Stat(path); err != nil {
-		return "", fmt.Errorf("claude shim: %w", err)
-	}
-	if _, err := os.Stat(filepath.Join(h.cfg.Shim, "node_modules", "@anthropic-ai", "claude-agent-sdk")); err != nil {
-		return "", fmt.Errorf("claude shim dependencies are not installed in '%s' (run make): %w", h.cfg.Shim, err)
-	}
-	return path, nil
-}
-
-// SDKVersion is the version of the Agent SDK installed beside the shim, the
-// one its lockfile pins, as that package's own package.json gives it.
-func (h *Harness) SDKVersion() (string, error) {
-	if h.cfg.Shim == "" {
-		return "", errors.New("the claude shim directory is not configured (claude.shim)")
-	}
-	pkg := &struct{ Version string }{}
-	if err := dd.BindJSONFile(pkg, filepath.Join(h.cfg.Shim, "node_modules", "@anthropic-ai", "claude-agent-sdk", "package.json")); err != nil {
-		return "", fmt.Errorf("reading the claude agent sdk's version in '%s': %w", h.cfg.Shim, err)
-	}
-	if pkg.Version == "" {
-		return "", fmt.Errorf("the claude agent sdk in '%s' names no version", h.cfg.Shim)
-	}
-	return pkg.Version, nil
+	return h.checkBridge()
 }
 
 // Locate says where claude code, node and the shim were found in find, for
@@ -111,9 +81,9 @@ func (h *Harness) Locate(find []string) string {
 	}
 	executable, fallback, _ := h.locate(find)
 	if fallback {
-		return fmt.Sprintf("claude code '%s', the newest build installed, with no '%s' on the PATH, node '%s', shim '%s'", executable, h.cfg.Executable, node, h.cfg.Shim)
+		return fmt.Sprintf("claude code '%s', the newest build installed, with no '%s' on the PATH, node '%s', shim '%s'", executable, h.cfg.Executable, node, h.dir())
 	}
-	return fmt.Sprintf("claude code '%s', node '%s', shim '%s'", executable, node, h.cfg.Shim)
+	return fmt.Sprintf("claude code '%s', node '%s', shim '%s'", executable, node, h.dir())
 }
 
 // Path is the claude code executable mega would run, or the configured one
@@ -258,12 +228,9 @@ func script(path string) bool {
 // before the project's activation, and gives it place.Env, the project's whole
 // environment, and nothing of mega's own: the activation reaches the claude
 // the shim starts and every command claude runs, but never decides which node
-// mega runs.
+// mega runs. it asks nothing of claude code: only a launch and the model list
+// run it, and each finds it first.
 func (h *Harness) command(ctx context.Context, place harness.Place, args ...string) (*exec.Cmd, error) {
-	script, err := h.script()
-	if err != nil {
-		return nil, err
-	}
 	node, err := harness.Program(h.cfg.Node, place.Find)
 	if err != nil {
 		var missing *harness.MissingError
@@ -272,11 +239,15 @@ func (h *Harness) command(ctx context.Context, place harness.Place, args ...stri
 		}
 		return nil, err
 	}
+	dir, script, err := h.prepareBridge()
+	if err != nil {
+		return nil, err
+	}
 	argv := append(append(node[1:], script), args...)
 	cmd := exec.CommandContext(ctx, node[0], argv...)
 	// never nil, which exec would fill with mega's own environment.
 	cmd.Env = append([]string{}, place.Env...)
-	cmd.Dir = h.cfg.Shim
+	cmd.Dir = dir
 	// its own process group, so a terminal interrupt aimed at the service does
 	// not reach the shim and cut short the orderly release.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

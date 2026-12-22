@@ -1,0 +1,16 @@
+#!/bin/sh
+# a stand-in for npm, for the tests and checks of `mega setup claude`: it needs
+# no network. a test links it in as npm, first on the PATH. it appends the
+# directory it ran in and its arguments to MEGA_FAKE_NPM_LOG, replaces
+# node_modules as npm ci does, and installs sdk/ beside it as the agent sdk.
+# while the file MEGA_FAKE_NPM_FAIL names exists, it fails with node_modules
+# half replaced.
+fake=$(dirname "$(readlink -f "$0")")
+printf '%s: %s\n' "$PWD" "$*" >>"$MEGA_FAKE_NPM_LOG"
+rm -rf node_modules
+mkdir -p node_modules/@anthropic-ai/claude-agent-sdk
+if [ -e "$MEGA_FAKE_NPM_FAIL" ]; then
+  echo 'npm error the fake was told to fail' >&2
+  exit 1
+fi
+cp "$fake"/sdk/* node_modules/@anthropic-ai/claude-agent-sdk/

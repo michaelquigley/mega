@@ -17,11 +17,11 @@ The [design](../installing-mega.md) and [work order](../installing-mega-work-ord
 
 ## What remains after `v0.1.3`
 
-[`make push`](../../../README.md#platforms) can deliver the binary now. Central can use it alone. A workstation running Claude Code still needs the matching bridge and its dependencies. `make` stamps the path to the builder's checkout into the binary. GitHub CI stamps no bridge path and keeps no binary. Codex and pi do not need the bridge.
+[`make push`](../../../README.md#platforms) can deliver the binary now, and since stage 1 of the work order a workstation needs nothing else of mega's, Claude Code included. GitHub CI still keeps no binary.
 
 ## Claude setup, revised 2026-12-22
 
-Ship mega's bridge script and its npm manifest and lockfile inside the binary. Write out the matching script under mega's data directory at first use. A change to the script alone travels with the binary.
+[Built](../../current/mega.md#setting-up-claude) the same day, as decided here. Ship mega's bridge script and its npm manifest and lockfile inside the binary. Write out the matching script under mega's data directory at first use. A change to the script alone travels with the binary.
 
 Keep one set of locked dependencies per data directory. Run `mega setup claude` before the first start with the managed bridge. Setup requires that environment to be stopped. It installs the Agent SDK and its dependencies in place. It is safe to run on every update and skips npm when the install is current. If setup fails or is missing, Claude gives the remedy. Central, Codex and pi work without this step. The service never runs npm.
 

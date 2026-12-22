@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -485,30 +486,40 @@ func (s *session) endedInterrupted(seq int64, requestID string) {
 	}
 }
 
-// mustNewClaudeHarness runs the real shim and the claude code mega runs by
-// default (config.DefaultClaudeExecutable), found as mega finds it, or the
-// one MEGA_E2E_CLAUDE names.
+// mustNewClaudeHarness runs the managed bridge, as an installed mega does,
+// and the claude code mega runs by default (config.DefaultClaudeExecutable),
+// found as mega finds it, or the one MEGA_E2E_CLAUDE names. the first round
+// trip to need the bridge installs it, and the rest share it.
 func mustNewClaudeHarness(t *testing.T) *claude.Harness {
 	t.Helper()
-	h, err := newClaudeHarness()
-	if err != nil {
-		t.Fatal(err)
+	if err := setupClaudeOnce(); err != nil {
+		t.Fatalf("installing the claude bridge: %v", err)
 	}
-	return h
+	return newClaudeHarness()
 }
 
-// newClaudeHarness is mustNewClaudeHarness for a caller with no test to fail.
-func newClaudeHarness() (*claude.Harness, error) {
-	shim, err := filepath.Abs(filepath.Join("..", "..", "shim", "claude"))
-	if err != nil {
-		return nil, err
-	}
+// newClaudeHarness is mustNewClaudeHarness for a caller that only reads claude
+// code's version, which needs no bridge.
+func newClaudeHarness() *claude.Harness {
 	return claude.New(claude.Config{
-		Node:       env("MEGA_E2E_NODE", "node"),
-		Shim:       shim,
+		Node:       claudeNode(),
+		Managed:    claudeBridge,
+		Setup:      "mega setup claude",
 		Executable: env("MEGA_E2E_CLAUDE", config.DefaultClaudeExecutable),
-	}), nil
+	})
 }
+
+// claudeBridge is the scratch directory of the managed bridge every claude
+// round trip shares. TestMain makes it and removes it.
+var claudeBridge string
+
+// setupClaudeOnce is `mega setup claude` into claudeBridge, with the real npm.
+var setupClaudeOnce = sync.OnceValue(func() error {
+	_, err := claude.Setup(context.Background(), claudeBridge, claudeNode(), os.Stdout)
+	return err
+})
+
+func claudeNode() string { return env("MEGA_E2E_NODE", "node") }
 
 // TestClaudeAutoMode launches in the auto mode the operator chose and runs the
 // fixture's sleep turn, which its project ask rule keeps out of the

@@ -30,6 +30,10 @@ func TestDefaultsFollowXDG(t *testing.T) {
 	if cfg.Data != want {
 		t.Errorf("data = %q, want %q", cfg.Data, want)
 	}
+	// unset, the bridge is the one mega manages under the data directory.
+	if cfg.Claude.Shim != "" || cfg.ClaudePath() != filepath.Join(want, "claude") {
+		t.Errorf("claude shim = %q, managed in %q", cfg.Claude.Shim, cfg.ClaudePath())
+	}
 	if got := cfg.RegistryPath(); got != filepath.Join(want, "registry.yaml") {
 		t.Errorf("registry path = %q", got)
 	}
@@ -61,6 +65,14 @@ func TestConfigFileThenDataFlag(t *testing.T) {
 	}
 	if cfg.Data != "/from/flag" {
 		t.Errorf("flag did not win: %q", cfg.Data)
+	}
+	t.Chdir(root)
+	cfg, err = Load("", "relative", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !filepath.IsAbs(cfg.Data) || filepath.Base(cfg.Data) != "relative" {
+		t.Errorf("a relative flag was not made absolute: %q", cfg.Data)
 	}
 }
 

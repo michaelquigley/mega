@@ -11,7 +11,7 @@ build your constellation. mega is where a solo operator runs an orienteering pra
 ### What you need
 
 - **Linux.** It is what mega is built and used on; see [Platforms](#platforms).
-- **git, Go 1.27.4 or later, and Node 24**, to build mega. Go's and Node's own pages say how to install them: [go.dev/doc/install](https://go.dev/doc/install), [nodejs.org/en/download](https://nodejs.org/en/download).
+- **git, Go 1.27.4 or later, and Node 24**, to build mega. With Claude Code, mega needs Node 24 and its npm to run, too. Go's and Node's own pages say how to install them: [go.dev/doc/install](https://go.dev/doc/install), [nodejs.org/en/download](https://nodejs.org/en/download).
 - **At least one harness**, installed and logged in as you:
   - **Claude Code**, tested with 2.1.318 to 2.1.354. It updates itself, and a newer build is the normal state.
   - **Codex**, tested with 0.163.0 to 0.179.0, installed whole.
@@ -37,15 +37,18 @@ Run `claude` once in each checkout you will use with mega, and accept its trust 
 ```bash
 git clone https://github.com/michaelquigley/mega.git
 cd mega
-make                                      # builds the page, installs the Claude bridge's dependencies, installs mega
+make                                      # builds the page and installs mega
 export PATH="$PATH:$(go env GOPATH)/bin"  # where make put mega; add this to your shell profile to keep it
+mega setup claude                         # for Claude Code: installs what mega's Claude bridge runs on
 mega                                      # serves http://127.0.0.1:6342
 ```
 
 Then open <http://127.0.0.1:6342>.
 
 - **If `GOBIN` is set,** `make` installs into it instead, and that is the directory to put on your `PATH`.
-- **Keep the clone where it is.** mega runs its Claude bridge, `shim/claude`, from the checkout it was built in. If you move the clone, run `make` again from the new place.
+- **The clone is only for building.** The binary carries everything of mega's own, so you can move the clone or delete it.
+- **`mega setup claude`** uses npm to install the Claude Agent SDK, about 60 MB, in `~/.local/share/mega/claude/`. Skip it if you do not use Claude Code; Codex, pi and `mega central` never need it. If you run mega with `--config` or `--data`, give setup the same ones.
+- **To update,** install the new build, shut mega down when its agents are idle, run `mega setup claude` again, and start mega. Setup does nothing when the SDK is current, which it is for most updates.
 - **Another port:** `mega --listen 127.0.0.1:8471`, or `listen:` in the config file. It must be a loopback address.
 
 ### 4. Register a project and launch a conversation
@@ -82,6 +85,7 @@ Install pi as [pi.dev](https://pi.dev) says, and set up its model in pi itself. 
 - **What mega stores, and where:**
   - **Its data,** in `~/.local/share/mega/`: the projects you registered, the workspaces you made and each conversation’s timeline. It contains the adoption snapshot, if there was one, and the prompts, replies and actions mega witnessed. Work done on the session outside mega is not shown; adopting the session again brings it in.
   - **Project environments** are recorded by variable names and fingerprints, never values.
+  - **What its Claude bridge runs on,** in `claude/` under its data. Nothing of yours is in it, and `mega setup claude` puts it back.
   - **Its log,** when it runs with no terminal: `~/.local/state/mega/mega.log`.
   - **Each harness's own sessions** stay in that harness's own store.
 - **Configuration snapshots.** mega keeps copies of each harness's configuration in `~/.local/share/mega/snapshots/`, readable only by you. It takes one at start-up when the configuration changed, and when a harness reports a new version.
@@ -97,7 +101,7 @@ Install pi as [pi.dev](https://pi.dev) says, and set up its model in pi itself. 
 
 Releases are source tags. To build the latest release, check out `v0.1.3` and run `make`. Run `mega version` to see which build you have.
 
-If you run [push](https://github.com/michaelquigley/push), `make push` builds mega and publishes the binary to your configured depot under `mega`. Central needs only that binary. Machines running Claude Code also need the matching bridge and dependencies locally. Set [`claude.shim`](#configuration) if the bridge is at a different path there. Restart each service when you want it to use the new build.
+If you run [push](https://github.com/michaelquigley/push), `make push` builds mega and publishes the binary to your configured depot under `mega`. A machine that installs it needs no clone of mega. Restart each service when you want it to use the new build. On a machine running Claude Code, run `mega setup claude` while it is stopped.
 
 ## Where things go wrong
 
@@ -109,7 +113,8 @@ Each of these is what mega, or your shell, says, and what to do.
 - **"'codex' at '…' is a lone binary; install Codex with npm or from the release's codex-package archive, whose helper programs it needs".** Reinstall Codex whole, as step 1 says.
 - **A build outside the tested range.** A newer build is said plainly: "version 2.1.355, … newer than the 2.1.318 to 2.1.354 mega was tested with". An older one is marked: "Claude Code '2.1.300' is older than the builds mega was tested with, '2.1.318 to 2.1.354'; the Agent SDK mega runs expects Claude Code '2.1.318' or later, so some calls may fail". Update the harness.
 - **"Claude has not been trusted in this checkout, so it ignores the project's permission rules. Run claude here once and accept the trust dialog; mega will not accept it for you."** Do as it says, in that checkout. For pi: "pi has not been trusted in this checkout, so its project extensions, settings and MCP servers did not load…": run `pi` there once.
-- **"Claude Code cannot run: claude shim: stat …/shim/claude/shim.mjs: no such file or directory"** after moving or deleting the clone mega was built from. Put it back, or run `make` again where it is now.
+- **"Claude Code cannot run: the Claude bridge's dependencies are not installed in '…/mega/claude'; install them: stop the mega that uses it, run `mega setup claude --data '…'`, then start it again".** Do as it says. "…are not the ones this build of mega needs" comes after an update, or a return to an older build, that changed them, and the same three steps mend it. If setup fails, it says at which step; run it again once that is fixed.
+- **"Claude Code cannot run: claude shim: stat …/shim.mjs: no such file or directory".** Your config sets `claude.shim`, and the bridge is not there. Remove the setting and run `mega setup claude`, unless you keep a bridge of your own.
 - **"another mega is already running at 'http://127.0.0.1:6342'; open it there, or stop it (Quit in its tray, or Ctrl+C where it runs) before starting this one"**, or the port being in use by another program. Open that one or stop it, or serve this one on another port with `--listen`.
 - **"another mega is running on the data directory '…', at 'http://127.0.0.1:8470'; open it there, or stop it before starting this one".** A mega already holds your data directory, such as one started before the default port moved to 6342 and still serving 8470. Another port does not help: one data directory has one mega. Open the one it names, or stop it and start again. A second, separate mega needs its own `--data` directory.
 - **A project's `.mega/environment.yaml` not yet approved.** If a repository defines how its environment is activated, nothing starts in it until you approve that file on the project's page. See [Project environments](#project-environments).
@@ -133,7 +138,7 @@ path_search:              # directories @~/ searches beyond the checkout in any 
 | `name` | the hostname | What the tab title, the side panel and `mega version` call this mega. |
 | `claude.executable` | `claude` on your `PATH` | Another Claude Code, as a native build's path. |
 | `claude.node` | `node` on your `PATH` | Another Node for the Claude bridge. |
-| `claude.shim` | the clone mega was built from | The Claude bridge's directory. Leave it unset unless you moved the bridge. |
+| `claude.shim` | unset: mega runs its own | A Claude bridge of your own, as the directory holding its `shim.mjs`. You keep its dependencies current, with `npm ci` there. Leave it unless you are changing the bridge itself. |
 | `codex.binary` | `codex` on your `PATH` | Another Codex. |
 | `pi.binary` | `pi` on your `PATH` | Another pi. |
 | `environment.shell` | your `SHELL` | The shell projects' environments are resolved in. |

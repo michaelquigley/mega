@@ -41,6 +41,13 @@
 //   lines again;
 // - --listen: another mega on the port the flag names, and one refused for an
 //   address that is not loopback;
+// - Claude Code installed and its bridge not: Codex can run, and the first
+//   page, the project page and the API each say to run `mega setup claude`
+//   for this mega's data directory, the trust notice giving that reason
+//   before a resolution and pointing to the environment after one. setup
+//   refuses beside the running mega; with it stopped, setup run twice asks
+//   npm (the committed fake) once; and started again, Claude can run, its
+//   bridge lists a stored session, and the version panel's read names the sdk;
 // - the harnesses installed, as stand-ins that only say their versions: a
 //   native Claude Code build in the versions folder, found there with no
 //   claude on the PATH, and a whole Codex package on the PATH, inside its
@@ -55,9 +62,9 @@
 // - no page errors and nothing fetched off 127.0.0.1.
 //
 // it saves each page as shots/{empty,empty-dark,register,register-refused,
-// project,launch-missing,restarted,versions-newer,versions-older}.png. each step's text is printed, so the
+// project,launch-missing,restarted,needs-setup,versions-newer,versions-older}.png. each step's text is printed, so the
 // run's output is a record of the words a newcomer reads.
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { checkPort, requireScratchPort, suite, tested } from './lib/mega.mjs'
@@ -205,6 +212,7 @@ for (let i = 0; i < (await notices.count()); i++) {
 const trustNotice = page.locator('article.detail p.notice', { hasText: /trust/i })
 const trust = (await trustNotice.count()) > 0 ? await text(trustNotice.first()) : ''
 check(!trust.includes('Run claude here once'), `the trust notice does not tell anyone to run a Claude that is not installed: "${trust}"`)
+check(trust.includes('you can already run claude in a terminal in this checkout and answer its trust prompt'), 'the trust notice says an installed Claude Code can be asked in a terminal already')
 check(trust.includes("'claude' was not found on your shell's PATH") && !trust.includes('environment section'), 'before a resolution, the trust notice gives the start-up check\'s reason and points to no section')
 const newConversation = page.locator('article.detail button[aria-label="New conversation"]')
 const newWord = (await newConversation.locator('.word').count()) > 0 ? await text(newConversation.locator('.word')) : ''
@@ -341,11 +349,22 @@ const installBuild = (version) => {
   rmSync(claudePath, { recursive: true, force: true })
   execFileSync('go', ['build', '-o', join(claudePath, version), './internal/harness/claude/fakebuild'], { cwd: t.repo, stdio: 'inherit' })
 }
-// freshMega starts a mega on fresh data and its own port, and returns its
-// address, its log and how to stop it.
+// setupClaude is `mega setup claude` on a data directory, as its operator runs
+// it, with the fake npm; npmCalls is what that npm was asked.
+const npmLog = join(t.dir, 'npm-calls')
+const setupClaude = (data) => {
+  const env = { ...otherEnv, MEGA_FAKE_NPM_LOG: npmLog, MEGA_FAKE_NPM_FAIL: join(t.dir, 'npm-fail') }
+  const ran = spawnSync(t.bin, ['setup', 'claude', '--config', t.config, '--data', data], { env, encoding: 'utf8' })
+  return { ok: ran.status === 0, said: `${ran.stdout}${ran.stderr}`.trim() }
+}
+const npmCalls = () => (existsSync(npmLog) ? readFileSync(npmLog, 'utf8').trim().split('\n') : [])
+// freshMega starts a mega on fresh data, set up for Claude, and its own port,
+// and returns its address, its log and how to stop it.
 const freshMega = (name, port) => {
   const fresh = join(t.dir, name)
   mkdirSync(join(fresh, 'data'), { recursive: true })
+  const prepared = setupClaude(join(fresh, 'data'))
+  if (!prepared.ok) throw new Error(`setting ${name} up for Claude: ${prepared.said}`)
   const env = { ...otherEnv, XDG_STATE_HOME: join(fresh, 'state'), XDG_CONFIG_HOME: join(fresh, 'config'), XDG_DATA_HOME: join(fresh, 'xdgdata') }
   const p = spawn(t.bin, ['--config', t.config, '--data', join(fresh, 'data'), '--listen', `127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'], env })
   let out = ''
@@ -373,6 +392,40 @@ const classes = async (loc) => ((await loc.getAttribute('class')) ?? '').split('
 // the round trips have admitted.
 const newer = '2.1.999'
 installBuild(newer)
+
+// the suite's own mega, with Claude Code installed and its bridge not: what
+// is missing is said with the command that mends it, wherever Claude is.
+const data = join(t.dir, 'data')
+const remedy = `run \`mega setup claude --config '${t.config}' --data '${data}'\``
+const claudeStatus = async () => (await api('GET', '/api/version')).body.harnesses?.find((h) => h.name === 'claude')
+const codexRuns = await soon(async () => (await api('GET', '/api/version')).body.harnesses?.find((h) => h.name === 'codex')?.found === true)
+const unset = (await claudeStatus())?.reason ?? ''
+shown('Claude Code installed, its bridge not', unset)
+check(codexRuns && unset.includes(`not installed in '${join(data, 'claude')}'`) && unset.includes(remedy), 'Codex can run, and Claude Code cannot, its reason naming the directory and the command to run')
+await page.reload()
+const trustSays = (words) => soon(async () => (await trustNotice.count()) > 0 && (await text(trustNotice.first())).includes(words))
+check(await trustSays(remedy), 'before a resolution, the trust notice gives the same command')
+shown('the trust notice', await text(trustNotice.first()))
+await shot('needs-setup')
+const refusedModels = await api('GET', `/api/projects/${P.id}/models?harness=claude`)
+check(refusedModels.status === 409 && refusedModels.body.code === 'executable_missing' && refusedModels.body.message.includes(remedy), 'listing Claude Code’s models is refused as executable_missing, with the command')
+check((await trustSays('the environment, below, says what is missing')) && (await text(page.locator('article.detail .env-notice'))).includes(remedy), 'once resolved, the trust notice points to the environment, which gives the command')
+const beside = setupClaude(data)
+shown('setup beside the running mega', beside.said.split('\n').at(-1))
+check(!beside.ok && beside.said.includes(`a mega is running on the data directory '${data}'; stop it`) && npmCalls().length === 0, 'setup refuses while this mega runs, and runs no npm')
+await t.stop()
+const once = setupClaude(data)
+const twice = setupClaude(data)
+shown('setup, then setup again', `${once.said.split('\n').at(-1)} / ${twice.said.split('\n').at(-1)}`)
+check(once.ok && twice.ok && npmCalls().length === 1 && npmCalls()[0].startsWith(`${join(data, 'claude')}: ci `), 'with it stopped, setup run twice runs npm ci once, in this mega’s data directory')
+await t.start()
+const canRun = await soon(async () => (await claudeStatus())?.version === newer)
+check(canRun && (await api('GET', '/api/version')).body.claude_sdk === '0.0.0-fake', 'started again, Claude Code can run, and the version read names the sdk setup installed')
+const stored = await api('GET', `/api/projects/${P.id}/discover?harness=claude`)
+check(stored.status === 200 && JSON.stringify(stored.body).includes('hello from the store'), 'and its bridge, put there by this build, lists a stored session')
+await page.reload()
+check(await trustSays('Claude has not been trusted in this checkout'), 'and the trust notice asks for the terminal visit, as for any Claude that can run')
+
 const n = freshMega('fresh-newer', t.port + 2)
 const newerRead = await soon(async () => harnessLine(n.log(), 'claude').line !== '' && harnessLine(n.log(), 'codex').line !== '', 20000)
 const nc = harnessLine(n.log(), 'claude')

@@ -6,9 +6,7 @@ on:
     tags: ['v*']
   pull_request:
 
-# builds and tests only. no binaries are published: the claude shim runs from
-# a checkout with its pinned agent sdk installed beside it, so a binary alone
-# cannot run claude conversations yet.
+# builds and tests only. no binaries are published yet.
 permissions:
   contents: read
 
@@ -43,7 +41,7 @@ jobs:
 
       - name: shim tests
         run: |
-          npm --prefix shim/claude ci
+          npm --prefix shim/claude ci --omit=optional --ignore-scripts --no-audit --no-fund
           npm --prefix shim/claude test
 
       - name: vet

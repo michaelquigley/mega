@@ -154,8 +154,8 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
         // resolution; before one, the reason is the start-up check's, and the
         // notice gives it itself.
         <p className="notice" role="note">
-          Claude Code cannot run here yet, so there is nothing to trust: {project.environment?.resolved ? 'the environment, below, says what is missing' : claudeCannotRun}. Once it
-          can run, it asks once, in a terminal, whether to trust this checkout; mega will not accept that for you.
+          mega cannot launch Claude here yet: {project.environment?.resolved ? 'the environment, below, says what is missing' : claudeCannotRun}. If Claude Code
+          is installed, you can already run <code>claude</code> in a terminal in this checkout and answer its trust prompt; mega will not accept it for you.
         </p>
       )}
       <EnvironmentNotice project={project} onShow={showEnvironment} />
