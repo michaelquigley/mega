@@ -6,6 +6,8 @@ CHANGE: **Claude Code conversations need `mega setup claude` once, before this b
 
 FEATURE: An installed mega runs without its source tree. The binary carries the Claude bridge, and `mega setup claude` uses npm to install the Agent SDK in mega's data directory, about 60 MB. Run it after each update while mega is stopped: it does nothing when the SDK is current. Until it has run, only Claude is unavailable, and mega says what to run.
 
+FEATURE: Releases carry a build for Linux on amd64, tested on GitHub. Download it, put `mega` on your `PATH` and start it, with no clone, Go or build. The README says how to install, update and go back.
+
 FEATURE: A mega can run Ranger over its registered projects. Set `ranger.enabled` in its `mega.yaml`; mega starts one Ranger once a project is registered, keeps its project list in step and stops it with mega. The version dialog, This mega or Version on a machine on central's Environments page, shows the build Ranger is running with Restart Ranger, or why it is not running with Start Ranger.
 
 FEATURE: Where a mega runs Ranger, each of its projects shows binoculars in the navigator and in a rail ring's pop-out. They open that project's Ranger in the main pane, through central for another machine, in mega's palette, under a heading that names the project, linked to its page, and its machine. Each project keeps its place in Ranger, an unfinished edit and the search it came from included, while you answer an agent and come back. A change asked from before a machine reconnected is refused and waits for Resume, with the edit kept.

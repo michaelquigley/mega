@@ -17,7 +17,7 @@ The [design](../installing-mega.md) and [work order](../installing-mega-work-ord
 
 ## What remains after `v0.1.3`
 
-[`make push`](../../../README.md#platforms) can deliver the binary now, and since stage 1 of the work order a workstation needs nothing else of mega's, Claude Code included. GitHub CI still keeps no binary.
+[`make push`](../../../README.md#platforms) can deliver the binary now, and since stage 1 of the work order a workstation needs nothing else of mega's, Claude Code included. Stage 2 has GitHub [keep a tested archive](../../current/mega.md#what-ci-builds) and draft each release with it. The feed into the depot is stage 3, in push, and its schedule stage 4, in push-hq.
 
 ## Claude setup, revised 2026-12-22
 
@@ -27,7 +27,7 @@ Keep one set of locked dependencies per data directory. Run `mega setup claude` 
 
 ## GitHub Releases
 
-Michael wants to offer binaries on GitHub too. Start with Linux amd64, which [CI](../../../.github/workflows/ci.yml) already builds and checks. The proposed first release attaches that tested binary to the matching GitHub release, with installation and update instructions. Keep `make push` for private distribution.
+Built 2026-12-22 for Linux amd64, as [What CI builds](../../current/mega.md#what-ci-builds) describes. The first tag after `v0.1.3` is its first real run. Keep `make push` for private distribution.
 
 ## Try it without a checkout
 

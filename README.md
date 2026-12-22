@@ -11,7 +11,7 @@ build your constellation. mega is where a solo operator runs an orienteering pra
 ### What you need
 
 - **Linux.** It is what mega is built and used on; see [Platforms](#platforms).
-- **git, Go 1.27.4 or later, and Node 24**, to build mega. With Claude Code, mega needs Node 24 and its npm to run, too. Go's and Node's own pages say how to install them: [go.dev/doc/install](https://go.dev/doc/install), [nodejs.org/en/download](https://nodejs.org/en/download).
+- **git, Go 1.27.4 or later, and Node 24**, to build mega. A [downloaded release](#install-a-release-instead) needs none of them. With Claude Code, mega needs Node 24 and its npm to run, too. Go's and Node's own pages say how to install them: [go.dev/doc/install](https://go.dev/doc/install), [nodejs.org/en/download](https://nodejs.org/en/download).
 - **At least one harness**, installed and logged in as you:
   - **Claude Code**, tested with 2.1.318 to 2.1.354. It updates itself, and a newer build is the normal state.
   - **Codex**, tested with 0.163.0 to 0.179.0, installed whole.
@@ -48,8 +48,24 @@ Then open <http://127.0.0.1:6342>.
 - **If `GOBIN` is set,** `make` installs into it instead, and that is the directory to put on your `PATH`.
 - **The clone is only for building.** The binary carries everything of mega's own, so you can move the clone or delete it.
 - **`mega setup claude`** uses npm to install the Claude Agent SDK, about 60 MB, in `~/.local/share/mega/claude/`. Skip it if you do not use Claude Code; Codex, pi and `mega central` never need it. If you run mega with `--config` or `--data`, give setup the same ones.
-- **To update,** install the new build, shut mega down when its agents are idle, run `mega setup claude` again, and start mega. Setup does nothing when the SDK is current, which it is for most updates.
+- **To update,** install the new build, shut mega down when its agents are idle, run `mega setup claude` again if you use Claude Code, and start mega. Setup does nothing when the SDK is current, which it is for most updates.
 - **Another port:** `mega --listen 127.0.0.1:8471`, or `listen:` in the config file. It must be a loopback address.
+
+#### Install a release instead
+
+Releases after `v0.1.3` carry a build for Linux on amd64, the one GitHub tested. Download `mega-<tag>-linux-amd64.tar.gz` from [Releases](https://github.com/michaelquigley/mega/releases), then:
+
+```bash
+tag=v0.1.4                                # the release you downloaded
+mkdir "mega-$tag"
+tar -xzf "mega-$tag-linux-amd64.tar.gz" -C "mega-$tag"
+install -D "mega-$tag/mega" ~/.local/bin/mega   # any directory on your PATH
+mega version                              # says the tag
+mega setup claude                         # for Claude Code, as above
+mega
+```
+
+To update, download the new release and install it over the old one, which a running mega does not mind. Then shut mega down, run setup and start it as above. To go back, do the same with the older release. `build.json` in the archive records its version, commit, git ref and target.
 
 ### 4. Register a project and launch a conversation
 
@@ -99,7 +115,7 @@ Install pi as [pi.dev](https://pi.dev) says, and set up its model in pi itself. 
 - **macOS** builds, on arm64, thanks to a contributed change. Its tests do not all pass there yet, and it has not been used for real work. One known gap: on a Mac, mega cannot yet see a process that outlives its runtime, so a release there says it could not check.
 - **Windows** is expected to work under WSL2, following the Linux steps inside it, and has not been tried. Native Windows is not supported.
 
-Releases are source tags. To build the latest release, check out `v0.1.3` and run `make`. Run `mega version` to see which build you have.
+A release is a tag, with a [Linux amd64 build](#install-a-release-instead) attached from the first after `v0.1.3`. To build one yourself, check out its tag and run `make`. Run `mega version` to see which build you have.
 
 If you run [push](https://github.com/michaelquigley/push), `make push` builds mega and publishes the binary to your configured depot under `mega`. A machine that installs it needs no clone of mega. Restart each service when you want it to use the new build. On a machine running Claude Code, run `mega setup claude` while it is stopped.
 
@@ -185,7 +201,7 @@ The launcher runs `mega daemon` through your interactive shell, from wherever th
 
 To install it on a Linux host with systemd and nginx:
 
-1. **Build mega** as above, and copy the binary to `/usr/local/bin/mega` on central's host.
+1. **Build mega** as above, or [download it](#install-a-release-instead), and copy the binary to `/usr/local/bin/mega` on central's host.
 2. **Write `/etc/mega/central.yaml`,** naming the address browsers use, the certificate and key, and the data directory.
 3. **Make a user for central,** able to read the key, and set the login as that user: `sudo -u mega-central mega central password --config /etc/mega/central.yaml`.
 4. **Run it under systemd,** and put nginx in front of it with the server block the guide gives.

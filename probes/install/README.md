@@ -1,6 +1,6 @@
 # Installing mega without a checkout
 
-Two small checks behind the [installation plan](../../docs/future/roadmap/mega-installs-without-its-checkout.md). Run each block in Bash from the root of mega on Linux amd64.
+Two small checks behind the [installation plan](../../docs/future/roadmap/mega-installs-without-its-checkout.md). Run each block in Bash from the root of mega on Linux amd64. The whole path, from an archive packed locally as CI packs it, through a depot, to an updated mega, is rehearsed by [`checks/install/rehearse.mjs`](../../checks/README.md).
 
 ## How much of the SDK do we need?
 

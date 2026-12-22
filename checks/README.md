@@ -643,6 +643,12 @@ Each suite also checks that the page raised no errors and fetched nothing off 12
 
   `RANGER_PANE_FIREFOX` runs the pages in a Firefox build Playwright drives, installed into scratch as `probes/ranger/README.md` says. It saves `shots/{navigator,roadmap,edit-returned,item-light,item-dark,rail-dark,board,board-rail-dark,board-narrow,no-roadmap,not-running,cut,stale,standalone,narrow}.png`.
 
+`install/rehearse.mjs` (17 steps) is run by hand, `MEGA_E2E_CLAUDE_FIXTURE=<checkout> node checks/install/rehearse.mjs`, because it needs push, the network and the operator's Claude login, and launches five one-word conversations in the fixture. It needs the checks' Playwright (`npm --prefix checks ci`, `make checks-browser`). It builds three archives with `ci/archive.sh` from a scratch clone of the working tree, moves the clone away, and installs each through `push vendor` and `push sync` with a private config, depot and install path. Mega runs with the operator's `HOME`, on scratch config, data, XDG directories and port. It checks:
+  - each installed file against its archive, byte for byte;
+  - a second build with another bridge and the same lockfile, delivered beside the running first one: `mega version` says the second, the version dialog and new Claude requests stay with the first, and a restart moves to the second's bridge with no npm;
+  - a third with another Agent SDK pinned: `mega version` gives the setup remedy while the second still works, and once stopped, set up and started, Claude runs on the new SDK;
+  - `make push` from the clone into the same depot.
+
 The other surfaces' suites were lost with `/tmp` on 2026-11-12. Each is rebuilt by the first batch that changes its surface. The roadmap card `ui-test-runner` listed which lost checks covered which surface; it was retired in commit 32aaefe, and `git show 32aaefe^:docs/future/roadmap/ui-test-runner.md` reads it.
 
 ## Adding a suite

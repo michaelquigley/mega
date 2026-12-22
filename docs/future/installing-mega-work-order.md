@@ -1,6 +1,6 @@
 # Installing mega, work order
 
-Build the [design](installing-mega.md) in four stages. Stages 1 and 2 belong to mega and deliver a standalone download. Stage 3 belongs to push and can start against fixtures using the archive described in stage 2. Stage 4 is site wiring in push-hq.
+Build the [design](installing-mega.md) in four stages. Stages 1 and 2 belong to mega and deliver a standalone download. Stage 3 belongs to push and can start against fixtures using [the archive CI builds](../current/mega.md#what-ci-builds). Stage 4 is site wiring in push-hq.
 
 ## Stage 1. Run Claude from an installed mega
 
@@ -8,19 +8,7 @@ Built 2026-12-22, as [Setting up Claude](../current/mega.md#setting-up-claude) d
 
 ## Stage 2. Keep the build GitHub tested
 
-Extend [CI](../../.github/workflows/ci.yml). Keep branch and pull request checks. Only a non-deletion push to `refs/heads/main` or `refs/tags/v*` may publish an artifact for the feed. Keep the test dependency and the stamped, cgo-free Linux amd64 build. In an empty directory with isolated home and XDG paths, check the binary's own version, full commit and target, including exact tag equality on a tag. Exercise setup and bridge discovery there against an empty store, without credentials. Run that smoke test with the actual binary, a scratch loopback port, a native stand-in and the existing discovery API. Fail the job on a mismatch.
-
-Use the same archive convention as Ranger. Upload the Actions artifact `mega-linux-amd64` with one file, `mega-linux-amd64.tar.gz`. The tar contains the executable `mega`, README, license, changelog and a small `build.json` at the root. Include only these four fields in the build record, taking the version, commit and target from the checked stamp and the full ref from [GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/variables).
-
-```json
-{"version":"v0.1.4","commit":"<full commit>","ref":"refs/tags/v0.1.4","target":"linux/amd64"}
-```
-
-Only the tag job gets `contents: write`. Download that run's archive unchanged and attach it as `mega-<tag>-linux-amd64.tar.gz` to a draft for the existing tag. Never replace a published asset. Michael publishes. Document download, replacement, setup and restart in the release and README.
-
-Rehearse one upgrade with source trees out of reach. Use `push vendor <extracted-mega> mega` and `push sync` for each archive, passing `--config <scratch-config>` to both for a disposable depot and install path. Install A, run setup and start Claude. Deliver B with a visibly changed bridge and the same lock. Before restart, `mega version` at the installed path reports B while the environment's version dialog reports A and a new Claude request still uses A's script. After restart B uses its own script without npm.
-
-C changes a pinned dependency. Check C's `mega version` gives the setup remedy and B still works. Stop B, run C's `mega setup claude` against that data directory, start C and try Claude. Compare installed bytes with the archive. Check `make push` in that depot too. Keep browser checks in `checks/` and other rehearsal scripts in `probes/`. Use the existing release checks before a real tag.
+Built 2026-12-22, as [What CI builds](../current/mega.md#what-ci-builds) describes. That section is the archive and `build.json` contract stage 3 reads. [`checks/install/rehearse.mjs`](../../checks/install/rehearse.mjs) is the upgrade rehearsal.
 
 ## Stage 3. Feed a depot from GitHub, in push
 
