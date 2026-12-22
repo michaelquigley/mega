@@ -4447,7 +4447,7 @@ kbd {
   color: var(--accent);
 }
 
-/* a project's Ranger fills the main pane (RangerPane): a strip that names
+/* a project's Ranger fills the main pane (RangerPane): a heading that names
    the project and its machine, any notice, and Ranger's own view, which
    scrolls within itself and fills the rest. a pane not shown stays mounted,
    hidden, with its drafts. */
@@ -4480,10 +4480,40 @@ kbd {
   height: 0;
 }
 
+/* the heading reads as a project page's does, 16px in, where Ranger's own
+   controls and its board's first lane begin. a long name wraps beside the
+   mark, which says whose view this is and is no control. */
 .ranger-head {
-  border-bottom: 1px solid var(--line);
+  align-items: center;
+  display: flex;
   flex: none;
-  padding: 8px 32px 7px;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 12px 16px 0;
+}
+
+.ranger-head .head-place {
+  align-items: baseline;
+}
+
+.ranger-head .head-project {
+  font-size: calc(20px * var(--fs));
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.ranger-mark {
+  align-items: center;
+  color: var(--muted);
+  display: inline-flex;
+  flex: none;
+  font: calc(12px * var(--fs)) var(--mono);
+  gap: 6px;
+}
+
+.ranger-mark .icon svg {
+  height: 19px;
+  width: 19px;
 }
 
 .ranger-notice {
@@ -4492,7 +4522,7 @@ kbd {
   flex: none;
   gap: 6px 16px;
   justify-content: space-between;
-  margin: 10px 32px 0;
+  margin: 10px 16px 0;
 }
 
 .ranger-failed {
@@ -4500,7 +4530,7 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
-  padding: 20px 32px 0;
+  padding: 20px 16px 0;
 }
 
 .ranger-failed .error {
@@ -4508,7 +4538,7 @@ kbd {
 }
 
 .ranger-loading {
-  padding: 20px 32px 0;
+  padding: 20px 16px 0;
 }
 
 .ranger-host {

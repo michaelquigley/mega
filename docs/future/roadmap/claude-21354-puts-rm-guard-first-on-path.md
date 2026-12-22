@@ -1,6 +1,6 @@
 ---
 title: Claude 2.1.354 puts rm-guard first on PATH
-state: inbox
+state: researching
 created: 2026-12-21
 tags: [defect]
 ---

@@ -1,5 +1,6 @@
 building:
 horizon:
+  - the-checks-run-in-a-browser-michael-does-not-use.md
   - reply-with-text-block-pasted-and-misattributed.md
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
   - imported-turns-carry-their-own-times.md
@@ -22,12 +23,12 @@ horizon:
   - a-rows-own-menu-on-a-right-click.md
 researching:
   - mega-installs-without-its-checkout.md
+  - claude-21354-puts-rm-guard-first-on-path.md
+  - project-mcp-servers-and-hooks-run-without-approval.md
   - queued-operator-messages.md
   - conversation-summarizer.md
   - dfw-window-mode.md
   - mega-on-macos-and-windows.md
-  - project-mcp-servers-and-hooks-run-without-approval.md
-  - the-checks-run-in-a-browser-michael-does-not-use.md
 evaluating:
   - a-failed-turn-says-why.md
   - a-killed-claude-says-what-it-was-running.md

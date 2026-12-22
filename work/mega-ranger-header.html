@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mega · Ranger header</title>
+<!-- Local design sketch. The three crops use the same sample project and board. -->
+<style>
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('../ui/node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2');
+  font-weight: 200 900;
+}
+@font-face {
+  font-family: 'Nordwand Mono';
+  src: url('../ui/public/fonts/nordwand-mono/NordwandMono-Regular.woff2');
+}
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#faf9f7, #1b1c1e);
+  --panel: light-dark(#efeee9, #232427);
+  --text: light-dark(#24231f, #e6e4de);
+  --muted: light-dark(#615f58, #9b998f);
+  --line: light-dark(#d1cec5, #38393d);
+  --accent: light-dark(#1f5f8b, #7ab3d9);
+  --selected: light-dark(#c3d2db, #2e3a42);
+  --mono: 'Nordwand Mono', monospace;
+}
+* { box-sizing: border-box }
+body { margin: auto; padding: 20px clamp(12px, 3vw, 32px); max-width: 1120px; background: var(--panel); color: var(--text); font: 15px/1.5 'Source Serif 4', Georgia, serif }
+.options, .switches, .switches label { display: flex; flex-wrap: wrap; align-items: center }
+.options { justify-content: space-between; gap: 8px 16px }
+h1 { font-size: 21px; font-weight: 600; margin: 0 }
+.switches { gap: 8px 16px }
+label { gap: 5px; cursor: pointer }
+input { accent-color: var(--accent); margin: 0 }
+h2 { margin: 18px 0 6px; font: 12px/1.5 var(--mono); color: var(--muted) }
+.crop { display: grid; grid-template-columns: 44px minmax(0, 1fr); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; background: var(--bg) }
+.rail { display: flex; align-items: center; flex-direction: column; gap: 10px; padding-top: 12px; background: var(--panel); border-right: 1px solid var(--line) }
+.rail svg { color: var(--accent); width: 23px; height: 23px }
+.zero { color: var(--muted); border-radius: 10px; border: 1px solid var(--line); font: 12px/17px var(--mono); padding: 0 7px }
+.ring { background: var(--selected); border-radius: 4px; padding: 4px }
+.ring svg { display: block; width: 22px; height: 22px }
+.pane { container-type: inline-size }
+.heading, .place, .tool, .tools, .views { display: flex; align-items: center }
+.heading { padding: 12px 16px 0; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap }
+.place { gap: 2px 10px; align-items: baseline; flex-wrap: wrap; min-width: 0 }
+.name { font-size: 20px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere }
+.name:hover { text-decoration: underline }
+.machine, .tool, .today .name { font: 12px var(--mono); color: var(--muted) }
+.tool { gap: 6px }
+.mark { width: 19px; height: 19px; fill: currentColor; flex: none }
+.today .heading { padding: 8px 32px 7px; border-bottom: 1px solid var(--line) }
+.today .mark, .single .word { display: none }
+.single .heading { padding: 0; justify-content: start; gap: 8px; flex-wrap: nowrap }
+.single .tool { order: -1; color: var(--accent) }
+.single .header { display: flex; align-items: center; gap: 0 20px; margin: 0 16px; padding: 10px 0 }
+.single .heading::after { content: ''; height: 20px; border-right: 1px solid var(--line); margin-left: 12px }
+.single .tools { padding: 0; flex: auto }
+
+/* Ranger's own controls and the top of its board. */
+.tools, .views { flex-wrap: wrap; gap: 4px 16px; min-width: 0 }
+.tools { padding: 8px 16px }
+.views { align-items: baseline; font-size: 14.4px; color: var(--muted); font-weight: 700 }
+.views > span { padding: 1.6px 0; border-bottom: 2px solid transparent }
+.views .current { color: var(--text); border-color: var(--accent) }
+.count { font-weight: 400 }
+.capture { width: 29px; height: 29px; padding: 6px; color: var(--muted); fill: currentColor }
+.search { font-size: 13.6px; color: var(--muted); padding: 3px 8px; width: 224px; max-width: 100%; border: 1px solid var(--line); border-radius: 4px }
+.saved { font-size: 12.8px; color: var(--muted) }
+.saved span { padding: 1px 6px; color: var(--text); font-size: 11px; border: 1px solid var(--line); border-radius: 4px }
+.board { display: flex; gap: 12px; padding: 0 16px; height: 83px; overflow: hidden }
+.lane { flex: 0 0 288px; padding: 0 8px; border-radius: 8px 8px 0 0; background: var(--panel) }
+.lane-title { padding: 8px 0; font-size: 13.6px; font-weight: 700; color: var(--muted) }
+.card { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 12.8px 14.4px; font-weight: 500 }
+body:has(#standalone:checked) .machine, body:has(#v1:checked) .v2, body:not(:has(#v1:checked)) .v1 { display: none }
+@container (max-width: 670px) {
+  .single .header { flex-direction: column; align-items: stretch; gap: 8px }
+  .single .heading::after { display: none }
+}
+</style>
+<div class="options">
+  <h1>Ranger in mega</h1>
+  <div class="switches">
+    <label><input id="v1" type="checkbox">v1 board</label>
+    <label><input id="standalone" type="checkbox">Standalone mega</label>
+    <label><input id="dark" type="checkbox">Dark</label>
+  </div>
+</div>
+<section class="today"><h2>Today</h2></section>
+<section class="project"><h2>A · Project heading</h2></section>
+<section class="single"><h2>B · One row where it fits</h2></section>
+
+<template>
+  <div class="crop">
+    <div class="rail" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="m11.99 18.54-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16zm0-11.47L17.74 9 12 13.47 6.26 9 12 4.53z"/></svg>
+      <span class="zero">0</span>
+      <span class="ring">
+        <svg viewBox="0 0 22 22" fill="none" stroke-width="3">
+          <circle cx="11" cy="11" r="9" stroke="var(--muted)" stroke-opacity=".45"/>
+          <circle cx="11" cy="11" r="9" stroke="currentColor" stroke-dasharray="26 31" transform="rotate(-90 11 11)"/>
+        </svg>
+      </span>
+    </div>
+    <div class="pane">
+      <div class="header">
+        <div class="heading">
+          <div class="place"><span class="name">zrok</span><span class="machine">twentytwo</span></div>
+          <span class="tool" title="Ranger">
+            <svg class="mark" viewBox="0 0 24 24" aria-label="Ranger" role="img">
+              <path d="M2 12.5 7 4a1.8 1.8 0 0 1 3.4 1l-1 5.5a5.8 5.8 0 0 0-7.4 2Zm20 0L17 4a1.8 1.8 0 0 0-3.4 1l1 5.5a5.8 5.8 0 0 1 7.4 2ZM11 6a1 1 0 0 1 2 0v3h-2Z"/>
+              <path fill-rule="evenodd" d="M6.5 10.1a5.4 5.4 0 0 1 0 10.8 5.4 5.4 0 0 1 0-10.8Zm0 2.2a3.2 3.2 0 0 0 0 6.4 3.2 3.2 0 0 0 0-6.4ZM17.5 10.1a5.4 5.4 0 0 1 0 10.8 5.4 5.4 0 0 1 0-10.8Zm0 2.2a3.2 3.2 0 0 0 0 6.4 3.2 3.2 0 0 0 0-6.4Z"/>
+              <path d="M10.6 11.2a1.4 1.4 0 0 1 2.8 0 1.4 1.4 0 0 1-2.8 0Z"/>
+            </svg>
+            <span class="word">Ranger</span>
+          </span>
+        </div>
+        <div class="tools">
+          <span class="v1 search">search</span>
+          <div class="v2 views">
+            <span class="current">roadmap</span><span>queue</span><span>needs you <span class="count">2</span></span><span>flags <span class="count">0</span></span><span>search</span>
+          </div>
+          <svg class="capture" viewBox="0 0 24 24" aria-label="capture" role="img"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          <span class="v1 saved">saved: &nbsp; <span>release &nbsp; ×</span></span>
+        </div>
+      </div>
+      <div class="board">
+        <div class="lane"><div class="lane-title">inbox <span class="count">3</span></div><div class="card">Share labels in the console</div></div>
+        <div class="lane"><div class="lane-title">researching <span class="count">6</span></div><div class="card">Working with reserved shares</div></div>
+        <div class="lane"><div class="lane-title">building <span class="count">1</span></div><div class="card">A simpler first run</div></div>
+        <div class="lane"><div class="lane-title">evaluating <span class="count">2</span></div><div class="card">A shorter invite</div></div>
+      </div>
+    </div>
+  </div>
+</template>
+<script>
+  const dark = document.querySelector('#dark')
+  dark.checked = matchMedia('(prefers-color-scheme: dark)').matches
+  dark.onchange = () => { document.documentElement.style.colorScheme = dark.checked ? 'dark' : 'light' }
+  const crop = document.querySelector('template').content
+  for (const section of document.querySelectorAll('section')) section.append(crop.cloneNode(true))
+</script>
+</html>

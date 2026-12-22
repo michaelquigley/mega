@@ -20,7 +20,8 @@
 // pane, with Ranger's module loaded through the production transport.
 //
 // it checks the glyph where Ranger is enabled and nowhere else, with no
-// Ranger read to draw the navigator; a saved search, an item edited, Ctrl+/
+// Ranger read to draw the navigator; the heading, its faces, its place over
+// Ranger's controls and lanes, its project link and a narrow pane; a saved search, an item edited, Ctrl+/
 // to answer a request on the other machine and the glyph back, with the
 // edit, its cursor, focus and scroll; Save returning to the same filtered
 // search on the right machine alone; a conflict; a reply half written and a
@@ -276,6 +277,31 @@ const rangerReads = (since, id) => asked.filter((r) => r.at >= since && r.url.in
 const hasKeys = (locator) => locator.evaluate((el) => el.getRootNode().activeElement === el && document.activeElement === el.getRootNode().host)
 const slashes = () => a.evaluate(() => window.__slash ?? 0)
 const scrollerTop = (locator) => locator.evaluate((e) => e.scrollTop)
+// a pane's heading as drawn: how far in from the pane's edges it stands, its
+// faces, and where first, Ranger's own first control or lane, begins.
+const headingOf = async (paneAt, ...firsts) => {
+  const drawn = await paneAt.evaluate((el) => {
+    const edge = el.getBoundingClientRect()
+    const head = el.querySelector('.ranger-head')
+    const name = head.querySelector('.head-project')
+    const mark = head.querySelector('.ranger-mark')
+    const machine = head.querySelector('.owner-name')
+    const face = (e) => ((s) => `${s.fontSize} ${s.fontWeight} ${s.fontFamily.split(',')[0].replace(/["']/g, '')}`)(getComputedStyle(e))
+    const box = (e) => ((b) => ({ left: b.left - edge.left, right: edge.right - b.right, top: b.top, bottom: b.bottom }))(e.getBoundingClientRect())
+    return {
+      name: { ...box(name), face: face(name), lines: Math.round(name.getBoundingClientRect().height / 25) },
+      machine: machine && { ...box(machine), face: face(machine), text: machine.innerText, whole: machine.scrollWidth <= machine.clientWidth },
+      mark: { ...box(mark), text: mark.innerText.trim(), glyph: mark.querySelectorAll('svg').length, controls: mark.querySelectorAll('a, button').length + (mark.closest('a, button') ? 1 : 0), muted: getComputedStyle(mark).color === getComputedStyle(head.querySelector('.owner-name') ?? mark).color },
+      line: getComputedStyle(head).borderBottomWidth,
+      height: head.getBoundingClientRect().height,
+      fits: head.scrollWidth <= head.clientWidth,
+      edge: edge.left,
+    }
+  })
+  drawn.firsts = []
+  for (const first of firsts) drawn.firsts.push(Math.round((await first.boundingBox()).x - drawn.edge))
+  return drawn
+}
 
 // 1. the navigator: the glyph wherever Ranger is enabled, and drawing it
 // asks Ranger nothing.
@@ -298,8 +324,20 @@ must(await soon(async () => (await T.locator('.surface-nav').count()) === 1, 300
 check(hash() === `#/r/${P.twentytwo}`, `at the project’s own address (${hash()})`)
 check(
   (await pane(P.twentytwo).locator('.ranger-head .head-project').innerText()) === 'shared' && (await pane(P.twentytwo).locator('.ranger-head .owner-name').innerText()) === 'twentytwo',
-  'the strip above Ranger names the project and its machine',
+  'the heading above Ranger names the project and its machine',
 )
+{
+  const h = await headingOf(pane(P.twentytwo), T.locator('.surface-nav a').first(), T.locator('.lane').first())
+  check(h.name.face === '20px 600 Source Serif 4 Variable' && h.machine.face === '12px 400 Nordwand Mono', `the project is set as a project page's heading, its machine in the small mono (${h.name.face}; ${h.machine.face})`)
+  check(Math.round(h.name.left) === 16 && h.firsts.every((x) => x === 16), `the heading, Ranger's controls and its first lane all begin 16px in (${Math.round(h.name.left)}, ${h.firsts.join(', ')})`)
+  check(Math.round(h.mark.right) === 16 && h.mark.text === 'Ranger' && h.mark.glyph === 1 && h.mark.controls === 0 && h.mark.muted, `the binoculars and “Ranger” stand at the right, muted, and are no control (${JSON.stringify(h.mark)})`)
+  check(h.line === '0px' && h.height <= 40, `with no line under them, in ${h.height}px`)
+  await t.shot(a, 'roadmap')
+  await pane(P.twentytwo).locator('.ranger-head .head-project').click()
+  check(await soon(async () => hash() === `#/p/${P.twentytwo}` && (await a.locator('.project-head h1').innerText()) === 'shared'), `the project's name opens its page (${hash()})`)
+  await glyph('twentytwo').click()
+  check(await soon(async () => hash() === `#/r/${P.twentytwo}` && (await T.locator('.surface-nav').isVisible())), 'and the binoculars return to its Ranger')
+}
 check(asked.filter((r) => r.at >= since && r.url.includes('/ranger/')).every((r) => r.url.startsWith(`${origin}/api/projects/${P.twentytwo}/ranger/`)), 'everything the pane asked went to central, under twentytwo’s project')
 check((await glyph('twentytwo').getAttribute('aria-current')) === 'true' && (await glyph('fortyfive').getAttribute('aria-current')) === null, 'the binoculars of the project shown are current')
 check(await soon(async () => /mega/.test(await a.title()) && !/ranger/i.test(await a.title())), `the tab’s title is mega’s (${await a.title()})`)
@@ -545,7 +583,7 @@ check(await soon(() => a.locator('nav.rail').isVisible()), 'Ctrl+’ from inside
   const host = await pane(P.twentytwo).boundingBox()
   check(Math.abs(main.width - host.width) < 1, `folded, Ranger takes the wider pane (${Math.round(host.width)} of ${Math.round(main.width)})`)
 }
-check((await pane(P.twentytwo).locator('.ranger-head').innerText()).includes('twentytwo'), 'folded, the strip still names the project and machine')
+check((await pane(P.twentytwo).locator('.ranger-head').innerText()).includes('twentytwo'), 'folded, the heading still names the project and machine')
 await t.shot(a, 'rail-dark')
 // the ring of fortyfive's shared: its pop-out's binoculars.
 const rings = await a.locator('nav.rail .rail-mark').count()
@@ -579,7 +617,26 @@ await box.waitFor()
 await glyph('fortyfive', 'board').click()
 check(await soon(() => B.locator('.modal-item').isVisible()), 'the board’s open card survives a switch to a conversation and back')
 await a.keyboard.press('Escape')
+{
+  const h = await headingOf(pane(P.board), B.locator('header .search-box'), B.locator('.lane').first())
+  check(Math.round(h.name.left) === 16 && h.firsts.every((x) => x === 16), `over the board too, the heading begins with Ranger's search and first lane (${Math.round(h.name.left)}, ${h.firsts.join(', ')})`)
+}
 await t.shot(a, 'board')
+// the board in the other palette, folded and narrow, for the eye.
+await nav().getByRole('button', { name: 'Switch to the dark palette' }).click()
+await a.keyboard.press('Control+Quote')
+await a.locator('nav.rail').waitFor()
+await t.shot(a, 'board-rail-dark')
+await a.setViewportSize({ width: 420, height: 720 })
+{
+  const h = await headingOf(pane(P.board))
+  check(h.fits && h.machine.whole && Math.round(h.mark.right) === 16, `in a narrow pane the machine is named whole and the mark stays at the right (${JSON.stringify(h.machine)})`)
+}
+await t.shot(a, 'board-narrow')
+await a.setViewportSize({ width: 1280, height: 900 })
+await a.locator('nav.rail').getByRole('button', { name: 'Switch to the light palette' }).click()
+await a.keyboard.press('Control+Quote')
+await nav().waitFor()
 
 // 8. a machine with Ranger off, and a checkout with no roadmap.
 since = Date.now()
@@ -639,6 +696,7 @@ const before = read(checkouts.twentytwo, 'docs/future/compass-rose/index.md')
 wire.lose()
 must(await soon(async () => !(await live('twentytwo')), 60000), 'twentytwo’s link lost, and central says so')
 check(await soon(() => pane(P.twentytwo).locator('.ranger-notice').getByText(/can't be reached now/).isVisible()), 'the pane says twentytwo is out of reach, edits kept')
+check(await pane(P.twentytwo).locator('.ranger-head .owner-away .icon').isVisible(), 'and the heading marks its machine')
 await t.shot(a, 'cut')
 wire.restore()
 must(await soon(() => live('twentytwo'), 60000), 'twentytwo’s link back')
@@ -709,7 +767,8 @@ await T.getByRole('button', { name: 'cancel', exact: true }).click()
 {
   rangerAt(join(t.dir, 'ranger/bin/ranger'))
   const root = shared('standalone', 'standalone/shared')
-  const own = await t.register('shared', root, { override: false })
+  const long = 'shared-with-a-name-long-enough-to-wrap-in-a-narrow-pane'
+  const own = await t.register(long, root, { override: false })
   must(await soon(async () => (await t.api('GET', '/api/version')).body.ranger?.state === 'running', 30000), 'the suite’s own mega runs its Ranger')
   const p = await open()
   await p.goto(t.url)
@@ -724,6 +783,12 @@ await T.getByRole('button', { name: 'cancel', exact: true }).click()
   await S.getByRole('button', { name: 'save', exact: true }).click()
   check(await soon(() => read(root, 'docs/future/compass-rose/index.md').includes('Saved on the standalone page.')), 'and a save there reaches its checkout')
   await t.shot(p, 'standalone')
+  await p.setViewportSize({ width: 420, height: 720 })
+  await p.getByRole('button', { name: /^Collapse/ }).click()
+  await p.locator('nav.rail').waitFor()
+  const h = await headingOf(p.locator(`[data-ranger-pane="${own.id}"]`))
+  check(h.fits && h.name.lines > 1 && Math.round(h.name.left) === 16 && Math.round(h.mark.right) === 16 && h.name.bottom > h.mark.bottom, `in a narrow pane a long name wraps beside the mark, which stays at the right (${h.name.lines} lines)`)
+  await t.shot(p, 'narrow')
   await p.close()
 }
 

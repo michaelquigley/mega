@@ -5,14 +5,14 @@ import { asSentence } from '../harnesses'
 import type { Owner } from '../owners'
 import { rangerPrefix } from '../selection'
 import type { Project } from '../types'
-import { IconButton } from './Icon'
+import { Icon, IconButton } from './Icon'
 import { OwnerName } from './Owner'
 
 // a project's Ranger in the main pane (docs/current/mega.md, "Ranger in the
 // pane"): Ranger's own embedded module, loaded from the installed Ranger
 // through the project's namespace, /api/projects/{id}/ranger/, and mounted
 // with the project's name in Ranger, the address's prefix for its route and
-// the page's fetch. Ranger draws everything below the strip that names the
+// the page's fetch. Ranger draws everything below the heading that names the
 // project, and keeps its own place in the address after the prefix. once
 // opened it stays mounted while the pane shows something else, hidden, so
 // its drafts, scroll and focus are kept; Ranger reads nothing while the
@@ -147,14 +147,17 @@ export function RangerPane({ project, owner, shown }: { project: Project; owner:
   }
   return (
     <section className={shown ? 'ranger-pane' : 'ranger-pane ranger-hidden'} data-ranger-pane={project.id} aria-label={`Ranger for ${project.name}`}>
-      <div className="head-strip ranger-head">
+      <div className="ranger-head">
         <span className="head-place">
           <a className="head-project" href={`#/p/${encodeURIComponent(project.id)}`}>
             {project.name}
           </a>
           <OwnerName owner={owner} />
         </span>
-        <span className="facts">Ranger</span>
+        <span className="ranger-mark">
+          <Icon name="binoculars" />
+          Ranger
+        </span>
       </div>
       {notice && (
         <p className="notice ranger-notice" role="status">

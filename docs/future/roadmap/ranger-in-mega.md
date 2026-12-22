@@ -207,6 +207,12 @@ Use a real Ranger with mega's own navigator and pane. The [transport check](../.
 - Leave a reply half written and scroll up in its conversation. Open Ranger and let more output arrive. It stays unread. Return to the draft and the same passage. When starting at the bottom, keep following new output on return.
 - Check v1 and v2, Back, Forward, a link in another tab, hidden polling, both palettes and both rail positions. Try a disabled environment, a project with no roadmap, a stopped Ranger and a broken link. Check the first read's retry and a stale save. Restart Ranger on one machine with a different build and keep the other machine's edit open.
 
+### The pane heading, 2026-12-21
+
+For the next visual pass, use **A, Project heading** in the [header sketch](../../../work/mega-ranger-header.html). Mega can do this on its own. Align the project link with Ranger's controls and the first lane, 16px in. Set it like the project page title, 20px Source Serif 4 at weight 600. On central keep the machine beside it in 12px Nordwand Mono. At the right put the binoculars and “Ranger” in the muted colour. Drop the dividing line. Keep the project link and the machine's disconnected mark working as they do today.
+
+Michael prefers **B**, where the project and Ranger's controls share a row when they fit. Revisit it when Ranger next works on its embedded header. Ranger would need to offer a place for the project link in that row. Leave Ranger's v2 work uninterrupted and keep mega out of Ranger's internal layout.
+
 ## What carries over
 
 Identify what a second tool would need from mega to appear on a project, reach the right checkout, report availability and let the operator return to work. Keep the roadmap vocabulary in ranger. Wait for a second use before designing a general plugin API.
