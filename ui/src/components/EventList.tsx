@@ -118,6 +118,27 @@ export function EventList({ events, pending, turnActive, stale, showNative, delt
     }
   }
   const toolUses = new Set(events.filter((e) => e.kind === 'tool_use' && e.tool_use_id).map((e) => e.tool_use_id))
+  // under a runtime's error, the calls of the turn it cut short that have no
+  // result recorded, by the error's seq: those since the runtime started and
+  // since the last turn's end or runtime boundary, among the events loaded. a
+  // call of an earlier turn or an earlier runtime, such as one in history an
+  // adoption imported, is not named, and a turn that ended before the error
+  // names none. only a harness that records a call before its result has
+  // calls that had not finished.
+  const unfinished = new Map<number, ConversationEvent[]>()
+  let cut: ConversationEvent[] = []
+  const callsBeforeResults = !!harnessOf(harness)?.callsBeforeResults
+  for (const event of callsBeforeResults ? events : []) {
+    if (event.kind === 'runtime' && event.status === 'error' && cut.length > 0) {
+      unfinished.set(event.seq, cut)
+    }
+    const starts = event.kind === 'runtime' && (event.status === 'starting' || event.status === 'started')
+    if (event.kind === 'turn_end' || historyBoundary(event) || starts) {
+      cut = []
+    } else if (event.kind === 'tool_use' && !(event.tool_use_id && results.has(event.tool_use_id))) {
+      cut.push(event)
+    }
+  }
   const pendingIds = new Set(pending.map((request) => request.id))
   // a harness whose pending dialog holds every action of the turn without a
   // result (pi): none of them has run, so none is shown as running.
@@ -258,7 +279,7 @@ export function EventList({ events, pending, turnActive, stale, showNative, delt
           } else if (outside) {
             className = 'system version-older'
           }
-          return (
+          const line = (
             <p key={event.seq} data-seq={event.seq} className={className} title={outside ? event.facts?.version_note : undefined}>
               Runtime {event.status}
               {event.facts?.model && ` · ${event.facts.model}`}
@@ -267,6 +288,27 @@ export function EventList({ events, pending, turnActive, stale, showNative, delt
               {outside && ` · older than the ${event.facts?.tested} mega was tested with`}
               {event.text && `: ${event.text}`}
             </p>
+          )
+          const calls = unfinished.get(event.seq)
+          if (!calls) {
+            return line
+          }
+          // the error stays in the harness's words; under it, each call the
+          // turn left with no result, by its action row's one line. it says
+          // nothing of why the runtime exited, or whether a call is still
+          // running.
+          return (
+            <div key={event.seq} className="runtime-error">
+              {line}
+              <ul className="unfinished-calls" aria-label="Calls with no result recorded">
+                {calls.map((call) => (
+                  <li key={call.seq}>
+                    {call.text}
+                    <span className="muted"> no result recorded</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )
         }
       case 'turn_end':
@@ -277,6 +319,7 @@ export function EventList({ events, pending, turnActive, stale, showNative, delt
             ) : (
               <p data-seq={event.seq} className="system alert">
                 Turn ended: {event.status}
+                {failureReason(event) && `: ${failureReason(event)}`}
               </p>
             )}
             <TurnLine record={event.turn} models={models} began={began.get(event.seq)} ended={parse(event.at)} />
@@ -410,6 +453,33 @@ export function EventList({ events, pending, turnActive, stale, showNative, delt
   }
   closeTurn(`turn-${turnFrom ?? 'open'}`)
   return <div className="events">{turns}</div>
+}
+
+// statusWords are the bare statuses a failed turn's end held in its text
+// before the adapters gave its reason there, or nothing (2026-12-21):
+// codex's turn statuses and claude's result subtypes. the vocabulary is
+// fixed, for the logs written before then, which are not rewritten; no
+// adapter writes one on a failed turn now. they say nothing the status does
+// not.
+const statusWords = new Set([
+  'success',
+  'completed',
+  'failed',
+  'interrupted',
+  'inProgress',
+  'error_during_execution',
+  'error_max_turns',
+  'error_max_budget_usd',
+  'error_max_structured_output_retries',
+])
+
+// failureReason is why a failed turn failed, as its end's text says it: the
+// harness's words, or a refused prompt's. a bare status, as older logs and a
+// failure with no reason hold, is none, and neither is anything on a turn
+// that did not fail.
+function failureReason(event: ConversationEvent): string {
+  const text = event.text?.trim() ?? ''
+  return event.status === 'error' && !statusWords.has(text) ? text : ''
 }
 
 // promptTitle is a prompt block's title: when it was sent, or, from outside

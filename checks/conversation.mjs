@@ -38,7 +38,16 @@
 // idle, and the launch then made. and a turn cut short by its runtime's exit
 // or by a release with no end reported: no outcome for it, the next turn its
 // own block, timed from its own prompt, and paged apart; a release after a
-// turn ended shown and paged as before. and a pi conversation: pi's own words about
+// turn ended shown and paged as before. and a failed turn saying why, on
+// each fake, for an api failure and for a refused prompt, with no reason,
+// an interrupted turn and a historical failure whose text is its status
+// word reading as before, saved as shots/turn-failed.png;
+// the calls a claude killed mid-turn left with no result, under its
+// runtime's error, and none of an earlier turn, none on an exit that left
+// none, and none until Show earlier loads the cut turn, saved as
+// shots/unfinished-calls.png; and claude's denial of a call by itself, kept
+// with its reason among the native events; and a codex that exits after a
+// web search, naming no call. and a pi conversation: pi's own words about
 // how it asks under its header, its prompt, tool call and reply as the
 // others', the prompt's bookkeeping hidden, its gated tool call waiting on
 // the dialog rather than running, and its turn line with no mode. and
@@ -114,11 +123,12 @@ const gap = await t.launch(P.id, 'claude', 'echo\nmanaged before the release', {
 const unknown = await t.launch(P.id, 'claude', 'echo\nunknown session', { name: 'unknown session' })
 const legacy = await t.launch(P.id, 'claude', 'echo\nlegacy completed', { name: 'legacy loss' })
 const olderLog = await t.launch(P.id, 'claude', 'echo\nbefore the older lines', { name: 'older lines' })
-for (const id of [A, B, C, gap.id, olderLog.id]) {
+const historical = await t.launch(P.id, 'claude', 'echo\nbefore the historical failure', { name: 'historical failure' })
+for (const id of [A, B, C, gap.id, olderLog.id, historical.id]) {
   await t.idle(id)
   await api('POST', `/api/conversations/${id}/release`)
 }
-await until('all released', async () => (await Promise.all([A, B, C, gap.id, olderLog.id].map(convOf))).every((c) => c.state === 'none'))
+await until('all released', async () => (await Promise.all([A, B, C, gap.id, olderLog.id, historical.id].map(convOf))).every((c) => c.state === 'none'))
 await t.stop()
 const logOf = (id) => join(t.dir, 'data', 'conversations', id, 'events.jsonl')
 // work done on the session outside mega, which mega neither marks nor shows.
@@ -168,6 +178,15 @@ const olderLines = [
 ]
 writeLog(olderLog.id, [...olderPrior, ...olderLines.map((ev, i) => ({ ...ev, seq: olderPrior.at(-1).seq + i + 1, at: new Date(olderAt + (i + 1) * 1000).toISOString() }))])
 rewriteConversation(olderLog.id, (row) => row.replace(/^[ \t]+model: .*\n/m, ''))
+// a failed turn as the adapters recorded it before they gave reasons: its
+// status word, "failed", as its text. no adapter writes that shape now.
+const historicalPrior = readLog(historical.id)
+const historicalAt = Date.parse(historicalPrior.at(-1).at)
+const historicalLines = [
+  { kind: 'user', origin: 'managed', text: 'prompt before the historical failure' },
+  { kind: 'turn_end', status: 'error', origin: 'managed', text: 'failed' },
+]
+writeLog(historical.id, [...historicalPrior, ...historicalLines.map((ev, i) => ({ ...ev, seq: historicalPrior.at(-1).seq + i + 1, at: new Date(historicalAt + (i + 1) * 1000).toISOString() }))])
 const genA = appendTurns(logOf(A), 20000, 1)
 const genB = appendTurns(logOf(B), 20000, 2)
 appendNative(logOf(B))
@@ -1252,6 +1271,149 @@ for (const cut of cuts) {
   const earlier = (await api('GET', `/api/conversations/${cut.conv.id}/events?turns=1&before=${tail.from}`)).body
   check(tail.events.some((ev) => ev.text === cut.after) && !tail.events.some((ev) => ev.text === cut.before) && earlier.events.some((ev) => ev.text === cut.before), `'${cut.conv.name}': paging back one turn crosses from the next turn to the one before`)
 }
+
+// a failed turn says why, after its status, in the harness's words: claude's
+// errors list, claude's api failure (even where the reply just said it),
+// codex's turn error, and a prompt codex refused. a failure that gives no
+// reason, as older logs hold one, reads as before, and so does an
+// interrupted turn whose result carries claude's diagnostic.
+const failures = await t.launch(P.id, 'claude', 'echo\nbefore the failures', { name: 'failed turns' })
+await t.idle(failures.id)
+const turnEnds = () => page.locator('.events .turn-end p.system.alert').allTextContents()
+const promptAndWait = async (id, text) => {
+  check((await api('POST', `/api/conversations/${id}/prompt`, { text })).status === 202, `the fake takes '${text.split('\n')[0]}'`)
+  await t.idle(id)
+}
+await promptAndWait(failures.id, 'fail\nThe tool runner stopped before the turn could finish.')
+await promptAndWait(failures.id, 'api-error\nFailed to authenticate. API Error: 401 OAuth token has expired. Please run /login.')
+await promptAndWait(failures.id, 'fail')
+check((await api('POST', `/api/conversations/${failures.id}/prompt`, { text: 'hold' })).status === 202, 'the fake holds a turn')
+await until('the held turn', async () => (await convOf(failures.id)).turn_active)
+check((await api('POST', `/api/conversations/${failures.id}/interrupt`)).status < 300, 'the held turn is interrupted')
+await t.idle(failures.id)
+await page.goto(`${url}/#/c/${failures.id}`)
+await until('four turn ends', async () => (await turnEnds()).length === 4)
+const claudeEnds = await turnEnds()
+check(
+  JSON.stringify(claudeEnds) ===
+    JSON.stringify([
+      'Turn ended: error: The tool runner stopped before the turn could finish.',
+      'Turn ended: error: Failed to authenticate. API Error: 401 OAuth token has expired. Please run /login.',
+      'Turn ended: error',
+      'Turn ended: interrupted',
+    ]),
+  `claude: a failure says why, an api failure too, one with no reason and an interrupted turn as before: ${JSON.stringify(claudeEnds)}`,
+)
+const apiTurn = page.locator('.events .turn-block').filter({ hasText: 'Turn ended: error: Failed to authenticate' })
+check((await apiTurn.locator('.message.assistant', { hasText: 'Failed to authenticate' }).count()) === 1, 'the api failure is also the reply just above its line')
+
+// a failed turn recorded before the adapters gave reasons, its status word
+// as its text, reads as it did: the word is no reason.
+await page.goto(`${url}/#/c/${historical.id}`)
+await page.locator('.events .message.user', { hasText: 'prompt before the historical failure' }).waitFor()
+const historicalEnds = await turnEnds()
+check(JSON.stringify(historicalEnds) === JSON.stringify(['Turn ended: error']), `a historical failure whose text is "failed" reads "Turn ended: error" alone: ${JSON.stringify(historicalEnds)}`)
+
+const codexFailures = (await t.launch(P.id, 'codex', 'hello', { name: 'codex failed turns' })).id
+await t.idle(codexFailures)
+const flagged = 'This content was flagged for possible cybersecurity risk. Rephrase the request.'
+await promptAndWait(codexFailures, `fail ${flagged}`)
+await promptAndWait(codexFailures, 'fail')
+const refusal = await api('POST', `/api/conversations/${codexFailures}/prompt`, { text: 'refuse the fake will not take this prompt' })
+check(refusal.status >= 400, `the refused prompt is refused: ${refusal.status}`)
+await page.goto(`${url}/#/c/${codexFailures}`)
+await until('three turn ends', async () => (await turnEnds()).length === 3)
+const codexEnds = await turnEnds()
+check(codexEnds[0] === `Turn ended: error: ${flagged}` && codexEnds[1] === 'Turn ended: error', `codex: a failure says why, and one with no reason as before: ${JSON.stringify(codexEnds.slice(0, 2))}`)
+check(/^Turn ended: error: the harness refused the prompt; no turn started: .*the fake will not take this prompt$/.test(codexEnds[2]) && codexEnds[2].split('refused the prompt').length === 2, `a refused prompt says why, and says it was refused once: ${codexEnds[2]}`)
+await t.shot(page, 'turn-failed')
+
+// a claude that exits in the middle of a turn: under its runtime's error,
+// each call of that turn with no result recorded, by its one line, and
+// neither the call that finished nor a call of an earlier turn with no
+// result. an exit that leaves every call with its result names none, and
+// neither does an error whose cut turn is not loaded, until Show earlier
+// brings it.
+const killed = await t.launch(P.id, 'claude', 'orphan', { name: 'killed mid-call' })
+await t.idle(killed.id)
+check((await api('POST', `/api/conversations/${killed.id}/prompt`, { text: 'die-calls' })).status === 202, 'the fake takes die-calls')
+await until('the killed runtime gone', async () => (await convOf(killed.id)).state === 'none')
+await page.goto(`${url}/#/c/${killed.id}`)
+const killedError = page.locator('.events .runtime-error')
+await killedError.waitFor()
+const callsOf = (where) => where.locator('ul.unfinished-calls li').allTextContents()
+const named = await callsOf(killedError)
+check(
+  (await killedError.locator('p.system.alert').textContent()).startsWith('Runtime error: the runtime exited during a turn') &&
+    JSON.stringify(named) === JSON.stringify(['Bash kill -9 $(pgrep -f "watch.cjs --watch" | head -1) no result recorded', 'Read /fake/checkout/watch.cjs no result recorded']),
+  `the runtime's error keeps its words and names the two calls with no result, not the finished one or the earlier turn's: ${JSON.stringify(named)}`,
+)
+check((await page.locator('.events ul.unfinished-calls').count()) === 1, 'only the error names calls')
+await t.shot(page, 'unfinished-calls')
+await page.goto(`${url}/#/c/${cutExit.id}`)
+await page.locator('.events p.system.alert', { hasText: 'Runtime error' }).waitFor()
+check((await page.locator('.events ul.unfinished-calls').count()) === 0, 'an exit with no call left unfinished names none')
+for (let i = 1; i <= 10; i++) {
+  check((await api('POST', `/api/conversations/${killed.id}/prompt`, { text: `echo\nturn ${i} after the exit` })).status === 202, `turn ${i} after the exit is taken`)
+  await t.idle(killed.id)
+}
+await page.goto(`${url}/#/c/${killed.id}`)
+await page.locator('.events .message.assistant', { hasText: 'turn 10 after the exit' }).waitFor()
+const pagedError = page.locator('.events p.system.alert', { hasText: 'Runtime error: the runtime exited during a turn' })
+check((await pagedError.count()) === 1 && (await page.locator('.events ul.unfinished-calls').count()) === 0, 'with its cut turn not loaded, the error is shown and names no calls')
+await page.getByRole('button', { name: 'Show the ten turns before these' }).click()
+await page.locator('.events ul.unfinished-calls').waitFor()
+const pagedCalls = await callsOf(page.locator('.events .runtime-error'))
+check(JSON.stringify(pagedCalls) === JSON.stringify(named), `once Show earlier loads the cut turn, the error names its calls: ${JSON.stringify(pagedCalls)}`)
+
+// a codex that exits mid-turn after a web search, which codex records with
+// no result: the search's row says so, and the runtime's error names no
+// call, since codex records a call only once it has completed.
+const searched = (await t.launch(P.id, 'codex', 'hello', { name: 'codex exits after a search' })).id
+await t.idle(searched)
+check((await api('POST', `/api/conversations/${searched}/prompt`, { text: 'die-search' })).status === 202, 'the fake codex takes die-search')
+await until('the codex runtime gone', async () => (await convOf(searched)).state === 'none')
+await page.goto(`${url}/#/c/${searched}`)
+await page.locator('.events p.system.alert', { hasText: 'Runtime error: the runtime exited during a turn' }).waitFor()
+const searchRow = await page.locator('.events details.tool summary', { hasText: 'web search fake search before the exit' }).textContent()
+check(searchRow.endsWith('no result recorded') && (await page.locator('.events ul.unfinished-calls').count()) === 0, `the search's row says no result was recorded, and the error names no call: "${searchRow}"`)
+
+// a session claude died in, adopted: its history holds the calls with no
+// result, and the first runtime after the adoption dying names none of them.
+const dying = await t.launch(P.id, 'claude', 'die-calls', { name: 'died before adoption' })
+await until('the runtime before adoption gone', async () => (await convOf(dying.id)).state === 'none')
+const dyingSession = (await convOf(dying.id)).native_id
+check((await api('DELETE', `/api/conversations/${dying.id}`)).status === 204, 'the conversation is removed, its session kept')
+const adopted = await api('POST', `/api/projects/${P.id}/adopt`, { harness: 'claude', native_id: dyingSession, name: 'adopted after a death' })
+check(adopted.status === 201, `the session is adopted: ${adopted.status}`)
+check((await api('POST', `/api/conversations/${adopted.body.id}/prompt`, { text: 'die\nreply before the second death' })).status === 202, 'the adopted session takes a prompt that dies')
+await until('the adopted runtime gone', async () => (await convOf(adopted.body.id)).state === 'none')
+await page.goto(`${url}/#/c/${adopted.body.id}`)
+await page.locator('.events p.system.alert', { hasText: 'Runtime error' }).waitFor()
+const importedCalls = await page.locator('.events details.tool summary', { hasText: 'no result recorded' }).count()
+check(importedCalls === 2 && (await page.locator('.events ul.unfinished-calls').count()) === 0, `the imported calls show with no result (${importedCalls}), and the later runtime's error names none of them`)
+
+// claude's denial of a call by itself, as in auto mode: the call shows as
+// failed, its rejection as its result; the notice, with claude's reason, is
+// a native event, shown only with the native events, and nothing waits on
+// the operator.
+const denied = await t.launch(P.id, 'claude', 'deny', { name: 'denied by claude' })
+await t.idle(denied.id)
+await page.goto(`${url}/#/c/${denied.id}`)
+await page.locator('.events .message.assistant', { hasText: 'denied' }).waitFor()
+check((await page.locator('.events details.tool.failed summary').textContent()) === 'Bash rm -rf ../elsewhere failed' && (await page.locator('.events details.native').count()) === 0, 'the denied call shows failed, and the notice is hidden with the native events')
+const deniedConv = await convOf(denied.id)
+check(deniedConv.pending.length === 0 && !['request', 'error'].includes(deniedConv.attention), `nothing waits on the operator: ${deniedConv.attention}`)
+await page.getByRole('button', { name: 'More', exact: true }).click()
+await page.getByRole('menuitemcheckbox', { name: 'Native events' }).click()
+const notice = page.locator('.events details.native', { hasText: 'system/permission_denied' })
+await notice.waitFor()
+await notice.locator('summary').click()
+const noticeRaw = await notice.locator('pre').textContent()
+check(noticeRaw.includes('The command deletes files outside the working directory.') && noticeRaw.includes('running in auto mode'), 'with the native events, the notice shows with claude\'s reason and its rejection text')
+await page.getByRole('button', { name: 'More', exact: true }).click()
+await page.getByRole('menuitemcheckbox', { name: 'Native events' }).click()
+await until('no native rows', async () => (await page.locator('.events details.native').count()) === 0)
 
 // a question's row in the history copies the question as it was asked, once
 // it is answered: the same text its card copied while it was pending, as

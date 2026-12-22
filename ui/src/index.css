@@ -2171,6 +2171,19 @@ dialog {
   color: var(--error);
 }
 
+/* under a runtime's error, the calls of the turn it cut short with no
+   result recorded, each by its action row's one line, set in as an action
+   group is. a long line wraps, so what follows it stays in view. */
+.unfinished-calls {
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: calc(12px * var(--fs));
+  margin: 2px 0 0 20px;
+  overflow-wrap: anywhere;
+  padding-left: 10px;
+}
+
 /* a runtime started on a build older than the tested range: the same line,
    in the notice colour, with the range and the sentence in its title. a
    newer build, the normal state, is not marked. */

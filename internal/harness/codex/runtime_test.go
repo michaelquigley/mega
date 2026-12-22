@@ -1125,3 +1125,32 @@ func TestAResolutionReadBeforeTheAnswerIsWrittenSettlesIt(t *testing.T) {
 		t.Error("a resolution read before the answer was written was lost, and the answer reported delivered")
 	}
 }
+
+// a failed turn's end says why in its text, in codex's words: the message of
+// the turn's error, as codex reports a turn its safety filter stopped. a
+// failure with no message has no text, and an interrupted turn keeps codex's
+// status, whatever its error says. an error of a shape not met before still
+// ends the turn.
+func TestAFailedTurnSaysWhy(t *testing.T) {
+	const flagged = "This content was flagged for possible cybersecurity risk. Rephrase the request, or apply for access if the work is authorized security work."
+	cases := []struct {
+		name, status, failure, want, wantStatus string
+	}{
+		{"flagged", "failed", `{"message":"` + flagged + `","codexErrorInfo":"cyberPolicy","additionalDetails":null}`, flagged, model.TurnError},
+		{"no error", "failed", `null`, "", model.TurnError},
+		{"empty message", "failed", `{"message":"  "}`, "", model.TurnError},
+		{"another shape", "failed", `"overloaded"`, "", model.TurnError},
+		{"interrupted", "interrupted", `{"message":"the turn was interrupted"}`, "interrupted", model.TurnInterrupted},
+	}
+	for _, c := range cases {
+		r, sink, _ := testRuntime()
+		r.feed(`{"method":"turn/completed","params":{"threadId":"thread-1","turn":{"id":"turn-1","status":"` + c.status + `","items":[],"error":` + c.failure + `}}}`)
+		if len(sink.events) != 1 {
+			t.Fatalf("%s: events = %v", c.name, summary(sink.events))
+		}
+		ev := sink.events[0]
+		if ev.Kind != model.EventTurnEnd || ev.Status != c.wantStatus || ev.Text != c.want || ev.Raw == nil {
+			t.Errorf("%s: %s %s %q (raw kept: %v), want %s %q", c.name, ev.Kind, ev.Status, ev.Text, ev.Raw != nil, c.wantStatus, c.want)
+		}
+	}
+}

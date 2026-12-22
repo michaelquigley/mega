@@ -22,6 +22,11 @@
 // turn without a result has run, so none is shown as running. pi raises an
 // extension's dialog before the tool it gates executes, and runs nothing
 // else of that batch until it is settled (pi 1.5.2, agent-loop.js).
+// callsBeforeResults: the harness records a call when it is made and its
+// result when it comes back, so a call with no result when its runtime exits
+// mid-turn is one that had not finished, and the runtime's error names it
+// (claude, pi). codex records a call once it has completed, with its result,
+// and a web search with none at all, so no call of its is unfinished.
 // reportsLimits: the harness reports its plan's limits as its conversations
 // run, which the side panel's plan limits pop-out shows (claude, codex).
 // noLock: the harness takes no lock on a session, so mega cannot tell
@@ -40,12 +45,13 @@ export interface Harness {
   reportsLimits?: boolean
   loneEffort?: boolean
   dialogsHoldActions?: boolean
+  callsBeforeResults?: boolean
   noLock?: boolean
   notice?: string
 }
 
 export const harnesses: Harness[] = [
-  { value: 'claude', label: 'Claude Code', attachesMentions: true, icon: 'claude-code.svg', permissionModes: true, listsMcp: true, reportsLimits: true },
+  { value: 'claude', label: 'Claude Code', attachesMentions: true, icon: 'claude-code.svg', permissionModes: true, listsMcp: true, reportsLimits: true, callsBeforeResults: true },
   { value: 'codex', label: 'Codex', attachesMentions: false, icon: 'codex.svg', iconMono: true, iconScale: 2, listsMcp: true, reportsLimits: true },
   {
     value: 'pi',
@@ -55,6 +61,7 @@ export const harnesses: Harness[] = [
     iconScale: 1.6,
     loneEffort: true,
     dialogsHoldActions: true,
+    callsBeforeResults: true,
     noLock: true,
     notice:
       'pi asks for nothing unless an extension asks: it runs its tools without asking, as it does in its own terminal. It runs its own MCP servers, which mega cannot list.',

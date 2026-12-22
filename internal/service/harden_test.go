@@ -149,6 +149,10 @@ func TestARefusedPromptLeavesNoTurnOpen(t *testing.T) {
 	if err := r.svc.Prompt(conv.ID, "two"); err == nil {
 		t.Error("a refused prompt reported success")
 	}
+	// the row says the refusal once, with the harness's reason.
+	if events := r.events(conv.ID); events[len(events)-1].Text != "the harness refused the prompt; no turn started: busy" {
+		t.Errorf("the refusal's row says %q", events[len(events)-1].Text)
+	}
 	if view := r.view(conv.ID); view.TurnActive || view.Attention == model.AttentionRunning {
 		t.Errorf("after a refused prompt: turn %v, attention %q", view.TurnActive, view.Attention)
 	}

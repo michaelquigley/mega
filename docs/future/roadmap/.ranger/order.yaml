@@ -21,9 +21,6 @@ horizon:
   - search-over-what-was-said.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - a-failed-turn-says-why.md
-  - a-killed-claude-says-what-it-was-running.md
-  - claudes-automatic-denials-are-dropped.md
   - mega-installs-without-its-checkout.md
   - queued-operator-messages.md
   - conversation-summarizer.md
@@ -32,6 +29,9 @@ researching:
   - project-mcp-servers-and-hooks-run-without-approval.md
   - the-checks-run-in-a-browser-michael-does-not-use.md
 evaluating:
+  - a-failed-turn-says-why.md
+  - a-killed-claude-says-what-it-was-running.md
+  - claudes-automatic-denials-are-dropped.md
   - ranger-in-mega.md
   - archive-and-release-in-one-step.md
   - needs-you-indicator-color.md

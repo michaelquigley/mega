@@ -1,6 +1,6 @@
 ---
 title: a failed turn says why
-state: researching
+state: evaluating
 created: 2026-12-17
 tags: [defect]
 log:

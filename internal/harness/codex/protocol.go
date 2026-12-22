@@ -95,6 +95,10 @@ type turn struct {
 	ID     string `dd:"id"`
 	Status string `dd:"status,+nullable"`
 	Items  any    `dd:"items,+opaque,+nullable"`
+	// Error is why a failed turn failed, as codex reports it: its message
+	// says it in words. read loosely, so a shape not met before never costs
+	// the turn's end.
+	Error any `dd:"error,+opaque,+nullable"`
 }
 
 type threadListParams struct {

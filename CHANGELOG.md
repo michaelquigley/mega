@@ -16,6 +16,12 @@ FEATURE: A project's pop-out on the collapsed side panel has a New conversation 
 
 FEATURE: Each machine on central's Environments page has a Version button beside its plan limits. It shows the build of mega that machine runs, with its harness versions, read from that machine as the dialog opens.
 
+FIX: A failed turn says why. "Turn ended: error" is followed by the reason Claude or Codex gave, such as an expired login or a turn Codex's safety filter stopped, and by the reason for a refused prompt. A failure recorded before this update still shows "Turn ended: error" alone.
+
+FEATURE: When Claude exits in the middle of a turn, the runtime error lists the calls of that turn that have no recorded result. Their results are missing, but they may not have caused the exit.
+
+FIX: When Claude denies a tool call by itself, as in auto mode, the denial and Claude's reason are kept and appear among the native events. They were dropped before, leaving a warning in mega's log.
+
 FIX: The version dialog on central, from the collapsed side panel's information button or the version at the foot of the side panel, no longer leaves a blank page. It shows central's own build and log file.
 
 ## v0.1.3

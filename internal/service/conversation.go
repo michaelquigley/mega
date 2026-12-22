@@ -513,7 +513,8 @@ func (s *Service) send(conversationID, text string) error {
 	case errors.As(err, &handled):
 		row = &model.Event{Kind: model.EventTurnEnd, Status: model.TurnSuccess, Origin: model.OriginManaged, Text: handled.Text}
 	case errors.Is(err, harness.ErrPromptRefused):
-		row = &model.Event{Kind: model.EventTurnEnd, Status: model.TurnError, Origin: model.OriginManaged, Text: fmt.Sprintf("the harness refused the prompt: %v", err)}
+		// the refusal's own words already say it was refused, and why.
+		row = &model.Event{Kind: model.EventTurnEnd, Status: model.TurnError, Origin: model.OriginManaged, Text: err.Error()}
 	}
 	if row != nil {
 		s.mu.Lock()

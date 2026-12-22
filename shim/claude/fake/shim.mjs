@@ -41,6 +41,22 @@
 //   die              one assistant message, the lines after the first, then
 //                    the shim exits with status 1 in the middle of the turn,
 //                    reporting no end for it
+//   die-calls        a Bash call with its result, then a Bash call and a Read
+//                    with none, and the shim exits with status 1, as a claude
+//                    killed in the middle of a call, reporting no end
+//   orphan           a Read call that never reports a result, one assistant
+//                    message, "ok", and the turn ends: a call of an earlier
+//                    turn with no result recorded
+//   fail             the turn fails: its result is error_during_execution,
+//                    with the lines after the first as its errors list
+//   api-error        the turn fails as an api failure: the lines after the
+//                    first said by no model, with its error, as claude
+//                    reports one, then a result with subtype success,
+//                    is_error set, and the same text
+//   deny             a Bash call claude denies by itself, as in auto mode:
+//                    the call, the system/permission_denied notice with its
+//                    reason and rejection text, the rejection as the call's
+//                    failed result, then one assistant message, "denied"
 //   deaf             one assistant message, the lines after the first, then
 //                    the turn stays open, and an interrupt is never answered:
 //                    a release closes input with the turn still open, and the
@@ -207,12 +223,13 @@ const reportContext = () =>
 // or null; claude sends one only when the figure changes, so no other turn
 // does. the figures are made up.
 let limitsEvent = null
-const end = (subtype = 'success') => {
+// end reports the turn's result; more holds what a failure adds to it.
+const end = (subtype = 'success', more = {}) => {
   if (limitsEvent) {
     out({ type: 'event', msg: { type: 'rate_limit_event', uuid: randomUUID(), session_id: session, rate_limit_info: limitsEvent } })
     limitsEvent = null
   }
-  keep({ type: 'result', subtype, is_error: subtype !== 'success', uuid: randomUUID(), session_id: session })
+  keep({ type: 'result', subtype, is_error: subtype !== 'success', ...more, uuid: randomUUID(), session_id: session })
   contextTokens = contextSet ?? contextTokens + 2000
   contextSet = null
   reportContext()
@@ -351,6 +368,28 @@ async function turn(text) {
   } else if (verb === 'die') {
     say(body)
     process.exit(1)
+  } else if (verb === 'die-calls') {
+    await toolCall('Bash', { command: 'go build ./...' }, 50)
+    keep(toolUseMessage({ id: 'tu-' + randomUUID().slice(0, 8), name: 'Bash', input: { command: 'kill -9 $(pgrep -f "watch.cjs --watch" | head -1)' }, uuid: randomUUID(), session }))
+    keep(toolUseMessage({ id: 'tu-' + randomUUID().slice(0, 8), name: 'Read', input: { file_path: '/fake/checkout/watch.cjs' }, uuid: randomUUID(), session }))
+    process.exit(1)
+  } else if (verb === 'orphan') {
+    keep(toolUseMessage({ id: 'tu-' + randomUUID().slice(0, 8), name: 'Read', input: { file_path: '/fake/checkout/earlier.go' }, uuid: randomUUID(), session }))
+    say('ok')
+    end()
+  } else if (verb === 'fail') {
+    end('error_during_execution', { errors: body.split('\n').filter(Boolean) })
+  } else if (verb === 'api-error') {
+    keep({ type: 'assistant', uuid: randomUUID(), session_id: session, parent_tool_use_id: null, error: 'authentication_failed', message: { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: body }] } })
+    end('success', { is_error: true, result: body })
+  } else if (verb === 'deny') {
+    const id = 'tu-' + randomUUID().slice(0, 8)
+    const rejection = 'Permission to use Bash has been denied because Claude Code is running in auto mode.'
+    keep(toolUseMessage({ id, name: 'Bash', input: { command: 'rm -rf ../elsewhere' }, uuid: randomUUID(), session }))
+    out({ type: 'event', msg: { type: 'system', subtype: 'permission_denied', tool_name: 'Bash', tool_use_id: id, decision_reason_type: 'classifier', decision_reason: 'The command deletes files outside the working directory.', message: rejection, uuid: randomUUID(), session_id: session } })
+    keep(toolResultMessage({ id, result: rejection, isError: true, uuid: randomUUID(), session }))
+    say('denied')
+    end()
   } else if (verb === 'deaf') {
     say(body)
     deaf = true
@@ -456,7 +495,9 @@ lines.on('line', (line) => {
     }
     waiting.clear()
     out({ type: 'interrupted', response: {} })
-    end('error_during_execution')
+    // claude's own diagnostic, as 2.1.318 lists it on an interrupted turn:
+    // no reason the turn failed.
+    end('error_during_execution', { errors: ['[ede_diagnostic] result_type=user last_content_type=n/a stop_reason=tool_use'] })
   } else if (frame.type === 'mcp_status') {
     mcpAsks++
     out({ type: 'mcp_status', id: frame.id, servers: mcpServers() })

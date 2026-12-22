@@ -2,6 +2,7 @@ package claude
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -138,7 +139,15 @@ type streamEvent struct {
 
 func bindMessage(raw map[string]any) (*sdkMessage, error) {
 	msg := &sdkMessage{}
-	if err := dd.Bind(msg, raw); err != nil {
+	from := raw
+	if _, words := raw["message"].(string); words {
+		// a notice whose message is words, not content, such as
+		// system/permission_denied's rejection text: there is no content to
+		// read, and the whole notice stays in Raw.
+		from = maps.Clone(raw)
+		delete(from, "message")
+	}
+	if err := dd.Bind(msg, from); err != nil {
 		return nil, fmt.Errorf("reading sdk message: %w", err)
 	}
 	return msg, nil
@@ -189,14 +198,35 @@ func mapSessionMessage(raw map[string]any, mapUser func(*sdkBlock) *model.Event)
 		}
 		return mapBlocks(msg, raw, mapUser)
 	case msg.Type == "result":
-		status := model.TurnSuccess
+		status, text := model.TurnSuccess, msg.Subtype
 		if msg.IsError || msg.Subtype != "success" {
-			status = model.TurnError
+			// a failure says why in its text, or nothing where claude gave no
+			// reason: never its subtype, which the status already says.
+			status, text = model.TurnError, failureReason(raw)
 		}
-		return []*model.Event{{Kind: model.EventTurnEnd, Status: status, Text: msg.Subtype, NativeID: msg.UUID, Raw: raw}}, nil
+		return []*model.Event{{Kind: model.EventTurnEnd, Status: status, Text: text, NativeID: msg.UUID, Raw: raw}}, nil
 	default:
 		return []*model.Event{nativeEvent(msg, raw)}, nil
 	}
+}
+
+// failureReason is why a failed turn failed, in claude's words: the error
+// text in result for an api failure, which claude reports with subtype
+// success and is_error set, or the errors list of an error subtype, one to a
+// line. empty when claude gave none.
+func failureReason(raw map[string]any) string {
+	if raw["subtype"] == "success" {
+		text, _ := raw["result"].(string)
+		return strings.TrimSpace(text)
+	}
+	list, _ := raw["errors"].([]any)
+	var reasons []string
+	for _, item := range list {
+		if text, _ := item.(string); strings.TrimSpace(text) != "" {
+			reasons = append(reasons, strings.TrimSpace(text))
+		}
+	}
+	return strings.Join(reasons, "\n")
 }
 
 // metaText names a meta user message from its origin: "meta: hand-back from

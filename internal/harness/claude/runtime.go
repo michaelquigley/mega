@@ -618,13 +618,24 @@ func (r *runtime) event(raw map[string]any) {
 	}
 	msg, err := bindMessage(raw)
 	if err != nil {
+		// a message the adapter cannot read is kept, whole, as a native
+		// event, under the same session check as any other; the warning
+		// still says what could not be read.
 		dl.Warnf("claude shim for '%s': %v", r.nativeID, err)
-		return
+		msg = &sdkMessage{}
+		msg.Type, _ = raw["type"].(string)
+		msg.Subtype, _ = raw["subtype"].(string)
+		msg.UUID, _ = raw["uuid"].(string)
+		msg.SessionID, _ = raw["session_id"].(string)
 	}
 	r.mu.Lock()
 	wrong := r.wrongSession
 	r.mu.Unlock()
 	if wrong || (msg.SessionID != "" && !r.sameSession(msg.SessionID)) {
+		return
+	}
+	if err != nil {
+		r.recordUnreadable(msg, raw)
 		return
 	}
 	if msg.Type == "system" && msg.Subtype == "background_tasks_changed" {
@@ -705,6 +716,7 @@ func (r *runtime) event(raw map[string]any) {
 	evs, err := mapMessage(raw)
 	if err != nil {
 		dl.Warnf("claude shim for '%s': %v", r.nativeID, err)
+		r.recordUnreadable(msg, raw)
 		return
 	}
 	for _, ev := range evs {
@@ -712,13 +724,23 @@ func (r *runtime) event(raw map[string]any) {
 		if ev.Kind == model.EventTurnEnd {
 			r.mu.Lock()
 			if r.interrupted {
-				ev.Status = model.TurnInterrupted
+				// what an interrupted turn's result lists are claude's own
+				// diagnostics, never a reason it failed: it keeps its subtype.
+				ev.Status, ev.Text = model.TurnInterrupted, msg.Subtype
 			}
 			r.interrupted = false
 			r.mu.Unlock()
 		}
 		r.sink.Event(ev)
 	}
+}
+
+// recordUnreadable records a message the adapter could not read as a native event,
+// with the whole message in Raw.
+func (r *runtime) recordUnreadable(msg *sdkMessage, raw map[string]any) {
+	ev := nativeEvent(msg, raw)
+	ev.Origin = model.OriginManaged
+	r.sink.Event(ev)
 }
 
 // request asks the service for an id while holding r.mu, so an answer cannot

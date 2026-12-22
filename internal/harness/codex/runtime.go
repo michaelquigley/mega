@@ -641,7 +641,15 @@ func (r *runtime) turnCompleted(params map[string]any) {
 	if moved {
 		r.sink.Background(jobs)
 	}
-	r.sink.Event(&model.Event{Kind: model.EventTurnEnd, Origin: model.OriginManaged, Status: turnStatus(n.Turn.Status), Text: n.Turn.Status, Raw: params})
+	end := &model.Event{Kind: model.EventTurnEnd, Origin: model.OriginManaged, Status: turnStatus(n.Turn.Status), Text: n.Turn.Status, Raw: params}
+	if end.Status == model.TurnError {
+		// a failed turn says why, in codex's words, or nothing where codex
+		// gave no reason: never its status, which the turn's status says.
+		failure, _ := n.Turn.Error.(map[string]any)
+		reason, _ := failure["message"].(string)
+		end.Text = strings.TrimSpace(reason)
+	}
+	r.sink.Event(end)
 }
 
 // runningCommand is a shell command codex started and has not reported

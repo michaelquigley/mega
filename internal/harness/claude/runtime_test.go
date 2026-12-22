@@ -133,7 +133,7 @@ func TestStreamMapping(t *testing.T) {
 		"native||49784537-c9f5-4711-84a5-49761d06da0e|||rate_limit_event",
 		"tool_use||ba2ac7b2-2fde-47dc-8649-0d6a88250ef9|Bash|toolu_01Qt9227Nn1bc9AMNxX4aQCK|Bash cat fixture.txt",
 		"tool_result||7491afd3-5043-402c-a735-1286234a7c66||toolu_01Qt9227Nn1bc9AMNxX4aQCK|token: FIXTURE-TOKEN-91c2",
-		"turn_end|error|9e7b2c11-0000-4000-8000-000000000003|||error_during_execution",
+		"turn_end|error|9e7b2c11-0000-4000-8000-000000000003|||",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("events:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

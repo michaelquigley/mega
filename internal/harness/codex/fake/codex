@@ -35,6 +35,12 @@
 //   context N W  a reply of "ok", and from this turn the thread holds N
 //                tokens of a window of W, or of no window codex names when W
 //                is none
+//   fail TEXT    the turn fails, with an error whose message is TEXT, as
+//                codex reports a turn its safety filter stopped
+//   die-search   a web search of the turn, which codex reports with no
+//                result, then the fake exits with status 1 mid-turn
+//   refuse TEXT  turn/start is answered with an error whose message is
+//                TEXT, and no turn starts
 //   anything     a reply of "ok"
 // turn/interrupt resolves a pending elicitation and ends the turn interrupted.
 // each turn/steer received is appended to steers.jsonl beside threads.json.
@@ -225,7 +231,7 @@ const pushContext = (turnId) => {
   const usage = (n) => ({ totalTokens: n, inputTokens: n, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 })
   notify('thread/tokenUsage/updated', { threadId: threadID, turnId, tokenUsage: { total: usage(held.total), last: usage(held.tokens), modelContextWindow: held.window } })
 }
-const finish = (turn, status = 'completed') => {
+const finish = (turn, status = 'completed', error = null) => {
   if (activeTurn !== turn) return
   activeTurn = null
   lastTurn = turn
@@ -243,7 +249,7 @@ const finish = (turn, status = 'completed') => {
     pushLimits()
   }
   contextSet = null
-  notify('turn/completed', { threadId: threadID, turn: { id: turn, status, items: [], error: null } })
+  notify('turn/completed', { threadId: threadID, turn: { id: turn, status, items: [], error } })
 }
 
 async function runTurn(turn, text) {
@@ -308,6 +314,12 @@ async function runTurn(turn, text) {
   } else if (verb === 'context') {
     contextSet = { tokens: Number(rest[0]), window: rest[1] === 'none' ? null : Number(rest[1]) }
     agent(turn, 'ok')
+  } else if (verb === 'die-search') {
+    notify('item/completed', { threadId: threadID, turnId: turn, item: { type: 'webSearch', id: `search-${id()}`, query: 'fake search before the exit' } })
+    process.exit(1)
+  } else if (verb === 'fail') {
+    finish(turn, 'failed', { message: rest.join(' '), codexErrorInfo: 'cyberPolicy', additionalDetails: null })
+    return
   } else if (verb === 'mcp-sign-in') {
     docsSignedIn = true
     startup('docs', 'ready')
@@ -417,9 +429,14 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       break
     }
     case 'turn/start': {
+      const text = (p.input ?? []).map((i) => i.text ?? '').join('')
+      const [verb, ...words] = text.trim().split(/\s+/)
+      if (verb === 'refuse') {
+        send({ id: msg.id, error: { code: -32600, message: words.join(' ') } })
+        break
+      }
       const turn = id()
       activeTurn = turn
-      const text = (p.input ?? []).map((i) => i.text ?? '').join('')
       if ((p.model && p.model !== runModel) || (p.effort && p.effort !== runEffort)) {
         runModel = p.model ?? runModel
         runEffort = p.effort ?? runEffort

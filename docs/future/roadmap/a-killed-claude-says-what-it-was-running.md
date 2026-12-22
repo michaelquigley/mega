@@ -1,6 +1,6 @@
 ---
 title: a killed claude says what it was running
-state: researching
+state: evaluating
 created: 2026-12-17
 tags: [enhancement]
 log:
