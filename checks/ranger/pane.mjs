@@ -21,10 +21,11 @@
 //
 // it checks the glyph where Ranger is enabled and nowhere else, with no
 // Ranger read to draw the navigator; the heading, its faces, its place over
-// Ranger's controls and lanes, its project link and a narrow pane; a saved search, an item edited, Ctrl+/
-// to answer a request on the other machine and the glyph back, with the
-// edit, its cursor, focus and scroll; Save returning to the same filtered
-// search on the right machine alone; a conflict; a reply half written and a
+// Ranger's controls and lanes, its project link and a narrow pane; a saved
+// filter, an item edited, Ctrl+/ to answer a request on the other machine
+// and the glyph back, with the edit, its cursor, focus and scroll; Save
+// returning to the same filtered roadmap on the right machine alone;
+// a conflict; a reply half written and a
 // conversation scrolled up, kept through a visit to Ranger while more
 // output arrives unread, and one at the bottom that follows on return; Back,
 // Forward, a reload and an item link opened in another tab; no Ranger reads
@@ -102,9 +103,8 @@ const replaceRanger = (path, { script, binary = real } = {}) => {
 }
 
 // fixtures: a v2 project called shared on each machine, the same slugs with
-// each machine's own words. 40 notes, 20 of which hold the word lantern and
-// the tag beacon, so a search's results scroll, and long bodies, so the
-// editor scrolls.
+// each machine's own words. all 40 notes mention lantern, half have the
+// beacon tag. Compass rose has the tag alone. long bodies scroll the editor.
 const git = (root, ...args) => execFileSync('git', ['-c', 'user.name=check', '-c', 'user.email=check@invalid', ...args], { cwd: root, encoding: 'utf8' })
 const write = (root, rel, content) => {
   mkdirSync(dirname(join(root, rel)), { recursive: true })
@@ -118,7 +118,7 @@ const shared = (machine, at_ = `${machine}/shared`) => {
   const root = t.checkout(at_, { git: true })
   const slugs = ['the-shared-card', 'compass-rose']
   write(root, 'docs/future/the-shared-card/index.md', v2('The shared card', 'pending', `This card lives on ${machine}.`))
-  write(root, 'docs/future/compass-rose/index.md', v2('Compass rose', 'horizon', `No light here, on ${machine}.`))
+  write(root, 'docs/future/compass-rose/index.md', v2('Compass rose', 'horizon', `No light here, on ${machine}.`, '[beacon]'))
   for (let i = 1; i <= 40; i++) {
     const n = String(i).padStart(2, '0')
     const tags = i % 2 === 0 ? '[harbor]' : '[beacon, harbor]'
@@ -127,8 +127,7 @@ const shared = (machine, at_ = `${machine}/shared`) => {
     slugs.push(`note-${n}`)
   }
   write(root, 'docs/future/.ranger/version.yaml', 'version: 2\n')
-  write(root, 'docs/future/.ranger/roadmap.yaml', slugs.map((s) => `- ${s}\n`).join(''))
-  write(root, 'docs/future/.ranger/queue.yaml', slugs.map((s) => `- ${s}\n`).join(''))
+  write(root, 'docs/future/.ranger/order.yaml', slugs.map((s) => `- ${s}\n`).join(''))
   git(root, 'add', '-A')
   git(root, 'commit', '-qm', 'fixture')
   return root
@@ -321,7 +320,8 @@ let since = Date.now()
 await glyph('twentytwo').click()
 const T = R(P.twentytwo)
 must(await soon(async () => (await T.locator('.surface-nav').count()) === 1, 30000), `the glyph opens twentytwo’s Ranger in the main pane (${hash()})`)
-check(hash() === `#/r/${P.twentytwo}`, `at the project’s own address (${hash()})`)
+const roadmapHash = `#/r/${P.twentytwo}?filter=`
+check(await soon(() => hash() === roadmapHash), `at the project’s roadmap with an empty filter (${hash()})`)
 check(
   (await pane(P.twentytwo).locator('.ranger-head .head-project').innerText()) === 'shared' && (await pane(P.twentytwo).locator('.ranger-head .owner-name').innerText()) === 'twentytwo',
   'the heading above Ranger names the project and its machine',
@@ -336,7 +336,7 @@ check(
   await pane(P.twentytwo).locator('.ranger-head .head-project').click()
   check(await soon(async () => hash() === `#/p/${P.twentytwo}` && (await a.locator('.project-head h1').innerText()) === 'shared'), `the project's name opens its page (${hash()})`)
   await glyph('twentytwo').click()
-  check(await soon(async () => hash() === `#/r/${P.twentytwo}` && (await T.locator('.surface-nav').isVisible())), 'and the binoculars return to its Ranger')
+  check(await soon(async () => hash() === roadmapHash && (await T.locator('.surface-nav').isVisible())), 'and the binoculars return to its Ranger')
 }
 check(asked.filter((r) => r.at >= since && r.url.includes('/ranger/')).every((r) => r.url.startsWith(`${origin}/api/projects/${P.twentytwo}/ranger/`)), 'everything the pane asked went to central, under twentytwo’s project')
 check((await glyph('twentytwo').getAttribute('aria-current')) === 'true' && (await glyph('fortyfive').getAttribute('aria-current')) === null, 'the binoculars of the project shown are current')
@@ -347,25 +347,30 @@ check(await soon(async () => /mega/.test(await a.title()) && !/ranger/i.test(awa
   check(Math.abs(main.width - host.width) < 1 && Math.abs(main.height - host.height) < 1, `the pane takes the whole main column (${Math.round(host.width)}x${Math.round(host.height)} of ${Math.round(main.width)}x${Math.round(main.height)})`)
 }
 
-// a saved search, from Ranger's own controls.
-await T.locator('.surface-nav').getByRole('link', { name: 'search' }).click()
-await T.locator('#project-search-words').fill('lantern')
-await T.locator('#project-search-tag').selectOption('beacon')
-must(await soon(async () => (await T.locator('.search-count').innerText()) === '20 items'), 'a search by word and tag finds 20 items')
-await T.getByRole('button', { name: 'Save search', exact: true }).click()
-await T.locator('#saved-search-name').fill('Lantern beacons')
-await T.locator('.save-search-form').getByRole('button', { name: 'Save', exact: true }).click()
-check(await soon(() => existsSync(join(checkouts.twentytwo, 'docs/future/.ranger/searches.yaml')) && read(checkouts.twentytwo, 'docs/future/.ranger/searches.yaml').includes('Lantern beacons')), 'the saved search is written to twentytwo’s checkout')
-check(!existsSync(join(checkouts.fortyfive, 'docs/future/.ranger/searches.yaml')), 'and not to fortyfive’s')
-await T.locator('.surface-nav').getByRole('link', { name: 'roadmap' }).click()
-await T.locator('.saved-search-nav').getByRole('link', { name: 'Lantern beacons' }).click()
-must(await soon(async () => (await T.locator('.search-count').count()) === 1 && (await T.locator('.search-count').innerText()) === '20 items'), 'the saved search opens the search')
-const searchHash = hash()
-check(/^#\/r\/[^/]+\/search\?/.test(searchHash) && searchHash.includes('q=lantern') && searchHash.includes('tag=beacon'), `the search lives in mega’s address (${searchHash})`)
+// save a filter, clear it and choose it again from the roadmap.
+const expression = 'lantern tag:beacon'
+const filterHash = `#/r/${P.twentytwo}?${new URLSearchParams({ filter: expression })}`
+const filters = 'docs/future/.ranger/filters.yaml'
+const results = T.locator('a.v2-card')
+const matches = async () => (await results.count()) === 20 && (await T.locator('.view-filter .count').innerText()) === '20 of 42'
+await T.getByRole('combobox', { name: 'filter the roadmap' }).fill(expression)
+must(await soon(matches), 'filtering by word and tag leaves 20 of 42 cards')
+await T.getByRole('button', { name: 'save', exact: true }).click()
+await T.getByLabel('save this filter as').fill('Lantern beacons')
+await T.locator('.name-form').getByRole('button', { name: 'save', exact: true }).click()
+check(await soon(() => existsSync(join(checkouts.twentytwo, filters)) && read(checkouts.twentytwo, filters).includes(`Lantern beacons: '${expression}'`)), 'the name and expression are saved in twentytwo’s filters.yaml')
+check(!existsSync(join(checkouts.fortyfive, filters)), 'and not in fortyfive’s checkout')
+const saved = T.getByRole('navigation', { name: 'saved filters' })
+await saved.getByRole('button', { name: 'Everything' }).click()
+must(await soon(async () => hash() === roadmapHash && (await results.count()) === 42), 'Everything brings back all 42 cards')
+await saved.getByRole('button', { name: 'Lantern beacons', exact: true }).click()
+const filtered = async () => (await matches()) && (await T.getByLabel('Lantern beacons, its expression').inputValue()) === expression
+must(await soon(filtered), 'choosing the saved filter restores its expression and 20 cards')
+check(hash() === filterHash, `the roadmap address carries the expression under twentytwo’s project (${hash()})`)
+await t.shot(a, 'filtered')
 
 // an item from the results, edited.
-const results = T.locator('.search-results li')
-const target = results.nth(9).locator('a').first()
+const target = results.nth(9).locator('.card-title')
 const title = await target.innerText()
 await target.click()
 must(await soon(async () => (await T.locator('.item-page h2').first().innerText()) === title), `the result opens its item (${title})`)
@@ -397,6 +402,8 @@ check(await soon(() => hash() === `#/c/${Q.asking}`), `Ctrl+/ in Ranger’s edit
 check((await slashes()) === pressed + 1, `mega heard the key once (${(await slashes()) - pressed})`)
 const card = a.locator('.request-card')
 await card.waitFor()
+const pending = (await conv('fortyfive', c.asking)).pending
+must(pending.length === 1 && pending[0].kind === 'permission' && pending[0].payload.tool === 'Bash' && pending[0].payload.input?.command === 'echo fake', 'the request is the fake’s Bash call, echo fake')
 await card.locator('button[data-answer="allow"]').click()
 check(await soon(async () => (await conv('fortyfive', c.asking)).pending.length === 0), 'the request is answered on fortyfive')
 check((await pane(P.twentytwo).count()) === 1 && !(await pane(P.twentytwo).isVisible()), 'twentytwo’s Ranger stays mounted, hidden')
@@ -418,18 +425,15 @@ check(rangerReads(since, P.twentytwo) > 0, `shown again, Ranger reads again (${r
 await t.shot(a, 'edit-returned')
 await a.setViewportSize({ width: 1280, height: 900 })
 
-// Save: twentytwo's checkout alone, and back to the same search.
+// Save: twentytwo's checkout alone, and back to the same filtered roadmap.
 await T.getByRole('button', { name: 'save', exact: true }).click()
 check(await soon(() => read(checkouts.twentytwo, `docs/future/${slug}/index.md`).includes('Half written in mega.')), `Save changes twentytwo’s ${slug}`)
 check(!read(checkouts.fortyfive, `docs/future/${slug}/index.md`).includes('Half written in mega.'), 'and not fortyfive’s of the same name')
-check(await soon(() => hash() === searchHash), `Save returns to the filtered search (${hash()})`)
-check(
-  await soon(async () => (await T.locator('#project-search-words').inputValue()) === 'lantern' && (await T.locator('#project-search-tag').inputValue()) === 'beacon' && (await T.locator('.search-count').innerText()) === '20 items'),
-  'with its words, tag and results',
-)
+check(await soon(() => hash() === filterHash), `Save returns to the filtered roadmap (${hash()})`)
+check(await soon(filtered), 'with the saved expression and its 20 cards')
 
 // a save over an edit made elsewhere is Ranger's conflict.
-await results.nth(3).locator('a').first().click()
+await results.nth(3).locator('.card-title').click()
 await T.locator('.item-page').waitFor()
 const conflictSlug = decodeURIComponent(hash().split('/i/')[1] ?? '')
 await T.getByRole('button', { name: 'edit', exact: true }).click()

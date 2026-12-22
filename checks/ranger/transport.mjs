@@ -133,8 +133,7 @@ const shared = (machine) => {
   const root = t.checkout(`${machine}/shared`, { git: true })
   const slugs = ['the-shared-card', 'compass-rose', 'lantern-one', 'lantern-two']
   write(root, 'docs/future/.ranger/version.yaml', 'version: 2\n')
-  write(root, 'docs/future/.ranger/roadmap.yaml', slugs.map((s) => `- ${s}\n`).join(''))
-  write(root, 'docs/future/.ranger/queue.yaml', slugs.map((s) => `- ${s}\n`).join(''))
+  write(root, 'docs/future/.ranger/order.yaml', slugs.map((s) => `- ${s}\n`).join(''))
   write(
     root,
     'docs/future/the-shared-card/index.md',
@@ -321,7 +320,7 @@ for (const name of ['fortyfive', 'twentytwo']) {
 {
   const slow = t.checkout('twentytwo/slow', { git: true })
   write(slow, 'docs/future/.ranger/version.yaml', 'version: 2\n')
-  write(slow, 'docs/future/.ranger/roadmap.yaml', '- held\n')
+  write(slow, 'docs/future/.ranger/order.yaml', '- held\n')
   mkdirSync(join(slow, 'docs/future/held'), { recursive: true })
   execFileSync('mkfifo', [join(slow, 'docs/future/held/index.md')])
   project.slow = (await post('twentytwo', '/api/projects', { name: 'slow', checkout: slow })).id
@@ -392,16 +391,19 @@ const opened = async (page, base, id, local, owner, { mount = true } = {}) => {
 }
 const pane = (page) => page.locator('#pane')
 const lane = (p, state) => p.locator('.lane', { has: p.page().locator('h2', { hasText: state }) })
-async function drag(page, source, target) {
+async function drag(page, source, target, { before = false } = {}) {
+  const copy = pane(page).locator('.card-overlay')
   const a = await source.boundingBox()
-  const b = await target.boundingBox()
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
   await page.mouse.down()
   await page.mouse.move(a.x + a.width / 2 + 8, a.y + a.height / 2 + 8, { steps: 4 })
-  await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 90), { steps: 15 })
+  await copy.waitFor()
+  const b = await target.boundingBox()
+  await page.mouse.move(b.x + b.width / 2, b.y + (before ? b.height / 4 : Math.min(b.height / 2, 90)), { steps: 15 })
   await page.waitForTimeout(150)
   await page.mouse.up()
-  await page.waitForTimeout(200)
+  // the copy takes pointer events until it finishes flying back to the card.
+  await copy.waitFor({ state: 'detached' })
 }
 const imageWidth = (img) => img.evaluate((i) => (i.complete ? i.naturalWidth : 0)).catch(() => 0)
 const downloaded = async (page, href, { wait = 10000 } = {}) => {
@@ -477,9 +479,15 @@ const v2Trip = async (page, where, machine, base, id, local, owner) => {
   await p.getByRole('button', { name: 'cancel', exact: true }).click()
   await roadmap()
 
-  // a move.
-  await p.locator('a.v2-card', { hasText: 'Lantern two' }).waitFor()
-  await drag(page, p.locator('a.v2-card', { hasText: 'Lantern two' }), lane(p, 'horizon'))
+  // rank within pending, then change lanes.
+  const lantern = p.locator('a.v2-card', { hasText: 'Lantern two' })
+  await lantern.waitFor()
+  const order = 'docs/future/.ranger/order.yaml'
+  const otherOrder = read(checkouts[otherMachine], order)
+  await drag(page, lantern, p.locator('a.v2-card', { hasText: 'Lantern one' }), { before: true })
+  check(await soon(() => read(checkouts[machine], order).includes('- lantern-two\n- lantern-one\n')), `${where}: dragging Lantern two before Lantern one changes ${machine}’s order`)
+  check((await log(page)).some((e) => e.method === 'POST' && e.path.endsWith(`/api/v1/projects/${local}/v2/order/place`)) && read(checkouts[otherMachine], order) === otherOrder, `${where}: the placement goes through the host and leaves ${otherMachine}’s order alone`)
+  await drag(page, lantern, lane(p, 'horizon').locator('h2'))
   check(await soon(() => read(checkouts[machine], 'docs/future/lantern-two/index.md').includes('state: horizon')), `${where}: a card dragged to another lane moves in ${machine}’s checkout`)
 }
 
@@ -538,7 +546,7 @@ await v2Trip(twentytwoPage, 'central', 'twentytwo', origin, outer.twentytwo, pro
     await route.fulfill({ status: 502, json: { code: 'outcome_unknown', message: 'the answer from the machine was lost, so whether it was done is not known; check before asking again' } })
   })
   await p.locator('a.v2-card', { hasText: 'Compass rose' }).waitFor()
-  await drag(page, p.locator('a.v2-card', { hasText: 'Compass rose' }), lane(p, 'pending'))
+  await drag(page, p.locator('a.v2-card', { hasText: 'Compass rose' }), lane(p, 'pending').locator('h2'))
   check(await soon(() => read(checkouts.twentytwo, 'docs/future/compass-rose/index.md').includes('state: pending')), 'a move whose answer is lost was made')
   check(await soon(() => p.getByText(/whether it was done is not known/).isVisible()), 'and Ranger shows central’s answer, that the outcome is not known')
   await page.waitForTimeout(5000)

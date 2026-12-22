@@ -103,7 +103,7 @@ func TestRangerThroughCentral(t *testing.T) {
 	if a := h.ask(h.browser, "GET", at(one, "future/"+project+"/an-item/%7Bseq%7D"), "", nil); a.status != http.StatusOK {
 		t.Errorf("a file named like a route's placeholder: %d %s", a.status, a.raw)
 	}
-	move := at(two, "api/v1/projects/"+project+"/v2/views/roadmap/place")
+	move := at(two, "api/v1/projects/"+project+"/v2/order/place")
 	if a := h.act("POST", move, `{"slug":"a"}`, viewOf(c, 1)); a.status != http.StatusConflict || a.raw != `{"reason":"item_conflict","message":"twentytwo refused {'slug':'a'}"}` {
 		t.Errorf("a move Ranger refused: %d %s", a.status, a.raw)
 	}
