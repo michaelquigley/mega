@@ -1,5 +1,4 @@
 building:
-  - mega-installs-without-its-checkout.md
 horizon:
   - the-checks-run-in-a-browser-michael-does-not-use.md
   - reply-with-text-block-pasted-and-misattributed.md
@@ -30,6 +29,7 @@ researching:
   - dfw-window-mode.md
   - mega-on-macos-and-windows.md
 evaluating:
+  - mega-installs-without-its-checkout.md
   - a-failed-turn-says-why.md
   - a-killed-claude-says-what-it-was-running.md
   - claudes-automatic-denials-are-dropped.md

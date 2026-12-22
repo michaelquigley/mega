@@ -1,6 +1,6 @@
 ---
 title: mega installs without its checkout
-state: building
+state: evaluating
 created: 2026-11-30
 tags: [story, spike]
 ---

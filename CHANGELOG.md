@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.4
+
 CHANGE: **Claude Code conversations need `mega setup claude` once, before this build's first start.** Mega no longer runs its Claude bridge from the clone it was built in. Install this build, shut mega down when idle, run `mega setup claude` with the `--config` and `--data` mega runs with, and start it again. If your config sets `claude.shim` to a clone's `shim/claude`, remove it first, or keep it and look after that directory yourself. Codex, pi and central need nothing.
 
 FEATURE: An installed mega runs without its source tree. The binary carries the Claude bridge, and `mega setup claude` uses npm to install the Agent SDK in mega's data directory, about 60 MB. Run it after each update while mega is stopped: it does nothing when the SDK is current. Until it has run, only Claude is unavailable, and mega says what to run.
