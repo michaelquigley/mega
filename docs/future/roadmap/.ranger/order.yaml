@@ -1,5 +1,6 @@
 building:
 horizon:
+  - rangers-editor-sometimes-loses-its-place-in-firefox.md
   - the-checks-run-in-a-browser-michael-does-not-use.md
   - reply-with-text-block-pasted-and-misattributed.md
   - codex-sessions-leave-an-empty-tmpgit-on-the-host.md
@@ -23,6 +24,7 @@ horizon:
   - a-rows-own-menu-on-a-right-click.md
 researching:
   - readme-improvements.md
+  - projects-that-come-and-go.md
   - claude-21354-puts-rm-guard-first-on-path.md
   - project-mcp-servers-and-hooks-run-without-approval.md
   - queued-operator-messages.md
@@ -36,7 +38,5 @@ evaluating:
   - claudes-automatic-denials-are-dropped.md
   - ranger-in-mega.md
 inbox:
-  - projects-that-come-and-go.md
   - git-tool.md
   - journal-summarization-and-presentation.md
-  - rangers-editor-sometimes-loses-its-place-in-firefox.md

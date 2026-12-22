@@ -123,8 +123,34 @@ ranger:
 `.github/workflows/ci.yml` tests every branch push and pull request. Then it builds mega for Linux amd64 without cgo, stamped by push's `ci/ldflags.sh` at the version the workflow pins.
 - **The archive.** `ci/archive.sh` runs `mega version` in an empty directory with an empty home. It fails unless the binary says a stamped version, `HEAD`'s full commit and `linux/amd64`, and on a tag exactly that tag. It packs `mega-linux-amd64.tar.gz` with `mega`, `README.md`, `LICENSE`, `CHANGELOG.md` and `build.json` at the root. The record has four fields, the first, second and last as the binary said them and `ref` as GitHub gave it: `{"version":"v0.1.4","commit":"<full commit>","ref":"refs/tags/v0.1.4","target":"linux/amd64"}`. A build of `main` can carry a tag's version when the tag is on the same commit, and only `ref` tells them apart.
 - **The smoke test.** `ci/smoke.sh` unpacks that archive and runs its binary with its own home, data and loopback port: `mega setup claude` with the real npm, then a start, whose version, commit and target must match the record, then [discovery](#discovery-and-adoption) over an empty store. That runs the managed bridge on the real Agent SDK. Claude Code is a stand-in that only says its version, and nothing is logged in.
-- **What is kept.** Only a push to `main` or a `v*` tag keeps the archive, as the Actions artifact `mega-linux-amd64`, for GitHub's retention period. The artifact's and archive's names, `mega` and `build.json` are what push's feed is to read, so a change to any of them is a change there too.
+- **What is kept.** Only a push to `main` or a `v*` tag keeps the archive, as the Actions artifact `mega-linux-amd64`, for GitHub's retention period. [Push reads](https://github.com/michaelquigley/push/blob/main/docs/current/feed.md#what-a-project-supplies) the artifact and archive by name and looks for `mega` and `build.json` inside.
 - **A release.** On a tag, a second job attaches the same archive, renamed `mega-<tag>-linux-amd64.tar.gz`, to a draft release with the installing steps in its notes. It is the only job that can write to the repository. A rerun replaces the archive on the draft. A rerun refuses a release it finds already published. The operator publishes the release, and should wait for the job to finish first.
+
+### Installing from a push depot
+
+Central can follow stable releases while a workstation follows CI. In each machine's [push](https://github.com/michaelquigley/push) config, choose **one entry per `install_path`**. All three install a file called `mega`, so two entries in the same directory would overwrite each other's file.
+
+| Depot entry | Which build it follows |
+| --- | --- |
+| `mega-ci` | The highest numbered successful workflow run that supplied a build for a push to `main` or a `v*` tag. Tags have no priority. A tagged build can arrive while its release is still a draft. |
+| `mega-release` | The published stable release marked [Latest on GitHub](https://github.com/michaelquigley/mega/releases/latest). Tags alone, drafts and prereleases do not qualify. |
+| `mega` | The last local build published by `make push`, including any uncommitted changes. Run it on the same platform as the destination. From a git checkout, the depot label matches the version in the binary. |
+
+For the two GitHub entries, schedule [`push feed --config FILE`](https://github.com/michaelquigley/push/blob/main/docs/current/feed.md#config) on one machine that can reach GitHub and write the depot. Each poll checks the sources independently and verifies the Linux amd64 downloads. If one source fails, the other never fills in for it. Only the publisher needs a GitHub token to download Actions artifacts.
+
+For example, a workstation can put this entry in its `builds` list.
+
+```yaml
+builds:
+  - name: mega-ci
+    install_path: ~/.local/bin
+```
+
+To [switch sources](../../probes/install/README.md#two-depot-names-one-executable-name), replace the name once the new entry is available. A switch to releases can install an older build. Check that it can read the machine's data and, for an enrolled machine, speaks the same [protocol as central](#enrolling-a-machine).
+
+Allow for the publisher's next poll and the client's next sync. Builds between polls can be skipped. Once the build is in the depot, run `push sync` to install it immediately.
+
+The running service keeps its old build. Run `mega version` at the path the launcher or service unit uses to see what will start next. When the agents are idle, stop the environment, run [`mega setup claude`](#setting-up-claude) with the installed binary if you use the managed bridge, and start the environment again. The version dialog shows what is running.
 
 ### Setting up Claude
 
@@ -136,7 +162,7 @@ Claude conversations run through the [shim](#the-claude-shim), which needs the A
 - **The script is the running build's.** Mega compares `<data>/claude/shim.mjs` with the script it carries each time it is about to run it, and replaces it when they differ. Neither setup, `mega version` nor a status check writes it. A binary replaced while mega runs changes nothing until the restart.
 - **Going back to an older build** takes the same steps, with that build. If its lockfile differs, setup installs that one's dependencies in place of the newer ones.
 - **`claude.shim`** names a bridge directory of the operator's own, for work on the shim itself. It wins even when it is broken: its script and SDK are checked there, and nothing falls back to the managed one. Mega writes nothing in it, setup refuses while it is set, and `npm ci` there is the operator's to run.
-- **Coming from a build before this one.** Those ran the shim from the checkout `make` ran in, a path stamped into the binary. That default is gone. Install the new build, stop the old mega, run setup and start. A config that names a checkout's `shim/claude` still works as an override; remove it to use the managed bridge. Until the old mega has stopped, leave npm out of the checkout's `shim/claude`: `npm ci` deletes the SDK for a few seconds, and a launch then fails. `make` no longer runs it there, but `make test`, `make checks` and `make shim` do.
+- **Upgrading from `v0.1.3` or earlier.** Those releases ran the shim from the checkout where you ran `make`. Install the new build, stop the old mega, run setup and start. If your config names a checkout's `shim/claude`, remove that override to use the managed bridge. While a running mega still uses that checkout, avoid `make test`, `make checks` and `make shim` there. They run `npm ci`, which briefly removes the SDK and can break a Claude launch.
 
 ### The daemon
 
@@ -250,9 +276,7 @@ Central runs on one host that every machine can reach. Each machine keeps runnin
 
 **The binary.** Build mega as the README says, on any machine of the same platform, or take it from a [release](#what-ci-builds), and copy the binary where the service runs it, such as `/usr/local/bin/mega`. Central needs no harness, Node or shim.
 
-With [push](https://github.com/michaelquigley/push), run `make push` on a machine of the same platform as the destination. It builds mega and publishes the binary as `mega` in the configured depot. From a git checkout the depot label matches the version in the binary. Have push install it on central's host at the path the unit runs, and restart `mega-central` after syncing. The config, certificates and service unit stay on the host.
-
-A workstation can take the same binary from the depot, and needs no checkout. If it runs Claude Code, run `mega setup claude` there while its mega is stopped ([Setting up Claude](#setting-up-claude)).
+If you [install from a push depot](#installing-from-a-push-depot), choose the entry for central's host and have push install `mega` at the path the unit runs. Restart `mega-central` after syncing. The config, certificates and service unit stay on the host.
 
 **The config,** with every location stated:
 

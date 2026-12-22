@@ -53,7 +53,7 @@ Then open <http://127.0.0.1:6342>.
 
 #### Install a release instead
 
-Releases after `v0.1.3` carry a build for Linux on amd64, the one GitHub tested. Download `mega-<tag>-linux-amd64.tar.gz` from [Releases](https://github.com/michaelquigley/mega/releases), then:
+Starting with `v0.1.4`, each [release](https://github.com/michaelquigley/mega/releases) includes the Linux amd64 build that GitHub tested. Download `mega-<tag>-linux-amd64.tar.gz` and unpack it in a new directory.
 
 ```bash
 tag=v0.1.4                                # the release you downloaded
@@ -115,9 +115,9 @@ Install pi as [pi.dev](https://pi.dev) says, and set up its model in pi itself. 
 - **macOS** builds, on arm64, thanks to a contributed change. Its tests do not all pass there yet, and it has not been used for real work. One known gap: on a Mac, mega cannot yet see a process that outlives its runtime, so a release there says it could not check.
 - **Windows** is expected to work under WSL2, following the Linux steps inside it, and has not been tried. Native Windows is not supported.
 
-A release is a tag, with a [Linux amd64 build](#install-a-release-instead) attached from the first after `v0.1.3`. To build one yourself, check out its tag and run `make`. Run `mega version` to see which build you have.
+On Linux amd64 you can [install a release](#install-a-release-instead) without a checkout. To build the same version yourself, check out its tag and run `make`. Run `mega version` to see which build you have.
 
-If you run [push](https://github.com/michaelquigley/push), `make push` builds mega and publishes the binary to your configured depot under `mega`. A machine that installs it needs no clone of mega. Restart each service when you want it to use the new build. On a machine running Claude Code, run `mega setup claude` while it is stopped.
+If you use [push](https://github.com/michaelquigley/push), `make push` publishes a local build under `mega`. A depot that imports GitHub builds can also offer `mega-ci` for successful builds of `main` and `v*` tags, and `mega-release` for the stable release marked Latest. [Choose one entry per install directory](docs/current/mega.md#installing-from-a-push-depot). All three install a file called `mega`. You decide when to restart.
 
 ## Where things go wrong
 

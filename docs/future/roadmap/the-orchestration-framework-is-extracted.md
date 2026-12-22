@@ -11,7 +11,7 @@ Consider extracting the harness orchestration shared by mega, Mercurius and Term
 
 Try one reviewer's actual run against mega's [harness interface](../../../internal/harness/harness.go). Which parts belong together? Translating the protocol is one possibility. Sharing the runtime's lifecycle, requests and log as well would commit the other tools to more of mega's model. The brokers need restartable, observable reviews whichever way the boundary falls.
 
-Keep exact session identity, native permissions, a request never answered on the operator's behalf, honest reporting of what stopped, and the [versioned evidence](../../research/harness-capabilities.md). The Claude adapter also needs a way to [ship its bridge](mega-installs-without-its-checkout.md).
+Keep exact session identity, native permissions, a request never answered on the operator's behalf, honest reporting of what stopped, and the [versioned evidence](../../research/harness-capabilities.md). Account for [how mega ships the Claude bridge](../../current/mega.md#setting-up-claude). The binary carries the script and lockfile, and the operator installs the dependencies while mega is stopped.
 
 ## What is really shared
 

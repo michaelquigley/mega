@@ -1,6 +1,6 @@
 ---
 title: projects that come and go
-state: inbox
+state: researching
 created: 2026-12-22
 tags: [spike]
 ---

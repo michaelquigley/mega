@@ -1,6 +1,6 @@
 ---
 title: Ranger's editor sometimes loses its place in Firefox
-state: inbox
+state: horizon
 created: 2026-12-22
 tags: [defect]
 ---

@@ -1,6 +1,6 @@
 # Installing mega without a checkout
 
-Two small checks behind the [installation plan](../../docs/future/roadmap/mega-installs-without-its-checkout.md). Run each block in Bash from the root of mega on Linux amd64. The whole path, from an archive packed locally as CI packs it, through a depot, to an updated mega, is rehearsed by [`checks/install/rehearse.mjs`](../../checks/README.md).
+These checks cover [installing the Claude Agent SDK](../../docs/current/mega.md#setting-up-claude) and [switching depot entries](../../docs/current/mega.md#installing-from-a-push-depot). Run each block in Bash from the root of mega on Linux amd64. [`checks/install/rehearse.mjs`](../../checks/install/rehearse.mjs) rehearses an upgrade through a depot using archives it packs locally with the same script as CI.
 
 ## How much of the SDK do we need?
 
