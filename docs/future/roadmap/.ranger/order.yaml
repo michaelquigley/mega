@@ -22,6 +22,7 @@ horizon:
   - search-over-what-was-said.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
+  - readme-improvements.md
   - claude-21354-puts-rm-guard-first-on-path.md
   - project-mcp-servers-and-hooks-run-without-approval.md
   - queued-operator-messages.md
