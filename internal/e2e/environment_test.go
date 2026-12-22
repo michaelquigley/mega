@@ -22,6 +22,7 @@ import (
 const envProbe = `#!/bin/sh
 echo "gopath=${GOPATH:-unset}"
 echo "path1=${PATH%%:*}"
+set -f
 n=0; at=0; IFS=:
 for entry in $PATH; do n=$((n+1)); if [ "$entry" = "${GOPATH:-/nonexistent}/bin" ] && [ $at = 0 ]; then at=$n; fi; done
 echo "gobin_at=$at"
@@ -178,10 +179,14 @@ func TestEachProjectRunsInItsOwnEnvironment(t *testing.T) {
 			t.Errorf("%s: the first PATH entry %q is another's bin", name, got["path1"])
 		}
 	}
-	// claude keeps the launch's PATH order: its own bin comes first. codex
-	// runs each command in a login shell, whose profile and codex's own
-	// helper directory come first (capability report, 2026-11-12).
-	if claudeGot["path1"] != filepath.Join(own["claude"], "bin") {
-		t.Errorf("claude's first PATH entry is %q, want its own bin", claudeGot["path1"])
+	// Claude Code 2.1.354 put its rm-guard just ahead of the project's bin.
+	// Codex runs commands in a login shell, where its helper directory and
+	// the profile's entries can come first.
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !claudeBinInPlace(home, filepath.Join(own["claude"], "bin"), claudeGot["path1"], claudeGot["gobin_at"]) {
+		t.Errorf("claude's first PATH entry is '%s', its bin at '%s', want its own bin first or immediately after ~/.claude/rm-guard/<id>", claudeGot["path1"], claudeGot["gobin_at"])
 	}
 }

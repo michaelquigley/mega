@@ -24,6 +24,8 @@ FIX: When Claude denies a tool call by itself, as in auto mode, the denial and C
 
 FIX: The version dialog on central, from the collapsed side panel's information button or the version at the foot of the side panel, no longer leaves a blank page. It shows central's own build and log file.
 
+CHANGE: The tested ranges now reach Claude Code 2.1.354, Codex 0.179.0 and pi 1.11.0. Mega now reports all three builds as tested.
+
 ## v0.1.3
 
 FEATURE: [`mega central`](README.md#central) lets you work with agents on several machines in one browser tab, with a single **Needs you** list. Connect each machine with `mega enroll` and keep using its local page as before.

@@ -644,6 +644,10 @@ The fixtures `claude-rt1` and `codex-rt1` each gained a scratch `.devprj` and `e
 - A session resumed by exact id with a different environment sees the new one: a second marker and a second Go path, the bin again first `[observed]`. A runtime keeps the environment it was started with, and the next start takes whatever it is given.
 - mega runs Claude through Agent SDK 0.3.318 with no `env` option, so the CLI gets the shim's own process environment, which is what mega starts the shim with `[inferred]` (SDK default).
 
+### Claude Code 2.1.354 (2026-12-21)
+
+In two runs of [the environment round trip](../../internal/e2e/environment_test.go) on `2f06923`, Claude's Bash tool saw the project's own `GOPATH` and its bin second on `PATH`, immediately after `~/.claude/rm-guard/<id>` `[observed]`. The same check saw the bin first on 2.1.346 earlier today. Both builds ran through Agent SDK 0.3.318. Codex 0.179.0 saw its own project's bin fifth in both runs.
+
 ### codex-cli 0.166.0
 
 - A command sees the launch environment: the marker and the Go path pass through `[observed]`, with the default shell environment policy (the fixture sets none).
