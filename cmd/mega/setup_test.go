@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/michaelquigley/mega/internal/config"
 	"github.com/michaelquigley/mega/internal/registry"
@@ -52,7 +53,7 @@ func TestSetupClaudeBetweenTwoStarts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	configure(fmt.Sprintf("listen: %s\ncodex:\n  binary: /nonexistent\n", freePort(t)))
+	configure(fmt.Sprintf("listen: %s\ncodex:\n  binary: /nonexistent\npi:\n  binary: /nonexistent\n", freePort(t)))
 	saved := configPath
 	configPath = file
 	t.Cleanup(func() { configPath = saved })
@@ -80,6 +81,27 @@ func TestSetupClaudeBetweenTwoStarts(t *testing.T) {
 			inst.listener.Close() // nothing served on it here
 		}()
 		during()
+
+		// the start-up shell briefly inherits the listener and the lock.
+		// wait for it to return before stopping and reusing both at once.
+		sub := inst.svc.Subscribe()
+		defer sub.Close()
+		deadline := time.After(5 * time.Second)
+		for {
+			found, err := inst.svc.Harnesses()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if found != nil {
+				break
+			}
+			select {
+			case <-sub.Updates():
+			case <-deadline:
+				t.Fatal("waiting for the start-up shell")
+			}
+		}
+
 		h := newClaude(cfg)
 		return h.Check(os.Environ()), about(cfg, h).ClaudeSDK
 	}
