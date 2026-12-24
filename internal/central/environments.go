@@ -62,8 +62,14 @@ type environments struct {
 	// machines are what is known of the enrolled ones since central started,
 	// by environment id.
 	machines map[string]*machine
+	// began and slot place the newest observation (activity.go): slot counts
+	// the intervals since began.
+	began time.Time
+	slot  int64
 
 	now func() time.Time
+	// stats is what a connection has carried so far. a test gives its own.
+	stats func(*quic.Conn) quic.ConnectionStats
 	// publish queues a frame for every open page, and waits on none.
 	publish func(frame any)
 }
@@ -103,6 +109,13 @@ type machine struct {
 	// report from that or an earlier read never makes the machine live again.
 	halt  *halt
 	fresh int64
+	// output is which conversations had output since the last observation, by
+	// central's ids. base is what the next one is measured against, nil
+	// unless the machine has been live since the last one, and samples is the
+	// history, oldest first (activity.go).
+	output  map[string]bool
+	base    *linkBase
+	samples []*sample
 }
 
 // invitation is what one unused token allows: a machine to join as id. the id
@@ -320,6 +333,12 @@ func (e *environments) relay(id string, conn *quic.Conn, update service.Update) 
 	if m := e.on(id, conn); m != nil {
 		if update.ConversationID != "" {
 			update.ConversationID = qualify(id, update.ConversationID)
+			if isOutput(update) {
+				if m.output == nil {
+					m.output = map[string]bool{}
+				}
+				m.output[update.ConversationID] = true
+			}
 		}
 		e.publish(&ownedFrame{Update: update, Owner: id, Generation: m.generation})
 	}
@@ -405,6 +424,7 @@ func (e *environments) current(id string, generation int64) (*machine, error) {
 func (e *environments) withdraw(id string, m *machine) {
 	if m.live {
 		m.live = false
+		m.base = nil
 		m.unready()
 		m.waiting = nil
 		m.generation++

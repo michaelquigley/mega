@@ -29,8 +29,10 @@ type hub struct {
 	at       *linktest.Central
 	protocol int
 	pace     pace
-	browser  browser
-	stop     func()
+	// now, where set, is the environments' time in place of the rig's.
+	now     func() time.Time
+	browser browser
+	stop    func()
 }
 
 func newHub(t *testing.T, store *Store, changes ...func(*hub)) *hub {
@@ -47,6 +49,9 @@ func (h *hub) serve(t *testing.T, store *Store) {
 	t.Helper()
 	h.rig = newRig(t, store)
 	h.server.environments.now = h.server.sessions.now
+	if h.now != nil {
+		h.server.environments.now = h.now
+	}
 	h.server.protocol, h.server.pace = h.protocol, h.pace
 	h.browser = h.signIn(browser{})
 	ctx, cancel := context.WithCancel(context.Background())

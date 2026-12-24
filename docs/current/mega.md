@@ -250,6 +250,7 @@ Browsers reach it through a proxy on the same machine that ends HTTPS, such as n
 | `DELETE /api/session` | signed in | 204, the session ended and its sockets closed |
 | `GET /api/state` | signed in | every machine's last report as one ([What central knows](#what-central-knows)), with `enroll_at`, what `mega enroll` is given, and `protocol`, what central speaks |
 | `GET /api/version` | signed in | central's own build, as a machine's `/api/version` gives its, with no `claude_sdk`, `tested`, `harnesses` or `snapshots` |
+| `GET /api/activity`, with `?environment=<id>` for one machine | signed in | the last five minutes of what central saw of each machine ([What central has seen](#what-central-has-seen)). 404 `not_found` for a machine not enrolled |
 | `POST /api/environments` | signed in | `{name}`; 201 with `{id, name, token}`, the `id` the machine will have, and the one answer a token is in. 409 `conflict` for a name in use |
 | `PATCH /api/environments/{id}` | signed in | `{name}`; 204 |
 | `DELETE /api/environments/{id}` | signed in | 204, the enrollment revoked |
@@ -450,6 +451,24 @@ A page's stream carries each machine's events, deltas and `shutdown_finished` as
 **A project's Ranger** is four routes at central, `/api/projects/{id}/ranger/{path...}`: GET passed on as a read, and POST, PUT and PATCH as actions, with the page's token and view. Central checks the path with the machine's own rule (`ranger.Route`) before anything is sent, with the project's local id, so a path naming another project, the index or Ranger's standalone page reaches no machine. Unlike the other routes, these pass the whole query on. A checkout's file read is given its headers by central itself ([Ranger](#ranger)).
 
 Model lookup, session discovery, session preview and path search can run a checkout's activation, so at central they are POST with the page's token and its generation, and central asks the machine's GET with only the arguments each takes. A body naming conversations, a move's siblings, must name the same machine, and goes on with the machine's own IDs. A conversation or project in an answer comes back with central's. A project rename passes on the name alone. A body with `starred` is refused, since a star at central is central's and the machine's stars are its own. A project in an answer comes back unstarred, and the page takes stars from the state read.
+
+### What central has seen
+
+Central keeps five minutes of each machine's activity in memory, 150 samples of two seconds, whether or not a page is open (`internal/central/activity.go`). A sample comes from what central already has: the machine's last report, the frames on its event stream and the counters of its connection. Nothing is asked of a machine for it, and a restart of central starts it empty. No page reads it yet; the [work order](../future/environment-activity-work-order.md) has the rest.
+
+- **What counts.** Each conversation has one place at most in a sample. A pending request makes it waiting. Otherwise text, an assistant message, a tool call or a tool result since the last sample makes it work with output, and a turn in flight or background jobs make it quiet work. An archived conversation, one whose supervision was lost and one with only unread output are left out. A pending request and quiet work are read from the last report as the sample is taken.
+- **What it misses.** A reply whose sample is taken before any report names its conversation, and a turn that starts and ends between two reports with no output.
+- **The link.** Bytes a second received into central and sent from it, over the time that passed between two samples, and QUIC's own estimate of the round trip. The bytes are QUIC's, retransmissions included, without UDP and IP headers.
+- **Gaps.** A sample needs the machine live from the sample before to this one. A machine withdrawn between the two leaves a gap even where it is live again by the second, and so does a tick central missed, for every machine. The first sample after a gap only sets the base for the next. A machine's history outlives a rename and a reconnect, and goes when it is revoked.
+
+```
+{run, interval_seconds, end,
+ environments: [{id, generation,
+   link: {received, sent, round_trip_micros},
+   projects: [{id, quiet, output, waiting, conversations: [{id, quiet, output, waiting}]}]}]}
+```
+
+Every series has 150 values, oldest first, the last one for the interval that ended at `end`, on central's clock. `null` is a gap, and a zero was measured. `generation` is the one the machine's newest sample was seen in, absent where that sample is a gap. A project with nothing counted in the window is left out. `conversations` is on the read of one machine alone, and gives the places in the series where each is counted. A machine with no history yet, or offline, answers all the same. IDs are central's; names, and which workspace a project is in, are the state's.
 
 ### Central's workspaces
 

@@ -13,6 +13,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/michaelquigley/df/dd"
 	"github.com/michaelquigley/df/dl"
+	"github.com/quic-go/quic-go"
 
 	"github.com/michaelquigley/mega/internal/link"
 	"github.com/michaelquigley/mega/internal/registry"
@@ -120,7 +121,9 @@ func New(store *Store, opts Options) (*Server, error) {
 			store:    store,
 			tokens:   map[string]invitation{},
 			machines: map[string]*machine{},
+			began:    time.Now(),
 			now:      time.Now,
+			stats:    (*quic.Conn).ConnectionStats,
 			publish:  sessions.publish,
 		},
 		protocol:  link.Version,
@@ -143,6 +146,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/stream", s.signedIn(s.stream))
 	api.HandleFunc("GET /api/state", s.signedIn(s.state))
 	api.HandleFunc("GET /api/version", s.signedIn(s.version))
+	api.HandleFunc("GET /api/activity", s.signedIn(s.activity))
 	for _, rt := range routes {
 		switch rt.place {
 		case read:

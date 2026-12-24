@@ -17,8 +17,10 @@ import (
 const lingerTime = 10 * time.Second
 
 // ServeEnvironments takes environments' connections until ctx ends, then
-// closes every one and returns.
+// closes every one and returns. what it sees of them meanwhile is sampled
+// (activity.go).
 func (s *Server) ServeEnvironments(ctx context.Context, listener *quic.Listener) {
+	defer s.environments.observing(ctx)()
 	var met sync.WaitGroup
 	defer met.Wait()
 	defer listener.Close()
