@@ -82,14 +82,15 @@ checks: frontend shim checks-deps
 	go build -o "$(CHECKS_DIR)/mega" ./cmd/mega
 	MEGA_CHECKS_DIR="$(CHECKS_DIR)" MEGA_CHECK_BIN="$(CHECKS_DIR)/mega" node checks/run.mjs $(SUITE)
 
-# the checks' pinned playwright, exactly as locked.
-# the README's picture of a workspace: the readme suite builds a scratch one
-# with the fakes and saves it, and this copies it into the repository.
+# the README and getting-started guide use a real Ranger on a scratch project.
+readme-image: RANGER_BIN ?= $(shell command -v ranger)
 readme-image:
-	$(MAKE) checks SUITE=readme
+	@test -x "$(RANGER_BIN)" || { echo 'install Ranger or set RANGER_BIN to its path' >&2; exit 1; }
+	$(MAKE) checks SUITE=readme RANGER_BIN="$(abspath $(RANGER_BIN))"
 	mkdir -p docs/images
-	cp "$(CHECKS_DIR)/readme/shots/workspace.png" docs/images/workspace.png
+	cd "$(CHECKS_DIR)/readme/shots" && cp workspace.png ranger-item.png ranger-board.png "$(CURDIR)/docs/images/"
 
+# the checks' pinned playwright, exactly as locked.
 checks-deps:
 	npm --prefix checks ci
 

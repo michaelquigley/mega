@@ -1,4 +1,5 @@
 building:
+  - readme-improvements.md
 horizon:
   - rangers-editor-sometimes-loses-its-place-in-firefox.md
   - the-checks-run-in-a-browser-michael-does-not-use.md
@@ -23,7 +24,7 @@ horizon:
   - search-over-what-was-said.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - readme-improvements.md
+  - file-proxying.md
   - projects-that-come-and-go.md
   - migrate-to-services-on-development-hosts.md
   - claude-21354-puts-rm-guard-first-on-path.md

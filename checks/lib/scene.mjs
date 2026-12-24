@@ -1,16 +1,12 @@
 // appends hand-written turns to a scratch mega event log, for a picture of
 // the page that reads as real work: a prompt, the actions a turn took with
 // their results, and a reply in markdown. it writes mega's own events, as
-// gen.mjs does. a tool call's payload is the message the fake Claude shim
-// sends for it, built by the shim's own helper (shim/claude/fake/messages.mjs),
-// so an expanded row shows the call and the Claude protocol stays with the
-// shim. it writes only scratch logs.
+// gen.mjs does. the screenshot shows collapsed actions, so the scene needs
+// only their summaries and results.
 //
-//   appendScene(path, turns) -> last seq
-//   turns: [{ prompt, actions: [{ tool, title, input, result }], reply }]
+//   turns: [{ prompt, actions: [{ tool, title, result }], reply }]
 import { appendFileSync, readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { toolUseMessage } from '../../shim/claude/fake/messages.mjs'
 
 export function appendScene(path, turns) {
   const last = JSON.parse(readFileSync(path, 'utf8').trim().split('\n').at(-1))
@@ -25,15 +21,8 @@ export function appendScene(path, turns) {
   for (const turn of turns) {
     emit({ kind: 'user', native_id: randomUUID(), text: turn.prompt })
     for (const action of turn.actions ?? []) {
-      const id = `toolu_${randomUUID().slice(0, 8)}`
-      emit({
-        kind: 'tool_use',
-        tool: action.tool,
-        tool_use_id: id,
-        native_id: randomUUID(),
-        text: action.title,
-        raw: toolUseMessage({ id, name: action.tool, input: action.input, uuid: randomUUID(), session: 'scene' }),
-      })
+      const id = randomUUID()
+      emit({ kind: 'tool_use', tool: action.tool, tool_use_id: id, native_id: randomUUID(), text: action.title })
       emit({ kind: 'tool_result', tool_use_id: id, native_id: randomUUID(), text: action.result })
     }
     emit({ kind: 'assistant', native_id: randomUUID(), text: turn.reply })

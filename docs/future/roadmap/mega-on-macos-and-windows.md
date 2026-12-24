@@ -16,7 +16,7 @@ There is a local Mac user. In November 2026, pull request 2 (`b176718`) got the 
 
 The other reported failures were Linux terminal requests in `internal/environ/tty_test.go`, a desktop integration test on a platform where integration is refused, and temporary paths spelled with and without `/private`.
 
-A reporting macOS CI job could expose failures as annotations, run the browser checks with fakes, and check harness discovery without logins. A person with a Mac is needed to try their own shell, paths and stores, native trust, a conversation per harness, the tray and daily use. Keep the [platform notes](../../../README.md#platforms) in step with what has actually run. Michael commits and pushes as usual.
+A reporting macOS CI job could expose failures as annotations, run the browser checks with fakes, and check harness discovery without logins. A person with a Mac is needed to try their own shell, paths and stores, native trust, a conversation per harness, the tray and daily use. Keep the [platform notes](../../current/getting-started.md#platforms) in step with what has actually run. Michael commits and pushes as usual.
 
 ## Windows with Cygwin
 

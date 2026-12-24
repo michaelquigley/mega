@@ -33,7 +33,12 @@ head=$(git -C "$repo" rev-parse HEAD)
 [[ $target == linux/amd64 ]] || die "the target '$target' is not linux/amd64"
 
 install -m 755 "$mega" "$scratch/archive/mega"
-install -m 644 "$repo"/{README.md,LICENSE,CHANGELOG.md} "$scratch/archive/"
+install -m 644 "$repo"/{LICENSE,CHANGELOG.md} "$scratch/archive/"
+# docs/ stays in the repository. link to this build's sources from the archive.
+project=${GITHUB_REPOSITORY:-michaelquigley/mega}
+sed -e "s|](docs/images/|](https://raw.githubusercontent.com/$project/$commit/docs/images/|g" \
+    -e "s|](docs/|](https://github.com/$project/blob/$commit/docs/|g" \
+    "$repo/README.md" > "$scratch/archive/README.md"
 jq -cn --arg version "$version" --arg commit "$commit" --arg ref "$GITHUB_REF" --arg target "$target" \
   '{version: $version, commit: $commit, ref: $ref, target: $target}' >"$scratch/archive/build.json"
 tar -czf mega-linux-amd64.tar.gz --owner=0 --group=0 --numeric-owner -C "$scratch/archive" \
