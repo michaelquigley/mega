@@ -25,6 +25,7 @@ horizon:
 researching:
   - readme-improvements.md
   - projects-that-come-and-go.md
+  - migrate-to-services-on-development-hosts.md
   - claude-21354-puts-rm-guard-first-on-path.md
   - project-mcp-servers-and-hooks-run-without-approval.md
   - queued-operator-messages.md
@@ -32,7 +33,6 @@ researching:
   - dfw-window-mode.md
   - mega-on-macos-and-windows.md
 evaluating:
-  - mega-installs-without-its-checkout.md
   - a-failed-turn-says-why.md
   - a-killed-claude-says-what-it-was-running.md
   - claudes-automatic-denials-are-dropped.md
