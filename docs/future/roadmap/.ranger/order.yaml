@@ -1,5 +1,4 @@
 building:
-  - readme-improvements.md
 horizon:
   - rangers-editor-sometimes-loses-its-place-in-firefox.md
   - the-checks-run-in-a-browser-michael-does-not-use.md
@@ -34,6 +33,7 @@ researching:
   - dfw-window-mode.md
   - mega-on-macos-and-windows.md
 evaluating:
+  - readme-improvements.md
   - a-failed-turn-says-why.md
   - a-killed-claude-says-what-it-was-running.md
   - claudes-automatic-denials-are-dropped.md

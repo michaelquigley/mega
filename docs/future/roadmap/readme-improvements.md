@@ -1,6 +1,6 @@
 ---
 title: README improvements
-state: building
+state: evaluating
 created: 2026-12-22
 ---
 
