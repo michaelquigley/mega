@@ -126,7 +126,7 @@ const write = (root, rel, content) => {
 }
 const read = (root, rel) => readFileSync(join(root, rel), 'utf8')
 const created = '2026-12-21'
-const v2 = (title, state, body) => `---\ntitle: ${title}\nstate: ${state}\ncreated: ${created}\nsince: ${created}\nkind: story\ntags: [beacon]\n---\n\n${body}\n`
+const v2 = (title, state, body) => `---\ntitle: ${title}\nstate: ${state}\ncreated: ${created}\nsince: ${created}\ntags: [story, beacon]\n---\n\n${body}\n`
 const v1 = (title, state, body) => `---\ntitle: ${title}\nstate: ${state}\ncreated: ${created}\n---\n\n${body}\n`
 
 const shared = (machine) => {
@@ -421,15 +421,21 @@ const v2Trip = async (page, where, machine, base, id, local, owner) => {
   await hostOn(page)
   await opened(page, base, id, local, owner)
   const p = pane(page)
-  await p.locator('a.v2-card', { hasText: 'The shared card' }).click()
+  await p.locator('.v2-card', { hasText: 'The shared card' }).locator('.card-link').click()
   await p.getByText(`This card lives on ${machine}.`).waitFor()
+  const diagram = p.locator('img[alt="the diagram"]')
+  check(await soon(async () => (await imageWidth(diagram)) === size[machine][0] * 10), `${where}: the card’s SVG shows in place, from ${machine}’s checkout (${await imageWidth(diagram)} px)`)
+  // the stage has an address of its own, under the plan.
+  await p.getByRole('link', { name: 'plan', exact: true }).click()
+  await p.locator('.stage-list').getByRole('link', { name: 'one' }).click()
   await p.getByText(`Stage one on ${machine}`).waitFor()
   const shot = p.locator('img[alt="the screenshot"]')
-  const diagram = p.locator('img[alt="the diagram"]')
   check(
-    (await soon(async () => (await imageWidth(shot)) === size[machine][0])) && (await soon(async () => (await imageWidth(diagram)) === size[machine][0] * 10)),
-    `${where}: the stage’s PNG and the card’s SVG show in place, from ${machine}’s checkout (${await imageWidth(shot)}, ${await imageWidth(diagram)} px)`,
+    (await soon(async () => (await imageWidth(shot)) === size[machine][0])) && new URL(page.url()).hash === `#/r/${id}/i/the-shared-card#stage-one`,
+    `${where}: the stage’s PNG shows in place, at the stage’s address (${await imageWidth(shot)} px, ${page.url()})`,
   )
+  await p.getByRole('link', { name: 'overview', exact: true }).click()
+  await p.getByText(`This card lives on ${machine}.`).waitFor()
   check((await page.evaluate(() => window.svgRan ?? null)) === null, `${where}: the SVG shown as an image runs nothing`)
   await t.shot(page, `${where.replace(/ /g, '-')}-item`)
   const href = async (name) => new URL(await p.getByRole('link', { name, exact: true }).getAttribute('href'), page.url()).href
@@ -453,7 +459,7 @@ const v2Trip = async (page, where, machine, base, id, local, owner) => {
   const roadmap = () => p.getByRole('link', { name: 'roadmap', exact: true }).click()
   // an edit, saved.
   await roadmap()
-  await p.locator('a.v2-card', { hasText: 'Compass rose' }).click()
+  await p.locator('.v2-card', { hasText: 'Compass rose' }).locator('.card-link').click()
   await p.locator('.item-title-row h2', { hasText: 'Compass rose' }).waitFor()
   await p.getByRole('button', { name: 'edit', exact: true }).click()
   await p.locator('#editor-body').fill(`Edited ${where}.`)
@@ -464,7 +470,7 @@ const v2Trip = async (page, where, machine, base, id, local, owner) => {
 
   // a save over an edit made elsewhere.
   await roadmap()
-  await p.locator('a.v2-card', { hasText: 'Lantern one' }).click()
+  await p.locator('.v2-card', { hasText: 'Lantern one' }).locator('.card-link').click()
   await p.locator('.item-title-row h2', { hasText: 'Lantern one' }).waitFor()
   await p.getByRole('button', { name: 'edit', exact: true }).click()
   const elsewhere = v2('Lantern one', 'pending', `Changed by another hand on ${machine}.`)
@@ -480,11 +486,11 @@ const v2Trip = async (page, where, machine, base, id, local, owner) => {
   await roadmap()
 
   // rank within pending, then change lanes.
-  const lantern = p.locator('a.v2-card', { hasText: 'Lantern two' })
+  const lantern = p.locator('.v2-card', { hasText: 'Lantern two' })
   await lantern.waitFor()
   const order = 'docs/future/.ranger/order.yaml'
   const otherOrder = read(checkouts[otherMachine], order)
-  await drag(page, lantern, p.locator('a.v2-card', { hasText: 'Lantern one' }), { before: true })
+  await drag(page, lantern, p.locator('.v2-card', { hasText: 'Lantern one' }), { before: true })
   check(await soon(() => read(checkouts[machine], order).includes('- lantern-two\n- lantern-one\n')), `${where}: dragging Lantern two before Lantern one changes ${machine}’s order`)
   check((await log(page)).some((e) => e.method === 'POST' && e.path.endsWith(`/api/v1/projects/${local}/v2/order/place`)) && read(checkouts[otherMachine], order) === otherOrder, `${where}: the placement goes through the host and leaves ${otherMachine}’s order alone`)
   await drag(page, lantern, lane(p, 'horizon').locator('h2'))
@@ -545,8 +551,8 @@ await v2Trip(twentytwoPage, 'central', 'twentytwo', origin, outer.twentytwo, pro
     await route.fetch()
     await route.fulfill({ status: 502, json: { code: 'outcome_unknown', message: 'the answer from the machine was lost, so whether it was done is not known; check before asking again' } })
   })
-  await p.locator('a.v2-card', { hasText: 'Compass rose' }).waitFor()
-  await drag(page, p.locator('a.v2-card', { hasText: 'Compass rose' }), lane(p, 'pending').locator('h2'))
+  await p.locator('.v2-card', { hasText: 'Compass rose' }).waitFor()
+  await drag(page, p.locator('.v2-card', { hasText: 'Compass rose' }), lane(p, 'pending').locator('h2'))
   check(await soon(() => read(checkouts.twentytwo, 'docs/future/compass-rose/index.md').includes('state: pending')), 'a move whose answer is lost was made')
   check(await soon(() => p.getByText(/whether it was done is not known/).isVisible()), 'and Ranger shows central’s answer, that the outcome is not known')
   await page.waitForTimeout(5000)
@@ -560,7 +566,7 @@ await v2Trip(twentytwoPage, 'central', 'twentytwo', origin, outer.twentytwo, pro
 {
   const page = twentytwoPage
   const p = pane(page)
-  await p.locator('a.v2-card', { hasText: 'Lantern two' }).click()
+  await p.locator('.v2-card', { hasText: 'Lantern two' }).locator('.card-link').click()
   await p.locator('.item-title-row h2', { hasText: 'Lantern two' }).waitFor()
   await p.getByRole('button', { name: 'edit', exact: true }).click()
   await p.locator('#editor-body').fill('Saved across a break.')
@@ -587,7 +593,7 @@ await v2Trip(twentytwoPage, 'central', 'twentytwo', origin, outer.twentytwo, pro
   await p.getByRole('button', { name: 'save', exact: true }).click()
   check(await soon(() => read(checkouts.twentytwo, 'docs/future/lantern-two/index.md').includes('Saved across a break.')), 'asked again from the live view, it saves')
   await retry.click()
-  check(await soon(() => pane(later).locator('a.v2-card', { hasText: 'The shared card' }).isVisible()), 'retry once twentytwo is back opens the v2 shell')
+  check(await soon(() => pane(later).locator('.v2-card', { hasText: 'The shared card' }).isVisible()), 'retry once twentytwo is back opens the v2 shell')
   await later.close()
 }
 

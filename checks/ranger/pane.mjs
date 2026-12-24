@@ -112,21 +112,22 @@ const write = (root, rel, content) => {
 }
 const read = (root, rel) => readFileSync(join(root, rel), 'utf8')
 const created = '2026-12-21'
-const v2 = (title, state, body, tags = '[spike]') => `---\ntitle: ${title}\nkind: story\nstate: ${state}\ncreated: ${created}\nsince: ${created}\ntags: ${tags}\n---\n\n${body}\n`
+const v2 = (title, state, body, tags = 'spike') => `---\ntitle: ${title}\nstate: ${state}\ncreated: ${created}\nsince: ${created}\ntags: [story, ${tags}]\nsubsystem: [ui]\n---\n\n${body}\n`
 const v1 = (title, state, body) => `---\ntitle: ${title}\nstate: ${state}\ncreated: ${created}\n---\n\n${body}\n`
 const shared = (machine, at_ = `${machine}/shared`) => {
   const root = t.checkout(at_, { git: true })
   const slugs = ['the-shared-card', 'compass-rose']
   write(root, 'docs/future/the-shared-card/index.md', v2('The shared card', 'pending', `This card lives on ${machine}.`))
-  write(root, 'docs/future/compass-rose/index.md', v2('Compass rose', 'horizon', `No light here, on ${machine}.`, '[beacon]'))
+  write(root, 'docs/future/compass-rose/index.md', v2('Compass rose', 'horizon', `No light here, on ${machine}.`, 'beacon'))
   for (let i = 1; i <= 40; i++) {
     const n = String(i).padStart(2, '0')
-    const tags = i % 2 === 0 ? '[harbor]' : '[beacon, harbor]'
+    const tags = i % 2 === 0 ? 'harbor' : 'beacon, harbor'
     const more = Array.from({ length: 30 }, (_, k) => `Paragraph ${k + 1}. ${'A sentence that makes the body longer. '.repeat(4)}`).join('\n\n')
     write(root, `docs/future/note-${n}/index.md`, v2(`Note ${n}`, 'pending', `The lantern swings over the quay. Note ${n} of ${machine}.\n\n${more}`, tags))
     slugs.push(`note-${n}`)
   }
   write(root, 'docs/future/.ranger/version.yaml', 'version: 2\n')
+  write(root, 'docs/future/.ranger/metadata.yaml', 'slots:\n  subsystem:\n    many: [ui]\n')
   write(root, 'docs/future/.ranger/order.yaml', slugs.map((s) => `- ${s}\n`).join(''))
   git(root, 'add', '-A')
   git(root, 'commit', '-qm', 'fixture')
@@ -348,12 +349,16 @@ check(await soon(async () => /mega/.test(await a.title()) && !/ranger/i.test(awa
 }
 
 // save a filter, clear it and choose it again from the roadmap.
-const expression = 'lantern tag:beacon'
+// the saved selection goes in brackets. the field list stays on the line.
+const selection = 'lantern tag:beacon'
+const fields = '| subsystem tags'
+const expression = `${selection} ${fields}`
 const filterHash = `#/r/${P.twentytwo}?${new URLSearchParams({ filter: expression })}`
 const filters = 'docs/future/.ranger/filters.yaml'
-const results = T.locator('a.v2-card')
+const results = T.locator('.v2-card')
 const matches = async () => (await results.count()) === 20 && (await T.locator('.view-filter .count').innerText()) === '20 of 42'
-await T.getByRole('combobox', { name: 'filter the roadmap' }).fill(expression)
+const filterBox = T.getByRole('combobox', { name: 'filter the roadmap' })
+await filterBox.fill(expression)
 must(await soon(matches), 'filtering by word and tag leaves 20 of 42 cards')
 await T.getByRole('button', { name: 'save', exact: true }).click()
 await T.getByLabel('save this filter as').fill('Lantern beacons')
@@ -364,13 +369,17 @@ const saved = T.getByRole('navigation', { name: 'saved filters' })
 await saved.getByRole('button', { name: 'Everything' }).click()
 must(await soon(async () => hash() === roadmapHash && (await results.count()) === 42), 'Everything brings back all 42 cards')
 await saved.getByRole('button', { name: 'Lantern beacons', exact: true }).click()
-const filtered = async () => (await matches()) && (await T.getByLabel('Lantern beacons, its expression').inputValue()) === expression
-must(await soon(filtered), 'choosing the saved filter restores its expression and 20 cards')
+const filtered = async () =>
+  (await matches()) &&
+  (await T.getByLabel('Lantern beacons, its expression').inputValue()) === selection &&
+  (await filterBox.inputValue()) === ` ${fields}` &&
+  (await results.first().locator('.card-fields .slot-value, .card-fields .tag-pill').allTextContents()).join(' ') === 'ui beacon harbor story'
+must(await soon(filtered), 'choosing the saved filter restores its expression, its fields and 20 cards')
 check(hash() === filterHash, `the roadmap address carries the expression under twentytwo’s project (${hash()})`)
 await t.shot(a, 'filtered')
 
 // an item from the results, edited.
-const target = results.nth(9).locator('.card-title')
+const target = results.nth(9).locator('.card-link')
 const title = await target.innerText()
 await target.click()
 must(await soon(async () => (await T.locator('.item-page h2').first().innerText()) === title), `the result opens its item (${title})`)
@@ -378,7 +387,7 @@ const itemHash = hash()
 const slug = decodeURIComponent(itemHash.split('/i/')[1] ?? '')
 check((await a.evaluate(() => history.state?.returnTo)) !== undefined, `the item’s history entry holds Ranger’s way back (${await a.evaluate(() => JSON.stringify(history.state))})`)
 // a shorter window, so the item page scrolls with the editor open.
-await a.setViewportSize({ width: 1280, height: 640 })
+await a.setViewportSize({ width: 1280, height: 480 })
 await T.getByRole('button', { name: 'edit', exact: true }).click()
 const body = T.locator('#editor-body')
 await body.waitFor()
@@ -430,15 +439,15 @@ await T.getByRole('button', { name: 'save', exact: true }).click()
 check(await soon(() => read(checkouts.twentytwo, `docs/future/${slug}/index.md`).includes('Half written in mega.')), `Save changes twentytwo’s ${slug}`)
 check(!read(checkouts.fortyfive, `docs/future/${slug}/index.md`).includes('Half written in mega.'), 'and not fortyfive’s of the same name')
 check(await soon(() => hash() === filterHash), `Save returns to the filtered roadmap (${hash()})`)
-check(await soon(filtered), 'with the saved expression and its 20 cards')
+check(await soon(filtered), 'with the saved selection, its fields and 20 cards')
 
 // a save over an edit made elsewhere is Ranger's conflict.
-await results.nth(3).locator('.card-title').click()
+await results.nth(3).locator('.card-link').click()
 await T.locator('.item-page').waitFor()
 const conflictSlug = decodeURIComponent(hash().split('/i/')[1] ?? '')
 await T.getByRole('button', { name: 'edit', exact: true }).click()
 await body.fill('Changed in the pane.')
-const elsewhere = v2('Changed elsewhere', 'pending', 'Changed by another hand on twentytwo.', '[beacon, harbor]')
+const elsewhere = v2('Changed elsewhere', 'pending', 'Changed by another hand on twentytwo.', 'beacon, harbor')
 write(checkouts.twentytwo, `docs/future/${conflictSlug}/index.md`, elsewhere)
 await T.getByRole('button', { name: 'save', exact: true }).click()
 check(await soon(() => T.getByText('The file changed on disk. Your unsaved draft is still open.').isVisible()), 'a save over an edit made elsewhere is Ranger’s conflict, with the draft open')
@@ -449,7 +458,7 @@ await T.getByRole('button', { name: 'cancel', exact: true }).click()
 await glyph('fortyfive').click()
 const F = R(P.fortyfive)
 must(await soon(async () => (await F.locator('.surface-nav').count()) === 1, 30000), 'fortyfive’s binoculars open fortyfive’s Ranger')
-await F.locator('a.v2-card', { hasText: 'The shared card' }).click()
+await F.locator('.v2-card', { hasText: 'The shared card' }).locator('.card-link').click()
 check(await soon(() => F.getByText('This card lives on fortyfive.').isVisible()), 'fortyfive’s shared answers from fortyfive’s checkout')
 check((await a.locator('[data-ranger-pane]').count()) === 2 && !(await pane(P.twentytwo).isVisible()), 'each project has its own pane')
 await glyph('twentytwo').click()
@@ -692,7 +701,7 @@ check(await soon(async () => (await F.locator('.surface-nav').count()) === 1, 30
 // resumes on the live view and saves again. nothing is asked twice.
 await glyph('twentytwo').click()
 await T.locator('.surface-nav').getByRole('link', { name: 'roadmap' }).click()
-await T.locator('a.v2-card', { hasText: 'Compass rose' }).click()
+await T.locator('.v2-card', { hasText: 'Compass rose' }).locator('.card-link').click()
 await T.locator('.item-page').waitFor()
 await T.getByRole('button', { name: 'edit', exact: true }).click()
 await body.fill('Saved across a break.')
@@ -747,7 +756,7 @@ check(await soon(() => read(checkouts.twentytwo, 'docs/future/compass-rose/index
 // fortyfive's pane, and its binoculars mount the new build afresh;
 // twentytwo's edit stays open.
 await T.locator('.surface-nav').getByRole('link', { name: 'roadmap' }).click()
-await T.locator('a.v2-card', { hasText: 'Note 05' }).click()
+await T.locator('.v2-card', { hasText: 'Note 05' }).locator('.card-link').click()
 await T.getByRole('button', { name: 'edit', exact: true }).click()
 await body.fill('Kept through fortyfive’s restart.')
 await glyph('fortyfive').click()
@@ -781,7 +790,7 @@ await T.getByRole('button', { name: 'cancel', exact: true }).click()
   const S = p.locator(`[data-ranger-pane="${own.id}"] .ranger-host`)
   check(await soon(async () => (await S.locator('.surface-nav').count()) === 1, 30000), 'on a standalone mega the binoculars open its own Ranger')
   check((await p.locator(`[data-ranger-pane="${own.id}"] .ranger-head .owner-name`).count()) === 0, 'with no machine named')
-  await S.locator('a.v2-card', { hasText: 'Compass rose' }).click()
+  await S.locator('.v2-card', { hasText: 'Compass rose' }).locator('.card-link').click()
   await S.getByRole('button', { name: 'edit', exact: true }).click()
   await S.locator('#editor-body').fill('Saved on the standalone page.')
   await S.getByRole('button', { name: 'save', exact: true }).click()
