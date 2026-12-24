@@ -23,7 +23,8 @@ horizon:
   - search-over-what-was-said.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - file-proxying.md
+  - environment-page-sparklines-and-monitoring.md
+  - zrok-tool.md
   - projects-that-come-and-go.md
   - migrate-to-services-on-development-hosts.md
   - claude-21354-puts-rm-guard-first-on-path.md
