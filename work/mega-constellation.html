@@ -1,0 +1,243 @@
+<div id="mega-constellation">
+  <div class="viz-controls" role="group" aria-label="Simulated activity">
+    <span class="text-small text-muted">Simulation</span>
+    <button class="btn" type="button" data-scene="quiet" aria-pressed="false">Quiet</button>
+    <button class="btn" type="button" data-scene="spread" aria-pressed="true">Spread out</button>
+    <button class="btn" type="button" data-scene="one" aria-pressed="false">One machine</button>
+    <button class="btn" type="button" data-scene="waiting" aria-pressed="false">Waiting</button>
+    <button class="btn btn-ghost" type="button" id="mc-motion">Pause</button>
+  </div>
+  <div class="viz-dotted-background mc-stage">
+    <section class="mc" aria-label="Environments activity">
+      <header><h2>Environments</h2><span class="minor">Connected to central</span></header>
+      <section class="team">
+        <div class="caption"><strong>All environments</strong><div class="counts"></div></div>
+        <div class="history"></div>
+        <div class="times"><span>5m ago</span><span>4m</span><span>3m</span><span>2m</span><span>1m</span><span>now</span></div>
+        <div class="key"><span><i></i>Working</span><span><i class="lit"></i>Output or tool activity</span><span><i class="ask"></i>Waiting for you</span></div>
+      </section>
+      <section class="machine">
+        <button class="caption" aria-expanded="false" aria-controls="mc-a" type="button">
+          <span class="name"><b></b>fortyfive<span class="minor">Live</span></span><span class="counts"></span>
+        </button>
+        <div class="history"></div>
+        <div id="mc-a" class="details" hidden></div>
+        <div class="wire"><span>Link</span><span class="rates"></span></div>
+        <div class="traffic"></div>
+      </section>
+      <section class="machine">
+        <button class="caption" aria-expanded="false" aria-controls="mc-b" type="button">
+          <span class="name"><b></b>twentytwo<span class="minor">Live</span></span><span class="counts"></span>
+        </button>
+        <div class="history"></div>
+        <div id="mc-b" class="details" hidden></div>
+        <div class="wire"><span>Link</span><span class="rates"></span></div>
+        <div class="traffic"></div>
+      </section>
+    </section>
+  </div>
+</div>
+<style>
+  #mega-constellation .mc-stage {padding:14px 6px 7px; margin-top:10px}
+  #mega-constellation .mc {
+    --paper:light-dark(#faf9f7,#1b1c1e);--ink:light-dark(#24231f,#e6e4de);
+    --quiet:light-dark(#615f58,#a4a199);--rule:light-dark(#d1cec5,#38393d);
+    --blue:light-dark(#1f5f8b,#7ab3d9);--hold:light-dark(#b6cedf,#354f64);
+    --ask:light-dark(#d6336c,#f783ac);--mono:'Nordwand Mono',ui-monospace,'SFMono-Regular',Consolas,monospace;
+    font:15px/1.35 'Source Serif 4',Georgia,serif;color:var(--ink);background:var(--paper);
+    padding:18px clamp(12px,3.5%,28px);border:1px solid var(--rule);border-radius:6px;
+    container-type:inline-size;font-variant-numeric:tabular-nums;
+  }
+  #mega-constellation .mc :is(header,.caption,.wire,.counts,.name,.key,.times,.entry) {
+    display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;
+  }
+  #mega-constellation .mc h2 {font:600 23px/1.2 'Source Serif 4',Georgia,serif;margin:0}
+  #mega-constellation .mc .minor {color:var(--quiet);font-weight:400;font-size:14px}
+  #mega-constellation .mc .team {padding:20px 0 15px}
+  #mega-constellation .mc .machine {border-top:1px solid var(--rule);padding:13px 0 14px}
+  #mega-constellation .mc .machine:last-child {padding-bottom:0}
+  #mega-constellation .mc .caption {width:100%;color:inherit;font:inherit;background:none;padding:0;border:0;text-align:left}
+  #mega-constellation .mc .name {font-weight:600;gap:9px}
+  #mega-constellation .mc button:hover .name {color:var(--blue)}
+  #mega-constellation .mc .name b {height:7px;width:7px;border-right:1.5px solid var(--quiet);border-bottom:1.5px solid var(--quiet);transform:rotate(-45deg)}
+  #mega-constellation .mc button[aria-expanded="true"] b {transform:rotate(45deg)}
+  #mega-constellation .mc .counts {font:500 13px/1.5 var(--mono);gap:12px;color:var(--blue)}
+  #mega-constellation .mc .wait {color:var(--ask)}
+  #mega-constellation .mc .history,#mega-constellation .mc .traffic,#mega-constellation .mc .lane {
+    margin-top:8px;background-image:linear-gradient(to right,var(--rule) 1px,transparent 1px);background-size:20% 100%;
+  }
+  #mega-constellation .mc svg {display:block;width:100%;height:100%}
+  #mega-constellation .mc .history {height:62px}
+  #mega-constellation .mc .times {color:var(--quiet);font:11px/1.5 var(--mono);padding-top:3px;position:relative;height:20px}
+  #mega-constellation .mc .times span {position:absolute;transform:translateX(-50%)}
+  #mega-constellation .mc .times span:first-child {left:0;transform:none}
+  #mega-constellation .mc .times span:nth-child(2) {left:20%}
+  #mega-constellation .mc .times span:nth-child(3) {left:40%}
+  #mega-constellation .mc .times span:nth-child(4) {left:60%}
+  #mega-constellation .mc .times span:nth-child(5) {left:80%}
+  #mega-constellation .mc .times span:last-child {right:0;transform:none}
+  #mega-constellation .mc .key {justify-content:flex-start;color:var(--quiet);gap:5px 18px;font-size:13px;margin-top:9px}
+  #mega-constellation .mc .key i {display:inline-block;width:10px;height:10px;background:var(--hold);margin-right:6px}
+  #mega-constellation .mc .key .lit {background:var(--blue)}
+  #mega-constellation .mc .key .ask {background:var(--ask);width:7px;height:7px;vertical-align:1px}
+  #mega-constellation .mc .wire,#mega-constellation .mc .entry {color:var(--quiet);font:12px/1.5 var(--mono);margin-top:8px}
+  #mega-constellation .mc .rates {display:flex;gap:3px 15px;flex-wrap:wrap}
+  #mega-constellation .mc .traffic {height:22px;margin-top:3px}
+  #mega-constellation .mc .lane {height:9px;margin:3px 0 0}
+  #mega-constellation .mc .details {padding:4px 0 7px}
+  #mega-constellation .mc .entry span:first-child {color:var(--ink);font:14px/1.35 'Source Serif 4',Georgia,serif}
+  @container (max-width:370px) {
+    #mega-constellation .mc .counts {width:100%;justify-content:flex-start}
+    #mega-constellation .mc .key {column-gap:10px}
+    #mega-constellation .mc .times span:nth-child(2) {display:none}
+  }
+  @media (pointer:coarse) {#mega-constellation .mc .machine button {min-height:44px}}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('mega-constellation')
+  const scenes = [...root.querySelectorAll('[data-scene]')]
+  const motion = root.querySelector('#mc-motion')
+  const machines = [...root.querySelectorAll('.machine')]
+  const team = root.querySelector('.team')
+  const names = ['mega / Central', 'Ranger / Item editor', 'reef / Restore', 'lore / Search', 'push / Releases', 'frame / Build']
+  const steps = 150
+  const state = {scene:'spread',playing:!matchMedia('(prefers-reduced-motion: reduce)').matches,open:[false,false]}
+  let offset = 0
+  function save() {
+    window.openai?.setWidgetState?.({modelContent:{scene:state.scene},privateContent:{playing:state.playing,open:state.open}})?.catch(()=>{})
+  }
+  function restore(value) {
+    if (scenes.some(b=>b.dataset.scene===value?.modelContent?.scene)) state.scene = value.modelContent.scene
+    const p = value?.privateContent
+    if (typeof p?.playing==='boolean') state.playing=p.playing
+    if (Array.isArray(p?.open) && p.open.length===2) state.open=p.open.map(Boolean)
+    render()
+  }
+  function noise(x) {
+    const n = Math.sin(23.11*x+2.15)*8491.79
+    return n-Math.floor(n)
+  }
+  function sample(i,t) {
+    const phase = t%200
+    if (state.scene==='quiet' && (i>0 || (phase>41 && phase<116))) return 0
+    if (phase<[0,12,27,50,64,97][i] || (phase>71+i*3 && phase<86+i*4 && i!==0)) return 0
+    if (state.scene==='waiting' && i!==0 && phase>94+i*7) return 3
+    if (i===0 && phase>45 && phase<132) return 1
+    const writing = Math.sin(t*.22+i*21)+Math.cos(t*.081+i*5)>.7
+    return writing || noise(t+300*i)>.84 ? 2 : 1
+  }
+  function elem(kind, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg',kind)
+    for(const [k,v] of Object.entries(attrs)) node.setAttribute(k,v)
+    return node
+  }
+  function draw(host,series,label) {
+    const w=Math.max(1,host.clientWidth), h=host.clientHeight
+    const svg=elem('svg',{role:'img','aria-label':label})
+    const d=w/steps
+    function path(data,fill) {if(data) svg.append(elem('path',{d:data,fill:'var(--'+fill+')'}))}
+    function layer(values,height,base,color,space=0) {
+      let data=''
+      values.forEach((v,j)=>{
+        if(v>0) data+='M'+(j*d)+' '+base+'h'+(d-space)+'v'+(-height*v)+'h'+(space-d)+'Z'
+      })
+      path(data,color)
+    }
+    if(host.classList.contains('traffic')) {
+      layer(series.map(v=>v.incoming),.28,h,'quiet',Math.min(.7,d*.17))
+    } else {
+      const lane=host.classList.contains('lane')
+      const base=lane?h:h-7, unit=lane?h:(base-1)/6
+      const held=series.map(v=>v.working)
+      layer(held,unit,base,'hold',0)
+      layer(series.map(v=>v.busy),unit,base,'blue',Math.min(.7,d*.14))
+      if (!lane) {
+        let data='M0 '+(base-unit*held[0])
+        held.forEach((v,j)=>{data+='V'+(base-unit*v)+'H'+((j+1)*d)})
+        svg.append(elem('path',{d:data,fill:'none',stroke:'var(--blue)','stroke-width':'1.2'}))
+      }
+      layer(series.map(v=>v.waiting),lane?h:1.35,h,'ask')
+    }
+    host.replaceChildren(svg)
+  }
+  function render() {
+    for(const b of scenes) b.setAttribute('aria-pressed',String(state.scene===b.dataset.scene))
+    motion.textContent=state.playing?'Pause':'Play'
+    const ids=names.map((_,i)=>i)
+    const all=Array.from({length:steps},(_,j)=>ids.map(i=>sample(i,j+offset)))
+    function history(group) {
+      return all.map((values,j)=>{
+        let working=0,busy=0,waiting=0
+        for(const i of group) {
+          const v=values[i]
+          if(v===1||v===2) working++
+          if(v===2) busy++
+          if(v===3) waiting++
+        }
+        const n=noise(j+offset+10*(group[0]||0))
+        const incoming=.2+(j%10===0?3:0)+busy*(2+9*n)+(working>0&&n>.93?9:0)
+        return {working,busy,waiting,incoming}
+      })
+    }
+    function update(section,group,name) {
+      const series=history(group)
+      const last=series.at(-1)
+      const counts=section.querySelector('.counts')
+      counts.textContent=last.working+' working'
+      if(last.waiting>0) {
+        const waiting=document.createElement('span')
+        waiting.className='wait'
+        waiting.textContent=last.waiting+' waiting'
+        counts.append(waiting)
+      }
+      draw(section.querySelector('.history'),series,name+' over five minutes, up to '+Math.max(...series.map(v=>v.working))+' conversations working, '+last.working+' now, '+last.busy+' with output or tool activity')
+      return last
+    }
+    update(team,ids,'All environments')
+    machines.forEach((machine,index)=>{
+      const group=ids.filter(i=>state.scene==='one'?index===0:i%2===index)
+      const name=index===0?'fortyfive':'twentytwo'
+      const last=update(machine,group,name)
+      const rates=machine.querySelector('.rates')
+      const rx=last.incoming.toFixed(1)+' KiB/s'
+      const tx=(.1+last.busy*.65).toFixed(1)+' KiB/s'
+      const rtt=(index?5.1:1.2)+noise(offset+index)*.4
+      rates.replaceChildren()
+      for(const s of ['↓ '+rx,'↑ '+tx,rtt.toFixed(1)+' ms RTT']) {
+        const el=document.createElement('span')
+        el.textContent=s
+        rates.append(el)
+      }
+      draw(machine.querySelector('.traffic'),history(group),'Traffic received by central from '+name+', now '+rx)
+      const details=machine.querySelector('.details')
+      details.hidden=!state.open[index]
+      machine.querySelector('button').setAttribute('aria-expanded',String(state.open[index]))
+      if (details.hidden) return
+      details.replaceChildren()
+      for(const i of group) {
+        const series=history([i])
+        if(!series.some(s=>s.working||s.waiting)) continue
+        const text=document.createElement('div')
+        text.className='entry'
+        const label=document.createElement('span'), status=document.createElement('span')
+        label.textContent=names[i]
+        status.textContent=['Idle','Working','Output or tool','Waiting'][all.at(-1)[i]]
+        text.append(label,status)
+        const lane=document.createElement('div')
+        lane.className='lane'
+        details.append(text,lane)
+        draw(lane,series,names[i]+' over five minutes')
+      }
+      if(!details.children.length) details.textContent='No recent conversations.'
+    })
+  }
+  for(const b of scenes) b.addEventListener('click',()=>{state.scene=b.dataset.scene;offset=0;render();save()})
+  machines.forEach((m,i)=>m.querySelector('button').addEventListener('click',()=>{state.open[i]=!state.open[i];render();save()}))
+  motion.addEventListener('click',()=>{state.playing=!state.playing;render();save()})
+  window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState) restore(e.detail.globals.widgetState)})
+  restore(window.openai?.widgetState)
+  new ResizeObserver(render).observe(team)
+  setInterval(()=>{if(state.playing && !document.hidden){offset=(offset+1)%200;render()}},2000)
+})()
+</script>

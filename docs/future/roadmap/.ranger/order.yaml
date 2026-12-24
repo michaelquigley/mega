@@ -1,4 +1,5 @@
 building:
+  - environment-page-sparklines-and-monitoring.md
 horizon:
   - rangers-editor-sometimes-loses-its-place-in-firefox.md
   - the-checks-run-in-a-browser-michael-does-not-use.md
@@ -23,7 +24,6 @@ horizon:
   - search-over-what-was-said.md
   - a-rows-own-menu-on-a-right-click.md
 researching:
-  - environment-page-sparklines-and-monitoring.md
   - zrok-tool.md
   - projects-that-come-and-go.md
   - migrate-to-services-on-development-hosts.md

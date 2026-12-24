@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mega · Environments</title>
+<style>
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('../ui/node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2');
+  font-weight: 200 900;
+}
+@font-face {
+  font-family: 'Nordwand Mono';
+  src: url('../ui/public/fonts/nordwand-mono/NordwandMono-Regular.woff2');
+}
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#faf9f7,#1b1c1e);
+  --panel: light-dark(#efeee9,#232427);
+  --ink: light-dark(#24231f,#e6e4de);
+  --quiet: light-dark(#615f58,#a4a199);
+  --line: light-dark(#d1cec5,#38393d);
+  --blue: light-dark(#1f5f8b,#7ab3d9);
+  --hold: light-dark(#b6cedf,#354f64);
+  --ask: light-dark(#d6336c,#f783ac);
+  --green: light-dark(#0f6d30,#46d97a);
+  --mono: 'Nordwand Mono',ui-monospace,monospace;
+  font: 15px/1.4 'Source Serif 4',Georgia,serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+* { box-sizing:border-box }
+body,h1,h2,p { margin:0 }
+button { background:none;color:inherit;font:inherit;border:0;padding:0;cursor:pointer }
+:focus-visible { outline:2px solid var(--blue);outline-offset:2px }
+[hidden] { display:none!important }
+a { color:var(--blue);text-underline-offset:3px }
+button:disabled { cursor:default;color:var(--quiet) }
+.controls { background:var(--panel);border-bottom:1px solid var(--line);font:13px/1.4 var(--mono);color:var(--quiet) }
+.controls>div,main { max-width:1512px;margin:auto;padding:12px clamp(12px,4vw,52px) }
+.flex,header,.head,.key,.actions,.controls>div,.rates { display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px }
+.controls>div { gap:8px 24px }
+.controls .flex { gap:3px }
+.controls button { border-radius:4px;padding:5px 10px }
+.controls button:hover,.actions button:hover { color:var(--blue) }
+.controls button[aria-pressed=true] { background:var(--ink);color:var(--paper) }
+#motion { margin-left:auto }
+main { padding-top:22px;padding-bottom:30px;container-type:inline-size }
+header,.head,.rates { justify-content:space-between }
+h1,h2,strong { font-weight:600 }
+h1 { font-size:25px }
+h2 { font-size:20px }
+.minor,.rates,.key { color:var(--quiet) }
+.minor { font-size:14px }
+.team { margin:20px 0 16px }
+.team .head { font-size:17px }
+.counts,.rates,.scale,.status { font:12px/1.5 var(--mono) }
+.counts { display:flex;align-items:center;gap:5px 12px;flex-wrap:wrap;color:var(--blue) }
+.team .counts,#detail .counts { font-size:14px }
+.wait { color:var(--ask) }
+.history,.link,.lane { position:relative;background:linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0 / 20% 100% }
+.history { height:52px;margin-top:6px }
+.link { height:17px;margin:2px 0 }
+.lane { height:11px;margin-top:3px }
+.team .history { height:112px;margin-top:8px }
+.scale { display:flex;justify-content:space-between;font-size:11px;color:var(--quiet);margin-top:3px }
+svg { display:block;width:100%;height:100% }
+.key { font-size:13px;gap:5px 18px;margin-top:6px }
+.key span>i,.dot { display:inline-block;width:9px;height:9px;margin-right:6px;background:var(--hold) }
+.key .hot { background:var(--blue) }
+.key .asked { background:var(--ask);width:7px;height:7px }
+.key .network { background:var(--quiet);height:3px;width:13px;vertical-align:3px }
+.dot { background:var(--green);width:6px;height:6px;border-radius:50%;vertical-align:2px }
+#machines { display:grid;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));gap:0 28px }
+.machine { color:inherit;text-decoration:none;border-top:1px solid var(--line);padding:12px 0;min-width:0;display:flex;flex-direction:column;container-type:inline-size }
+.machine>span { width:100% }
+.machine .head { gap:3px 8px;align-content:flex-start }
+.machine .name { display:flex;align-items:center;gap:8px;min-width:0 }
+.machine strong { overflow-wrap:anywhere;font-size:16px }
+.machine:hover strong { color:var(--blue);text-decoration:underline;text-underline-offset:3px }
+.machine:hover .history { background-color:color-mix(in srgb,var(--blue) 4%,transparent) }
+.rates { font-size:11px;margin-top:5px;gap:2px 8px }
+.offline .dot { background:var(--quiet) }
+.offline :is(.history,.link) { opacity:.5 }
+.offline .minor { color:var(--quiet) }
+.aged { color:var(--quiet) }
+.meters { display:grid;gap:4px 22px;margin-top:8px;font-size:13px;color:var(--quiet) }
+.meter-set { display:grid;grid-template-columns:80px repeat(2,minmax(0,1fr));align-items:center;align-content:start;gap:4px 10px }
+.meter-set>span:first-child { color:var(--ink);font-weight:600 }
+.meter-set>span:nth-child(even) { grid-column:2 }
+.meter-set>span:nth-child(n+4) { grid-column:2/-1 }
+.meter { display:flex;align-items:center;gap:6px;font-size:12px }
+.meter .value { color:var(--ink);font:11px var(--mono) }
+.track { display:block;flex:1;height:5px;position:relative;background:var(--line);border-radius:3px }
+.fill { display:block;height:100%;background:var(--blue);border-radius:inherit }
+.tick { position:absolute;top:-2px;height:9px;width:2px;margin-left:-1px;background:var(--ink);box-shadow:0 0 0 1px var(--paper) }
+.offline .fill { background:var(--quiet) }
+.key i.pace-example { position:relative;width:24px;height:5px;background:linear-gradient(to right,var(--blue) 50%,var(--line) 50%);vertical-align:2px }
+.pace-example .tick { left:70% }
+@container (min-width:810px) { .meters { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@container (max-width:335px) {
+  .meter-set { column-gap:7px }
+  .meter { gap:4px }
+}
+@container (max-width:276px) {
+  .meter-set { grid-template-columns:1fr 1fr }
+  .meter-set>span:first-child { grid-column:1/-1 }
+  .meter-set>span:nth-child(even) { grid-column:auto }
+  .meter-set>span:nth-child(n+4) { grid-column:1/-1 }
+}
+.wide .history { height:62px }
+.wide .link { height:20px }
+.wide .rates { font-size:12px;justify-content:flex-end;gap:16px }
+.inspecting :is(.history,.link,.lane)::after { content:'';position:absolute;top:0;bottom:0;left:var(--at);width:1px;background:var(--ink);opacity:.7;pointer-events:none }
+.cursor { margin-left:auto;font:12px var(--mono);color:var(--ink) }
+#detail { max-width:1100px;margin:auto }
+#detail .identity { display:flex;align-items:center;gap:8px;flex-wrap:wrap }
+#detail header { margin-top:8px }
+#detail .head { margin:10px 0 5px }
+#detail .history { height:80px }
+#detail .link { height:38px }
+#detail .rates { font-size:12px;margin:8px 0 }
+#detail section { border-top:1px solid var(--line);padding:14px 0;margin-top:10px }
+.actions,.back,.ranger { display:inline-flex;align-items:center;gap:6px }
+.glyph { display:inline-flex;align-items:center;justify-content:center;padding:4px 6px;border-radius:4px }
+.glyph:hover,.glyph:focus-visible { background:var(--panel) }
+.glyph img,.back img { width:18px;height:18px;opacity:.78 }
+#prev img { transform:rotate(180deg) }
+:root[data-dark] :is(.glyph,.back) img { filter:invert(1) }
+.ranger { flex-wrap:wrap }
+.ranger .minor { font:13px 'Source Serif 4',Georgia,serif }
+.columns { display:grid;grid-template-columns:1fr 1fr;gap:0 38px }
+h3 { margin:14px 0 4px;font-size:16px;font-weight:600 }
+.window { margin:8px 0 16px;font-size:14px }
+.window .track { margin:6px 0 }
+.window .minor { font-size:13px }
+.window .flex { justify-content:space-between }
+dl { display:grid;grid-template-columns:max-content 1fr;gap:8px 20px;font-size:14px }
+dt { color:var(--quiet) }
+dd { font:12px/1.7 var(--mono);margin:0 }
+.status { color:var(--quiet) }
+@container (max-width:600px) {
+  .columns { grid-template-columns:1fr }
+  .key { gap:4px 10px }
+  .team .history { height:86px }
+}
+@media (pointer:coarse) { .controls button,.glyph { min-width:44px;min-height:44px } }
+</style>
+<div class="controls">
+  <div>
+    <span>Simulated environments</span>
+    <div class="flex" role="group" aria-label="Number of environments">
+      <button data-count="2">2</button><button data-count="5">5</button><button data-count="12">12</button><button data-count="24">24</button>
+    </div>
+    <label><input id="limits" type="checkbox" checked> Plan limits on grid</label>
+    <button id="palette">Dark</button><button id="motion">Pause</button>
+  </div>
+</div>
+<main>
+  <div id="overview">
+  <header><h1>Environments</h1><span class="minor"><i class="dot"></i>Connected to central</span></header>
+  <section class="team">
+    <div class="head"><strong>All environments</strong><span class="counts"></span></div>
+    <div class="history"></div>
+    <div class="scale"><span>5m ago</span><span>4m</span><span>3m</span><span>2m</span><span>1m</span><span>now</span></div>
+    <div class="key">
+      <span><i></i>Working</span><span><i class="hot"></i>Output or tool activity</span>
+      <span><i class="asked"></i>Waiting for you</span><span><i class="network"></i>Link traffic</span>
+      <span id="pace-key"><i class="pace-example"><i class="tick"></i></i>Plan used · mark shows time elapsed</span>
+      <span class="cursor"></span>
+    </div>
+  </section>
+  <section id="machines" aria-label="Environments"></section>
+  </div>
+  <div id="detail" hidden>
+    <a class="back" href="#/environments"><img alt="" src="../ui/node_modules/@material-design-icons/svg/filled/west.svg">Environments</a>
+    <header>
+      <div class="identity">
+        <h1 id="title"></h1>
+        <button class="glyph" id="rename" aria-disabled="true"><img alt="" src="../ui/node_modules/@material-design-icons/svg/filled/edit.svg"></button>
+        <span class="minor"></span>
+      </div>
+      <div class="actions">
+        <button class="glyph" id="prev" aria-label="Previous environment" title="Previous environment"><img alt="" src="../ui/node_modules/@material-design-icons/svg/filled/chevron_right.svg"></button>
+        <button class="glyph" id="next" aria-label="Next environment" title="Next environment"><img alt="" src="../ui/node_modules/@material-design-icons/svg/filled/chevron_right.svg"></button>
+      </div>
+    </header>
+    <div class="head"><span class="counts"></span><span class="cursor"></span></div>
+    <div class="history"></div>
+    <div class="scale"><span>5m ago</span><span>4m</span><span>3m</span><span>2m</span><span>1m</span><span>now</span></div>
+    <section><h2>Conversations</h2><div id="lanes"></div></section>
+    <section><h2>Link</h2><div class="rates"></div><div class="link"></div></section>
+    <section>
+      <h2>Plan limits</h2>
+      <p class="minor" id="plan-note"></p>
+      <div class="columns" id="plans"></div>
+    </section>
+    <section>
+      <div class="identity">
+        <h2>Environment</h2>
+        <button class="glyph" id="shutdown" aria-disabled="true"><img alt="" src="../ui/node_modules/@material-design-icons/svg/filled/power_settings_new.svg"></button>
+        <button class="glyph" id="revoke" aria-disabled="true"><img alt="" src="../ui/node_modules/@material-design-icons/svg/outlined/link_off.svg"></button>
+      </div>
+      <div id="version">
+        <dl>
+          <dt>mega</dt><dd>v0.1.4</dd>
+          <dt>Claude Code</dt><dd>2.1.354 · SDK 0.3.318</dd>
+          <dt>Codex</dt><dd>0.179.0</dd>
+          <dt>pi</dt><dd>1.11.0</dd>
+          <dt>Ranger</dt>
+          <dd class="ranger">
+            <span id="ranger-state"></span>
+            <button class="glyph" id="ranger" aria-disabled="true"><img alt=""></button>
+            <span class="minor" id="reminder"></span>
+          </dd>
+        </dl>
+      </div>
+      <p class="minor">Machine controls are disabled in this sketch.</p>
+    </section>
+  </div>
+</main>
+<template id="machine">
+  <a class="machine">
+    <span class="head"><span class="name"><strong></strong><span class="minor"></span></span><span class="counts"></span></span>
+    <span class="history"></span>
+    <span class="rates"></span>
+    <span class="link"></span>
+    <span class="meters"></span>
+  </a>
+</template>
+<script>
+const $ = s => document.querySelector(s)
+const main = $('main'), machines = $('#machines'), page = $('#detail')
+const names = ['fortyfive','twentytwo','eight','seventeen','thirtysix','build-01','build-02','review-01','review-02','studio','linux-01','linux-02']
+const tasks = ['mega / Central', 'Ranger / Item editor', 'reef / Restore', 'lore / Search', 'push / Releases', 'frame / Build', 'mega / Workspaces', 'flo / Catalog']
+const work = [5,3,1,0,2,1,1,2,1,0,1,0,1,1,1,0,2,0,1,1,0,1,1,1]
+const samples = 150
+let count = 5, tick = 0, selected = -1
+let running = !matchMedia('(prefers-reduced-motion: reduce)').matches
+let dark = matchMedia('(prefers-color-scheme: dark)').matches
+function nameOf(i) { return names[i] ?? 'scratch-'+(i-11).toString().padStart(2,'0') }
+function noise(x) {
+  const n = Math.sin(23.11*x+2.15)*8491.79
+  return n-Math.floor(n)
+}
+// Each sample describes a two-second interval. A missing observation leaves a gap.
+function sample(i,t) {
+  if ((i===9 || i===20) && t>=106 || i===7 && t>59 && t<86 || i>10 && t<Math.round(noise(i)*85)) return null
+  const jobs = Array.from({length:work[i]}, (_,j) => {
+    const seed = i*13+j*3
+    const phase = (t+Math.floor(noise(seed)*140))%245
+    if (i===1 && j===2 && t%245>=117 || i===8 && t%182>123 || i===13 && t%230>85) return 3
+    if (phase<23 || phase>194 && phase<218 || t<12+j*11 && i<2) return 0
+    if (i===0 && j===1 && phase>70 && phase<179) return 1
+    const burst = Math.sin(t*.32+seed)+Math.cos(t*.095+seed*2)
+    return burst>.64 || noise(300*seed+t)>.83 ? 2 : 1
+  })
+  const working = jobs.filter(v=>v===1 || v===2).length
+  const busy = jobs.filter(v=>v===2).length
+  const waiting = jobs.filter(v=>v===3).length
+  const n = noise(11*i+t)
+  const rx = .2+busy*(3+10*n)+((t+i)%10===0?2:0)+(working && n>.95?10:0)
+  const tx = .1+busy*(.4+n)+((t+i)%10===0?.3:0)
+  return {working,busy,waiting,jobs,rx,tx,rtt:1+i*1.4+n*.6}
+}
+function trace(el,data,unit,label) {
+  const height=el.clientHeight, width=el.clientWidth, step=width/samples
+  const link=el.classList.contains('link'), lane=el.classList.contains('lane')
+  const base=height-(link||lane?0:7)
+  const paths={hold:'',blue:'',ask:'',quiet:''}
+  let edge='', last=null
+  function bar(key,x,h,y=base,gap=0) {
+    if(h>0) paths[key]+='M'+x+' '+y+'v-'+h+'h'+(step-gap)+'v'+h+'Z'
+  }
+  data.forEach((v,j)=>{
+    const x=step*j
+    if(!v) { last=null;return }
+    if(link) {
+      bar('quiet',x,Math.min(height,(v.rx+v.tx)*height/44),base,.12*step)
+    } else if(lane) {
+      if(v>0) bar(['','hold','blue','ask'][v],x,height)
+    } else {
+      const h=v.working*unit
+      bar('hold',x,h)
+      bar('blue',x,unit*v.busy,base,Math.min(.75,step*.13))
+      bar('ask',x,Math.min(5,v.waiting*2),height)
+      edge+=(last===null?'M'+x+' '+(base-h):last!==h?'V'+(base-h):'')+'H'+((j+1)*step)
+      last=h
+    }
+  })
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  svg.setAttribute('role','img')
+  svg.setAttribute('aria-label',label)
+  for(const [key,d] of Object.entries({...paths,edge})) {
+    if(!d) continue
+    const path=document.createElementNS(svg.namespaceURI,'path')
+    path.setAttribute('d',d)
+    path.setAttribute('fill',key==='edge'?'none':'var(--'+key+')')
+    if(key==='edge') path.setAttribute('stroke','var(--blue)')
+    svg.append(path)
+  }
+  el.replaceChildren(svg)
+}
+function span(text,style='') {
+  const el=document.createElement('span')
+  el.textContent=text
+  el.className=style
+  return el
+}
+// Made-up reports for a Thursday at noon, including one past reset.
+function plans(i) {
+  const five = used => ({name:'5-hour',used,elapsed:40,left:'3h',reset:'3:00 PM'})
+  const week = used => ({name:'Weekly',used,elapsed:57,left:'3d',reset:'Sun 12:00 PM'})
+  const claude = [five(60),week(38)]
+  const codex = [five(23),week(41)]
+  if(i===1) {
+    claude[0]=five(52)
+    codex[1]=week(73)
+  }
+  if(i===2) codex[0]={name:'5-hour',reset:'11:00 AM'}
+  if(i===4) claude.push({...week(24),name:'Weekly, Opus'})
+  const reports = i<2 ? [claude,codex] : i===3||i===11 ? [[],[]] :
+    i%2===0 ? [i===4?claude:[],codex] : [claude,[]]
+  return reports.map((windows,k)=>({
+    name:['Claude Code','Codex'][k], windows,
+    at:i===2?'10:35 AM':i===0?'11:59 AM':i===1?'11:41 AM':'11:'+String(53-i).padStart(2,'0')+' AM'
+  }))
+}
+function track(w) {
+  const bar=span('','track')
+  bar.setAttribute('aria-hidden','true')
+  const fill=span('','fill')
+  fill.style.width=w.used+'%'
+  const mark=span('','tick')
+  mark.style.left=w.elapsed+'%'
+  bar.append(fill,mark)
+  return bar
+}
+function pace(w) {
+  const delta=w.used-w.elapsed
+  return w.elapsed+'% elapsed · '+(delta===0?'on pace':Math.abs(delta)+' points '+(delta>0?'over':'under')+' pace')
+}
+function meters(host,i) {
+  for(const report of plans(i)) {
+    if(!report.windows.length) continue
+    const row=span('','meter-set')
+    row.append(span(report.name))
+    for(const w of report.windows) {
+      const meter=span('','meter')
+      meter.append(span(w.name))
+      if(w.used===undefined) meter.append(span('reset','aged'))
+      else {
+        meter.append(track(w),span(w.used+'%','value'))
+        meter.title=w.used+'% used · '+pace(w)+' · '+w.left+' left · reported '+report.at
+      }
+      row.append(meter)
+    }
+    host.append(row)
+  }
+  if(!host.children.length) host.append(span('No plan reports'))
+}
+function planDetails(i) {
+  const host=$('#plans')
+  host.replaceChildren()
+  for(const report of plans(i)) {
+    const column=document.createElement('div')
+    const h=document.createElement('h3')
+    h.textContent=report.name
+    column.append(h)
+    if(!report.windows.length) column.append(span('No report since mega started.','minor'))
+    for(const w of report.windows) {
+      const row=document.createElement('div')
+      row.className='window'
+      const label=span(w.name+' · ')
+      if(w.used===undefined) {
+        row.append(label,span('reset at '+w.reset+', not reported since','minor'))
+      } else {
+        const line=span('','flex')
+        line.append(span(pace(w)),span(w.left+' left'))
+        row.append(label,span(w.used+'% used'),track(w),line,
+          span('Resets '+w.reset+' · reported '+report.at,'minor'))
+      }
+      column.append(row)
+    }
+    host.append(column)
+  }
+}
+function readings(host,data,unit) {
+  const v=data.at(-1)
+  const counts=host.querySelector('.counts')
+  counts.replaceChildren()
+  if(v) {
+    if(v.live!==undefined) counts.append(span(v.live+' of '+count+' live','aged'))
+    counts.append(span(v.working+' working'))
+    if(v.waiting) counts.append(span(v.waiting+' waiting','wait'))
+  }
+  trace(host.querySelector('.history'),data,unit,'Working, producing output and waiting over five minutes')
+  const rates=host.querySelector('.rates')
+  if(!rates) return
+  const standing=host.querySelector('.minor')
+  standing.replaceChildren(span('','dot'),v?'Live':'Offline')
+  host.classList.toggle('offline',!v)
+  rates.replaceChildren()
+  if(v) rates.append(span('↓ '+v.rx.toFixed(1)+' KiB/s'),span('↑ '+v.tx.toFixed(1)+' KiB/s'),span(v.rtt.toFixed(1)+' ms RTT'))
+  else rates.append(span('Last known'))
+  trace(host.querySelector('.link'),data,1,'Total link traffic in both directions')
+}
+function detail(data) {
+  readings(page,data,14)
+  $('#version').hidden=!data.at(-1)
+  $('#plan-note').textContent=(data.at(-1)?'':'Last known. ')+'As reported on '+nameOf(selected)+'. The mark shows how much of the window has elapsed.'
+  const lanes=$('#lanes')
+  lanes.replaceChildren()
+  for(let i=0;i<work[selected];i++) {
+    const events=data.map(v=>v?.jobs[i])
+    if(!events.some(Boolean)) continue
+    const head=span('','head')
+    const status=data.at(-1)?['Idle','Working','Output or tool','Waiting'][events.at(-1)]:'Last known'
+    head.append(span(tasks[(selected*3+i)%tasks.length]),span(status,'status'))
+    const lane=span('','lane')
+    lane.style.display='block'
+    lanes.append(head,lane)
+    trace(lane,events,1,'Activity of '+head.firstChild.textContent)
+  }
+  if(!lanes.children.length) lanes.append(span(data.at(-1)?'No recent conversations.':'No recent observations.','minor'))
+}
+function paint() {
+  const all=work.slice(0,count).map((_,i)=>Array.from({length:samples},(_,j)=>sample(i,j+tick)))
+  if(selected>=0) return detail(all[selected])
+  const total=all[0].map((_,j)=>{
+    const sum={live:0,working:0,busy:0,waiting:0}
+    for(const series of all) {
+      const v=series[j]
+      if(!v) continue
+      sum.live++
+      for(const k of ['working','busy','waiting']) sum[k]+=v[k]
+    }
+    return sum
+  })
+  const h=$('.team .history').clientHeight
+  readings($('.team'),total,Math.min(10,(h-8)/work.slice(0,count).reduce((a,b)=>a+b)))
+  const unit=($('.machine .history').clientHeight-8)/5
+  all.forEach((data,i)=>readings(machines.children[i],data,unit))
+}
+function fit() {
+  // Keep each plot wide enough to distinguish the individual samples.
+  const available=Math.floor((machines.clientWidth+28)/320)
+  const columns=count===2?1:Math.max(1,Math.min(available,count<=5?2:4))
+  machines.style.setProperty('--cols',columns)
+  machines.className=count===2?'wide':''
+  paint()
+}
+function address(i) {
+  return '#/environments/'+(i+1)
+}
+function machineActions(i) {
+  const name=nameOf(i)
+  function label(selector,words) {
+    const button=$(selector)
+    button.title=words
+    button.setAttribute('aria-label',words)
+  }
+  label('#rename','Rename '+name)
+  label('#shutdown','Shut down '+name+' when every agent there is idle')
+  label('#revoke','Revoke the enrollment of '+name)
+  const running=i!==1
+  $('#ranger-state').textContent=running?'Running':'Not running'
+  $('#ranger img').src='../ui/node_modules/@material-design-icons/svg/filled/'+(running?'refresh':'play_arrow')+'.svg'
+  label('#ranger',(running?'Restart':'Start')+' Ranger on '+name)
+  $('#reminder').textContent=running?'Save any Ranger edits on '+name+' before restarting.':''
+}
+function route() {
+  clearCursor()
+  const previous=selected
+  selected=work.findIndex((_,i)=>address(i)===location.hash)
+  if(selected>=count) count=[5,12,24].find(n=>n>selected)
+  page.hidden=selected<0
+  $('#overview').hidden=!page.hidden
+  if(selected>=0) {
+    $('#title').textContent=nameOf(selected)
+    machineActions(selected)
+    planDetails(selected)
+    scrollTo(0,0)
+  }
+  configure()
+  if(selected<0 && previous>=0) machines.children[previous]?.focus()
+}
+function step(direction) {
+  history.replaceState(null,'',address((selected+direction+count)%count))
+  route()
+}
+function configure() {
+  for(const b of document.querySelectorAll('[data-count]')) b.setAttribute('aria-pressed',+b.dataset.count===count)
+  $('#pace-key').hidden=!$('#limits').checked
+  $('#motion').textContent=running?'Pause':'Play'
+  $('#palette').textContent=dark?'Light':'Dark'
+  document.documentElement.style.colorScheme=dark?'dark':'light'
+  document.documentElement.toggleAttribute('data-dark',dark)
+  if(machines.children.length!==count) {
+    machines.replaceChildren()
+    for(let i=0;i<count;i++) {
+      const machine=$('#machine').content.firstElementChild.cloneNode(true)
+      machine.querySelector('strong').textContent=nameOf(i)
+      machine.href=address(i)
+      meters(machine.querySelector('.meters'),i)
+      machines.append(machine)
+    }
+  }
+  for(const el of machines.querySelectorAll('.meters')) el.hidden=!$('#limits').checked
+  fit()
+}
+for(const b of document.querySelectorAll('[data-count]')) b.onclick=()=>{
+  count=+b.dataset.count
+  if(selected>=0) location.hash='#/environments'
+  else configure()
+}
+$('#limits').onchange=configure
+$('#motion').onclick=()=>{running=!running;configure()}
+$('#palette').onclick=()=>{dark=!dark;configure()}
+$('#prev').onclick=()=>step(-1)
+$('#next').onclick=()=>step(1)
+window.onhashchange=route
+window.onkeydown=e=>{
+  if(selected<0||e.altKey||e.ctrlKey||e.metaKey) return
+  if(e.key==='ArrowLeft') step(-1)
+  if(e.key==='ArrowRight') step(1)
+}
+function clearCursor() {
+  main.classList.remove('inspecting')
+  for(const el of document.querySelectorAll('.cursor')) el.textContent=''
+}
+main.onpointermove=e=>{
+  const plot=e.target.closest('.history,.link,.lane')
+  if(!plot || e.pointerType==='touch') return clearCursor()
+  const r=plot.getBoundingClientRect()
+  const position=(e.clientX-r.left)/r.width
+  const ago=Math.round(300*(1-position))
+  main.style.setProperty('--at',position*100+'%')
+  main.classList.add('inspecting')
+  $(selected<0?'.team .cursor':'#detail .cursor').textContent=Math.floor(ago/60)+'m '+ago%60+'s ago'
+}
+main.onpointerleave=clearCursor
+route()
+new ResizeObserver(fit).observe(main)
+setInterval(()=>{if(running && !document.hidden) {tick++;paint()}},2000)
+</script>
+</html>
