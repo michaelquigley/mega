@@ -354,12 +354,21 @@ await box.fill('')
 
 // limits, a machine's own.
 await a.getByRole('button', { name: 'Environments', exact: true }).click()
+const openMachine = async (page, name) => {
+  await page.evaluate((hash) => (window.location.hash = hash), `#/environments/${env[name]}`)
+  await page.getByRole('heading', { level: 1, name, exact: true }).waitFor()
+}
+const limitsOn = (page) => page.getByRole('region', { name: 'Plan limits', exact: true })
 const limits = async (name) => {
-  await a.getByRole('button', { name: `Plan limits on ${name}` }).click()
-  const said = await a.getByRole('dialog', { name: `Plan limits on ${name}` }).innerText()
-  if (name === 'twentytwo') await t.shot(a, 'environments')
-  await a.keyboard.press('Escape')
-  return said
+  await openMachine(a, name)
+  return limitsOn(a).innerText()
+}
+{
+  const cell = (name) => a.getByRole('list', { name: 'Environments' }).getByRole('link', { name, exact: true })
+  const little = async (name) => (await cell(name).locator('.meters').innerText()).replace(/\s+/g, ' ')
+  const read = { fortyfive: await little('fortyfive'), twentytwo: await little('twentytwo') }
+  check(read.fortyfive === 'Codex Weekly 41%' && read.twentytwo === 'Codex Weekly 73%', `each machine’s limits are in little beside its activity (${JSON.stringify(read)})`)
+  await t.shot(a, 'environments')
 }
 let figures = { fortyfive: await limits('fortyfive'), twentytwo: await limits('twentytwo') }
 check(figures.fortyfive.includes('41% used') && figures.twentytwo.includes('73% used') && !/Last known/.test(figures.fortyfive + figures.twentytwo), 'each machine’s plan limits are its own')
@@ -370,29 +379,28 @@ check(
   `each with its own pace: ${JSON.stringify(figures)}`,
 )
 
-// each machine's own version, beside its plan limits: read from that machine
-// through central as the dialog opens, with its harnesses and snapshots and
-// no This page. the two run one build, so the name and the log file say whose
+// each machine's own version, on its page: read from that machine through
+// central as the page opens, with its harnesses and snapshots and no This
+// page. the two run one build, so the name and the log file say whose
 // it is.
-const versionOn = (page, name) => titled(page, `Version on ${name}`)
+const versionOn = (page) => page.getByRole('region', { name: 'Environment', exact: true })
 const versionRows = (page, name) =>
-  versionOn(page, name)
-    .locator('.about')
+  versionOn(page)
+    .getByLabel(`Version on ${name}`)
     .evaluate((dl) => Object.fromEntries([...dl.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling.textContent])))
 const versionAsked = (name) => asked.filter((r) => r === `GET /api/environments/${env[name]}/version`).length
 const theirs = {}
 for (const name of ['fortyfive', 'twentytwo']) {
   const own = await local(name, '/api/version')
   const before = { fortyfive: versionAsked('fortyfive'), twentytwo: versionAsked('twentytwo') }
-  const button = a.getByRole('button', { name: `Version on ${name}` })
-  check((await button.getAttribute('title')) === `Version on ${name}` && (await button.isEnabled()), `${name}’s row offers its version, named for it`)
-  await button.click()
-  await versionOn(a, name).locator('.about').waitFor()
+  await openMachine(a, name)
+  await versionOn(a).locator('.about').waitFor()
   const rows = await versionRows(a, name)
   theirs[name] = rows
   const other = name === 'fortyfive' ? 'twentytwo' : 'fortyfive'
   check(
-    versionAsked(name) === before[name] + 1 &&
+    (await versionOn(a).locator('.about').count()) === 1 &&
+      versionAsked(name) === before[name] + 1 &&
       versionAsked(other) === before[other] &&
       rows.Name.startsWith(name) &&
       rows.Version === own.version + (own.developer ? ' (developer build)' : '') &&
@@ -405,26 +413,22 @@ for (const name of ['fortyfive', 'twentytwo']) {
     `it is read from ${name} alone and shows ${name}’s own build, log, harnesses and snapshots, without This page or Ranger, which it leaves off: ${JSON.stringify(rows)}`,
   )
   if (name === 'twentytwo') {
+    await versionOn(a).scrollIntoViewIfNeeded()
     await t.shot(a, 'environment-version')
     await a.emulateMedia({ colorScheme: 'dark' })
     await t.shot(a, 'environment-version-dark')
     await a.emulateMedia({ colorScheme: 'light' })
   }
-  await versionOn(a, name).getByRole('button', { name: 'Close' }).click()
-  check((await versionOn(a, name).count()) === 0, 'Close closes it')
 }
 check(theirs.fortyfive.Version === theirs.twentytwo.Version && theirs.fortyfive['Log file'] !== theirs.twentytwo['Log file'], 'the two run one build, each with its own log file')
-// a read that fails says so, and keeps Close.
+// a read that fails says so.
 {
   const failing = await t.page({ beside: a })
   await failing.route('**/api/environments/*/version', (route) => route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ code: 'not_live', message: 'the machine did not answer' }) }))
   await failing.goto(origin)
-  await failing.getByRole('button', { name: 'Environments', exact: true }).click()
-  await failing.getByRole('button', { name: 'Version on fortyfive' }).click()
-  const said = await versionOn(failing, 'fortyfive').getByRole('alert').innerText()
-  check(said === 'The version on fortyfive could not be read. The machine did not answer.' && (await versionOn(failing, 'fortyfive').locator('.about').count()) === 0, `a failed read says so, and shows nothing in its place: "${said}"`)
-  await versionOn(failing, 'fortyfive').getByRole('button', { name: 'Close' }).click()
-  check((await versionOn(failing, 'fortyfive').count()) === 0, 'and Close closes it')
+  await openMachine(failing, 'fortyfive')
+  const said = await versionOn(failing).getByRole('alert').innerText()
+  check(said === 'The version on fortyfive could not be read. The machine did not answer.' && (await versionOn(failing).locator('.about').count()) === 0, `a failed read says so, and shows nothing in its place: "${said}"`)
   await failing.close()
 }
 
@@ -631,28 +635,28 @@ must((await soon(() => tail(a).isVisible())) && (await soon(() => tail(b).isVisi
 // twentytwo's version, open in a tab of its own as its link goes.
 const watching = await t.page({ beside: a })
 await watching.goto(origin)
-await watching.getByRole('button', { name: 'Environments', exact: true }).click()
-await watching.getByRole('button', { name: 'Version on twentytwo' }).click()
-await versionOn(watching, 'twentytwo').locator('.about').waitFor()
+await openMachine(watching, 'twentytwo')
+await versionOn(watching).locator('.about').waitFor()
 const readLive = await versionRows(watching, 'twentytwo')
 wire.lose()
 check(await soon(async () => (await held(a).innerText()).startsWith('twentytwo is offline'), 45000), 'a machine’s link lost, its conversation says it is offline')
 {
-  const open = versionOn(watching, 'twentytwo')
-  const notice = open.locator('p.notice[role="status"]')
-  check(await soon(async () => (await notice.count()) === 1 && (await notice.innerText()).startsWith('Showing last known status.')), 'twentytwo’s open version says it is last known')
+  const open = versionOn(watching)
+  check(await soon(() => open.getByText('Showing last known status.').isVisible()), 'twentytwo’s page says its version is last known')
   const readLost = await versionRows(watching, 'twentytwo')
   check(JSON.stringify(readLost) === JSON.stringify(readLive) && readLost.Name.startsWith('twentytwo'), 'and keeps what was read of twentytwo, nothing else in its place')
+  check((await watching.locator('.environment-standing').innerText()) === 'Offline' && (await open.getByRole('button', { name: /^Shut down/ }).isDisabled()), 'with twentytwo offline and its shutdown waiting')
+  await open.scrollIntoViewIfNeeded()
   await t.shot(watching, 'environment-version-lost')
   await watching.emulateMedia({ colorScheme: 'dark' })
   await t.shot(watching, 'environment-version-lost-dark')
   await watching.emulateMedia({ colorScheme: 'light' })
-  await open.getByRole('button', { name: 'Close' }).click()
-  check((await open.count()) === 0 && (await watching.getByRole('button', { name: 'Version on twentytwo' }).isDisabled()), 'Close closes it, and twentytwo’s version waits while it is offline')
-  await watching.getByRole('button', { name: 'Version on fortyfive' }).click()
-  await versionOn(watching, 'fortyfive').locator('.about').waitFor()
+  await openMachine(watching, 'fortyfive')
+  await versionOn(watching).locator('.about').waitFor()
   const rows = await versionRows(watching, 'fortyfive')
-  check(rows.Name.startsWith('fortyfive') && rows['Log file'] === theirs.fortyfive['Log file'], `fortyfive’s still opens, with its own: ${JSON.stringify(rows)}`)
+  check(rows.Name.startsWith('fortyfive') && rows['Log file'] === theirs.fortyfive['Log file'], `fortyfive’s is still read, with its own: ${JSON.stringify(rows)}`)
+  await openMachine(watching, 'twentytwo')
+  check(await soon(() => versionOn(watching).getByText('The version on twentytwo is read once it is live.').isVisible()), 'and twentytwo’s, opened while it is offline, waits for it')
   await watching.close()
 }
 check((await tail(a).count()) === 0 && (await a.locator('.stale-bar').count()) === 0, 'its words go, and the page as a whole is not stale')
@@ -708,12 +712,10 @@ check(figures.twentytwo.includes('73% used') && figures.twentytwo.includes('Last
   await later.context().addCookies(await a.context().cookies())
   await later.clock.setFixedTime(Date.parse(fortyfiveWeek.resets_at) - 3600 * 1000)
   await later.goto(origin)
-  await later.getByRole('button', { name: 'Environments', exact: true }).click()
   const paceOn = async (name) => {
-    await later.getByRole('button', { name: `Plan limits on ${name}` }).click()
-    const line = later.getByRole('dialog', { name: `Plan limits on ${name}` }).locator('section.limits-harness', { has: later.locator('h3', { hasText: /^Codex$/ }) }).locator('.limit-pace')
+    await openMachine(later, name)
+    const line = limitsOn(later).locator('section.limits-harness', { has: later.locator('h3', { hasText: /^Codex$/ }) }).locator('.limit-pace')
     const said = await line.innerText()
-    await later.keyboard.press('Escape')
     return said.replace(/\s+/g, ' ')
   }
   const paces = { fortyfive: await paceOn('fortyfive'), twentytwo: await paceOn('twentytwo') }

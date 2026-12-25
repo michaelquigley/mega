@@ -19,6 +19,10 @@ export function windowOrder(windows: LimitWindow[]): LimitWindow[] {
   return [...windows].sort((a, b) => length(a) - length(b) || windowLabel(a).localeCompare(windowLabel(b)))
 }
 
+// hasReset is whether a window's reset has passed at now, so that its figure
+// is of the window before.
+export const hasReset = (w: LimitWindow, now: number): boolean => !!w.resets_at && new Date(w.resets_at).getTime() <= now
+
 export interface LimitLine {
   label: string
   // how full it is, or what is known in its place: the reset that has passed
@@ -47,7 +51,7 @@ export interface LimitLine {
 // limitLine is one window's line at now.
 export function limitLine(w: LimitWindow, now: number): LimitLine {
   const resetsAt = w.resets_at ? new Date(w.resets_at) : null
-  const passed = resetsAt !== null && resetsAt.getTime() <= now
+  const passed = hasReset(w, now)
   let figure = w.percent !== undefined ? `${w.percent}% used` : 'no figure reported'
   if (passed && resetsAt) {
     figure = `reset at ${shortTime(resetsAt, new Date(now))}, not reported since`

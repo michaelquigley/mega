@@ -1,18 +1,21 @@
-import { useState, type FormEvent } from 'react'
-import { ApiError, armShutdownOn, cancelShutdownOn, type View } from '../api'
-import { addEnvironment, renameEnvironment, revokeEnvironment, signOut, type Invitation } from '../central'
-import { askToNotify, clockTime, gateCounts, type MachineStop } from '../gate'
-import { asSentence } from '../harnesses'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { ApiError } from '../api'
+import { addEnvironment, signOut, type Invitation } from '../central'
+import { gateLine, type MachineStop } from '../gate'
+import { asSentence, harnesses } from '../harnesses'
+import { isCurrent, peakOf, scopeOf, together, trafficIn, useActivity, usePeak, workIn, type Scope } from '../observations'
 import type { Owner, OwnerOf } from '../owners'
+import { hashOf } from '../selection'
 import type { StreamState } from '../stream'
 import type { Environment, State } from '../types'
-import { EnvironmentAbout } from './About'
+import type { View } from '../workspaces'
 import { CopyButton } from './Copy'
 import { Dialog } from './Dialog'
-import { BlockerList } from './Gate'
 import { IconButton } from './Icon'
-import { PlanLimits } from './Limits'
+import { LimitMeters } from './Limits'
+import { linkFloor, LinkRates, MachinePage, Standing, workFloor, type ShutDownOn } from './Machine'
 import { Owned } from './Owner'
+import { Inspect, LinkTrace, PointedTime, TraceScale, WorkCounts, WorkTrace } from './Trace'
 
 // the link between this browser and central, which is all the heading says.
 const linkLabels: Record<StreamState, string> = {
@@ -21,17 +24,21 @@ const linkLabels: Record<StreamState, string> = {
   disconnected: 'Reconnecting to central',
 }
 
-// ShutDownOn asks central to shut one machine down, under the gate armed at
-// armedAt: it settles once central has answered, or rejects with a refusal.
-export type ShutDownOn = (id: string, name: string, armedAt: string, view: View) => Promise<void>
+// teamFloor is how many conversations the team's trace has room for at least.
+const teamFloor = 12
 
 interface EnvironmentsProps {
+  // the machine whose page this is, by its enrollment, or '' for the grid.
+  id: string
   state: State
   owners: OwnerOf
   stale: boolean
   link: StreamState
-  // whether a project is in the tab's workspace, whose conversations alone a
-  // gate names.
+  // whether the tab is in view: what is watched is read (observations.ts).
+  visible: boolean
+  // the tab's workspace, which chooses the conversations counted here, and
+  // whether a project is in it, whose conversations alone are named.
+  view: View
   shows: (projectId: string) => boolean
   // the shutdowns this tab has asked of central, by machine.
   stops: ReadonlyMap<string, MachineStop>
@@ -39,14 +46,18 @@ interface EnvironmentsProps {
   onEnded: () => void
 }
 
-// Environments is central's page of the machines enrolled with it: adding,
-// renaming and revoking them, shutting one down, each one's plan limits and
-// version, and signing out.
-export function Environments({ state, owners, stale, link, shows, stops, onShutDown, onEnded }: EnvironmentsProps) {
-  const { environments = [], protocol = 0, enroll_at = '' } = state
-  const [leaving, setLeaving] = useState(false)
-  const [adding, setAdding] = useState(false)
+// Environments is central's pages of the machines enrolled with it: the grid
+// of them all, with adding one and signing out, and a page for each.
+export function Environments(props: EnvironmentsProps) {
+  const { id, state, owners, stale, visible, view, shows, stops, onShutDown, onEnded } = props
   const [error, setError] = useState<string | null>(null)
+  // at is the page shown, and from the machine whose page the grid was
+  // returned to from.
+  const [{ at, from }, setAt] = useState({ at: id, from: '' })
+  if (at !== id) {
+    setAt({ at: id, from: at })
+    setError(null)
+  }
 
   // attempt makes one change and says why where it was not made. a refusal
   // for the sign-in is one that has ended already or been replaced.
@@ -64,6 +75,64 @@ export function Environments({ state, owners, stale, link, shows, stops, onShutD
       return false
     }
   }
+  const scope = scopeOf(view, shows)
+  const watched = visible && !stale
+  const alert = error && (
+    <p className="error" role="alert">
+      {error}
+    </p>
+  )
+  if (id !== '') {
+    return (
+      <MachinePage id={id} state={state} owners={owners} stale={stale} watched={watched} scope={scope} attempt={attempt} shows={shows} stops={stops} onShutDown={onShutDown} onEnded={onEnded}>
+        {alert}
+      </MachinePage>
+    )
+  }
+  return <Grid {...props} watched={watched} scope={scope} from={from} attempt={attempt} alert={alert} />
+}
+
+export type Attempt = (what: string, action: () => Promise<void>) => Promise<boolean>
+
+// Grid is every machine on one page: the team's work over all of them, then
+// each in the order it was enrolled, on the same scales.
+function Grid({
+  state,
+  owners,
+  stale,
+  link,
+  stops,
+  onEnded,
+  watched,
+  scope,
+  from,
+  attempt,
+  alert,
+}: EnvironmentsProps & { watched: boolean; scope: Scope; from: string; attempt: Attempt; alert: ReactNode }) {
+  const { environments = [], protocol = 0, enroll_at = '' } = state
+  const [leaving, setLeaving] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const observed = useActivity('', state.run, watched && environments.length > 0, onEnded)
+  const machines = environments.map((environment) => {
+    const owner = owners(environment.id)
+    const seen = observed.activity?.environments.find((e) => e.id === environment.id)
+    const trace = seen && !scope.empty ? workIn(seen, scope.counts) : []
+    const current = isCurrent(observed, seen, owner)
+    return { environment, owner, seen, trace, traffic: seen ? trafficIn(seen) : [], now: current ? trace.at(-1) : null, current }
+  })
+  const team = together(machines.map((m) => m.trace).filter((trace) => trace.length > 0))
+  const now = together(machines.flatMap((m) => (m.now ? [[m.now]] : []))).at(-1)
+  const teamTop = usePeak(teamFloor, peakOf(team), scope.key)
+  const top = usePeak(workFloor, Math.max(0, ...machines.map((m) => peakOf(m.trace))), scope.key)
+  const linkTop = usePeak(linkFloor, Math.max(0, ...machines.flatMap((m) => m.traffic.map((bytes) => bytes ?? 0))))
+  const reports = environments.some((e) => e.harnesses?.some((h) => h.limits?.length && harnesses.some((known) => known.value === h.name && known.reportsLimits)))
+
+  // back from a machine's page, the keys go on from its place here.
+  const list = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    list.current?.querySelector<HTMLElement>(`[data-environment="${CSS.escape(from)}"]`)?.focus()
+  }, [from])
+
   const leave = async () => {
     setLeaving(true)
     if (await attempt('Signing out', signOut)) {
@@ -77,35 +146,88 @@ export function Environments({ state, owners, stale, link, shows, stops, onShutD
       <header>
         <h1>Environments</h1>
         <span className="muted" role="status">
+          {link === 'connected' && !stale && <i className="standing-dot live" />}
           {link === 'connected' && stale ? 'Catching up with central' : linkLabels[link]}
         </span>
         <button type="button" disabled={leaving} onClick={() => void leave()}>
           Sign out
         </button>
       </header>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      {alert}
       {environments.length === 0 ? (
         <p className="muted">No environments yet.</p>
       ) : (
-        <ul className="environment-list" aria-label="Environments">
-          {environments.map((environment) => (
-            <EnvironmentRow
-              key={environment.id}
-              environment={environment}
-              owner={owners(environment.id)}
-              protocol={protocol}
-              stale={stale}
-              attempt={attempt}
-              shows={shows}
-              stop={stops.get(environment.id)}
-              onShutDown={onShutDown}
-            />
-          ))}
-        </ul>
+        <Inspect>
+          <section className="team" aria-label="All environments">
+            <div className="trace-head">
+              <strong>All environments</strong>
+              {scope.label !== null && <span className="muted">{scope.empty ? scope.label : `Activity in ${scope.label}`}</span>}
+              <span className="work-counts">
+                <span className="muted">
+                  {stale && 'Last known: '}
+                  {machines.filter((m) => m.owner.live).length} of {machines.length} live
+                </span>
+                {observed.failed && <span className="muted">Activity unavailable</span>}
+                <WorkCounts work={now} />
+              </span>
+            </div>
+            <WorkTrace trace={team} top={teamTop} label={`Conversations on every environment${scope.label === null ? '' : ` in ${scope.label}`} over five minutes`} />
+            <TraceScale current={observed.current} />
+            <div className="trace-key">
+              <span>
+                <i />
+                Working
+              </span>
+              <span>
+                <i className="key-output" />
+                Output or tool activity
+              </span>
+              <span>
+                <i className="key-waiting" />
+                Waiting for you
+              </span>
+              <span>
+                <i className="key-traffic" />
+                Link traffic
+              </span>
+              {reports && (
+                <span>
+                  <i className="key-pace" />
+                  Plan used · mark shows time elapsed
+                </span>
+              )}
+              <PointedTime current={observed.current} />
+            </div>
+          </section>
+          {/* one column for two machines, up to two for five, and then up to
+              four, as many as the pane has room for. */}
+          <ul ref={list} className={`machines${environments.length <= 2 ? ' few' : ''}`} aria-label="Environments" style={{ '--most': environments.length <= 2 ? 1 : environments.length <= 5 ? 2 : 4 } as CSSProperties}>
+            {machines.map(({ environment, owner, seen, trace, traffic, now, current }) => {
+              const { id, name } = environment
+              const gate = gateLine(name, environment.shutdown, stops.get(id), owner.live && !stale)
+              return (
+                <li key={id}>
+                  <a className={`machine${owner.live && !stale ? '' : ' away'}`} href={hashOf({ kind: 'environments', id })} data-environment={id} aria-labelledby={`machine-${id}`}>
+                    <span className="trace-head">
+                      <strong id={`machine-${id}`} className="environment-name">
+                        {name}
+                      </strong>
+                      <Standing environment={environment} owner={owner} protocol={protocol} stale={stale} />
+                      <span className="work-counts">
+                        <WorkCounts work={now} />
+                      </span>
+                    </span>
+                    {gate && <span className="machine-gate">{gate}</span>}
+                    <WorkTrace trace={trace} top={top} label={`Conversations on ${name}${scope.label === null ? '' : ` in ${scope.label}`} over five minutes`} />
+                    <LinkRates seen={seen} current={current} />
+                    <LinkTrace traffic={traffic} top={linkTop} name={name} />
+                    <Meters environment={environment} owner={owner} />
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+        </Inspect>
       )}
       <IconButton icon="add" label="Add an environment" word="Add environment" disabled={stale} onClick={() => setAdding(true)} />
       {adding && <AddEnvironment environments={environments} enrollAt={enroll_at} onEnded={onEnded} onClose={() => setAdding(false)} />}
@@ -113,221 +235,13 @@ export function Environments({ state, owners, stale, link, shows, stops, onShutD
   )
 }
 
-// standingOf is what central can say of a machine.
-function standingOf({ mismatched, name, stopping }: Environment, { live, connected }: Owner, protocol: number): string {
-  if (stopping) {
-    return 'Asked to shut down'
-  }
-  if (live) {
-    return 'Live'
-  }
-  if (connected === null) {
-    return 'Awaiting report'
-  }
-  if (connected) {
-    return 'Catching up'
-  }
-  if (mismatched === undefined) {
-    return 'Offline'
-  }
-  return `Not connected. It speaks protocol ${mismatched} and central speaks ${protocol}. Update ${mismatched < protocol ? `mega on ${name}` : 'central'}.`
-}
-
-type Attempt = (what: string, action: () => Promise<void>) => Promise<boolean>
-
-function EnvironmentRow({
-  environment,
-  owner,
-  protocol,
-  stale,
-  attempt,
-  shows,
-  stop,
-  onShutDown,
-}: {
-  environment: Environment
-  owner: Owner
-  protocol: number
-  stale: boolean
-  attempt: Attempt
-  shows: (projectId: string) => boolean
-  stop: MachineStop | undefined
-  onShutDown: ShutDownOn
-}) {
-  const { id, name } = environment
-  const [doing, setDoing] = useState<'rename' | 'revoke' | null>(null)
-  const [draft, setDraft] = useState(name)
-  const [showingVersion, setShowingVersion] = useState(false)
-  const done = () => setDoing(null)
-
-  const rename = (event: FormEvent) => {
-    event.preventDefault()
-    void attempt(`Renaming ${name}`, () => renameEnvironment(id, draft)).then((ok) => ok && done())
-  }
-
+// Meters is a machine's plan limits on the grid, whose clock stands still
+// while the machine is out of reach.
+function Meters({ environment, owner }: { environment: Environment; owner: Owner }) {
   return (
-    <li>
-      {doing === 'rename' ? (
-        <form className="inline-form" onSubmit={rename}>
-          <input aria-label="Environment name" autoFocus value={draft} onChange={(event) => setDraft(event.target.value)} />
-          <IconButton type="submit" icon="edit" label={`Rename ${name}`} word="Rename" disabled={stale || draft.trim() === '' || draft.trim() === name} />
-          <IconButton icon="close" label="Cancel" word="Cancel" onClick={done} />
-        </form>
-      ) : (
-        <div className="environment-row">
-          <span className="environment-name">{name}</span>
-          <span className="muted environment-standing">
-            {stale && 'Last known: '}
-            {standingOf(environment, owner, protocol)}
-          </span>
-          <Owned owner={owner}>
-            <PlanLimits statuses={environment.harnesses} side="down" owner={owner} />
-          </Owned>
-          <IconButton icon="info" label={`Version on ${name}`} disabled={!owner.live} onClick={() => setShowingVersion(true)} />
-          <IconButton
-            icon="edit"
-            label={`Rename ${name}`}
-            disabled={stale}
-            onClick={() => {
-              setDraft(name)
-              setDoing('rename')
-            }}
-          />
-          {!stop && <ArmGate environment={environment} owner={owner} stale={stale} attempt={attempt} />}
-          <IconButton icon="link_off" label={`Revoke ${name}`} disabled={stale} onClick={() => setDoing('revoke')} />
-        </div>
-      )}
-      {showingVersion && <EnvironmentAbout id={id} owner={owner} onClose={() => setShowingVersion(false)} />}
-      <MachineGate environment={environment} owner={owner} stale={stale} attempt={attempt} shows={shows} stop={stop} onShutDown={onShutDown} />
-      {doing === 'revoke' && (
-        <div className="environment-revoke">
-          <p>
-            Revoke <strong>{name}</strong>? Central forgets it, and it can come back only as a new environment. Its projects, conversations and running agents stay as they are on that machine.
-          </p>
-          <span className="actions-row">
-            <IconButton
-              icon="link_off"
-              label={`Revoke the enrollment of ${name}`}
-              word="Revoke enrollment"
-              disabled={stale}
-              onClick={() => void attempt(`Revoking ${name}`, () => revokeEnvironment(id)).then((ok) => ok && done())}
-            />
-            <IconButton icon="close" label="Cancel" word="Cancel" onClick={done} />
-          </span>
-        </div>
-      )}
-    </li>
-  )
-}
-
-// ArmGate offers to arm a machine's gate, which one that has not reported a
-// gate has none of.
-function ArmGate({ environment, owner, stale, attempt }: { environment: Environment; owner: Owner; stale: boolean; attempt: Attempt }) {
-  const { id, name, shutdown: gate } = environment
-  const [busy, setBusy] = useState(false)
-  if (!gate || gate.armed) {
-    return null
-  }
-  const arm = async () => {
-    askToNotify()
-    setBusy(true)
-    await attempt(`Arming the shutdown of ${name}`, () => armShutdownOn(id, owner.view))
-    setBusy(false)
-  }
-  return <IconButton icon="power_settings_new" label={`Shut down ${name} when every agent there is idle`} disabled={busy || stale || !owner.live} onClick={() => void arm()} />
-}
-
-// MachineGate is one machine's shutdown gate once armed, named for the
-// machine at every step: what it waits for in the tab's workspace by name
-// and elsewhere on the machine by count, the shutdown once every agent there
-// is idle, and what came of a shutdown this tab asked for. what is not live
-// is last known, and nothing is offered on it.
-function MachineGate({
-  environment,
-  owner,
-  stale,
-  attempt,
-  shows,
-  stop,
-  onShutDown,
-}: {
-  environment: Environment
-  owner: Owner
-  stale: boolean
-  attempt: Attempt
-  shows: (projectId: string) => boolean
-  stop: MachineStop | undefined
-  onShutDown: ShutDownOn
-}) {
-  const { id, name, shutdown: gate } = environment
-  const [busy, setBusy] = useState(false)
-  const act = async (what: string, action: () => Promise<void>) => {
-    setBusy(true)
-    await attempt(what, action)
-    setBusy(false)
-  }
-  if (stop) {
-    const at = clockTime(stop.at)
-    return (
-      <div className="environment-gate shut-down" role="status" aria-label={`Shutdown of ${name}`}>
-        {stop.outcome === 'asking' ? (
-          <p>
-            <strong>
-              A shutdown of {name} was asked for from this page at {at}
-            </strong>
-            , waiting for central&apos;s answer.
-          </p>
-        ) : stop.outcome === 'confirmed' ? (
-          <p>
-            <strong>
-              {name} was shut down from this page.
-            </strong>{' '}
-            It comes back by itself, in its places here, when its service starts again.
-          </p>
-        ) : (
-          <p>
-            <strong>
-              A shutdown of {name} was asked for from this page at {at}.
-            </strong>{' '}
-            {stop.why} Central shows {name} again as it next reports.
-          </p>
-        )}
-      </div>
-    )
-  }
-  if (!gate?.armed) {
-    return null
-  }
-  const offered = owner.live && !stale
-  const known = offered ? '' : 'Last known: '
-  const armedAt = gate.armed_at ?? ''
-  return (
-    <div className={`environment-gate${gate.idle ? ' idle' : ''}${offered ? '' : ' stale'}`} role="status" aria-label={`Shutdown of ${name}`}>
-      <div className="environment-gate-head">
-        <strong>
-          {known}
-          {gate.idle ? `Every agent on ${name} is idle` : `Waiting to shut down ${name}: ${gateCounts(gate)}`}
-        </strong>
-        <span className="actions-row">
-          {gate.idle && offered && (
-            <IconButton
-              icon="power_settings_new"
-              label={`Shut down ${name} now`}
-              word="Shut down"
-              disabled={busy}
-              onClick={() => void act(`Asking to shut down ${name}`, () => onShutDown(id, name, armedAt, owner.view))}
-            />
-          )}
-          <IconButton icon="close" label={`Cancel the shutdown of ${name}`} word="Cancel" disabled={busy || !offered} onClick={() => void act(`Cancelling the shutdown of ${name}`, () => cancelShutdownOn(id, owner.view))} />
-        </span>
-      </div>
-      {!gate.idle && (
-        <>
-          <p className="muted">No new work starts on {name} until the shutdown or a cancel. Nothing is answered, interrupted or released for you.</p>
-          <BlockerList gate={gate} shows={shows} />
-        </>
-      )}
-    </div>
+    <Owned owner={owner}>
+      <LimitMeters statuses={environment.harnesses} />
+    </Owned>
   )
 }
 

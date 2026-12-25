@@ -109,6 +109,9 @@
      request waits in what they cover. its own colour, apart from the notices'
      yellow, which a light panel can only deepen to a brown. */
   --waiting: light-dark(#d6336c, #f783ac);
+  /* a conversation at work without output, on the Environments traces: the
+     accent held back, so that output stands out of it. */
+  --quiet-work: light-dark(#b6cedf, #354f64);
   /* the side panel's icons: the fold control, the filter's toggles, a
      conversation's type glyphs and the left-off arrow. between the muted
      grey, which was too faint for them, and the text, too heavy. */
@@ -786,6 +789,14 @@ pre {
   gap: 2px;
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* why a version could not be read, with the way to ask again beside it. */
+.version-unread {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }
 
 /* Ranger's command sits under its build, with the reminder beside it. */
@@ -4249,54 +4260,589 @@ kbd {
   gap: 4px;
 }
 
-/* central's Environments page, its own controls in its heading. */
+/* central's Environments pages: the grid takes the pane, and a machine's own
+   page a column of it. */
 .central-page {
-  grid-column: 1 / -1;
-  margin: 0 auto;
-  max-width: 960px;
-  padding: 24px 32px;
-  width: 100%;
+  container-type: inline-size;
+  max-width: 1440px;
+  padding-bottom: 24px;
 }
 
-.central-page header {
+.machine-page {
+  container-type: inline-size;
+  max-width: 1100px;
+  padding-bottom: 24px;
+}
+
+.central-page header,
+.machine-page header {
   align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+:is(.central-page, .machine-page) h1 {
+  font-size: 25px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.central-page h1 {
+  margin-right: auto;
+}
+
+.trace-head {
+  align-items: center;
+  align-content: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+}
+
+.trace-head strong {
+  overflow-wrap: anywhere;
+}
+
+.work-counts,
+.link-rates,
+.trace-scale,
+.trace-pointed,
+.lane-state {
+  font: 12px/1.5 var(--mono);
+}
+
+.work-counts {
+  align-items: center;
+  color: var(--accent);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  min-height: 1.5em;
+}
+
+.trace-head > .work-counts {
+  margin-left: auto;
+}
+
+.machine-page .trace-head > .work-counts {
+  margin-left: 0;
+}
+
+.team .work-counts,
+.machine-page .work-counts {
+  font-size: 14px;
+}
+
+.lane-state {
+  color: var(--muted);
   display: flex;
   gap: 12px;
 }
 
-.central-page h1 {
-  margin: 0 auto 0 0;
+.work-waiting {
+  color: var(--waiting);
 }
 
-/* the enrolled machines, each with its standing and its controls on one
-   line, and under it what a revocation asks first. */
-.environment-list {
-  list-style: none;
-  margin: 16px 0;
-  padding: 0;
+/* a trace: a line at each minute, and over them the samples, stretched to the
+   width there is. */
+.trace {
+  background: linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 20% 100%;
+  display: block;
+  position: relative;
 }
 
-.environment-list > li {
-  border-bottom: 1px solid var(--line);
-  padding: 6px 0;
+.trace svg {
+  display: block;
+  height: 100%;
+  overflow: visible;
+  position: absolute;
+  width: 100%;
 }
 
-.environment-row {
-  align-items: center;
+.trace path {
+  fill: var(--accent);
+}
+
+.trace .trace-quiet {
+  fill: var(--quiet-work);
+}
+
+.trace .trace-waiting {
+  fill: var(--waiting);
+}
+
+.trace .trace-traffic {
+  fill: var(--muted);
+}
+
+.trace .trace-edge {
+  fill: none;
+  stroke: var(--accent);
+  vector-effect: non-scaling-stroke;
+}
+
+/* the work stands on a line clear of the foot, where the marks for what waits
+   are. */
+.history {
+  height: 52px;
+  margin-top: 6px;
+}
+
+.history svg {
+  height: calc(100% - 8px);
+  top: 1px;
+}
+
+.history svg.trace-asks {
+  bottom: 0;
+  height: 5px;
+  top: auto;
+}
+
+.lane {
+  height: 11px;
+  margin-top: 3px;
+}
+
+.link-trace {
+  height: 17px;
+  margin: 2px 0;
+}
+
+.trace-scale {
+  color: var(--muted);
   display: flex;
-  gap: 8px;
+  font-size: 11px;
+  justify-content: space-between;
+  margin-top: 3px;
 }
 
-.environment-name {
-  flex: 0 1 30%;
-  font-weight: 600;
+.trace-pointed {
+  margin-left: auto;
+}
+
+.inspecting .trace::after {
+  background: var(--text);
+  bottom: 0;
+  content: '';
+  left: var(--at);
+  opacity: 0.7;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  width: 1px;
+}
+
+/* the team, over the machines. */
+.team {
+  margin: 20px 0 16px;
+}
+
+.team > .trace-head {
+  font-size: 17px;
+}
+
+.team > .trace-head > .muted {
+  font-size: 14px;
+  margin: 0;
+}
+
+.team .history {
+  height: 112px;
+  margin-top: 8px;
+}
+
+.trace-key {
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 5px 18px;
+  margin-top: 6px;
+}
+
+.trace-key i {
+  background: var(--quiet-work);
+  display: inline-block;
+  height: 9px;
+  margin-right: 6px;
+  width: 9px;
+}
+
+.trace-key .key-output {
+  background: var(--accent);
+}
+
+.trace-key .key-waiting {
+  background: var(--waiting);
+  height: 7px;
+  width: 7px;
+}
+
+.trace-key .key-traffic {
+  background: var(--muted);
+  height: 3px;
+  vertical-align: 3px;
+  width: 13px;
+}
+
+.trace-key .key-pace {
+  background: linear-gradient(to right, var(--accent) 50%, var(--line) 50%);
+  height: 5px;
+  position: relative;
+  vertical-align: 2px;
+  width: 24px;
+}
+
+.trace-key .key-pace::after {
+  background: var(--text);
+  box-shadow: 0 0 0 1px var(--bg);
+  content: '';
+  height: 9px;
+  left: 70%;
+  position: absolute;
+  top: -2px;
+  width: 2px;
+}
+
+/* the machines, as many abreast as have 292px each, and no more than most. */
+.machines {
+  --least: max(292px, (100% - (var(--most) - 1) * 28px) / var(--most));
+  display: grid;
+  gap: 0 28px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--least)), 1fr));
+  margin-bottom: 12px;
+}
+
+.machines > li {
+  container-type: inline-size;
   min-width: 0;
-  overflow-wrap: anywhere;
+}
+
+.machine {
+  border-top: 1px solid var(--line);
+  color: inherit;
+  display: block;
+  padding: 12px 0;
+  text-decoration: none;
+}
+
+.machine .trace-head {
+  gap: 3px 8px;
+}
+
+.machine .environment-name {
+  font-size: 16px;
+}
+
+.machine:hover .environment-name {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.machine:hover .history {
+  background-color: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+.away :is(.history, .link-trace, .lane) {
+  opacity: 0.5;
 }
 
 .environment-standing {
-  flex: 1;
+  font-size: 14px;
   margin: 0;
+  min-width: 0;
+}
+
+.standing-dot {
+  background: var(--muted);
+  border-radius: 50%;
+  display: inline-block;
+  height: 6px;
+  margin-right: 6px;
+  vertical-align: 2px;
+  width: 6px;
+}
+
+.standing-dot.live {
+  background: var(--live);
+}
+
+.link-rates {
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 11px;
+  gap: 2px 8px;
+  justify-content: space-between;
+  margin-top: 5px;
+}
+
+.few .history {
+  height: 62px;
+}
+
+.few .link-trace {
+  height: 20px;
+}
+
+.few .link-rates {
+  font-size: 12px;
+  gap: 2px 16px;
+  justify-content: flex-end;
+}
+
+/* a machine's armed gate on the grid, in a line. */
+.machine-gate {
+  background: var(--notice-bg);
+  border: 1px solid var(--notice-line);
+  border-radius: 4px;
+  display: block;
+  font-size: 13px;
+  margin-top: 6px;
+  padding: 2px 8px;
+}
+
+/* its plan limits in little: a line for each harness, two windows abreast. */
+.meters {
+  color: var(--muted);
+  display: grid;
+  font-size: 13px;
+  gap: 4px 22px;
+  margin-top: 8px;
+}
+
+.meter-set {
+  align-items: center;
+  align-content: start;
+  display: grid;
+  gap: 4px 10px;
+  grid-template-columns: 80px repeat(2, minmax(0, 1fr));
+}
+
+.meter-set > span:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.meter-set > span:nth-child(even) {
+  grid-column: 2;
+}
+
+.meter-set > span:nth-child(n + 4) {
+  grid-column: 2 / -1;
+}
+
+.meter {
+  align-items: center;
+  display: flex;
+  font-size: 12px;
+  gap: 6px;
+}
+
+.meter-value {
+  color: var(--text);
+  font: 11px var(--mono);
+}
+
+.meter .limit-bar {
+  flex: 1;
+  height: 5px;
+  margin: 0;
+}
+
+.meter .limit-bar-mark {
+  height: 9px;
+  top: -2px;
+}
+
+.away .limit-bar-used {
+  background: var(--muted);
+}
+
+@container (min-width: 810px) {
+  .meters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 335px) {
+  .meter-set {
+    column-gap: 7px;
+  }
+
+  .meter {
+    gap: 4px;
+  }
+}
+
+@container (max-width: 276px) {
+  .meter-set {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .meter-set > span:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .meter-set > span:nth-child(even) {
+    grid-column: auto;
+  }
+
+  .meter-set > span:nth-child(n + 4) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* one machine's page. */
+.machine-back {
+  align-items: center;
+  color: var(--accent);
+  display: inline-flex;
+  gap: 6px;
+  text-underline-offset: 3px;
+}
+
+.machine-back .icon {
+  color: var(--icon);
+}
+
+.machine-page header {
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.machine-identity {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+:is(.machine-identity, .machine-tour, .machine-page .about) .icon-button:not(.with-word) {
+  background: none;
+  border-color: transparent;
+}
+
+:is(.machine-identity, .machine-tour, .machine-page .about) .icon-button:not(.with-word, :disabled):hover {
+  background: var(--panel);
+}
+
+.machine-previous svg {
+  transform: rotate(180deg);
+}
+
+.machine-page .trace-head {
+  margin: 10px 0 5px;
+}
+
+.machine-page .history {
+  height: 80px;
+}
+
+.machine-page .link-trace {
+  height: 38px;
+}
+
+.machine-page .link-rates {
+  font-size: 12px;
+  margin: 8px 0;
+}
+
+.machine-page section {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding: 14px 0;
+}
+
+.machine-page h2 {
+  color: inherit;
+  font-size: 20px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.machine-page section.limits-harness {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.machine-page .machine-lane > .trace-head {
+  justify-content: space-between;
+}
+
+.machine-lane a {
+  color: inherit;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+.machine-lane a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.machine-page .machine-lane.outside .history {
+  height: 40px;
+}
+
+.machine-page :is(.limits-note, .limit, .limits-harness > p) {
+  font-size: 14px;
+}
+
+.machine-page .limits-harness h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-top: 14px;
+}
+
+.machine-page .limit {
+  padding-bottom: 12px;
+}
+
+.machine-page .limit-times {
+  font-size: 13px;
+}
+
+.machine-columns {
+  display: grid;
+  gap: 0 38px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.machine-page .about {
+  font-size: 14px;
+  margin-top: 10px;
+}
+
+.machine-page .about dd {
+  font: 12px/1.7 var(--mono);
+}
+
+.machine-page .about dd .muted {
+  font: 13px/1.5 var(--serif);
+}
+
+.machine-page .about code {
+  font-size: 12px;
+}
+
+@container (max-width: 600px) {
+  .machine-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .trace-key {
+    gap: 4px 10px;
+  }
+
+  .team .history {
+    height: 86px;
+  }
 }
 
 .environment-revoke p {

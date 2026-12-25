@@ -34,7 +34,8 @@
 // with Retry and a broken link, with the first read's retry and a save from
 // a stale view refused and resumed by hand, never repeated; Restart Ranger
 // on fortyfive, its binoculars then mounting its new build, while
-// twentytwo's edit stays open; and
+// twentytwo's edit stays open, and again with its answer slow and the pane open
+// before it comes; and
 // the standalone mega's own page. shots/ holds the screens.
 //
 // RANGER_PANE_FIREFOX names a Firefox build Playwright drives (Gecko, as the
@@ -665,17 +666,13 @@ check(git(bare, 'status', '--porcelain') === '' && !existsSync(join(bare, 'docs'
 
 // 9. a Ranger that is not running: the pane says why and offers Retry,
 // and the navigator works meanwhile.
-const versionOn = (name) => a.locator('dialog[open]').filter({ has: a.locator('.dialog-head h2').getByText(`Version on ${name}`, { exact: true }) })
 const restartOn = async (name) => {
-  await openAt('#/environments')
-  await a.getByRole('button', { name: `Version on ${name}` }).click()
-  const dialog = versionOn(name)
-  await dialog.locator('dd[data-ranger]').waitFor()
-  await dialog.getByRole('button', { name: 'Restart Ranger', exact: true }).click()
-  await soon(async () => (await dialog.getByRole('button', { name: /Restart Ranger|Start Ranger/ }).isEnabled().catch(() => false)), 30000)
-  const said = await dialog.locator('dd[data-ranger]').innerText()
-  await dialog.getByRole('button', { name: 'Close' }).click()
-  return said
+  await openAt(`#/environments/${env[name]}`)
+  const row = a.getByLabel(`Version on ${name}`).locator('dd[data-ranger]')
+  await row.waitFor()
+  await a.getByRole('button', { name: `Restart Ranger on ${name}`, exact: true }).click()
+  await soon(async () => (await a.getByRole('button', { name: new RegExp(`(Restart|Start) Ranger on ${name}`) }).isEnabled().catch(() => false)), 30000)
+  return row.innerText()
 }
 replaceRanger(rangers.fortyfive, { script: '#!/bin/sh\necho "error: this Ranger is broken for the check" >&2\nexit 1\n' })
 check(/broken for the check/.test(await restartOn('fortyfive')), 'Restart Ranger on fortyfive with a broken binary says why it is not running')
@@ -752,7 +749,7 @@ check(await soon(() => read(checkouts.twentytwo, 'docs/future/compass-rose/index
   await tab.close()
 }
 
-// 11. Restart Ranger on fortyfive, from the Environments page, discards
+// 11. Restart Ranger on fortyfive, from its page, discards
 // fortyfive's pane, and its binoculars mount the new build afresh;
 // twentytwo's edit stays open.
 await T.locator('.surface-nav').getByRole('link', { name: 'roadmap' }).click()
@@ -774,6 +771,34 @@ const entry = manifest['src/embed.tsx'].file
 check(fresh && asked.some((r) => new URL(r.url).pathname === `/api/projects/${P.fortyfive}/ranger/embed/${entry}`), `fortyfive’s Ranger is mounted afresh with the running build’s module (${entry})`)
 await glyph('twentytwo').click()
 check(await soon(async () => (await body.count()) === 1 && (await body.inputValue()) === 'Kept through fortyfive’s restart.'), 'twentytwo’s edit is still open')
+
+// and restarted again with its answer slow, fortyfive's pane open again
+// before it comes: that pane alone is discarded once it does.
+await glyph('fortyfive').click()
+await F.locator('.surface-nav').waitFor()
+await F.locator('.embedded').evaluate((e) => (e.dataset.checkMark = 'before'))
+await openAt(`#/environments/${env.fortyfive}`)
+{
+  let answer = null
+  await a.route('**/ranger/restart', async (route) => {
+    const response = await route.fetch()
+    await new Promise((r) => (answer = r))
+    await route.fulfill({ response })
+  })
+  await a.getByRole('button', { name: 'Restart Ranger on fortyfive', exact: true }).click()
+  await until('the restart to be done, its answer held', () => answer !== null)
+  await glyph('fortyfive').click()
+  await F.locator('.embedded').waitFor()
+  const kept = await F.locator('.embedded').getAttribute('data-check-mark')
+  answer()
+  check(
+    kept === 'before' && (await soon(async () => (await F.locator('.surface-nav').count()) === 1 && (await F.locator('.embedded').getAttribute('data-check-mark')) === null, 30000)),
+    'with the restart’s answer still to come, fortyfive’s open pane stands, and is mounted afresh once it does',
+  )
+  await a.unroute('**/ranger/restart')
+}
+await glyph('twentytwo').click()
+check((await body.count()) === 1 && (await body.inputValue()) === 'Kept through fortyfive’s restart.', 'and twentytwo’s edit is open through that too')
 await T.getByRole('button', { name: 'cancel', exact: true }).click()
 
 // 12. the standalone mega's own page.

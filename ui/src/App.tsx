@@ -1005,7 +1005,21 @@ export function App({ session }: { session?: StreamSession }) {
       />
     )
   } else if (session && (selection?.kind === 'environments' || state.projects.length === 0)) {
-    main = <Environments state={state} owners={owners} stale={stale} link={streamState} shows={shows} stops={stops} onShutDown={stopMachine} onEnded={session.onEnded} />
+    main = (
+      <Environments
+        id={selection?.kind === 'environments' ? selection.id : ''}
+        state={state}
+        owners={owners}
+        stale={stale}
+        link={streamState}
+        visible={visible}
+        view={view}
+        shows={shows}
+        stops={stops}
+        onShutDown={stopMachine}
+        onEnded={session.onEnded}
+      />
+    )
   } else if (view.unavailable) {
     main = <Unavailable onChoose={() => setSwitcherOpen(true)} />
   } else if (state.projects.length === 0) {

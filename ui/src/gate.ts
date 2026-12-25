@@ -141,6 +141,24 @@ export function gateCounts(gate: ShutdownGate): string {
   return parts.join(' · ')
 }
 
+// gateLine is a machine's armed gate, or what came of a shutdown this tab
+// asked for, in a line for the grid, whose link opens the page it is settled
+// on; null while there is neither.
+export function gateLine(name: string, gate: ShutdownGate | undefined, stop: MachineStop | undefined, offered: boolean): string | null {
+  switch (stop?.outcome) {
+    case 'asking':
+      return `A shutdown of ${name} was asked for from this page, waiting for central's answer`
+    case 'confirmed':
+      return `${name} was shut down from this page`
+    case 'unknown':
+      return `A shutdown of ${name} was asked for from this page; whether it happened is not known`
+  }
+  if (!gate?.armed) {
+    return null
+  }
+  return `${offered ? '' : 'Last known: '}${gate.idle ? `Every agent on ${name} is idle, ready to shut down` : `Waiting to shut down ${name}: ${gateCounts(gate)}`}`
+}
+
 // gateSummary is the gate in one line, for a title or a label: what holds it
 // in the tab's workspace by name, and what holds it elsewhere by count.
 export function gateSummary(gate: ShutdownGate, shows: (projectId: string) => boolean): string {

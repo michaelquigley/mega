@@ -9,7 +9,7 @@
 // too. the tab is on hq. a reply to the shutdown is held, lost or let through
 // in the page's routing, where a step needs the moment it comes.
 //
-// README.md says what it checks. it saves shots/{armed,idle,refused,unknown,
+// README.md says what it checks. it saves shots/{armed,armed-grid,idle,refused,unknown,
 // asking,shut-down}.png.
 import { central, username } from './lib/central.mjs'
 import { front } from './lib/front.mjs'
@@ -111,9 +111,15 @@ for (const [name, where] of [['inside', 'fortyfive'], ['other', 'twentytwo']]) a
 must(await soon(async () => (await combined()).workspaces.find((w) => w.id === hq.id)?.members.length === 2), 'hq holds inside, on fortyfive, and other, on twentytwo')
 
 const go = (hash) => a.evaluate((h) => (window.location.hash = h), hash)
-const rowOf = (name) => a.locator('ul.environment-list > li').filter({ has: a.locator('.environment-name', { hasText: name }) })
+// a machine on the grid, and its own page, which holds its controls.
+const cellOf = (name) => a.getByRole('list', { name: 'Environments' }).getByRole('link', { name, exact: true })
+const open = async (name) => {
+  await go(`#/environments/${env[name]}`)
+  await a.getByRole('heading', { level: 1, name, exact: true }).waitFor()
+}
 const gateOf = (name) => a.getByRole('status', { name: `Shutdown of ${name}` })
-const standingOf = (name) => rowOf(name).locator('.environment-standing')
+// how it stands, on whichever of the two is shown.
+const standingOf = (name) => a.locator('.machine, .machine-page').filter({ hasText: name }).locator('.environment-standing').first()
 const armOn = (name) => a.getByRole('button', { name: `Shut down ${name} when every agent there is idle` })
 const nowOn = (name) => a.getByRole('button', { name: `Shut down ${name} now` })
 const cancelOn = (name) => a.getByRole('button', { name: `Cancel the shutdown of ${name}` })
@@ -161,20 +167,31 @@ const holdStates = async ({ failFirst = false } = {}) => {
 
 await a.goto(`${origin}/?workspace=${hq.id}#/environments`)
 must((await live('fortyfive')) && (await live('twentytwo')), 'the tab, on hq, shows both machines live')
-check((await armOn('fortyfive').isEnabled()) && (await armOn('twentytwo').isEnabled()), 'each machine offers its own shutdown, named for it')
+await open('twentytwo')
+const theirs = await armOn('twentytwo').isEnabled()
+await open('fortyfive')
+check(theirs && (await armOn('fortyfive').isEnabled()) && (await armOn('twentytwo').count()) === 0, 'each machine’s page offers its own shutdown, named for it')
 
 // armed from central: the gate names what it waits for in hq, counts what
 // waits outside it on fortyfive alone, and holds new work there.
 await armOn('fortyfive').click()
-must(await soon(() => gateOf('fortyfive').isVisible()), 'arming shows fortyfive’s gate under its line')
+must(await soon(() => gateOf('fortyfive').isVisible()), 'arming shows fortyfive’s gate on its page')
 const armed = of('POST', `/api/environments/${env.fortyfive}/shutdown/arm`)
 check(armed.length === 1 && armed[0].view === (await standing('fortyfive')).view, `arming went to fortyfive with its view (${armed[0]?.view})`)
 const head = await gateOf('fortyfive').locator('strong').first().innerText()
 check(head === 'Waiting to shut down fortyfive: 1 request for you to answer · 1 turn in flight', `it counts what fortyfive waits for, and nothing of twentytwo's: "${head}"`)
 const lines = await gateOf('fortyfive').locator('ul.gate-blockers li').allInnerTexts()
 check(lines.length === 2 && lines[0].startsWith('asker') && lines[0].includes('a request for you to answer') && lines[1] === 'and 1 more in other workspaces', `it names asker, in hq, and counts worker, outside it: ${JSON.stringify(lines)}`)
-check((await gateOf('twentytwo').count()) === 0 && (await armOn('twentytwo').isEnabled()), 'twentytwo is not held, and still offers its own')
 await t.shot(a, 'armed')
+await go('#/environments')
+check(await soon(async () => (await cellOf('fortyfive').locator('.machine-gate').innerText()) === head), 'the page left, the grid says the same of fortyfive, by count alone')
+check((await cellOf('twentytwo').locator('.machine-gate').count()) === 0, 'and nothing of twentytwo')
+await t.shot(a, 'armed-grid')
+await open('twentytwo')
+check((await gateOf('twentytwo').count()) === 0 && (await armOn('twentytwo').isEnabled()), 'twentytwo is not held, and still offers its own')
+await go('#/environments')
+await cellOf('fortyfive').click()
+check(await soon(async () => (await gateOf('fortyfive').locator('strong').first().innerText()) === head && (await cancelOn('fortyfive').isEnabled())), 'and its place on the grid opens fortyfive’s page on the same shutdown')
 const lp = await t.page()
 await lp.goto(fortyfive.url)
 const banner = lp.locator('section.gate-banner[aria-label=Shutdown]')
@@ -203,7 +220,7 @@ const elsewhere = all.locator('.project-actions button').filter({ hasText: 'New 
 check(await soon(async () => (await elsewhere.getAttribute('aria-label')) === held && (await elsewhere.isDisabled())), 'fortyfive’s project outside hq waits too, in a tab on all projects')
 
 // the one gate from either page.
-await go('#/environments')
+await open('fortyfive')
 await banner.getByRole('button', { name: 'Cancel the shutdown' }).click()
 check(await soon(async () => (await gateOf('fortyfive').count()) === 0 && (await armOn('fortyfive').isEnabled())), 'cancelled on fortyfive’s own page, central’s shows it gone')
 check(await soon(async () => (await elsewhere.getAttribute('aria-label')) === 'New conversation'), 'and new work is offered there again')
@@ -281,7 +298,7 @@ await t.shot(a, 'unknown')
 await go(`#/p/${q('fortyfive', project.inside)}`)
 check(await soon(async () => /^A shutdown of fortyfive was asked for from this page and whether it happened is not known/.test(await newConversation.getAttribute('aria-label'))), 'new work on it waits, saying so')
 await fortyfive.start()
-await go('#/environments')
+await open('fortyfive')
 check((await live('fortyfive')) && (await soon(async () => (await gateOf('fortyfive').count()) === 0 && (await armOn('fortyfive').isEnabled()))), 'started again, fortyfive is live, the note gone and its gate unarmed')
 const back = await combined()
 check(back.workspaces.find((w) => w.id === hq.id).members.some((m) => m.project_id === q('fortyfive', project.inside)) && back.projects.some((p) => p.id === q('fortyfive', project.inside)), 'inside is in hq still')
@@ -304,12 +321,14 @@ must(await soon(() => fetched, 60000), 'central answered the shutdown, its answe
 check((await fortyfive.ended()) === 0, 'fortyfive stopped, with status 0')
 check((await offline('fortyfive')) && (await gateOf('fortyfive').getByText(/^A shutdown of fortyfive was asked for from this page at \d{1,2}:\d{2}[^,]*, waiting for central's answer\./).isVisible()), 'the page shows it offline, and its shutdown still asked')
 await t.shot(a, 'asking')
+await go('#/environments')
+check((await cellOf('fortyfive').locator('.machine-gate').innerText()) === `A shutdown of fortyfive was asked for from this page, waiting for central's answer`, 'and the grid says no more than that')
 await go(`#/c/${q('twentytwo', c.chat)}`)
 await box.waitFor()
 await box.fill('echo\ntwentytwo meanwhile')
 await a.keyboard.press('Control+Enter')
 check(await soon(() => a.locator('.message.assistant').getByText('twentytwo meanwhile').isVisible()), 'twentytwo answers through central meanwhile')
-await go('#/environments')
+await open('fortyfive')
 release()
 check(await soon(() => gateOf('fortyfive').getByText(/^fortyfive was shut down from this page\. It comes back/).isVisible()), 'central’s answer, coming after the offline report, is taken: fortyfive was shut down')
 await a.unroute(shutdownPath)
@@ -327,9 +346,13 @@ await ownBox.waitFor()
 await ownBox.fill('echo\ntwentytwo on its own')
 await own.keyboard.press('Control+Enter')
 check(await soon(() => own.locator('.message.assistant').getByText('twentytwo on its own').isVisible()), 'with central stopped, twentytwo works on its own page')
+await go('#/environments')
+check((await cellOf('fortyfive').locator('.machine-gate').innerText()) === 'fortyfive was shut down from this page', 'the grid still says fortyfive was shut down')
 await under.start()
 await fortyfive.start()
 check((await live('fortyfive')) && (await live('twentytwo')), 'central and fortyfive started again, both are live')
+check(await soon(async () => (await cellOf('fortyfive').locator('.machine-gate').count()) === 0), 'and the grid’s note of it is gone')
+await open('fortyfive')
 check(await soon(async () => (await gateOf('fortyfive').count()) === 0), 'the note that fortyfive was shut down is gone')
 await go(`#/p/${q('fortyfive', project.inside)}`)
 check(await soon(async () => (await newConversation.getAttribute('aria-label')) === 'New conversation' && (await a.locator('nav.sidebar').getByText('inside').first().isVisible())), 'inside is in hq, on the tab, and new work is offered on it')
@@ -347,7 +370,7 @@ await a.route(shutdownPath, async (route) => {
   await route.fulfill({ response })
   delivered = true
 })
-await go('#/environments')
+await open('fortyfive')
 await armOn('fortyfive').click()
 check(await soon(() => nowOn('fortyfive').isEnabled()), 'armed once more, fortyfive is idle')
 await nowOn('fortyfive').click()
@@ -357,11 +380,11 @@ await fortyfive.start()
 check((await live('fortyfive')) && (await soon(async () => (await standing('fortyfive')).live)), 'and is live again before the answer reaches the page')
 // the page's reads are held from here, so what it shows once the answer
 // lands is that answer weighed against the machine as it already stands.
-check(await soon(async () => (await gateOf('fortyfive').getByText(/waiting for central's answer/).isVisible()) && (await armOn('fortyfive').count()) === 0), 'the page shows fortyfive live, its shutdown still asked')
+check(await soon(async () => (await gateOf('fortyfive').getByText(/waiting for central's answer/).isVisible()) && (await armOn('fortyfive').isDisabled())), 'the page shows fortyfive live, its shutdown still asked')
 const still = await holdStates()
 late()
 must(await soon(() => delivered), 'central’s answer reaches the page')
-check(await soon(async () => (await gateOf('fortyfive').count()) === 0 && (await armOn('fortyfive').isEnabled()), 1000), 'once it does, with no state read since, its line shows no shutdown, its gate unarmed')
+check(await soon(async () => (await gateOf('fortyfive').count()) === 0 && (await armOn('fortyfive').isEnabled()), 1000), 'once it does, with no state read since, its page shows no shutdown, its gate unarmed')
 await still.release()
 await a.unroute(shutdownPath)
 check(of('POST', `/api/environments/${env.fortyfive}/shutdown`).length === 5, 'each shutdown was asked once')

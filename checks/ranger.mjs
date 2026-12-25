@@ -9,8 +9,8 @@
 // operator's installing one does.
 //
 // README.md says what it checks. it saves shots/{ranger-idle,ranger-running,
-// ranger-running-dark,ranger-failed,ranger-unknown,environment-ranger,
-// environment-ranger-dark,environment-ranger-restarted}.png.
+// ranger-running-dark,ranger-failed,ranger-unread,ranger-unknown,
+// environment-ranger,environment-ranger-dark,environment-ranger-restarted}.png.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { central, username } from './lib/central.mjs'
@@ -117,6 +117,36 @@ await t.shot(p, 'ranger-failed')
 installRanger(local, 'v0.1.x [build C]')
 await start.click()
 check(await soon(async () => (await row.locator('[data-ranger-build]').textContent()) === 'v0.1.x [build C]'), 'Start Ranger starts the build installed now')
+
+// a restart that is answered, with the version read after it failing, leaves
+// the build shown last known and Restart Ranger waiting, for this one failed.
+// neither the command nor the read is made again until the operator asks.
+installRanger(local, 'v0.1.x [build broken]', { fail: 'the config could not be read' })
+const lastKnown = about.locator('p.muted', { hasText: 'Showing last known status.' })
+const again = about.getByRole('button', { name: 'Read the version on this mega again', exact: true })
+const asks = restarts.length
+let unread = 0
+await p.route('**/api/version', (route) => {
+  unread++
+  return route.fulfill({ status: 500, body: '' })
+})
+await restart.click()
+check(
+  (await soon(() => again.isVisible())) && (await about.getByRole('alert').textContent()).startsWith('The version on this mega could not be read.') && (await rangerOf())?.state === 'failed',
+  `a restart answered, with the version not read after it, says only that: "${await about.getByRole('alert').textContent().catch(() => '')}"`,
+)
+check((await lastKnown.isVisible()) && (await restart.isDisabled()), 'the build from before is last known, and Restart Ranger waits')
+await t.shot(p, 'ranger-unread')
+await new Promise((r) => setTimeout(r, 4500))
+check(unread === 1 && restarts.length === asks + 1, `nothing is asked again by itself (${unread} read, ${restarts.length - asks} restart)`)
+await again.click()
+check((await soon(async () => unread === 2)) && (await soon(() => again.isVisible())) && (await restart.isDisabled()), 'Try again reads it once more, and offers itself again when that fails')
+await p.unroute('**/api/version')
+await again.click()
+check((await soon(async () => (await start.count()) === 1 && (await start.isEnabled()))) && (await lastKnown.count()) === 0 && (await about.getByRole('alert').count()) === 0 && restarts.length === asks + 1, 'and once it answers, the failure is shown, current, with Start Ranger to press')
+installRanger(local, 'v0.1.x [build C]')
+await start.click()
+must(await soon(async () => (await row.locator('[data-ranger-build]').count()) === 1), 'and Start Ranger starts it')
 await closeAbout()
 
 // a Ranger that exits by itself is reported, and left stopped.
@@ -149,7 +179,7 @@ check(
   `a lost answer says whether it restarted is not known: "${await unknown.textContent().catch(() => '')}"`,
 )
 check(
-  (await unknown.textContent()).endsWith('Its status was read again.') && (await row.locator('[data-ranger-build]').textContent()) === 'v0.1.x [build D]',
+  (await soon(async () => (await unknown.textContent()).endsWith('Its status was read again.'))) && (await row.locator('[data-ranger-build]').textContent()) === 'v0.1.x [build D]',
   'and shows the status read again, the replacement running',
 )
 check(restarts.length === before + 1 && !alive(fourth), `the restart was asked once (${restarts.slice(before).join(', ')})`)
@@ -159,7 +189,8 @@ await closeAbout()
 
 // a page that has lost its mega asks nothing of Ranger, and once it is back,
 // asks only of the Ranger a version read made since shows: the one the mega
-// that came back runs. the page's own read is held until the step says.
+// that came back runs. the page and the open dialog each read it on coming
+// back, and both reads are held until the step says.
 await openAbout()
 // the dialog's own read as it opens lands before any read is held.
 check(
@@ -180,31 +211,32 @@ check(
 await t.start()
 check(await soon(async () => (await rangerOf())?.build === 'v0.1.x [build E]'), 'the mega that came back runs the build installed since')
 check(
-  (await soon(async () => (await notice.getAttribute('class')) === 'visually-hidden' && held.length > 0)) &&
+  (await soon(async () => (await notice.getAttribute('class')) === 'visually-hidden' && held.length === 2)) &&
+    (await lastKnown.isVisible()) &&
     (await row.locator('[data-ranger-build]').textContent()) === 'v0.1.x [build D]' &&
     (await restart.isDisabled()),
   'back and current, with the version read on reconnecting still to come, Restart Ranger still waits on the old status',
 )
-// lost and back again before that read is answered: answered late, with the
-// gone mega's version, it is not taken over the read the second return made.
+// lost and back again before those are answered: answered late, with the gone
+// mega's version, they are not taken over the reads the second return made.
+const late = held.splice(0)
 installRanger(local, 'v0.1.x [build F]')
 await t.stop()
 await t.start()
 check(
-  await soon(async () => (await rangerOf())?.build === 'v0.1.x [build F]' && held.length >= 2 && (await notice.getAttribute('class')) === 'visually-hidden'),
+  await soon(async () => (await rangerOf())?.build === 'v0.1.x [build F]' && held.length === 2 && (await notice.getAttribute('class')) === 'visually-hidden'),
   `lost and back again, with both returns' reads still to come (${held.length})`,
 )
-const late = held.shift()
 for (const route of held.splice(0)) await route.continue()
 check(
   await soon(async () => (await row.locator('[data-ranger-build]').textContent()) === 'v0.1.x [build F]' && (await restart.isEnabled())),
-  'the read on the last return brings the running build, and Restart Ranger with it',
+  'the reads on the last return bring the running build, and Restart Ranger with it',
 )
-await late.fulfill({ json: gone })
+for (const route of late) await route.fulfill({ json: gone })
 await new Promise((r) => setTimeout(r, 500))
 check(
   (await row.locator('[data-ranger-build]').textContent()) === 'v0.1.x [build F]' && (await restart.isEnabled()),
-  'the first return\'s read, answered late with the gone mega\'s version, is not taken',
+  'the first return’s reads, answered late with the gone mega’s version, are not taken',
 )
 await p.unroute('**/api/version')
 await closeAbout()
@@ -228,7 +260,7 @@ const { origin } = under
 const password = 'a long check password'
 must(under.setPassword(password).status === 0, 'central has a login')
 await under.start()
-await front({ key: under.key, cert: under.cert, port: at(2), to: at(1) })
+const proxy = await front({ key: under.key, cert: under.cert, port: at(2), to: at(1) })
 const binaries = { fortyfive: join(t.dir, 'rangers/fortyfive/ranger'), twentytwo: join(t.dir, 'rangers/twentytwo/ranger') }
 installRanger(binaries.fortyfive, 'v0.1.x [fortyfive A]')
 installRanger(binaries.twentytwo, 'v0.1.x [twentytwo A]')
@@ -279,21 +311,26 @@ const box = a.getByLabel('Reply', { exact: true })
 await box.fill('echo\nafter the restart')
 const reading = a.url()
 
-// each machine's Ranger on its own version dialog.
-await a.getByRole('button', { name: 'Environments', exact: true }).click()
-const versionOn = (name) => titled(a, `Version on ${name}`)
-const rowOn = (name) => versionOn(name).locator('dd[data-ranger]')
+// each machine's Ranger on its own page.
+const openMachine = async (page, name) => {
+  await page.evaluate((hash) => (window.location.hash = hash), `#/environments/${env[name]}`)
+  await page.getByRole('heading', { level: 1, name, exact: true }).waitFor()
+}
+const rowOn = (name, page = a) => page.getByLabel(`Version on ${name}`).locator('dd[data-ranger]')
+const buildOn = (name, page = a) => rowOn(name, page).locator('[data-ranger-build]').textContent()
+const restartOn = (name, page = a) => page.getByRole('button', { name: `Restart Ranger on ${name}`, exact: true })
 for (const name of ['twentytwo', 'fortyfive']) {
-  await a.getByRole('button', { name: `Version on ${name}` }).click()
+  await openMachine(a, name)
   await rowOn(name).waitFor()
   check(
-    (await rowOn(name).locator('[data-ranger-build]').textContent()) === `v0.1.x [${name} A]` &&
-      (await versionOn(name).getByRole('button', { name: 'Restart Ranger', exact: true }).isEnabled()) &&
+    (await buildOn(name)) === `v0.1.x [${name} A]` &&
+      (await restartOn(name).isEnabled()) &&
+      (await restartOn(name).getAttribute('title')) === `Restart Ranger on ${name}` &&
       (await rowOn(name).getByText(`Save any Ranger edits on ${name} before restarting.`).isVisible()),
-    `Version on ${name} shows ${name}’s own Ranger, with Restart Ranger and the reminder naming ${name}`,
+    `${name}’s page shows its own Ranger, with Restart Ranger and the reminder naming ${name}`,
   )
-  if (name === 'twentytwo') await versionOn(name).getByRole('button', { name: 'Close' }).click()
 }
+await rowOn('fortyfive').scrollIntoViewIfNeeded()
 await t.shot(a, 'environment-ranger')
 await a.emulateMedia({ colorScheme: 'dark' })
 await t.shot(a, 'environment-ranger-dark')
@@ -303,9 +340,9 @@ await a.emulateMedia({ colorScheme: 'light' })
 // fortyfive's agent are left alone.
 const runtime = (await localState('fortyfive')).conversations.find((c) => c.id === conversation)
 installRanger(binaries.fortyfive, 'v0.1.x [fortyfive B]')
-await versionOn('fortyfive').getByRole('button', { name: 'Restart Ranger', exact: true }).click()
+await restartOn('fortyfive').click()
 check(
-  await soon(async () => (await rowOn('fortyfive').locator('[data-ranger-build]').textContent()) === 'v0.1.x [fortyfive B]'),
+  await soon(async () => (await buildOn('fortyfive')) === 'v0.1.x [fortyfive B]'),
   'Restart Ranger on fortyfive shows the replacement’s build',
 )
 const sent = asked.filter((r) => r.startsWith('POST /api/environments/') && r.includes('/ranger/'))
@@ -313,7 +350,6 @@ check(sent.length === 1 && sent[0].startsWith(`POST /api/environments/${env.fort
 check(!alive(pids.fortyfive) && alive(rangerPid(binaries.fortyfive)), 'fortyfive’s old Ranger is gone, and the new one runs')
 check(rangerPid(binaries.twentytwo) === pids.twentytwo && alive(pids.twentytwo) && (await machineRanger('twentytwo')).build === 'v0.1.x [twentytwo A]', 'twentytwo’s Ranger runs on, on its own build')
 await t.shot(a, 'environment-ranger-restarted')
-await versionOn('fortyfive').getByRole('button', { name: 'Close' }).click()
 const after = (await localState('fortyfive')).conversations.find((c) => c.id === conversation)
 check(after.state === 'running' && after.state === runtime.state && (await live('fortyfive')) && (await live('twentytwo')), 'fortyfive’s agent and both machines are as they were')
 await a.goto(reading)
@@ -326,51 +362,160 @@ check(
 )
 
 // a failed start through central, and Start.
-await a.getByRole('button', { name: 'Environments', exact: true }).click()
 installRanger(binaries.twentytwo, 'v0.1.x [twentytwo broken]', { fail: 'no such project root' })
-await a.getByRole('button', { name: 'Version on twentytwo' }).click()
+await openMachine(a, 'twentytwo')
 await rowOn('twentytwo').waitFor()
-await versionOn('twentytwo').getByRole('button', { name: 'Restart Ranger', exact: true }).click()
-const startOn = versionOn('twentytwo').getByRole('button', { name: 'Start Ranger', exact: true })
+await restartOn('twentytwo').click()
+const startOn = a.getByRole('button', { name: 'Start Ranger on twentytwo', exact: true })
 check(
   (await soon(async () => (await startOn.count()) === 1)) && ((await rowOn('twentytwo').textContent()) ?? '').includes('error: no such project root'),
   `a failed restart on twentytwo says why, and offers Start Ranger: "${await rowOn('twentytwo').textContent()}"`,
 )
 installRanger(binaries.twentytwo, 'v0.1.x [twentytwo B]')
 await startOn.click()
-check(await soon(async () => (await rowOn('twentytwo').locator('[data-ranger-build]').textContent()) === 'v0.1.x [twentytwo B]'), 'Start Ranger through central starts the build installed now')
-await versionOn('twentytwo').getByRole('button', { name: 'Close' }).click()
+check(await soon(async () => (await buildOn('twentytwo')) === 'v0.1.x [twentytwo B]'), 'Start Ranger through central starts the build installed now')
 
-// a machine's version read that answers only after the machine came back
-// is shown from the earlier report, as the dialog says, and its commands wait
-// with the notice: Close, and open it again, to act.
+// a restart whose answer is slow, with the page left and opened again before
+// it comes: the page picks up the Ranger that runs then, and reads no more.
+{
+  installRanger(binaries.fortyfive, 'v0.1.x [fortyfive C]')
+  await openMachine(a, 'fortyfive')
+  await restartOn('fortyfive').waitFor()
+  const already = asked.filter((r) => r.includes('/ranger/restart')).length
+  let answer = null
+  await a.route('**/ranger/restart', async (route) => {
+    const response = await route.fetch()
+    await new Promise((r) => (answer = r))
+    await route.fulfill({ response })
+  })
+  await restartOn('fortyfive').click()
+  await openMachine(a, 'twentytwo')
+  await until('the restart to be done, its answer held', () => answer !== null)
+  await openMachine(a, 'fortyfive')
+  await rowOn('fortyfive').waitFor()
+  answer()
+  check(await soon(async () => (await buildOn('fortyfive')) === 'v0.1.x [fortyfive C]' && (await restartOn('fortyfive').isEnabled())), 'fortyfive’s page, left and opened again during a restart, shows the Ranger that runs after it')
+  await a.unroute('**/ranger/restart')
+  await new Promise((r) => setTimeout(r, 500))
+  const reads = () => asked.filter((r) => r.startsWith(`GET /api/environments/${env.fortyfive}/version`)).length
+  const settled = reads()
+  await new Promise((r) => setTimeout(r, 4500))
+  check(reads() === settled, 'and reads the version no more once it has settled')
+  check(asked.filter((r) => r.includes('/ranger/restart')).length === already + 1, 'with the one restart asked')
+}
+
+// while Ranger says it is starting the version is read again, and what a
+// machine's service says after decides when to stop.
+{
+  let said = 'starting'
+  let reads = 0
+  await a.route(`**/api/environments/${env.twentytwo}/version`, async (route) => {
+    reads++
+    const response = await route.fetch()
+    const about = await response.json()
+    await route.fulfill({ response, json: said === 'starting' ? { ...about, ranger: { state: 'starting' } } : about })
+  })
+  await openMachine(a, 'twentytwo')
+  check(await soon(async () => (await rowOn('twentytwo').textContent()).includes('Starting…') && reads >= 2), 'a Ranger that is starting is read again')
+  said = 'as it is'
+  check(await soon(async () => (await buildOn('twentytwo').catch(() => '')) === 'v0.1.x [twentytwo B]'), 'until it runs')
+  await a.unroute(`**/api/environments/${env.twentytwo}/version`)
+}
+
+// a machine's version read that answers only after the machine came back is
+// of the earlier report, and changes nothing: the page reads it again in the
+// live one, which the commands then carry.
 {
   const late = await t.page({ beside: a })
   await late.goto(origin)
-  await late.getByRole('button', { name: 'Environments', exact: true }).click()
   const reads = []
-  await late.route('**/api/environments/*/version', (route) => reads.push(route))
-  await late.getByRole('button', { name: 'Version on twentytwo' }).click()
-  const dialog = titled(late, 'Version on twentytwo')
-  await dialog.waitFor()
+  await late.route('**/api/environments/*/version', (route) => (reads.length === 0 ? reads.push(route) : route.continue()))
+  await openMachine(late, 'twentytwo')
   await until('the read to be held', () => reads.length > 0)
   await machines.twentytwo.stop()
+  installRanger(binaries.twentytwo, 'v0.1.x [twentytwo C]')
   await machines.twentytwo.start()
   must(await soon(async () => (await live('twentytwo')) && (await machineRanger('twentytwo'))?.state === 'running'), 'twentytwo is back, under a new report, with its Ranger running')
-  for (const route of reads.splice(0)) await route.continue()
-  const lateRow = dialog.locator('dd[data-ranger]')
-  await lateRow.waitFor()
-  check(
-    ((await dialog.locator('p[role="status"]').textContent()) ?? '').includes('opened from an earlier report') &&
-      (await dialog.getByRole('button', { name: /^(Restart|Start) Ranger$/ }).isDisabled()),
-    'the dialog says it was opened from an earlier report, and Ranger’s command waits with it',
-  )
+  check(await soon(async () => (await buildOn('twentytwo', late).catch(() => '')) === 'v0.1.x [twentytwo C]' && (await restartOn('twentytwo', late).isEnabled())), 'its page reads the version again by itself, and offers Restart Ranger')
+  await reads[0].fulfill({ json: { ...(await (await fetch(`${machines.twentytwo.url}/api/version`)).json()), ranger: { state: 'failed', reason: 'long ago' } } }).catch(() => {})
+  await new Promise((r) => setTimeout(r, 500))
+  check((await buildOn('twentytwo', late)) === 'v0.1.x [twentytwo C]', 'and the read from before, answered late, changes nothing')
+  // back again with the new view's read held: what is shown is of the view
+  // before, and says so.
+  const section = late.getByRole('region', { name: 'Environment', exact: true })
+  let next = null
   await late.unroute('**/api/environments/*/version')
-  await dialog.getByRole('button', { name: 'Close' }).click()
-  await late.getByRole('button', { name: 'Version on twentytwo' }).click()
-  const fresh = titled(late, 'Version on twentytwo')
-  check(await soon(async () => fresh.getByRole('button', { name: 'Restart Ranger', exact: true }).isEnabled()), 'opened again, it offers Restart Ranger')
-  await fresh.getByRole('button', { name: 'Close' }).click()
+  await late.route('**/api/environments/*/version', (route) => (next === null ? (next = route) : route.continue()))
+  await machines.twentytwo.stop()
+  await machines.twentytwo.start()
+  await until('the new view’s read to be held', () => next !== null)
+  check((await section.getByText('Showing last known status.').isVisible()) && (await restartOn('twentytwo', late).isDisabled()), 'back once more, the version shown is last known until it is read again')
+  await next.continue()
+  check(await soon(async () => (await section.getByText('Showing last known status.').count()) === 0 && (await buildOn('twentytwo', late)) === 'v0.1.x [twentytwo C]'), 'and then current')
+
+  // a command whose answer comes only after the machine left and came back
+  // ends with the version read in the view current then, whatever the answer
+  // was. Start's changes no pane, so nothing else reads the version again.
+  const commands = []
+  late.on('request', (r) => {
+    if (r.url().includes('/ranger/')) commands.push(new URL(r.url()).pathname.split('/').at(-1))
+  })
+  const lateStart = late.getByRole('button', { name: 'Start Ranger on twentytwo', exact: true })
+  const answers = {
+    'its answer lost': { status: 502, json: { code: 'outcome_unknown', message: 'the connection was lost' } },
+    'answering with the status of the view before': { json: { state: 'failed', reason: 'long ago' } },
+  }
+  let build = 'C'
+  for (const [how, answer] of Object.entries(answers)) {
+    installRanger(binaries.twentytwo, 'v0.1.x [twentytwo broken]', { fail: 'not yet' })
+    await restartOn('twentytwo', late).click()
+    must(await soon(async () => (await lateStart.count()) === 1 && (await lateStart.isEnabled())), 'a failed restart offers Start Ranger')
+    commands.length = 0
+    let start = null
+    await late.route('**/ranger/start', (route) => (start = route))
+    await lateStart.click()
+    await until('Start to be held', () => start !== null)
+    build = String.fromCharCode(build.charCodeAt(0) + 1)
+    await machines.twentytwo.stop()
+    installRanger(binaries.twentytwo, `v0.1.x [twentytwo ${build}]`)
+    await machines.twentytwo.start()
+    must(await soon(async () => (await buildOn('twentytwo', late).catch(() => '')) === `v0.1.x [twentytwo ${build}]`), `twentytwo leaves and comes back with Start still out, running build ${build}`)
+    await start.fulfill(answer)
+    check(
+      (await soon(async () => await restartOn('twentytwo', late).isEnabled())) && (await buildOn('twentytwo', late)) === `v0.1.x [twentytwo ${build}]` && (await section.getByText('Showing last known status.').count()) === 0,
+      `Start, ${how}, ends on the Ranger that runs now, current, with Restart Ranger to press`,
+    )
+    check(commands.join() === 'start', `and was asked once (${commands.join(', ')})`)
+    await late.unroute('**/ranger/start')
+  }
+
+  // the browser alone loses central, and twentytwo's Ranger is replaced
+  // meanwhile. twentytwo never left, so its view is the same as before, and
+  // what was read of it is still last known until it is read again.
+  const refusal = { status: 502, json: { code: 'not_live', message: 'the machine did not answer' } }
+  const retry = late.getByRole('button', { name: 'Read the version on twentytwo again', exact: true })
+  const lastKnown = section.getByText('Showing last known status.')
+  const viewed = async () => (await ask('GET', '/api/state')).environments.find((e) => e.name === 'twentytwo').generation
+  const generation = await viewed()
+  const waiting = []
+  await late.route('**/api/environments/*/version', (route) => waiting.push(route))
+  proxy.lose()
+  must(await soon(() => late.locator('.stale-bar').isVisible()), 'the browser loses central')
+  installRanger(binaries.twentytwo, 'v0.1.x [twentytwo F]')
+  await post('twentytwo', '/api/ranger/restart', {})
+  proxy.restore()
+  must(await soon(async () => waiting.length === 1 && (await late.locator('.stale-bar').count()) === 0, 30000), 'and has it back, with the version read held')
+  check(
+    (await viewed()) === generation && (await lastKnown.isVisible()) && (await buildOn('twentytwo', late)) === `v0.1.x [twentytwo ${build}]` && (await restartOn('twentytwo', late).isDisabled()),
+    'twentytwo never left, and its version is last known all the same, with Restart Ranger waiting',
+  )
+  await waiting[0].fulfill(refusal)
+  check((await soon(() => retry.isVisible())) && (await lastKnown.isVisible()) && (await restartOn('twentytwo', late).isDisabled()), 'a read that fails leaves it so, and offers Try again')
+  await new Promise((r) => setTimeout(r, 4500))
+  check(waiting.length === 1, 'and is not made again by itself')
+  await late.unroute('**/api/environments/*/version')
+  await retry.click()
+  check((await soon(async () => (await buildOn('twentytwo', late)) === 'v0.1.x [twentytwo F]' && (await restartOn('twentytwo', late).isEnabled()))) && (await lastKnown.count()) === 0 && (await retry.count()) === 0, 'Try again reads the Ranger that runs now, current, with Restart Ranger to press')
   await late.close()
 }
 

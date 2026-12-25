@@ -264,7 +264,9 @@ export function ManageWorkspace({ state, view, onDeleted }: { state: State; view
           <input type="checkbox" checked={workspace.show_outside} onChange={(event) => void attempt(() => showOutside(workspace.id, event.target.checked))} />
           <span>
             Show activity outside this workspace
-            <span className="muted workspace-note">Mark the switcher when something waits elsewhere and include it in the tab count.</span>
+            <span className="muted workspace-note">
+              Mark the switcher when something waits elsewhere and include it in the tab count.{onCentral && ' Include it, without names, in the activity on Environments.'}
+            </span>
           </span>
         </label>
       ) : (

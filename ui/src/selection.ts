@@ -10,7 +10,8 @@ import { onCentral } from './central'
 // project's id (ranger), whose own route follows in the hash, as
 // #/r/<id>/i/<slug>; the management page of the tab's workspace (workspace,
 // id ''); or the page that creates one (new-workspace, id ''). central also
-// has the page of its machines (environments, id '').
+// has the page of its machines (environments, id ''), and a page for each, by
+// its enrollment's id (environments).
 export type Selection = { kind: 'project' | 'conversation' | 'ranger' | 'workspace' | 'new-workspace' | 'environments'; id: string }
 
 // rangerPrefix is the start of a project's Ranger address, which Ranger is
@@ -24,8 +25,9 @@ function rangerOf(hash: string): string | null {
 }
 
 export function parseHash(): Selection | null {
-  if (onCentral && window.location.hash === '#/environments') {
-    return { kind: 'environments', id: '' }
+  const environments = onCentral && /^#\/environments(?:\/(.+))?$/.exec(window.location.hash)
+  if (environments) {
+    return { kind: 'environments', id: decodeURIComponent(environments[1] ?? '') }
   }
   if (window.location.hash === '#/w') {
     return { kind: 'workspace', id: '' }
@@ -51,7 +53,7 @@ export function hashOf(selection: Selection): string {
     case 'new-workspace':
       return '#/w/new'
     case 'environments':
-      return '#/environments'
+      return selection.id === '' ? '#/environments' : `#/environments/${encodeURIComponent(selection.id)}`
     case 'ranger':
       return rangerPrefix(selection.id)
     default:
@@ -161,5 +163,13 @@ export function switchWorkspace(id: string | null, restore: Selection | null) {
   window.history.pushState(null, '', workspaceHref(id) + (restore ? hashOf(restore) : ''))
   href = window.location.href
   current = { workspace: addressedWorkspace(), selection: parseHash(), restored: restore?.kind === 'conversation' }
+  notify()
+}
+
+// replaceSelection moves the tab to another selection in the history entry it
+// is in, so that Back passes over the one left.
+export function replaceSelection(selection: Selection) {
+  remember()
+  window.history.replaceState(null, '', window.location.pathname + window.location.search + hashOf(selection))
   notify()
 }
