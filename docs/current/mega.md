@@ -4,7 +4,7 @@ build your constellation.
 
 The words used here and across the cards are fixed in `docs/current/glossary.md`.
 
-This describes what exists now: the whole first slice, whose work order was retired when its last stage gated (git history holds it; what mega is and the promises it keeps are in `docs/current/design.md`, and what is not built yet is on the roadmap, `docs/future/roadmap/`). That is the environment service with projects; Claude Code, Codex and pi conversations launched, prompted, answered, interrupted, released, and resumed; native sessions discovered and adopted; and attention, with a needs-you list, reading positions, and a next-waiting shortcut. Polish since then: conversations can be removed, and a conversation opens at its latest activity.
+This describes what exists now: the whole first slice, whose work order was retired when its last stage gated (git history holds it; what mega is and the promises it keeps are in `docs/current/design.md`, and the [roadmap](../future/) holds work through evaluation). That is the environment service with projects; Claude Code, Codex and pi conversations launched, prompted, answered, interrupted, released, and resumed; native sessions discovered and adopted; and attention, with a needs-you list, reading positions, and a next-waiting shortcut. Polish since then: conversations can be removed, and a conversation opens at its latest activity.
 
 ## Shape of the code
 
@@ -1503,7 +1503,7 @@ mega sizes the element, loads the fonts and supplies [the palette and faces](../
 ## Not built, and what to watch
 
 - Refinements named but not built: SQLite if queries outgrow scanning a file (the registry stays a readable file regardless); contract-first generation of the API and its TypeScript types once the surface settles; one shared Codex app-server per environment, which would also allow live `codex --remote` attach.
-- On the roadmap, `docs/future/roadmap/`, and not built: per-turn runtimes, suspension and the re-entry briefing. The UI has no side-by-side view, no themes beyond its light and dark palettes, and no mobile layout.
+- The [roadmap](../future/) includes per-turn runtimes, suspension and the re-entry briefing. The UI has no side-by-side view, no themes beyond its light and dark palettes, and no mobile layout.
 - Each Codex conversation costs an app-server process. That is fine for a handful; the shared server is the answer when it is not.
 - A version change shows in the conversation header, which carries the harness version each runtime reported at its start.
 - Mega does not support working a session in a terminal while a conversation holds it. The rule for the operator is to leave the session alone outside mega to keep it intact inside mega. Nothing detects a terminal holding a session, and resuming a Claude session that a terminal still has open forks its transcript silently.

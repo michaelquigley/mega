@@ -1,6 +1,6 @@
 # mega
 
-mega is a project-oriented workspace for working directly with a gang of heterogeneous coding agents across development environments. It is not an autonomous coordinator or a replacement coding harness. The design as built is `docs/current/design.md`, and how each part works, in full, is `docs/current/mega.md`; what is not built yet is on the roadmap, `docs/future/roadmap/`; the harness evidence they lean on is `docs/research/harness-capabilities.md`, with the rerunnable probes under `probes/`. The first-slice work order was retired when its last stage gated; its decisions live in `docs/current/`, and git history has the document.
+mega is a project-oriented workspace for working directly with a gang of heterogeneous coding agents across development environments. It is not an autonomous coordinator or a replacement coding harness. The design as built is `docs/current/design.md`, and how each part works, in full, is `docs/current/mega.md`. The [Ranger v2 roadmap](docs/future/) holds work from capture through evaluation. The harness evidence is in `docs/research/harness-capabilities.md`, with the rerunnable probes under `probes/`. The first-slice work order was retired when its last stage gated. Its decisions live in `docs/current/`, and git history has the document.
 
 ## Current assignment
 
@@ -15,6 +15,14 @@ The work in front is now new user-facing features, taken from the roadmap. Micha
 New functionality comes before the last corner case. Mega is early, and staying nimble and simple matters more than closing every gap: fix a defect when an operator meets it in ordinary use and the fix is small, and leave off the board one that needs a mechanism or a proof larger than itself.
 
 Read the most recent entries in `docs/journal/` on arrival. The investigation that produced the capability report is complete; do not reopen it unless a change contradicts a recorded observation, in which case record the new observation with its version.
+
+## Roadmap
+
+This checkout uses [Ranger v2](https://github.com/michaelquigley/ranger/blob/main/docs/current/v2-convention.md) (`docs/future/.ranger/version.yaml`). Check for an existing item and read a neighbor. Capture freely in a new `docs/future/<slug>/index.md` with `title`, `state: inbox` and today's `created` date (`YYYY-MM-DD`) in YAML frontmatter, then a short prompt. Use optional `tags`, link to siblings as `[title](../other-slug/index.md)` and put requests for Michael in a `needs` list. Ranger ignores flat captures in the old `docs/future/roadmap/` directory. The old `researching` lane is now `pending`.
+
+Hand off the item directory. Keep any `design.md`, `plan.md` and `stages/` beside `index.md` through evaluation. The planner lists the stage filenames without `.md` in order under `stages` in the plan's frontmatter and records the Mercurius verdict and session ID there. The implementer records progress and the actual Terminus verdict and run ID in `stages/<name>.md`. The design agent adds `accepted: YYYY-MM-DD` after Michael accepts the stage. Check the result with `ranger show <slug>` and `ranger flags`.
+
+Leave captures unranked and leave `.ranger/` alone. Michael directs moves into Building or Evaluating. When moving an item, set `state` and today's `since` and keep `created`. Never delete items unasked.
 
 ## Terminus review
 
@@ -50,7 +58,6 @@ When waiting for a batch review, prefer `terminus review --kind working-tree`. I
 - Durable project memory goes in `docs/journal/YYYY-MM-DD.md`, one file per day, appended across sessions: current state, gotchas, decisions, and what a future session would otherwise rediscover. Read recent entries before changing anything; where an entry conflicts with the code, the code wins.
 - `CHANGELOG.md` follows the house convention: newest release first, prose entries led by `FEATURE:`, `CHANGE:` or `FIX:`, new entries into the `## Unreleased` slot. An entry is a sentence or two for someone running mega, and a change they would not notice gets none.
 - The `Makefile` is the facade. Bare `make` builds. `make push` builds and publishes the binary to the configured push depot, so test it against a disposable depot. `make test` is the full ordinary gate including the UI. `make clean` removes only project-owned artifacts. Harness round trips live under `make e2e` and are run by hand.
-- The roadmap is `docs/future/roadmap/`, one markdown file per item. Capture freely with `state: inbox`; never touch `.ranger/`, never delete items unasked.
 - Run `unfurl -i <file>` on authored or edited markdown before handoff.
 
 The grimoire's `AGENTS.md`, `agents/agent-roles`, and `software/conventions/` carry the broader practice when available.

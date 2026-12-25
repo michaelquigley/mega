@@ -1,6 +1,6 @@
 # mega: the design as built
 
-What mega is, the shape of it, the promises it keeps and why it is built the way it is. It holds what the guide does not: how each part works, in detail, is in [`mega.md`](mega.md), and is not repeated here. The words used here are fixed in [`glossary.md`](glossary.md). What is not built yet is on the roadmap, `docs/future/roadmap/`, one item to a file.
+What mega is, the shape of it, the promises it keeps and why it is built the way it is. It holds what the guide does not: how each part works, in detail, is in [`mega.md`](mega.md), and is not repeated here. The words used here are fixed in [`glossary.md`](glossary.md). The [Ranger v2 roadmap](../future/) keeps each item in its own directory, from the first prompt through evaluation.
 
 This was the built part of the spec until 2026-12-09. That day the spec was split and removed, and git history has it: what was built came here, in the spec's own sentences, and what was not went to the roadmap's items. A change to what mega does is written here in the change that builds it. The harness evidence this leans on is in `docs/research/harness-capabilities.md`, and anyone planning against it should check installed versions rather than assume those observations hold forever.
 

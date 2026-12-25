@@ -176,4 +176,4 @@ Start with `mega version` and the project's **Environment** section.
 
 Linux amd64 is the platform used for daily work and the release builds. The macOS arm64 build is experimental. Some tests fail there, and mega can't yet check for processes that outlive the agent. WSL2 is untested. Native Windows is unsupported.
 
-See the [system reference](mega.md), [design](design.md), [glossary](glossary.md) and [harness observations](../research/harness-capabilities.md) for more detail. What's planned is on the [roadmap](../future/roadmap/).
+See the [system reference](mega.md), [design](design.md), [glossary](glossary.md) and [harness observations](../research/harness-capabilities.md) for more detail. What's planned is on the [roadmap](../future/).
