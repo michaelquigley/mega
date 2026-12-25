@@ -22,8 +22,10 @@
 - updating-harnesses-from-mega
 - search-over-what-was-said
 - a-rows-own-menu-on-a-right-click
-- zrok-tool
+- uptime-on-environments
+- ui-nitpicks
 - projects-that-come-and-go
+- zrok-tool
 - claude-21354-puts-rm-guard-first-on-path
 - project-mcp-servers-and-hooks-run-without-approval
 - queued-operator-messages
@@ -32,8 +34,3 @@
 - mega-on-macos-and-windows
 - migrate-to-services-on-development-hosts
 - environment-page-sparklines-and-monitoring
-- readme-improvements
-- a-failed-turn-says-why
-- a-killed-claude-says-what-it-was-running
-- claudes-automatic-denials-are-dropped
-- ranger-in-mega
