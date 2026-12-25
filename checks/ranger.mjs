@@ -31,6 +31,7 @@ const soon = async (pred, ms = 15000) => {
     return false
   }
 }
+const pauseFor = (ms) => new Promise((r) => setTimeout(r, ms))
 const titled = (page, title) => page.locator('dialog[open]').filter({ has: page.locator('.dialog-head h2').getByText(title, { exact: true }) })
 const rangerOf = async () => (await t.api('GET', '/api/version')).body.ranger
 
@@ -89,6 +90,7 @@ check(
     (await row.getByText('Save any Ranger edits on mega-check before restarting.').isVisible()),
   `the row shows the build the running Ranger announced, Restart Ranger and the reminder: "${await rowSays()}"`,
 )
+check((await about.locator('.uptime').count()) === 0, 'and no uptime, which only central’s pages give')
 await t.shot(p, 'ranger-running')
 await p.emulateMedia({ colorScheme: 'dark' })
 await t.shot(p, 'ranger-running-dark')
@@ -361,6 +363,31 @@ check(
   'and sent, the agent answers it',
 )
 
+// the same build again: its age tells the replacement from the one before,
+// once the machine has reported it, and its mega and its link count on.
+const ages = async (page = a) => {
+  const [link, mega, ranger = ''] = (await page.locator('.machine-page .uptime').allInnerTexts()).map((text) => text.trim())
+  return { link, mega, ranger }
+}
+const seconds = (text) => [...text.matchAll(/(\d+)([dhms])/g)].reduce((sum, [, n, unit]) => sum + n * { d: 86400, h: 3600, m: 60, s: 1 }[unit], 0)
+const agesOn = async (name, page = a, holds = () => true) => {
+  let now = {}
+  // a machine reports a restart of its Ranger with its next heartbeat.
+  must(await soon(async () => ((now = await ages(page)), /^Ranger up /.test(now.ranger) && /^mega up /.test(now.mega) && /^link up /.test(now.link) && holds(now)), 45000), `${name}’s page says how long its link, its mega and its Ranger have been up (${JSON.stringify(now)})`)
+  return Object.fromEntries(Object.entries(now).map(([what, text]) => [what, seconds(text)]))
+}
+{
+  await openMachine(a, 'fortyfive')
+  const before = await agesOn('fortyfive')
+  await pauseFor(2000)
+  const old = rangerPid(binaries.fortyfive)
+  await restartOn('fortyfive').click()
+  must(await soon(async () => rangerPid(binaries.fortyfive) !== old && (await restartOn('fortyfive').isEnabled())), 'the same build is restarted')
+  check((await buildOn('fortyfive')) === 'v0.1.x [fortyfive B]' && (await ages()).ranger === '', 'the build says nothing of it, and the age is gone until the machine reports the replacement')
+  const now = await agesOn('fortyfive')
+  check(now.mega - now.ranger > before.mega - before.ranger + 1 && now.mega > before.mega && now.link > before.link, `the replacement counts from its start, and its mega and its link go on (${JSON.stringify(before)} to ${JSON.stringify(now)})`)
+}
+
 // a failed start through central, and Start.
 installRanger(binaries.twentytwo, 'v0.1.x [twentytwo broken]', { fail: 'no such project root' })
 await openMachine(a, 'twentytwo')
@@ -437,6 +464,10 @@ check(await soon(async () => (await buildOn('twentytwo')) === 'v0.1.x [twentytwo
   await machines.twentytwo.start()
   must(await soon(async () => (await live('twentytwo')) && (await machineRanger('twentytwo'))?.state === 'running'), 'twentytwo is back, under a new report, with its Ranger running')
   check(await soon(async () => (await buildOn('twentytwo', late).catch(() => '')) === 'v0.1.x [twentytwo C]' && (await restartOn('twentytwo', late).isEnabled())), 'its page reads the version again by itself, and offers Restart Ranger')
+  {
+    const now = await agesOn('twentytwo', late)
+    check(now.mega < 60 && now.link <= now.mega && now.ranger <= now.mega, `and, left open, says how long the mega that came back, its link and its Ranger have been up (${JSON.stringify(now)})`)
+  }
   await reads[0].fulfill({ json: { ...(await (await fetch(`${machines.twentytwo.url}/api/version`)).json()), ranger: { state: 'failed', reason: 'long ago' } } }).catch(() => {})
   await new Promise((r) => setTimeout(r, 500))
   check((await buildOn('twentytwo', late)) === 'v0.1.x [twentytwo C]', 'and the read from before, answered late, changes nothing')

@@ -14,6 +14,8 @@
 // - central first: a reply under way when central stops is finished on the
 //   machine while central is away, and once the new central is up, with a run
 //   of its own, the tab shows it once;
+//   its Environments page, opened afresh, says how long the link has been up,
+//   and the machine's mega only where it reports that;
 // - environment first: the machine restarted on the new build with its data,
 //   under the older central;
 // - either way, the machine connecting again by itself, with the enrollment it
@@ -165,6 +167,17 @@ const upgrade = async (direction) => {
   )
   check(after.filter((e) => e.kind === 'user' && e.text === 'ask').length === 1 && after.filter((e) => e.kind === 'assistant' && e.text === 'Answered: allow').length === 1, `${direction}: the machine recorded the prompt once and the reply to the answer once`)
   check((await replies('Answered: allow').count()) === 1, `${direction}: the reply shows once`)
+
+  if (first) {
+    // the new central measures the link to a machine of any age. a mega's own
+    // uptime is there only where the machine reports one.
+    await a.goto(`${under.origin}/#/environments`)
+    await a.reload()
+    const uptimes = async () => (await a.locator('.machine .uptime').allInnerTexts()).map((text) => text.trim())
+    check(await soon(async () => (await uptimes()).some((text) => /^link up \d/.test(text))), `${direction}: its page says how long ${name}’s link has been up (${(await uptimes()).join(', ')})`)
+    const reports = (await local('/api/state')).uptime_millis !== undefined
+    check((await uptimes()).some((text) => /^mega up \d/.test(text)) === reports, `${direction}: and how long its mega has, ${reports ? 'which it reports' : 'only once it reports it, which the older build does not'}`)
+  }
 
   const protocol = (await combined()).protocol
   results.push(`${direction}: ${builds.from} to ${builds.to}, protocol ${protocol}`)

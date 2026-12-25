@@ -80,7 +80,7 @@ func (e *environments) view() *stateView {
 		if m == nil {
 			m = &machine{}
 		}
-		shown := &environmentView{ID: enrolled.ID, Name: enrolled.Name, Connected: m.conn != nil, Live: m.live, Stopping: m.halt != nil, Generation: m.generation, ReportedAt: m.reportedAt, Types: []string{}}
+		shown := &environmentView{ID: enrolled.ID, Name: enrolled.Name, Connected: m.conn != nil, Live: m.live, Stopping: m.halt != nil, Generation: m.generation, ReportedAt: m.reportedAt.UTC(), Types: []string{}}
 		if m.conn == nil {
 			shown.Mismatched = m.mismatched
 		}

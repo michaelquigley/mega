@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -9,6 +10,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	"github.com/michaelquigley/df/dd"
 
 	"github.com/michaelquigley/mega/internal/ranger"
 )
@@ -84,6 +88,85 @@ func TestRangerCommands(t *testing.T) {
 	}
 	if got := len(fake.commands); got != 4 {
 		t.Errorf("commands %v", fake.commands)
+	}
+}
+
+// the state read says how long mega has been up, and it and the version read
+// alike how long it had been when it launched the Ranger that runs, a
+// measured zero included, with no wall time beside either. a Ranger that is
+// not running, or whose launch is not known, has none.
+func TestUptimes(t *testing.T) {
+	f, srv := build(t, nil)
+	srv.began = time.Now().Add(-90 * time.Second)
+	f.listen(t, srv)
+	// reads is the offset in the state and in the version.
+	reads := func() (state, version any) {
+		t.Helper()
+		_, body := f.do(t, http.MethodGet, "/api/state", "")
+		if up, _ := body["uptime_millis"].(float64); up < 90_000 || up > 120_000 || up != float64(int64(up)) {
+			t.Errorf("mega's uptime: %v", body["uptime_millis"])
+		}
+		_, about := f.do(t, http.MethodGet, "/api/version", "")
+		return body["ranger_start_millis"], about["ranger_start_millis"]
+	}
+	if state, version := reads(); state != nil || version != nil {
+		t.Errorf("with no Ranger: %v, %v", state, version)
+	}
+	fake := &fakeRanger{}
+	srv.SetRanger(fake)
+	running := func(after time.Duration) ranger.Status {
+		return ranger.Status{State: ranger.StateRunning, Build: "v0.1.x", Started: srv.began.Add(after)}
+	}
+	unknown := running(0)
+	unknown.Started = time.Time{}
+	for _, c := range []struct {
+		what   string
+		status ranger.Status
+		want   any
+	}{
+		{"idle", ranger.Status{State: ranger.StateIdle}, nil},
+		{"launched at once", running(0), 0.0},
+		{"launched", running(1500 * time.Millisecond), 1500.0},
+		{"failed", ranger.Status{State: ranger.StateFailed, Reason: "Ranger exited"}, nil},
+		{"the same build again", running(70 * time.Second), 70_000.0},
+		{"stopping", ranger.Status{State: ranger.StateStopping}, nil},
+		{"launched at a time not known", unknown, nil},
+	} {
+		fake.status = c.status
+		if state, version := reads(); state != c.want || version != c.want {
+			t.Errorf("%s: %v in the state and %v in the version, want %v", c.what, state, version, c.want)
+		}
+	}
+
+	// central binds the report as it came, zero and absent told apart.
+	for body, want := range map[string]string{
+		`{}`: "<nil> <nil>",
+		`{"uptime_millis":0,"ranger_start_millis":0}`:    "0 0",
+		`{"uptime_millis":5000,"ranger_start_millis":7}`: "5000 7",
+	} {
+		say := func(v *StateView) string {
+			shown := func(n *int64) any {
+				if n == nil {
+					return nil
+				}
+				return *n
+			}
+			return fmt.Sprint(shown(v.UptimeMillis), " ", shown(v.RangerStartMillis))
+		}
+		once, again := &StateView{}, &StateView{}
+		if err := dd.BindJSON(once, []byte(body)); err != nil {
+			t.Fatal(err)
+		}
+		wire, err := dd.UnbindJSON(once)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := dd.BindJSON(again, wire); err != nil {
+			t.Fatal(err)
+		}
+		if say(once) != want || say(again) != want {
+			t.Errorf("%s: bound %s, and %s after a round trip", body, say(once), say(again))
+		}
 	}
 }
 

@@ -174,25 +174,34 @@ func isOutput(update service.Update) bool {
 // activityWindow values, oldest first, the last for the interval that ended
 // at End. null is a gap, where central did not see the machine throughout.
 type activityView struct {
-	// Run is this run of central, whose history it is.
+	// Run is this run of central, whose history it is, and UptimeMillis how
+	// long it has served environments.
 	Run             string
+	UptimeMillis    int64
 	IntervalSeconds int64
 	End             time.Time
 	Environments    []*environmentActivityView
 }
 
 // environmentActivityView is one machine's. Generation is the one its newest
-// sample was seen in, absent where that is a gap.
+// sample was seen in, absent where that is a gap. UptimeMillis is how long its
+// mega has been up. RangerStartMillis, on the read of one machine alone, is
+// how long that mega had been when it launched the Ranger that runs now
+// (server.StateView). both are absent where the machine does not say, and
+// like the link's own are there only while that sample is of the live machine.
 type environmentActivityView struct {
-	ID         string
-	Generation *int64
-	Link       *linkActivityView
-	Projects   []*projectActivityView
+	ID                string
+	Generation        *int64
+	UptimeMillis      *int64 `dd:",+omitempty"`
+	RangerStartMillis *int64 `dd:",+omitempty"`
+	Link              *linkActivityView
+	Projects          []*projectActivityView
 }
 
 // linkActivityView is in bytes a second, received into central and sent out
-// of it.
+// of it. UptimeMillis is how long this connection has been up.
 type linkActivityView struct {
+	UptimeMillis    *int64 `dd:",+omitempty"`
 	Received        []*int64
 	Sent            []*int64
 	RoundTripMicros []*int64
@@ -256,20 +265,50 @@ func (e *environments) activity(id string, one bool) (*activityView, error) {
 		}
 		enrolled = []Environment{held}
 	}
-	slot, began := e.slot, e.began
-	samples := make([][]*sample, len(enrolled))
+	now, slot, began := e.now(), e.slot, e.began
+	samples, up := make([][]*sample, len(enrolled)), make([]uptimes, len(enrolled))
 	for i, held := range enrolled {
 		if m := e.machines[held.ID]; m != nil {
-			samples[i] = m.samples
+			samples[i], up[i] = m.samples, m.uptimes(now, slot)
 		}
 	}
 	e.mu.Unlock()
 
-	view := &activityView{IntervalSeconds: int64(activityInterval / time.Second), End: began.Add(time.Duration(slot) * activityInterval).UTC(), Environments: []*environmentActivityView{}}
+	view := &activityView{UptimeMillis: now.Sub(began).Milliseconds(), IntervalSeconds: int64(activityInterval / time.Second), End: began.Add(time.Duration(slot) * activityInterval).UTC(), Environments: []*environmentActivityView{}}
 	for i, held := range enrolled {
-		view.Environments = append(view.Environments, newEnvironmentActivityView(held.ID, samples[i], slot, one))
+		shown := newEnvironmentActivityView(held.ID, samples[i], slot, one)
+		shown.UptimeMillis, shown.Link.UptimeMillis = up[i].mega, up[i].link
+		if one {
+			shown.RangerStartMillis = up[i].rangerStart
+		}
+		view.Environments = append(view.Environments, shown)
 	}
 	return view, nil
+}
+
+// uptimes is how long a machine's link and its mega have been up, and had been
+// when it launched its Ranger, in milliseconds, each nil where not known.
+type uptimes struct {
+	link, mega, rangerStart *int64
+}
+
+// uptimes are a machine's now, or none where its newest sample is not of the
+// live machine. its mega's is what it last reported and the time since, so it
+// goes on between reports. environments.mu is held.
+func (m *machine) uptimes(now time.Time, slot int64) uptimes {
+	if !m.live || len(m.samples) == 0 {
+		return uptimes{}
+	}
+	if newest := m.samples[len(m.samples)-1]; newest.slot != slot || newest.generation != m.generation {
+		return uptimes{}
+	}
+	link := now.Sub(m.attached).Milliseconds()
+	up := uptimes{link: &link, rangerStart: m.report.RangerStartMillis}
+	if m.report.UptimeMillis != nil {
+		mega := *m.report.UptimeMillis + now.Sub(m.reportedAt).Milliseconds()
+		up.mega = &mega
+	}
+	return up
 }
 
 // newEnvironmentActivityView lays a machine's samples out over the window

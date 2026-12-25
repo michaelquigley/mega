@@ -46,11 +46,14 @@ const (
 )
 
 // Status is what the managed Ranger is now: its state, the build the running
-// process announced, and why one is not running. never its address.
+// process announced, and why one is not running. never its address. Started is
+// when the running process was launched, on mega's own clock, and stays in
+// this program.
 type Status struct {
-	State  string
-	Build  string `dd:",+omitempty"`
-	Reason string `dd:",+omitempty"`
+	State   string
+	Build   string    `dd:",+omitempty"`
+	Reason  string    `dd:",+omitempty"`
+	Started time.Time `dd:"-"`
 }
 
 // Project is one project Ranger serves: mega's stable local id, which is its
@@ -340,6 +343,7 @@ func (m *Manager) startLocked() {
 		m.failed(fmt.Sprintf("'%s' could not be started: %v", path, err))
 		return
 	}
+	started := time.Now()
 	p := &process{cmd: cmd, done: make(chan struct{}), said: &tail{}}
 	m.mu.Lock()
 	m.proc = p
@@ -385,7 +389,7 @@ func (m *Manager) startLocked() {
 		current := m.proc == p && !closed
 		if current {
 			p.url = a.URL
-			m.status = Status{State: StateRunning, Build: a.Build}
+			m.status = Status{State: StateRunning, Build: a.Build, Started: started}
 		}
 		count := len(m.projects)
 		m.mu.Unlock()

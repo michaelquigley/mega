@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: Environments on central shows how long central, each machine's mega and each link have been up, and a machine's page how long its Ranger has. After a restart on the same build you can tell whether mega came back or only the link reconnected. A machine shows its mega's and Ranger's once it runs this build.
+
 FEATURE: Environments on central shows the machines at work. Five minutes of each machine's conversations and link traffic, with its plan limits, stand on one grid under the team's total. It counts conversations through the tab's workspace, and **Show activity outside this workspace** now covers it too.
 
 CHANGE: Each machine on central has a page of its own, opened from the grid. Its version, Rename, Revoke, Shut down and Restart Ranger have moved there, with its conversations of the last five minutes and its plan limits in full.

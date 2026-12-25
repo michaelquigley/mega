@@ -1,7 +1,7 @@
 ---
 title: Uptime on Environments
-state: pending
-since: 2026-12-24
+state: building
+since: 2026-12-25
 created: 2026-12-24
 tags: [enhancement]
 ---

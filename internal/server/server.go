@@ -39,6 +39,8 @@ type Server struct {
 	zone string
 	// ranger is the Ranger this mega runs, nil where it is not enabled.
 	ranger Ranger
+	// began is when this server was made, which every uptime is counted from.
+	began time.Time
 }
 
 // Ranger is the Ranger this mega runs over its projects (ranger.Manager).
@@ -59,7 +61,18 @@ func (s *Server) SetRanger(r Ranger) {
 
 // New returns a server over svc, answering for its build with about.
 func New(svc *service.Service, about About) *Server {
-	return &Server{svc: svc, about: about, heartbeat: defaultHeartbeat, zone: TimeZone(os.LookupEnv, time.Now())}
+	return &Server{svc: svc, about: about, heartbeat: defaultHeartbeat, zone: TimeZone(os.LookupEnv, time.Now()), began: time.Now()}
+}
+
+// rangerStart is how long this mega had been up when it launched the Ranger
+// status tells of, in milliseconds, or nil where none runs. it is the same for
+// as long as that process runs, so it tells one launch from the next.
+func (s *Server) rangerStart(status ranger.Status) *int64 {
+	if status.State != ranger.StateRunning || status.Started.IsZero() {
+		return nil
+	}
+	millis := status.Started.Sub(s.began).Milliseconds()
+	return &millis
 }
 
 // Handler returns the complete local surface: API and stream under /api/, the

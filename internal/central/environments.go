@@ -76,8 +76,10 @@ type environments struct {
 
 // machine is one enrolled environment as central knows it now.
 type machine struct {
-	// conn is its connection, nil while it has none.
-	conn *quic.Conn
+	// conn is its connection, nil while it has none, and attached when central
+	// accepted it.
+	conn     *quic.Conn
+	attached time.Time
 	// mismatched is the protocol it was last turned away for, until one it is
 	// let in with.
 	mismatched int
@@ -95,7 +97,8 @@ type machine struct {
 	// not live is older than what says it is.
 	generation int64
 	// report is the last one, nil until the first, with central's ids. it is
-	// replaced whole and never changed.
+	// replaced whole and never changed. reportedAt keeps its monotonic part,
+	// for the machine's uptime (activity.go).
 	report     *server.StateView
 	reportedAt time.Time
 	// reads counts the reads of its state begun, waiting is what waits for
@@ -257,7 +260,7 @@ func (e *environments) attach(id, credential string, conn *quic.Conn) (Environme
 	}
 	m := e.machine(id)
 	replaced := m.conn
-	m.conn, m.mismatched = conn, 0
+	m.conn, m.attached, m.mismatched = conn, e.now(), 0
 	m.endHalt()
 	e.withdraw(id, m)
 	e.publish(changed)
@@ -273,7 +276,7 @@ func (e *environments) detach(id string, conn *quic.Conn) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if m := e.on(id, conn); m != nil {
-		m.conn = nil
+		m.conn, m.attached = nil, time.Time{}
 		m.endHalt()
 		e.withdraw(id, m)
 		e.publish(changed)
@@ -314,7 +317,7 @@ func (e *environments) reported(id string, conn *quic.Conn, report *server.State
 	if !m.live {
 		m.ready, m.unready = context.WithCancel(context.Background())
 	}
-	m.report, m.reportedAt, m.live = report, e.now().UTC(), true
+	m.report, m.reportedAt, m.live = report, e.now(), true
 	e.prune(id, report)
 	m.waiting = slices.DeleteFunc(m.waiting, func(w awaited) bool {
 		if w.after < read {

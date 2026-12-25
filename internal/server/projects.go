@@ -57,6 +57,12 @@ type StateView struct {
 	// Workspaces are the named workspaces, in the order they were created;
 	// [] for none.
 	Workspaces []*WorkspaceView
+	// UptimeMillis is how long this mega has been up, and RangerStartMillis
+	// how long it had been when it launched the Ranger that runs now
+	// (rangerStart), absent where none does. a mega built before them gives
+	// neither.
+	UptimeMillis      *int64 `dd:",+omitempty"`
+	RangerStartMillis *int64 `dd:",+omitempty"`
 }
 
 // HarnessStatusView is one harness, found where or missing and why, with its
@@ -216,6 +222,12 @@ func (s *Server) getState(w http.ResponseWriter, r *http.Request) {
 	for _, named := range state.Workspaces {
 		view.Workspaces = append(view.Workspaces, NewWorkspaceView(named))
 	}
+	if s.ranger != nil {
+		view.RangerStartMillis = s.rangerStart(s.ranger.Status())
+	}
+	// last, so that it is never less than the launch above.
+	uptime := time.Since(s.began).Milliseconds()
+	view.UptimeMillis = &uptime
 	writeJSON(w, r, http.StatusOK, view)
 }
 

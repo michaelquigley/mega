@@ -14,6 +14,7 @@ import { Icon, IconButton } from './Icon'
 import { MachineLimits } from './Limits'
 import { Owned } from './Owner'
 import { Inspect, LaneTrace, LinkTrace, PointedTime, TraceScale, WorkCounts, WorkTrace, type Doing } from './Trace'
+import { Uptime } from './Uptime'
 
 // ShutDownOn asks central to shut one machine down, under the gate armed at
 // armedAt: it settles once central has answered, or rejects with a refusal.
@@ -221,6 +222,7 @@ function MachineBody({
           <h2>Environment</h2>
           <ArmGate environment={environment} owner={owner} stale={stale || stop !== undefined} attempt={attempt} />
           <IconButton icon="link_off" label={`Revoke the enrollment of ${name}`} disabled={stale || revoking} onClick={() => setRevoking(true)} />
+          <Uptime of="mega" millis={current ? seen?.uptime_millis : undefined} />
         </div>
         <MachineGate environment={environment} owner={owner} stale={stale} attempt={attempt} shows={shows} stop={stop} onShutDown={onShutDown} />
         {revoking && (
@@ -248,7 +250,7 @@ function MachineBody({
             </span>
           </div>
         )}
-        <MachineVersion id={id} owner={owner} />
+        <MachineVersion id={id} owner={owner} uptime={current ? seen?.uptime_millis : undefined} rangerStart={current ? seen?.ranger_start_millis : undefined} />
       </section>
     </Inspect>
   )
@@ -279,7 +281,7 @@ function lanesOf(seen: MachineActivity, state: State, scope: Scope): { conversat
 }
 
 // LinkRates is the newest sample of a machine's link in words, from central's
-// end of it.
+// end of it, and how long it has been connected.
 export function LinkRates({ seen, current }: { seen: MachineActivity | undefined; current: boolean }) {
   const received = seen?.link.received.at(-1) ?? null
   if (!seen || !current || received === null) {
@@ -290,6 +292,7 @@ export function LinkRates({ seen, current }: { seen: MachineActivity | undefined
       <span title="Received from it by central">↓ {rate(received)}</span>
       <span title="Sent to it by central">↑ {rate(seen.link.sent.at(-1) ?? 0)}</span>
       <span title="Estimated round-trip time">{((seen.link.round_trip_micros.at(-1) ?? 0) / 1000).toFixed(1)} ms RTT</span>
+      <Uptime of="link" millis={seen.link.uptime_millis} />
     </span>
   )
 }

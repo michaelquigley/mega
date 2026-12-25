@@ -321,6 +321,9 @@ export interface MachineAbout extends About {
   // the Ranger this machine runs over its projects; absent where it is not
   // enabled, as from a mega built before it.
   ranger?: RangerStatus
+  // how long this mega had been up when it launched the Ranger that runs now;
+  // absent while none runs, and from a mega built before it.
+  ranger_start_millis?: number
 }
 
 // RangerStatus is a machine's Ranger as it stands: idle with no project to

@@ -16,6 +16,7 @@ import { LimitMeters } from './Limits'
 import { linkFloor, LinkRates, MachinePage, Standing, workFloor, type ShutDownOn } from './Machine'
 import { Owned } from './Owner'
 import { Inspect, LinkTrace, PointedTime, TraceScale, WorkCounts, WorkTrace } from './Trace'
+import { Uptime } from './Uptime'
 
 // the link between this browser and central, which is all the heading says.
 const linkLabels: Record<StreamState, string> = {
@@ -158,6 +159,9 @@ function Grid({
         <p className="muted">No environments yet.</p>
       ) : (
         <Inspect>
+          <p className="central-uptime">
+            <Uptime of="central" millis={observed.current ? observed.activity?.uptime_millis : undefined} />
+          </p>
           <section className="team" aria-label="All environments">
             <div className="trace-head">
               <strong>All environments</strong>
@@ -213,6 +217,7 @@ function Grid({
                         {name}
                       </strong>
                       <Standing environment={environment} owner={owner} protocol={protocol} stale={stale} />
+                      <Uptime of="mega" millis={current ? seen?.uptime_millis : undefined} />
                       <span className="work-counts">
                         <WorkCounts work={now} />
                       </span>

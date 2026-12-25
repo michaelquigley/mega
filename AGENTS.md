@@ -26,7 +26,9 @@ Leave captures unranked and leave `.ranger/` alone. Michael directs moves into B
 
 ## Terminus review
 
-Run Terminus against the canon rubric for each batch before handoff. Bring findings that need Michael's judgment together, with the proposed resolutions, before fixing them. A second finding in the same function stops the fixing. Bring it back to Michael for a design decision.
+Mercurius reviews the design and plan, including stage instructions. Finish planning with your own consistency pass. Use Terminus on those inputs or on roadmap changes only if Michael explicitly asks. Routine roadmap maintenance needs neither broker.
+
+Run Terminus against the canon rubric for each implementation batch before handoff. It can also check claims about built behavior in `docs/current/` against the code. Bring findings that need Michael's judgment together, with the proposed resolutions, before fixing them. A second finding in the same function stops the fixing. Bring it back to Michael for a design decision.
 
 When waiting for a batch review, prefer `terminus review --kind working-tree`. It returns the findings in one invocation. Read the verdict even on exit 0. An explicit kind keeps a clean checkout from triggering a full review. For a background review, keep Codex's normal approval for `collect_review`. The tool can also list and fetch other projects' reviews.
 

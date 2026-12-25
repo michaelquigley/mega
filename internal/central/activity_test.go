@@ -53,6 +53,8 @@ type watched struct {
 	*watching
 	id, credential string
 	conn           *quic.Conn
+	// up is what its reports say of its uptimes, as JSON fields.
+	up string
 }
 
 func (w *watching) enrolls(name string) *watched {
@@ -71,7 +73,14 @@ func (w *watching) enrolls(name string) *watched {
 // connects opens a connection that has carried nothing, and an event stream.
 func (m *watched) connects() {
 	m.t.Helper()
-	m.conn = new(quic.Conn)
+	m.connectsOn(new(quic.Conn))
+}
+
+// connectsOn is connects with a connection of the test's, a real one where
+// another is to replace it, which closes it.
+func (m *watched) connectsOn(conn *quic.Conn) {
+	m.t.Helper()
+	m.conn = conn
 	if _, ok := m.attach(m.id, m.credential, m.conn); !ok {
 		m.t.Fatal("the machine was turned away")
 	}
@@ -83,7 +92,7 @@ func (m *watched) connects() {
 func (m *watched) reports(conversations ...string) {
 	m.t.Helper()
 	report := &server.StateView{}
-	if err := dd.BindJSON(report, []byte(`{"shutdown":{},"conversations":[`+strings.Join(conversations, ",")+`]}`)); err != nil {
+	if err := dd.BindJSON(report, []byte(`{"shutdown":{},`+m.up+`"conversations":[`+strings.Join(conversations, ",")+`]}`)); err != nil {
 		m.t.Fatal(err)
 	}
 	for _, c := range report.Conversations {
@@ -115,15 +124,19 @@ func (m *watched) carries(received, sent uint64) {
 // shownActivity is the history as a page reads it.
 type shownActivity struct {
 	Run             string
-	IntervalSeconds int `json:"interval_seconds"`
+	UptimeMillis    *int64 `json:"uptime_millis"`
+	IntervalSeconds int    `json:"interval_seconds"`
 	End             time.Time
 	Environments    []shownMachine
 }
 
 type shownMachine struct {
-	ID         string
-	Generation *int64
-	Link       struct {
+	ID                string
+	Generation        *int64
+	UptimeMillis      *int64 `json:"uptime_millis"`
+	RangerStartMillis *int64 `json:"ranger_start_millis"`
+	Link              struct {
+		UptimeMillis    *int64 `json:"uptime_millis"`
 		Received        []*int64
 		Sent            []*int64
 		RoundTripMicros []*int64 `json:"round_trip_micros"`
@@ -474,6 +487,122 @@ func TestReadingTheActivity(t *testing.T) {
 	}
 	if strings.Contains(raw+rawOne, "planted") {
 		t.Error("the activity holds what was said")
+	}
+}
+
+// uptimes is what both reads say has been up how long: central, the link and
+// its mega, in seconds, with the launch of its Ranger on the read of one.
+func (m *watched) uptimes() string {
+	m.t.Helper()
+	said := func(millis *int64) string {
+		if millis == nil {
+			return "-"
+		}
+		return fmt.Sprint(float64(*millis) / 1000)
+	}
+	all, raw := m.rig.activity(m.page, "")
+	one, _ := m.rig.activity(m.page, "?environment="+m.id)
+	i := slices.IndexFunc(all.Environments, func(e shownMachine) bool { return e.ID == m.id })
+	grid, own := all.Environments[i], one.Environments[0]
+	shown := said(all.UptimeMillis) + " " + said(grid.Link.UptimeMillis) + " " + said(grid.UptimeMillis)
+	if again := said(one.UptimeMillis) + " " + said(own.Link.UptimeMillis) + " " + said(own.UptimeMillis); again != shown {
+		m.t.Errorf("the grid's read says %s, and the machine's own %s", shown, again)
+	}
+	if strings.Contains(raw, "ranger_start_millis") {
+		m.t.Error("the grid's read says when a Ranger was launched")
+	}
+	return shown + " " + said(own.RangerStartMillis)
+}
+
+// the link counts from its connection alone, whatever happens on it, and a
+// machine's mega from its own word and the time since. each starts over by
+// itself, and neither is said over a gap.
+func TestWhatStartsOver(t *testing.T) {
+	w := newWatching(t)
+	w.tick(5) // central, up for ten seconds first
+	m, old := w.enrolls("fortyfive"), w.enrolls("twentytwo")
+	_, conn := linktest.Listen(t).Connect(t)
+	m.connectsOn(conn)
+	old.connects()
+	m.up = `"uptime_millis":100000,"ranger_start_millis":0,`
+	m.reports()
+	old.reports()
+	expect(t, "with no sample yet", m.uptimes(), "10 - - -")
+	w.tick(1)
+	expect(t, "with only its base", m.uptimes(), "12 - - -")
+	w.tick(1)
+	expect(t, "sampled", m.uptimes(), "14 4 104 0")
+	expect(t, "an older mega", old.uptimes(), "14 4 - -")
+	w.tick(1)
+	w.at = w.at.Add(500 * time.Millisecond)
+	expect(t, "with nothing reported since", m.uptimes(), "16.5 6.5 106.5 0")
+	w.at = w.at.Add(1500 * time.Millisecond)
+	w.observe()
+	m.up = `"uptime_millis":108500,"ranger_start_millis":108000,`
+	m.reports()
+	expect(t, "corrected by a report, with Ranger launched again", m.uptimes(), "18 8 108.5 108")
+
+	// a report that fails and recovers, and then the event stream opened
+	// again, on the same connection.
+	for _, broken := range []struct {
+		what string
+		how  func()
+		want string
+	}{
+		{"a failed report", func() { m.lost(m.id, m.conn) }, "22 12 112 108"},
+		{"the stream reopened", func() { m.lost(m.id, m.conn); m.opened(m.id, m.conn) }, "26 16 116 108"},
+	} {
+		broken.how()
+		expect(t, broken.what, strings.Fields(m.uptimes())[1]+strings.Fields(m.uptimes())[2], "--")
+		m.up = fmt.Sprintf(`"uptime_millis":%d,"ranger_start_millis":108000,`, w.at.Sub(w.began).Milliseconds()+90_000)
+		m.reports()
+		w.tick(1)
+		expect(t, broken.what+", over the gap", strings.Join(strings.Fields(m.uptimes())[1:], " "), "- - -")
+		w.tick(1)
+		expect(t, broken.what+", after it", m.uptimes(), broken.want)
+	}
+
+	// connected again in place of the connection it had, its mega the same,
+	// and then again by one just started. a late report on the connection it
+	// lost changes nothing.
+	before := m.conn
+	m.connects()
+	m.reported(m.id, before, &server.StateView{UptimeMillis: new(int64)}, false, 9)
+	m.up = `"uptime_millis":116000,`
+	m.reports()
+	w.tick(1)
+	expect(t, "connected again", m.uptimes(), "28 - - -")
+	w.tick(1)
+	expect(t, "connected again, sampled", m.uptimes(), "30 4 120 -")
+	m.detach(m.id, m.conn)
+	w.tick(1)
+	expect(t, "gone", m.uptimes(), "32 - - -")
+	m.connects()
+	m.up = `"uptime_millis":0,`
+	m.reports()
+	w.tick(1)
+	w.tick(1)
+	expect(t, "mega started again", m.uptimes(), "36 4 4 -")
+	expect(t, "the other all this while", old.uptimes(), "36 26 - -")
+
+	// a zero is measured, and said.
+	w.at = w.at.In(time.FixedZone("", 3600))
+	w.machines[m.id].attached = w.at
+	m.reports()
+	expect(t, "at once", m.uptimes(), "36 0 0 -")
+
+	// the time of the report keeps its place on the page's clock, in UTC.
+	var state struct {
+		Environments []struct {
+			ReportedAt string `json:"reported_at"`
+		}
+	}
+	a := w.ask(w.page, "GET", "/api/state", "", nil)
+	if err := json.Unmarshal([]byte(a.raw), &state); err != nil {
+		t.Fatal(err)
+	}
+	if at := state.Environments[0].ReportedAt; !strings.HasSuffix(at, "Z") || at != w.at.UTC().Format(time.RFC3339Nano) {
+		t.Errorf("reported at '%s', want %s", at, w.at.UTC().Format(time.RFC3339Nano))
 	}
 }
 

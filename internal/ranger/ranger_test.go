@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/michaelquigley/df/dd"
 	"github.com/michaelquigley/df/dl"
 
 	"github.com/michaelquigley/mega/internal/ranger/rangertest"
@@ -266,6 +267,54 @@ func TestRestartFindsTheExecutableAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantState(t, status, StateFailed)
+}
+
+// a running Ranger's status says when that process was launched, which a
+// second launch of the same build changes and one that is not running has
+// none of. it is not in what goes on the wire.
+func TestWhenItStarted(t *testing.T) {
+	r := newRig(t, Options{})
+	none := func(what, state string) {
+		t.Helper()
+		if s := r.m.Status(); s.State != state || !s.Started.IsZero() {
+			t.Errorf("%s: %+v", what, s)
+		}
+	}
+	none("before any project", StateIdle)
+	before := time.Now()
+	r.m.Sync([]Project{alpha})
+	first := r.m.Status()
+	wantState(t, first, StateRunning)
+	if first.Started.Before(before) || first.Started.After(time.Now()) {
+		t.Errorf("started %s", first.Started)
+	}
+	r.m.Sync([]Project{alpha, beta})
+	if s := r.m.Status(); s != first {
+		t.Errorf("another project: %+v, was %+v", s, first)
+	}
+	second, err := r.m.Restart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Build != first.Build || !second.Started.After(first.Started) {
+		t.Errorf("the same build again: %+v, was %+v", second, first)
+	}
+	if wire, err := dd.UnbindJSON(&second); err != nil || strings.Contains(strings.ToLower(string(wire)), "started") {
+		t.Errorf("on the wire: %s, %v", wire, err)
+	}
+	if err := syscall.Kill(r.pid(), syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	awaitState(t, r.m, StateFailed)
+	none("killed", StateFailed)
+	if _, err := r.m.Start(); err != nil {
+		t.Fatal(err)
+	}
+	r.m.Sync(nil)
+	none("with the last project gone", StateIdle)
+	r.m.Sync([]Project{alpha})
+	r.m.Close()
+	none("closed", StateStopping)
 }
 
 // a Ranger that never announces, or announces something else, is stopped

@@ -1,5 +1,7 @@
 ---
 title: Uptime on Environments
+status: built
+terminus: not_clean 03131b368980
 ---
 
 # Stage 1. Uptime on Environments

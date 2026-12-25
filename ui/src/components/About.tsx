@@ -8,6 +8,7 @@ import { LAST_KNOWN_STATEMENT, PageStale } from '../pageState'
 import { isMachine, type About, type HarnessStatus, type MachineAbout, type RangerStatus } from '../types'
 import { Dialog } from './Dialog'
 import { IconButton } from './Icon'
+import { Uptime } from './Uptime'
 import { rangerReplaced, rangerReplacements } from '../rangers'
 
 // AboutPanel is what 'mega version' prints, from the service's build
@@ -129,8 +130,9 @@ function Reread({ name, failed, lastKnown, onRetry }: { name: string; failed: st
 // machine's harnesses, snapshots and Ranger, all from one read, without This
 // page, since central serves the page. while Ranger starts or stops it is read
 // again every two seconds. what was read stays while the machine is out of
-// reach.
-export function MachineVersion({ id, owner }: { id: string; owner: Owner }) {
+// reach. uptime and rangerStart are the page's current readings of how long
+// this mega has been up, and had been when it launched the Ranger that runs.
+export function MachineVersion({ id, owner, uptime, rangerStart }: { id: string; owner: Owner; uptime: number | undefined; rangerStart: number | undefined }) {
   const stale = useContext(PageStale)
   const name = owner.name ?? ''
   const view = stale ? undefined : owner.view
@@ -145,6 +147,20 @@ export function MachineVersion({ id, owner }: { id: string; owner: Owner }) {
     const timer = window.setTimeout(refresh, 2000)
     return () => window.clearTimeout(timer)
   }, [settling, read, refresh])
+  // mega answers while its Ranger still waits for the first list of projects,
+  // so an idle one that a report has since shown running is read once more,
+  // and once only for that launch, whatever is answered.
+  const missed = current && read?.ranger?.state === 'idle' && rangerStart !== undefined ? `${view} ${rangerStart}` : null
+  const tried = useRef<string | null>(null)
+  useEffect(() => {
+    if (missed !== null && tried.current !== missed) {
+      tried.current = missed
+      refresh()
+    }
+  }, [missed, refresh])
+  // the two readings must be of one launch, or a replacement would look as old
+  // as the Ranger before it.
+  const same = current && uptime !== undefined && rangerStart !== undefined && rangerStart === read?.ranger_start_millis && uptime >= rangerStart
 
   return (
     <>
@@ -153,7 +169,7 @@ export function MachineVersion({ id, owner }: { id: string; owner: Owner }) {
         <dl className="about" aria-label={`Version on ${name}`}>
           <BuildRows about={read} who={name} />
           <MachineRows about={read} statuses={read.harnesses} />
-          {read.ranger && <RangerRows status={read.ranger} machine={id} name={name} view={view} current={current} onAnswered={reread} />}
+          {read.ranger && <RangerRows status={read.ranger} machine={id} name={name} view={view} current={current} up={same ? uptime - rangerStart : undefined} onAnswered={reread} />}
         </dl>
       )}
       <Reread name={name} failed={failed} lastKnown={read !== null && !current} onRetry={reread} />
@@ -267,13 +283,15 @@ function MachineRows({ about, statuses }: { about: MachineAbout; statuses: Harne
 // onAnswered has the version read again. one whose answer was lost is never
 // asked again. on central the machine is the id, its page names it on the
 // command, and the command carries the view, so a machine lost or moved on
-// since takes none.
+// since takes none. up is how long the Ranger shown has been running, which
+// only a machine's page has a place for, and a command out leaves blank.
 function RangerRows({
   status,
   machine,
   name,
   view,
   current,
+  up,
   onAnswered,
 }: {
   status: RangerStatus
@@ -281,6 +299,7 @@ function RangerRows({
   name?: string
   view: View
   current: boolean
+  up?: number
   onAnswered: () => void
 }) {
   // busy is what the command out is doing, whatever the status turns to.
@@ -317,7 +336,12 @@ function RangerRows({
     <>
       <dt>Ranger</dt>
       <dd data-ranger={status.state}>
-        {status.state === 'running' && <span data-ranger-build="">{status.build}</span>}
+        {status.state === 'running' && (
+          <span className="ranger-build">
+            <span data-ranger-build="">{status.build}</span>
+            {machine !== undefined && <Uptime of="Ranger" millis={busy === null ? up : undefined} />}
+          </span>
+        )}
         {status.state === 'starting' && 'Starting…'}
         {status.state === 'stopping' && 'Stopping…'}
         {status.state === 'idle' && 'Starts when a project is registered.'}

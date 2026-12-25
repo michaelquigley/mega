@@ -60,6 +60,8 @@ type versionView struct {
 	// Ranger is the Ranger this mega runs, as it stands; absent where it is
 	// not enabled, as from a mega built before it.
 	Ranger *ranger.Status `dd:",+omitempty"`
+	// RangerStartMillis is rangerStart for that Ranger.
+	RangerStartMillis *int64 `dd:",+omitempty"`
 }
 
 // snapshotsView is the configuration snapshot store: where it is, how many
@@ -105,7 +107,7 @@ func (s *Server) getVersion(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.ranger != nil {
 		status := s.ranger.Status()
-		view.Ranger = &status
+		view.Ranger, view.RangerStartMillis = &status, s.rangerStart(status)
 	}
 	writeJSON(w, r, http.StatusOK, view)
 }

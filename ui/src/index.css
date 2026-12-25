@@ -800,6 +800,12 @@ pre {
 }
 
 /* Ranger's command sits under its build, with the reminder beside it. */
+.ranger-build {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
 .ranger-command {
   align-items: center;
   display: flex;
@@ -4321,6 +4327,10 @@ kbd {
   min-height: 1.5em;
 }
 
+.work-counts > .muted {
+  margin: 0;
+}
+
 .trace-head > .work-counts {
   margin-left: auto;
 }
@@ -4434,9 +4444,35 @@ kbd {
   width: 1px;
 }
 
+/* how long something has been up, with the room its longest figure takes,
+   "Ranger up 364d 23h", kept while there is none. */
+.uptime {
+  color: var(--muted);
+  font: 12px/1.5 var(--mono);
+  min-height: 1.5em;
+  min-width: 16ch;
+  white-space: nowrap;
+}
+
+.ranger-build .uptime {
+  line-height: inherit;
+  min-height: 1.7em;
+  min-width: 18ch;
+}
+
+.link-rates .uptime {
+  font: inherit;
+  text-align: right;
+}
+
+.central-uptime {
+  display: flex;
+  margin: 2px 0 0;
+}
+
 /* the team, over the machines. */
 .team {
-  margin: 20px 0 16px;
+  margin: 14px 0 16px;
 }
 
 .team > .trace-head {
@@ -4571,6 +4607,7 @@ kbd {
 }
 
 .link-rates {
+  align-content: flex-start;
   color: var(--muted);
   display: flex;
   flex-wrap: wrap;
@@ -4665,6 +4702,24 @@ kbd {
 @container (min-width: 810px) {
   .meters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* where the link's figures may take a second line it is always there, and the
+   counts always have their own, so nothing under them moves as they come and
+   go. */
+@container (max-width: 470px) {
+  .link-rates {
+    min-height: calc(3em + 2px);
+  }
+
+  .link-rates .uptime {
+    margin-left: auto;
+  }
+
+  .machine .trace-head > .work-counts {
+    flex-basis: 100%;
+    justify-content: flex-end;
   }
 }
 

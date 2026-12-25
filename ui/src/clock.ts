@@ -86,6 +86,13 @@ export function shortElapsed(ms: number): string {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
 }
 
+// uptimeOf is how long something has been up: shortElapsed below a day, then
+// 1d 0h, 3d 6h.
+export function uptimeOf(ms: number): string {
+  const hours = Math.floor(ms / 3600000)
+  return hours < 24 ? shortElapsed(ms) : `${Math.floor(hours / 24)}d ${hours % 24}h`
+}
+
 // longElapsed is the activity line's: 8s, 1m 12s, 1h 12m.
 export function longElapsed(ms: number): string {
   const seconds = Math.floor(ms / 1000)

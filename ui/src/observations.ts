@@ -13,20 +13,27 @@ import type { View } from './workspaces'
 export type Series = (number | null)[]
 
 // Activity is central's answer (GET /api/activity). every series of a machine
-// has the same gaps.
+// has the same gaps. uptime_millis is central's own.
 export interface Activity {
   run: string
+  uptime_millis?: number
   interval_seconds: number
   end: string
   environments: MachineActivity[]
 }
 
 // MachineActivity is one machine's. generation is the one its newest sample
-// was seen in, absent where that is a gap.
+// was seen in, absent where that is a gap. the uptimes, its mega's and its
+// link's, are there with a newest sample of the live machine, and its mega's
+// only where it reports one. ranger_start_millis, on the read of one machine
+// alone, is how long its mega had been up when it launched the Ranger that
+// runs now.
 export interface MachineActivity {
   id: string
   generation?: number
-  link: { received: Series; sent: Series; round_trip_micros: Series }
+  uptime_millis?: number
+  ranger_start_millis?: number
+  link: { uptime_millis?: number; received: Series; sent: Series; round_trip_micros: Series }
   projects: ProjectActivity[]
 }
 
