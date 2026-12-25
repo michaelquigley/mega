@@ -2,6 +2,7 @@
 title: Uptime on Environments
 status: built
 terminus: not_clean 03131b368980
+accepted: 2026-12-25
 ---
 
 # Stage 1. Uptime on Environments

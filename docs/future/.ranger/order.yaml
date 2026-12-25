@@ -22,7 +22,6 @@
 - updating-harnesses-from-mega
 - search-over-what-was-said
 - a-rows-own-menu-on-a-right-click
-- uptime-on-environments
 - ui-nitpicks
 - projects-that-come-and-go
 - zrok-tool
@@ -32,5 +31,6 @@
 - conversation-summarizer
 - dfw-window-mode
 - mega-on-macos-and-windows
+- uptime-on-environments
 - migrate-to-services-on-development-hosts
 - environment-page-sparklines-and-monitoring

@@ -1,6 +1,6 @@
 ---
 title: Uptime on Environments
-state: building
+state: evaluating
 since: 2026-12-25
 created: 2026-12-24
 tags: [enhancement]
