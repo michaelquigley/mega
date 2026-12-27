@@ -1,5 +1,5 @@
 ---
-title: Uptime on Environments
+title: uptime on environments
 state: evaluating
 since: 2026-12-25
 created: 2026-12-24

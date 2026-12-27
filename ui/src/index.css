@@ -4560,7 +4560,7 @@ kbd {
   border-top: 1px solid var(--line);
   color: inherit;
   display: block;
-  padding: 12px 0;
+  padding: 16px 0;
   text-decoration: none;
 }
 
