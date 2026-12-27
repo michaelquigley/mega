@@ -4472,7 +4472,7 @@ kbd {
 
 /* the team, over the machines. */
 .team {
-  margin: 14px 0 18px;
+  margin: 14px 0 30px;
 }
 
 .team > .trace-head {
@@ -4548,7 +4548,6 @@ kbd {
   display: grid;
   gap: 0 28px;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--least)), 1fr));
-  margin-bottom: 12px;
 }
 
 .machines > li {
@@ -4560,7 +4559,7 @@ kbd {
   border-top: 1px solid var(--line);
   color: inherit;
   display: block;
-  padding: 12px 0 18px;
+  padding: 12px 0 30px;
   text-decoration: none;
 }
 
