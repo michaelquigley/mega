@@ -63,6 +63,8 @@ func (d *dialog) timedOut() bool {
 type runtime struct {
 	conn *conn
 	sink harness.Sink
+	// serversDir holds the MCP servers this pi was given, or is empty.
+	serversDir string
 	// stopping latches a fenced stop: no answer that would let work go on
 	// is delivered after it (harness.CarriesWork).
 	stopping bool
@@ -405,6 +407,9 @@ func (r *runtime) watch() {
 	<-r.worked
 	// an ask still in flight fails at once, as pi has exited.
 	r.asking.Wait()
+	if r.serversDir != "" {
+		removeServers(r.serversDir)
+	}
 	r.mu.Lock()
 	for id := range r.dialogs {
 		r.settleLocked(id, model.OutcomeUnanswered)

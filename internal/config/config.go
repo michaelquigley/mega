@@ -328,6 +328,12 @@ func (c *Config) ClaudePath() string {
 	return filepath.Join(c.Data, "claude")
 }
 
+// PiServersPath is where each pi launched with added MCP servers is given
+// them, in a directory of its own that goes when that pi exits.
+func (c *Config) PiServersPath() string {
+	return filepath.Join(c.Data, "pi")
+}
+
 // RangerConfigPath is the config mega writes for the Ranger it runs.
 func (c *Config) RangerConfigPath() string {
 	return filepath.Join(c.Data, "ranger", "ranger.yaml")

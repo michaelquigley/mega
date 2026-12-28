@@ -1,5 +1,7 @@
 ---
 title: Add stdio servers at native launch and resume
+status: built
+terminus: not_clean ddaf9da882e2
 ---
 
 # Stage 1
@@ -43,3 +45,12 @@ At every launch and return check each session's tools against its native tool pl
 Reuse [Claude's approval check](../../../../internal/e2e/claude_test.go) with a temporary project `ask` rule for the Studio-only tool, and [Codex's](../../../../internal/e2e/codex_test.go) with one-call Allow. Require the expected request, verify the exact tool and input and check that the call waits for the answer. Leave unexpected requests unanswered. Keep pi's normal behavior.
 
 Update `internal/e2e/map.go` and the fixture instructions. Run `make e2e` under the project rules and record the summary. Require this exercise on all three before stage 2. If a harness cannot change the additions on the original session, bring back the evidence. Leave native configuration alone.
+
+## Progress
+
+Built on 2026-12-28 and left uncommitted. `harness.Spec.Servers` reaches all three adapters on launch and return, and all three kept the same native session while its additions were swapped, edited and cleared. How it works is in [mega.md](../../../current/mega.md). The evidence and the reasons for both vetoes are in the [journal](../../../journal/2026-12-28.md#stage-1-of-mcp-server-profiles-is-built).
+
+- `TestClaudeProfiles`, `TestCodexProfiles` and `TestPiProfiles` pass. So do `make test` and the `conversation`, `side` and `firstrun` browser suites.
+- The one full `make e2e` ended in failure: Codex's `TestCodexRoundTrip` timed out on an account rate limit. It passed on its own in a fresh window. Claude Code 2.1.357 and pi 1.11.0 passed every round trip.
+- Terminus `f46f0a7be02f` was `not_clean` with four blocking findings. Three are fixed, and Michael vetoed `pi-detached-mcp-survivors`. Terminus `ddaf9da882e2`, on the result, was `not_clean` with one, `claude-native-tool-name-in-e2e`, which he also vetoed. No blocking finding is open, and the verdict stays `not_clean`. After it came only a correction to the Tests section of `mega.md`, the pi probe and these records.
+- pi 1.11.0 exits when an extension fails to load, where this stage expected it could still answer `get_state`. The marker check may be redundant on that build. It stays as built, by decision on 2026-12-28.

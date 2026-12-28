@@ -194,6 +194,32 @@ test('passes model and effort, switches both on request, and lists models idle',
 });
 
 
+test('run-profile is run with the servers it is given, and nothing else changed', async () => {
+  const mcpServers = { 'baab_Studio-2': { type: 'stdio', command: '/opt/baab', args: ['--name', 'a b'] } };
+  const optionsOf = async args => {
+    const h = harness();
+    const seen = { prompts: [], modes: [] };
+    const done = main([...args, '--cwd', '/tmp/x', '--exec', '/bin/claude'], fakeSdk(seen), h.io);
+    await h.next(f => f.type === 'event');
+    h.send({ type: 'close' });
+    assert.equal(await done, 0);
+    const { canUseTool, stderr, ...rest } = seen.options;
+    assert.equal(typeof canUseTool, 'function', 'requests still reach the operator');
+    return rest;
+  };
+  for (const session of [['--session-id', 's-30'], ['--resume', 's-30']]) {
+    const plain = await optionsOf(['run', ...session]);
+    assert.equal('mcpServers' in plain, false);
+    const profiled = await optionsOf(['run-profile', '--mcp-servers', JSON.stringify({ mcpServers }), ...session]);
+    assert.deepEqual(profiled, { ...plain, mcpServers });
+  }
+  const h = harness();
+  const sdk = fakeSdk({ prompts: [], modes: [] });
+  const base = ['--cwd', '/tmp/x', '--exec', '/bin/claude'];
+  assert.equal(await main(['run-profile', '--session-id', 's-31', ...base], sdk, h.io), 2, 'no servers given');
+  assert.equal(await main(['run-profile', '--mcp-servers', '{}', ...base], sdk, h.io), 2, 'no session given');
+});
+
 test('an idle launch reports ready without a prompt, and takes one later', async () => {
   const h = harness();
   const seen = { prompts: [], modes: [] };

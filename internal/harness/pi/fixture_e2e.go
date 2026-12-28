@@ -4,6 +4,7 @@ package pi
 
 import (
 	"bytes"
+	_ "embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,12 @@ import (
 
 	"github.com/michaelquigley/df/dd"
 )
+
+// EchoServersExtension is a pi extension that says which MCP servers with an
+// echo tool each pi runs. what pi calls their tools stays here.
+//
+//go:embed testdata/echo-servers.ts
+var EchoServersExtension []byte
 
 // sessionHeader is the first line of a session file, as pi 1.5.2 writes it.
 type sessionHeader struct {

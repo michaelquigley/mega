@@ -113,7 +113,7 @@ func start(cfg *config.Config) (*instance, error) {
 		Harnesses: []harness.Harness{
 			claudeHarness,
 			codex.New(codex.Config{Binary: cfg.Codex.Binary, Where: cfg.Where()}),
-			pi.New(pi.Config{Binary: cfg.Pi.Binary, Where: cfg.Where()}),
+			pi.New(pi.Config{Binary: cfg.Pi.Binary, Where: cfg.Where(), Servers: cfg.PiServersPath()}),
 		},
 		Snapshots:    snapshotStore(cfg),
 		SearchDirs:   cfg.PathSearch.Directories,

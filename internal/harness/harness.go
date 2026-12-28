@@ -375,6 +375,21 @@ type Spec struct {
 	// runtime on its own. an adapter whose harness reports nothing until a
 	// turn starts reports what it can without one.
 	Idle bool
+	// Servers are the stdio MCP servers added to this runtime, beside what
+	// the harness's own configuration loads. nothing of them is kept: the
+	// next launch passes its own list, or none.
+	Servers []StdioServer
+}
+
+// StdioServer is an MCP server the harness starts for one runtime, under
+// exactly this name. it runs in the project's resolved environment; EnvVars
+// names the variables it needs from there, for a harness that passes a
+// server only those it is told to.
+type StdioServer struct {
+	Name    string
+	Command string // an absolute path
+	Args    []string
+	EnvVars []string
 }
 
 // Sink receives a runtime's output. calls arrive in order from one goroutine

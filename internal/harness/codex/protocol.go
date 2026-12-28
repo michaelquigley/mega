@@ -4,6 +4,8 @@
 // under schema/; everything protocol-shaped stays inside this package.
 package codex
 
+import "github.com/michaelquigley/mega/internal/harness"
+
 // rpcFrame is one line from the app-server: a response (id and result or
 // error), a server request (id and method), or a notification (method only).
 // the server omits "jsonrpc".
@@ -57,16 +59,44 @@ type clientCapabilities struct {
 }
 
 // threadStartParams carries no approvalPolicy and no sandbox: the operator's
-// own codex configuration decides both.
+// own codex configuration decides both. Config holds only the servers added
+// to this runtime, and is left out with none.
 type threadStartParams struct {
-	Cwd   string `dd:"cwd"`
-	Model string `dd:"model,+omitempty"`
+	Cwd    string        `dd:"cwd"`
+	Model  string        `dd:"model,+omitempty"`
+	Config *threadConfig `dd:"config,+omitempty"`
 }
 
 type threadResumeParams struct {
-	ThreadID string `dd:"threadId"`
-	Cwd      string `dd:"cwd"`
-	Model    string `dd:"model,+omitempty"`
+	ThreadID string        `dd:"threadId"`
+	Cwd      string        `dd:"cwd"`
+	Model    string        `dd:"model,+omitempty"`
+	Config   *threadConfig `dd:"config,+omitempty"`
+}
+
+// threadConfig is laid over the operator's configuration for one thread's
+// runtime. codex writes none of it to config.toml.
+type threadConfig struct {
+	MCPServers map[string]*mcpServerConfig `dd:"mcp_servers"`
+}
+
+// mcpServerConfig is a stdio server as config.toml defines one. codex gives
+// a server a few variables of its own choosing, and those env_vars names.
+type mcpServerConfig struct {
+	Command string   `dd:"command"`
+	Args    []string `dd:"args"`
+	EnvVars []string `dd:"env_vars"`
+}
+
+func configOf(servers []harness.StdioServer) *threadConfig {
+	if len(servers) == 0 {
+		return nil
+	}
+	config := &threadConfig{MCPServers: map[string]*mcpServerConfig{}}
+	for _, s := range servers {
+		config.MCPServers[s.Name] = &mcpServerConfig{Command: s.Command, Args: s.Args, EnvVars: s.EnvVars}
+	}
+	return config
 }
 
 // threadStarted is the shared shape of the thread/start and thread/resume

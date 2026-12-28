@@ -4,6 +4,7 @@
 //
 //   node shim.mjs run --cwd DIR (--session-id UUID | --resume UUID) --exec PATH
 //        [--permission-mode MODE] [--model MODEL] [--effort LEVEL] [--idle]
+//   node shim.mjs run-profile --mcp-servers JSON ...as run
 //   node shim.mjs models --cwd DIR --exec PATH
 //   node shim.mjs messages --session UUID --cwd DIR
 //   node shim.mjs list --cwd DIR
@@ -44,6 +45,9 @@
 // with no --permission-mode the option is left out so claude's own settings
 // decide. setting sources stay the default, so approvals reach the operator
 // and project settings load as they would in a terminal.
+//
+// run-profile is run with stdio MCP servers added for this process alone,
+// {"mcpServers":{NAME:{...}}}, beside those claude's own settings load.
 //
 // --idle is a launch with no prompt coming. claude sends no system/init until
 // a turn starts, so the shim reports what claude answers without one: its
@@ -148,6 +152,7 @@ export async function run(opt, sdk, io) {
   if (typeof opt.effort === 'string') options.effort = opt.effort;
   if (opt['session-id']) options.sessionId = opt['session-id'];
   if (opt.resume) options.resume = opt.resume;
+  if (opt['mcp-servers']) options.mcpServers = JSON.parse(opt['mcp-servers']).mcpServers;
 
   // close waits for any interrupt in flight: closing input while a request is
   // still pending keeps the cli alive for minutes (capability report, 2.1.318).
@@ -352,15 +357,15 @@ export async function models(opt, sdk, io) {
 export async function main(argv, sdk, io) {
   const cmd = argv[0];
   const opt = parseArgs(argv.slice(1));
-  const required = { run: ['cwd', 'exec'], messages: ['session', 'cwd'], list: ['cwd'], models: ['cwd', 'exec'] }[cmd];
+  const required = { run: ['cwd', 'exec'], 'run-profile': ['cwd', 'exec', 'mcp-servers'], messages: ['session', 'cwd'], list: ['cwd'], models: ['cwd', 'exec'] }[cmd];
   if (!required) { io.stderr.write(`unknown command '${cmd}'\n`); return 2; }
   const missing = required.filter(k => typeof opt[k] !== 'string');
   if (missing.length) { io.stderr.write(`missing --${missing.join(', --')}\n`); return 2; }
-  if (cmd === 'run' && !opt['session-id'] === !opt.resume) {
+  if ((cmd === 'run' || cmd === 'run-profile') && !opt['session-id'] === !opt.resume) {
     io.stderr.write('exactly one of --session-id and --resume is required\n');
     return 2;
   }
-  return { run, messages, list, models }[cmd](opt, sdk, io);
+  return { run, 'run-profile': run, messages, list, models }[cmd](opt, sdk, io);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

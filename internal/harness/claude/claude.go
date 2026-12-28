@@ -267,6 +267,16 @@ func (h *Harness) Launch(spec harness.Spec, sink harness.Sink) (harness.Runtime,
 		return nil, err
 	}
 	args := []string{"run", "--cwd", spec.Cwd, "--exec", executable, sessionFlag, nativeID}
+	if len(spec.Servers) > 0 {
+		// a verb of its own, so a shim from before it refuses the launch
+		// instead of starting claude without the servers.
+		servers, err := serversJSON(spec.Servers)
+		if err != nil {
+			return nil, err
+		}
+		args[0] = "run-profile"
+		args = append(args, "--mcp-servers", servers)
+	}
 	// the conversation's mode, model and effort, always passed. a mode is
 	// always given; were one ever missing, the manual mode is passed, never
 	// nothing, so claude's settings cannot pick a looser one. an effort is
@@ -299,6 +309,27 @@ func (h *Harness) Launch(spec harness.Spec, sink harness.Sink) (harness.Runtime,
 	r.reqModel, r.reqEffort = spec.Model, spec.Effort
 	r.mu.Unlock()
 	return r, nil
+}
+
+// stdioServer is the agent sdk's McpStdioServerConfig. claude gives a server
+// its own whole environment, the project's, so no variable is named.
+type stdioServer struct {
+	Type    string   `dd:"type"`
+	Command string   `dd:"command"`
+	Args    []string `dd:"args"`
+}
+
+// serversJSON is the servers as the sdk's mcpServers option takes them, by
+// name.
+func serversJSON(servers []harness.StdioServer) (string, error) {
+	byName := map[string]*stdioServer{}
+	for _, s := range servers {
+		byName[s.Name] = &stdioServer{Type: "stdio", Command: s.Command, Args: s.Args}
+	}
+	body, err := dd.UnbindJSONL(&struct {
+		Servers map[string]*stdioServer `dd:"mcpServers"`
+	}{byName})
+	return strings.TrimSpace(string(body)), err
 }
 
 // History reads the exact session’s stored messages through the shim.

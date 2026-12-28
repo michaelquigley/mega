@@ -94,7 +94,9 @@
 // pending on the first ask and connected after, with two tools by name and
 // no description; notes, a claude.ai connector that needs signing in until
 // an mcp-sign-in turn; and broken, failed with an error. system/init lists
-// the three with their statuses, as claude's does.
+// the three with their statuses, as claude's does. run-profile adds the
+// servers it is given to the front, each connected with an echo tool; none
+// is started.
 //
 // it sends no system/init until a prompt starts a turn, as claude does. with
 // --idle (a launch with no prompt coming) it reports ready with its version
@@ -167,7 +169,7 @@ if (cmd === 'messages') {
   }
   process.exit(0)
 }
-if (cmd !== 'run') {
+if (cmd !== 'run' && cmd !== 'run-profile') {
   process.stderr.write(`unknown command '${cmd}'\n`)
   process.exit(2)
 }
@@ -247,7 +249,9 @@ const filler = (i) =>
 // the MCP servers, and how many times they have been asked for.
 let mcpAsks = 0
 let notesSignedIn = false
+const added = Object.keys(JSON.parse(arg('--mcp-servers') ?? '{}').mcpServers ?? {})
 const mcpServers = () => [
+  ...added.map((name) => ({ name, status: 'connected', transport: 'stdio', scope: 'dynamic', source: 'dynamic', tools: [{ name: 'echo', annotations: {} }] })),
   mcpAsks <= 1
     ? { name: 'fixture', status: 'pending', transport: 'stdio', scope: 'dynamic', source: 'dynamic' }
     : {

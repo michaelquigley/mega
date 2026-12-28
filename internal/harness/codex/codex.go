@@ -63,7 +63,7 @@ func (h *Harness) Name() string {
 
 // Launch starts an app-server, then starts a thread or resumes exactly the
 // given one, with no approval policy or sandbox override: the operator's codex
-// configuration decides both. the runtime's start is reported before Launch
+// configuration decides both, and only spec.Servers are laid over it. the runtime's start is reported before Launch
 // returns.
 func (h *Harness) Launch(spec harness.Spec, sink harness.Sink) (harness.Runtime, error) {
 	r := newRuntime(sink)
@@ -85,9 +85,9 @@ func (h *Harness) Launch(spec harness.Spec, sink harness.Sink) (harness.Runtime,
 	// every turn/start.
 	threadModel := spec.Model
 	if spec.NativeID == "" {
-		err = c.call(ctx, "thread/start", &threadStartParams{Cwd: spec.Cwd, Model: threadModel}, started)
+		err = c.call(ctx, "thread/start", &threadStartParams{Cwd: spec.Cwd, Model: threadModel, Config: configOf(spec.Servers)}, started)
 	} else {
-		err = c.call(ctx, "thread/resume", &threadResumeParams{ThreadID: spec.NativeID, Cwd: spec.Cwd, Model: threadModel}, started)
+		err = c.call(ctx, "thread/resume", &threadResumeParams{ThreadID: spec.NativeID, Cwd: spec.Cwd, Model: threadModel, Config: configOf(spec.Servers)}, started)
 	}
 	if err != nil {
 		shutDown(c)

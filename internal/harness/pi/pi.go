@@ -13,6 +13,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/michaelquigley/mega/internal/harness"
@@ -28,9 +29,12 @@ const (
 
 // Config locates the pi executable. Where says where Binary is set, for a
 // reason that tells the operator what to do; empty leaves the file unnamed.
+// Servers is a directory of mega's own, under its data directory, where each
+// pi launched with added MCP servers is given them.
 type Config struct {
-	Binary string
-	Where  string
+	Binary  string
+	Where   string
+	Servers string
 }
 
 // Harness runs pi through a private RPC process per runtime.
@@ -111,7 +115,7 @@ func (h *Harness) Configuration(env []string) []harness.ConfigRoot {
 // pi starts with no --approve: a checkout the operator has not trusted in
 // pi's own terminal runs without its project extensions, which the start
 // says. the runtime's start is reported before Launch returns.
-func (h *Harness) Launch(spec harness.Spec, sink harness.Sink) (harness.Runtime, error) {
+func (h *Harness) Launch(spec harness.Spec, sink harness.Sink) (_ harness.Runtime, err error) {
 	place := harness.Place{Cwd: spec.Cwd, Env: spec.Env, Find: spec.Find}
 	id := spec.NativeID
 	args := []string{"--mode", "rpc"}
@@ -135,6 +139,20 @@ func (h *Harness) Launch(spec harness.Spec, sink harness.Sink) (harness.Runtime,
 		args = append(args, "--thinking", spec.Effort)
 	}
 	r := newRuntime(sink)
+	if len(spec.Servers) > 0 {
+		r.serversDir, err = writeServers(h.cfg.Servers, spec.Servers)
+		if err != nil {
+			return nil, err
+		}
+		// a launch that fails has ended its pi by the time it returns; the
+		// exit of one that does not removes it (watch).
+		defer func() {
+			if err != nil {
+				removeServers(r.serversDir)
+			}
+		}()
+		args = append(args, "--extension", filepath.Join(r.serversDir, extensionFile))
+	}
 	c, err := start(h.cfg.Binary, place, args, r)
 	if err != nil {
 		return nil, err
@@ -152,6 +170,13 @@ func (h *Harness) Launch(spec harness.Spec, sink harness.Sink) (harness.Runtime,
 		close(r.discard)
 		stop(c)
 		return nil, fmt.Errorf("pi opened session '%s', not '%s'", st.SessionID, id)
+	}
+	if r.serversDir != "" {
+		if err := checkRegistered(r.serversDir); err != nil {
+			close(r.discard)
+			stop(c)
+			return nil, err
+		}
 	}
 	r.mu.Lock()
 	r.sessionID = id

@@ -449,7 +449,7 @@ func piChildren(t *testing.T, fixture string) []int {
 func TestPiDiscoveryAndAdoption(t *testing.T) {
 	fixture := fixture(t, "MEGA_E2E_PI_FIXTURE")
 	root := t.TempDir()
-	svc := newE2EServiceResolving(t, newPiHarness(), piSessionRoot{root: root, base: service.DefaultResolver(os.Environ())})
+	svc := newE2EServiceResolving(t, newPiHarness(), settingVariable{name: piSessionDir, value: root, base: service.DefaultResolver(os.Environ())})
 	id, err := pi.PlantSession([]string{piSessionDir + "=" + root}, fixture, filepath.Join("..", "harness", "pi", "testdata", "p1-and-p4.jsonl"))
 	if err != nil {
 		t.Fatal(err)
@@ -492,19 +492,18 @@ func TestPiDiscoveryAndAdoption(t *testing.T) {
 // piSessionDir is the variable that moves pi's session store (pi 1.5.2).
 const piSessionDir = "PI_CODING_AGENT_SESSION_DIR"
 
-// piSessionRoot resolves a project's environment as mega does, then points
-// pi's session store at root, leaving the rest of the environment as it
-// resolved.
-type piSessionRoot struct {
-	root string
-	base service.Resolver
+// settingVariable resolves a project's environment as base does, then sets
+// one variable in it, leaving the rest as it resolved.
+type settingVariable struct {
+	name, value string
+	base        service.Resolver
 }
 
-func (r piSessionRoot) Resolve(ctx context.Context, dir, activate string) (*environ.Resolution, error) {
+func (r settingVariable) Resolve(ctx context.Context, dir, activate string) (*environ.Resolution, error) {
 	res, err := r.base.Resolve(ctx, dir, activate)
 	if err != nil {
 		return nil, err
 	}
-	res.Env = append(slices.DeleteFunc(res.Env, func(kv string) bool { return strings.HasPrefix(kv, piSessionDir+"=") }), piSessionDir+"="+r.root)
+	res.Env = append(slices.DeleteFunc(res.Env, func(kv string) bool { return strings.HasPrefix(kv, r.name+"=") }), r.name+"="+r.value)
 	return res, nil
 }

@@ -53,6 +53,17 @@
 // trips write files of their own beside or in their fixtures (the commands'
 // marker files, the held files R1 and R4 follow) and remove them.
 //
+// TestClaudeProfiles, TestCodexProfiles and TestPiProfiles add
+// testdata/profile-server.mjs to a launch as mega_shared and mega_studio,
+// names the operator's own settings must leave free. for its life the claude
+// one writes a native entry for the same script, named fixture, into
+// claude-rt1's .mcp.json, and a .claude/settings.local.json that asks before
+// mcp__mega_studio__echo; the pi one writes the entry into pi-rt1's
+// .pi/mcp.json and the pi adapter's testdata/echo-servers.ts into its .pi/extensions.
+// codex-rt1 has its own entry, and claude-rt1 must hold no local settings. each puts back whatever those paths held, answers only the
+// calls it asked for, with one Allow, and checks that no native MCP setting
+// changed.
+//
 // TestEachProjectRunsInItsOwnEnvironment needs both fixtures and devprj on
 // the interactive shell's PATH. for its life it writes a scratch .devprj, a
 // .mega/environment.yaml naming devprj and envprobe.sh into each fixture,

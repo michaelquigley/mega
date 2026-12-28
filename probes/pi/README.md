@@ -60,6 +60,10 @@ The probe was written against pi 1.1.0 and rerun against 1.5.2 on 2026-11-16 (ca
 - `scenarios/outside.json` (2026-11-16) asks for a file outside the checkout four times, with `~` and absolute, and with a space in its name. Its paths name the scratch folder `roundhouse-fixtures/outside-spike/`, made for the run and removed after: `node probe.mjs run --cwd <pi-rt1> --session-id $(uuidgen) --turns scenarios/outside.json --log logs/v<version>/outside.jsonl`. No dialog is expected, so none is answered.
 - `close-with-dialog.mjs . close|abort-then-close`, run in the fixture, leaves the extension's approval dialog pending and measures how pi ends when its input closes, then after one and two SIGTERMs.
 
+## Loading an extension (2026-12-28)
+
+`extension-load.mjs` reports whether an extension passed with `--extension` has loaded by the first `get_state` answer, what pi does when one fails to load, and which process group an MCP server it registers runs in. It takes the absolute path of a stdio MCP server that needs no arguments, such as the Codex fixture's `mcp/fixture-server.mjs`, makes and removes its own scratch, and runs no turn.
+
 ## Context use (2026-11-30)
 
 `usage.mjs` asks `get_session_stats` for the session's context use before any prompt, as the reply streams, at `agent_settled`, 3 s after, and on a second pi that resumes the session with no prompt. It runs on pi's own default model and sends no prompt unless that model comes from a provider `--local` names, so it never spends a hosted turn. One model turn.

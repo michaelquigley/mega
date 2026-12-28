@@ -8,6 +8,8 @@ FEATURE: Environments on central shows the machines at work. Five minutes of eac
 
 CHANGE: Each machine on central has a page of its own, opened from the grid. Its version, Rename, Revoke, Shut down and Restart Ranger have moved there, with its conversations of the last five minutes and its plan limits in full.
 
+CHANGE: The tested range for Claude Code now reaches 2.1.357, so mega no longer calls that build newer than it was tested with.
+
 ## v0.1.4
 
 CHANGE: **Claude Code conversations need `mega setup claude` once, before this build's first start.** Mega no longer runs its Claude bridge from the clone it was built in. Install this build, shut mega down when idle, run `mega setup claude` with the `--config` and `--data` mega runs with, and start it again. If your config sets `claude.shim` to a clone's `shim/claude`, remove it first, or keep it and look after that directory yourself. Codex, pi and central need nothing.
