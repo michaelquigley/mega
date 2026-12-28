@@ -60,8 +60,8 @@ const ask = async (method, path, data) => {
 const combined = () => ask('GET', '/api/state')
 
 const machines = {
-  fortyfive: under.machine('fortyfive', at(3)),
-  twentytwo: under.machine('twentytwo', at(4), { types: ['survey'] }),
+  fortyfive: under.machine('fortyfive', at(3), { mcp: { profiles: { Studio: ['baab'] } } }),
+  twentytwo: under.machine('twentytwo', at(4), { types: ['survey'], mcp: { profiles: { Studio: ['baab', 'hive'], Development: ['terminus'] } } }),
 }
 const local = async (name, method, path, body) => {
   const r = await fetch(`${machines[name].url}${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
@@ -347,6 +347,69 @@ const offered = async (name) => {
 }
 const typesOn = { twentytwo: await offered('twentytwo'), fortyfive: await offered('fortyfive') }
 check(typesOn.twentytwo.some((x) => x.includes('survey')) && !typesOn.fortyfive.some((x) => x.includes('survey')), `a type only twentytwo names is offered on its project alone (${typesOn.twentytwo.join(', ')} | ${typesOn.fortyfive.join(', ')})`)
+
+// MCP profiles, from central: each choice goes once, to the machine that owns
+// it, from the view its control was opened in. across a break of twentytwo's
+// link, an edit begun in the project's settings and a launch dialog opened
+// over it keep what was chosen and send nothing.
+const profilePuts = () => sent.filter((r) => r.method === 'PUT' && r.path.endsWith('/mcp-profile'))
+const stopped = await launch('twentytwo', 'echo\nstopped to be changed', { mcp_profile: 'Development' })
+await rest('twentytwo', stopped)
+await local('twentytwo', 'POST', `/api/conversations/${stopped}/release`)
+await until('it to stop', async () => (await conv('twentytwo', stopped)).state === 'none')
+await openAt('twentytwo', stopped)
+const openProfile = async () => {
+  await until('the item', async () => {
+    await a.getByRole('button', { name: 'More' }).click()
+    if (await a.getByRole('menuitem', { name: 'MCP profile: Development' }).isEnabled().catch(() => false)) return true
+    await a.keyboard.press('Escape')
+    return false
+  })
+  await a.getByRole('menuitem', { name: 'MCP profile: Development' }).click()
+  await dialog.waitFor()
+}
+const profileSelect = dialog.locator('.profile-field select')
+const saveProfile = dialog.getByRole('button', { name: 'Save the MCP profile' })
+await openProfile()
+await profileSelect.selectOption('Studio')
+const choicePath = route(`/api/conversations/${q('twentytwo', stopped)}/mcp-profile`)
+await a.route(choicePath, (r) => r.fulfill({ status: 502, json: { code: 'outcome_unknown', message: 'the answer from the machine was lost, so whether it was done is not known; check before asking again' } }))
+await saveProfile.click()
+check(await soon(async () => (await dialog.locator('.error').innerText().catch(() => '')).includes('the answer from the machine was lost')), 'a change of profile whose answer is lost says so, in its dialog')
+await a.waitForTimeout(1500)
+check(profilePuts().length === 1 && (await profileSelect.inputValue()) === 'Studio', 'it is not sent again, and the choice stays')
+await a.unroute(choicePath)
+await saveProfile.click()
+check((await soon(async () => (await conv('twentytwo', stopped)).mcp_profile === 'Studio')) && (await soon(async () => (await dialog.count()) === 0)), 'saved by a press of the operator’s, on twentytwo')
+check(profilePuts().length === 2 && profilePuts()[1].view === (await standing('twentytwo')).view && (await conv('twentytwo', stopped)).state === 'none', 'from twentytwo’s view, starting nothing')
+
+await a.evaluate((hash) => (window.location.hash = hash), `#/p/${q('twentytwo', project.twentytwo)}`)
+await a.locator('.disclosure.settings summary').click()
+const setting = a.locator('.settings .profile-form')
+const saveSetting = setting.getByRole('button', { name: 'Save the MCP profile for new conversations' })
+await setting.locator('select').selectOption('Studio')
+check(await saveSetting.isEnabled(), 'an edit of the project’s preference is begun')
+await a.locator('.project-actions').getByRole('button', { name: 'New conversation' }).click()
+await dialog.waitFor()
+await profileSelect.selectOption('Studio')
+await dialog.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nfrom an old view')
+const launchHere = dialog.locator('.actions button[type=submit]')
+must(await soon(() => launchHere.isEnabled()), 'and a launch with Studio is ready')
+wire.lose()
+check(await soon(() => launchHere.isDisabled(), 60000), 'twentytwo’s link lost, the launch waits')
+wire.restore()
+must(await live('twentytwo'), 'and it comes back')
+check((await soon(async () => (await dialog.locator('p[role=status]').innerText()).startsWith('This was opened from an earlier report'))) && (await launchHere.isDisabled()) && (await profileSelect.inputValue()) === 'Studio', 'the dialog still says Studio, and cannot launch')
+await dialog.getByRole('textbox', { name: 'Opening prompt' }).press('Control+Enter')
+await dialog.getByRole('button', { name: 'Cancel' }).click()
+await dialog.waitFor({ state: 'detached' })
+check((await setting.locator('select').inputValue()) === 'Studio' && (await saveSetting.isDisabled()) && (await setting.locator('.notice').innerText()).startsWith('This was opened from an earlier report'), 'nor can the edit in the settings, which is kept and says why')
+check(profilePuts().length === 2 && of('POST', `/api/projects/${q('twentytwo', project.twentytwo)}/conversations`).length === 0, 'nothing was sent from either')
+await setting.getByRole('button', { name: 'Cancel the change of MCP profile' }).click()
+await setting.locator('select').selectOption('Studio')
+await saveSetting.click()
+const preferenceOn = async (name) => (await local(name, 'GET', '/api/state')).projects.find((p) => p.id === project[name]).mcp_profile
+check((await soon(async () => (await preferenceOn('twentytwo')) === 'Studio')) && profilePuts().length === 3 && profilePuts()[2].view === (await standing('twentytwo')).view && (await preferenceOn('fortyfive')) === undefined, 'begun again it is saved once, on twentytwo alone, from the newer view')
 
 // Archive from central's page on an idle running conversation: the machine
 // that owns it releases the runtime and archives it in the one request, and

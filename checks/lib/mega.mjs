@@ -343,9 +343,26 @@ export async function requireScratchPort(port) {
   return port
 }
 
+// withMCP is a mega.yaml's text with these MCP profiles in place of any it
+// has: { profiles: { name: [server, ...] }, default: name }, or null for none.
+// every server is /bin/false, which the fakes name and never start.
+export function withMCP(text, mcp) {
+  const without = text.replace(/^mcp:\n(?:  .*\n)*/m, '')
+  if (!mcp) return without
+  const servers = [...new Set(Object.values(mcp.profiles).flat())]
+  return `${without}${[
+    'mcp:',
+    '  servers:',
+    ...servers.map((server) => `    ${server}: { command: /bin/false }`),
+    '  profiles:',
+    ...Object.entries(mcp.profiles).map(([name, members]) => `    ${JSON.stringify(name)}: [${members.join(', ')}]`),
+    ...(mcp.default ? [`  default: ${JSON.stringify(mcp.default)}`] : []),
+  ].join('\n')}\n`
+}
+
 // ranger enables the Ranger the mega runs, with its binary at
 // <dir>/ranger/bin/ranger, where the suite installs one (lib/ranger.mjs).
-export async function suite(name, { bare = false, tz, searchDirs = [], megaName = 'mega-check', projectsRoot, types = [], ranger = false } = {}) {
+export async function suite(name, { bare = false, tz, searchDirs = [], megaName = 'mega-check', projectsRoot, types = [], ranger = false, mcp = null } = {}) {
   const port = checkPort()
   if (reserved(port)) {
     cannotRun(`port ${port} is the operator’s mega, the default or the one before it; checks use another (MEGA_CHECK_PORT)`)
@@ -434,6 +451,10 @@ export async function suite(name, { bare = false, tz, searchDirs = [], megaName 
       ].join('\n'),
     )
   }
+
+  // setMCP writes the config's MCP profiles, for the next start.
+  const setMCP = (next) => writeFileSync(config, withMCP(readFileSync(config, 'utf8'), next))
+  if (mcp) setMCP(mcp)
 
   const steps = { passed: 0, failed: [] }
   const say = (s) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${s}`)
@@ -642,6 +663,7 @@ export async function suite(name, { bare = false, tz, searchDirs = [], megaName 
     // another mega beside the suite's.
     bin,
     config,
+    setMCP,
     servicePath,
     say,
     check,

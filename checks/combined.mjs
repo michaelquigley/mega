@@ -63,8 +63,8 @@ const combined = () => ask('GET', '/api/state')
 
 // the machines, each with work: a project of one name in one folder.
 const machines = {
-  fortyfive: under.machine('fortyfive', at(3)),
-  twentytwo: under.machine('twentytwo', at(4), { types: ['design', 'survey'] }),
+  fortyfive: under.machine('fortyfive', at(3), { mcp: { profiles: { Development: ['terminus'], Studio: ['baab'] }, default: 'Development' } }),
+  twentytwo: under.machine('twentytwo', at(4), { types: ['design', 'survey'], mcp: { profiles: { Studio: ['baab', 'hive'] } } }),
 }
 const post = async (name, path, body) => {
   const r = await fetch(`${machines[name].url}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -281,6 +281,11 @@ check(
   launchTypes.some((x) => x.includes('survey')) && (await soon(() => modelsOf('twentytwo') > modelsBefore.twentytwo)) && modelsOf('fortyfive') === modelsBefore.fortyfive,
   `it offers twentytwo’s types and asks twentytwo’s project for its models, never fortyfive’s (${launchTypes.join(', ')})`,
 )
+const profileField = railDialog.locator('.profile-field')
+const profilesOffered = async () => (await profileField.locator('option').allTextContents()).join()
+check((await profilesOffered()) === 'No profile,Studio' && (await profileField.locator('select').inputValue()) === '', `and twentytwo’s MCP profiles, which has no default (${await profilesOffered()})`)
+await profileField.locator('select').selectOption('Studio')
+check((await profileField.locator('p').innerText()).startsWith('Requests baab and hive.'), `its Studio has its own members (${await profileField.locator('p').innerText()})`)
 await railDialog.getByRole('button', { name: 'Launch', exact: true }).waitFor()
 await t.shot(a, 'rail-launch')
 await a.emulateMedia({ colorScheme: 'dark' })
@@ -293,6 +298,7 @@ const countsBefore = { fortyfive: (await local('fortyfive', '/api/state')).conve
 await ring('twentytwo').click()
 await popped.getByRole('button', { name: 'New conversation' }).click()
 await railDialog.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nstarted from the rail')
+await profileField.locator('select').selectOption('Studio')
 await railDialog.getByRole('button', { name: 'Launch', exact: true }).click()
 check(await soon(async () => a.url().includes(`#/c/${env.twentytwo}.`) && (await railDialog.count()) === 0), 'a launch opens the new conversation on twentytwo')
 const fromRail = a.url().split(`#/c/${env.twentytwo}.`)[1]
@@ -302,6 +308,43 @@ check(
   'in twentytwo’s project, with nothing started on fortyfive, the rail still folded',
 )
 await rest('twentytwo', fromRail)
+// one name on both machines: each conversation has its own machine's.
+const serversOf = async (name, id) => (await local(name, `/api/conversations/${id}/mcp`)).servers.map((s) => s.name)
+await until('its servers', async () => (await serversOf('twentytwo', fromRail)).length > 0)
+check((await serversOf('twentytwo', fromRail)).includes('hive'), 'the Studio it runs with is twentytwo’s')
+await a.evaluate((hash) => (window.location.hash = hash), `#/p/${q('fortyfive', project.fortyfive)}`)
+await a.locator('.project-page .owner-name').getByText('fortyfive').waitFor()
+await a.locator('.project-actions').getByRole('button', { name: 'New conversation' }).click()
+await railDialog.waitFor()
+check((await profileField.locator('select').inputValue()) === 'Development' && (await profileField.locator('option').count()) === 3, 'New conversation on fortyfive’s page starts at fortyfive’s default')
+await profileField.locator('select').selectOption('Studio')
+check((await profileField.locator('p').innerText()).startsWith('Requests baab. '), `and its Studio is fortyfive’s (${await profileField.locator('p').innerText()})`)
+await railDialog.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nthe other studio')
+await railDialog.getByRole('button', { name: 'Launch', exact: true }).click()
+await until('the launch', async () => a.url().includes(`#/c/${env.fortyfive}.`) && (await railDialog.count()) === 0)
+const otherStudio = a.url().split(`#/c/${env.fortyfive}.`)[1]
+await rest('fortyfive', otherStudio)
+await until('its servers', async () => (await serversOf('fortyfive', otherStudio)).length > 0)
+const onFortyfive = await serversOf('fortyfive', otherStudio)
+check(onFortyfive.includes('baab') && !onFortyfive.includes('hive'), `which is what it runs with (${onFortyfive.join(', ')})`)
+// the preference, set and cleared from central, on one machine alone.
+const profileSetting = a.locator('.settings .profile-form')
+const preference = async (name) => (await local(name, '/api/state')).projects.find((p) => p.id === project[name]).mcp_profile
+await a.evaluate((hash) => (window.location.hash = hash), `#/p/${q('twentytwo', project.twentytwo)}`)
+await a.locator('.project-page .owner-name').getByText('twentytwo').waitFor()
+await a.locator('.disclosure.settings summary').click()
+check((await profileSetting.locator('option').first().innerText()) === 'Machine default (No profile)', 'twentytwo’s settings say its machine suggests none')
+await profileSetting.locator('select').selectOption('Studio')
+await profileSetting.getByRole('button', { name: 'Save the MCP profile for new conversations' }).click()
+check((await soon(async () => (await preference('twentytwo')) === 'Studio')) && (await preference('fortyfive')) === undefined, 'a preference saved from central is twentytwo’s project’s, and not fortyfive’s')
+await until('the page to have it', async () => (await profileSetting.getByRole('button', { name: 'Cancel the change of MCP profile' }).count()) === 0)
+await profileSetting.locator('select').selectOption('')
+await profileSetting.getByRole('button', { name: 'Save the MCP profile for new conversations' }).click()
+check(await soon(async () => (await preference('twentytwo')) === undefined), 'and cleared from there')
+// fortyfive's goes, so that the steps after count what they did before.
+await post('fortyfive', `/api/conversations/${otherStudio}/release`)
+await until('it to stop', async () => (await local('fortyfive', '/api/state')).conversations.find((x) => x.id === otherStudio).state === 'none')
+await fetch(`${machines.fortyfive.url}/api/conversations/${otherStudio}`, { method: 'DELETE' })
 await a.evaluate((hash) => (window.location.hash = hash), reading.split('#')[1])
 check(await soon(async () => (await box.inputValue()) === 'a draft kept across the launch dialog'), 'and fortyfive’s conversation keeps its draft')
 
@@ -784,6 +827,8 @@ await a.getByRole('button', { name: 'Cancel' }).click()
 wire.restore()
 check(await soon(async () => (await nav(b).locator('[data-conversation]').count()) === 1 && (await b.locator('.conversation h1').innerText()) === 'survey of logs', 45000), 'once it reports, the filter finds its conversation and the address opens it')
 check(await soon(() => cold.locator('.project-page').isVisible()), 'the cold link too')
+await cold.locator('.disclosure.settings summary').click()
+check((await cold.locator('.settings .profile-field option').allTextContents()).join() === 'Machine default (No profile),Studio', 'with the MCP profiles twentytwo offers')
 check((await arranged()) === 'fortyfive* twentytwo* | twentytwo', 'and twentytwo’s project is back in hq and all projects, starred in both')
 check(await soon(async () => (await counted()) === '2 of 2'), 'and counts it again once it is back')
 await counting.close()

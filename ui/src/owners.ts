@@ -1,7 +1,7 @@
 import { createContext, useContext, useState } from 'react'
 import type { View } from './api'
 import { onCentral } from './central'
-import type { Environment, HarnessStatus, State } from './types'
+import type { Environment, HarnessStatus, McpProfile, State } from './types'
 
 // the machines behind the page. on central's page a project belongs to the
 // environment its owner names; a standalone mega is the one machine itself,
@@ -26,6 +26,10 @@ export interface Owner {
   view: View
   harnesses?: HarnessStatus[]
   types: string[]
+  // its MCP profiles, absent where its mega was built before them, and the
+  // one it suggests.
+  mcpProfiles?: McpProfile[]
+  mcpDefault?: string
 }
 
 // Standing is the newest generation heard of a machine, in a state read or on
@@ -58,13 +62,13 @@ export type OwnerOf = (id: string | undefined) => Owner
 // ownersOf is the lookup for a state: on a standalone page the service's own
 // fields, whatever is asked.
 export function ownersOf(state: State | null, standings: Standings): OwnerOf {
-  const local: Owner = { ...standalone, harnesses: state?.harnesses, types: state?.types ?? [] }
+  const local: Owner = { ...standalone, harnesses: state?.harnesses, types: state?.types ?? [], mcpProfiles: state?.mcp_profiles, mcpDefault: state?.mcp_default }
   const owners = new Map((state?.environments ?? []).map((environment) => [environment.id, ownerFrom(environment, standings.get(environment.id), state?.run)]))
   return (id) => (id === undefined ? local : owners.get(id)) ?? local
 }
 
 function ownerFrom(environment: Environment, standing: Standing | undefined, run: string | undefined): Owner {
-  const { name, harnesses, types } = environment
+  const { name, harnesses, types, mcp_profiles: mcpProfiles, mcp_default: mcpDefault } = environment
   const live = standing?.lost === null
   const connected = standing && environment.generation < standing.generation ? null : environment.connected
   let waits = null
@@ -78,7 +82,7 @@ function ownerFrom(environment: Environment, standing: Standing | undefined, run
   // a view that is not live has none: what is opened from it has nothing to
   // act with, and is opened again once the machine is live.
   const view = live && run !== undefined && standing ? `${run}.${standing.generation}` : undefined
-  return { name, live, lost: standing?.lost ?? null, connected, waits, view, harnesses, types }
+  return { name, live, lost: standing?.lost ?? null, connected, waits, view, harnesses, types, mcpProfiles, mcpDefault }
 }
 
 // Owners gives the page's lookup to what it shows.

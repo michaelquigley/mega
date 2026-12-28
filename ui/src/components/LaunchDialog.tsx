@@ -5,10 +5,12 @@ import { usePathSearch } from '../mention'
 import { effortsFor, useModels } from '../models'
 import { names, withContext } from '../naming'
 import { permissionModes } from '../permissions'
+import { profileGone, profileOffered } from '../profiles'
 import type { Conversation } from '../types'
 import { ModelPicker } from './ModelPicker'
 import { ContextsField, TypeToggles } from './Naming'
 import { PathList } from './PathList'
+import { ProfileSelect } from './ProfileSelect'
 import { IconButton } from './Icon'
 import { DialogStaleNotice } from './DialogStaleNotice'
 import { useOpened, type Owner } from '../owners'
@@ -20,6 +22,8 @@ interface LaunchDialogProps {
   // name, while the page lists it, and its machine on central.
   project: string | undefined
   owner: Owner
+  // the MCP profile the project prefers, absent where it follows its machine.
+  preferred: string | undefined
   // why each harness that cannot run from mega's environment cannot, by
   // harness; such a harness is offered disabled, with its reason.
   unavailable: Record<string, string>
@@ -37,7 +41,7 @@ interface LaunchDialogProps {
 // offers only concrete values, except claude's mode with no copy (below),
 // which the service copies at creation. claude settings that name no effort level
 // preselect none, and Launch waits until one is chosen.
-export function LaunchDialog({ projectId, project, owner, unavailable, types, held, onClose, onLaunched }: LaunchDialogProps) {
+export function LaunchDialog({ projectId, project, owner, preferred, unavailable, types, held, onClose, onLaunched }: LaunchDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const promptRef = useRef<HTMLTextAreaElement>(null)
   const [harness, setHarness] = useState(() => harnesses.find((h) => !unavailable[h.value])?.value ?? 'claude')
@@ -62,6 +66,12 @@ export function LaunchDialog({ projectId, project, owner, unavailable, types, he
   const model = own.model ?? copy?.model ?? ''
   const effort = own.effort ?? copy?.effort ?? ''
   const needsEffort = model !== '' && effort === '' && effortsFor(models, model).length > 0
+  // the MCP profile suggested as the dialog opened, and the operator's from
+  // then on, whatever the harness: a preference changed elsewhere meanwhile is
+  // for the next dialog.
+  const [suggested] = useState(preferred ?? owner.mcpDefault ?? '')
+  const [profile, setProfile] = useState(suggested)
+  const profileMissing = profileGone(owner.mcpProfiles, profile)
   const [name, setName] = useState('')
   const [chosenTypes, setChosenTypes] = useState<string[]>([])
   const [contexts, setContexts] = useState<string[]>([])
@@ -71,7 +81,7 @@ export function LaunchDialog({ projectId, project, owner, unavailable, types, he
   const listId = useId()
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const launchDisabled = submitting || !opened.current || prompt.trim() === '' || !!cannotRun || (models === null && !modelsError) || needsEffort
+  const launchDisabled = submitting || !opened.current || prompt.trim() === '' || !!cannotRun || (models === null && !modelsError) || needsEffort || profileMissing
 
   // showModal moves the focus to the dialog's first control, its close
   // button, so the prompt is focused after it.
@@ -94,6 +104,7 @@ export function LaunchDialog({ projectId, project, owner, unavailable, types, he
           permissionMode: harnessOf(harness)?.permissionModes ? (chosenMode ?? '') : '',
           model,
           effort,
+          mcpProfile: profile,
           types: names(chosenTypes),
           workingContexts: withContext(contexts, draft),
         }, opened.view),
@@ -111,6 +122,8 @@ export function LaunchDialog({ projectId, project, owner, unavailable, types, he
     launchLabel = 'Waiting for the harness to list its models'
   } else if (needsEffort) {
     launchLabel = 'Choose an effort level first'
+  } else if (profileMissing) {
+    launchLabel = 'Choose an MCP profile first'
   }
 
   return (
@@ -199,6 +212,7 @@ export function LaunchDialog({ projectId, project, owner, unavailable, types, he
             Your settings name no effort level for this model, so choose one.
           </p>
         )}
+        {profileOffered(owner.mcpProfiles, profile || suggested) && <ProfileSelect label="MCP profile" profiles={owner.mcpProfiles} value={profile} onChange={setProfile} />}
         <div className="opening-prompt">
           <label>
             Opening prompt

@@ -16,9 +16,12 @@
 //   of its own, the tab shows it once;
 //   its Environments page, opened afresh, says how long the link has been up,
 //   and the machine's mega only where it reports that; and its state gives the
-//   machine's MCP profiles only where the machine does;
+//   machine's MCP profiles only where the machine does, New conversation
+//   offering a choice of them then and launching as before otherwise;
 // - environment first: the machine restarted on the new build with its data,
-//   under the older central;
+//   under the older central, and MCP profiles in its config: a launch from the
+//   older central has none, though the machine suggests one and the project
+//   prefers one, and a conversation that asks for one still starts with it;
 // - either way, the machine connecting again by itself, with the enrollment it
 //   had; then a prompt from central that makes the fake ask, answered from
 //   Needs you: the fake harness receives the prompt once and the answer once,
@@ -88,7 +91,8 @@ const upgrade = async (direction) => {
   const combined = async () => (await a.context().request.get(`${under.origin}/api/state`)).json()
 
   const name = first ? 'fortyfive' : 'twentytwo'
-  const m = under.machine(name, at(3), { bin: from })
+  // a build from before MCP profiles passes over them in its config.
+  const m = under.machine(name, at(3), { bin: from, mcp: { profiles: { Development: ['terminus'], Studio: ['baab', 'hive'] }, default: 'Development' } })
   const { token, id: env } = await (await a.context().request.post(`${under.origin}/api/environments`, { headers: { Origin: under.origin, 'Mega-CSRF': csrf }, data: { name } })).json()
   must(m.enroll(`mega enroll localhost:${at(1)}`, token).status === 0, `${direction}: ${name} enrolls on the older build`)
   await m.start()
@@ -97,10 +101,11 @@ const upgrade = async (direction) => {
   must(await soon(live), `${direction}: ${name} is live`)
   const credential = m.credential()
 
-  const post = async (path, body) => {
-    const r = await fetch(`${m.url}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const post = async (path, body, method = 'POST') => {
+    const r = await fetch(`${m.url}${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`)
-    return r.json()
+    const text = await r.text()
+    return text ? JSON.parse(text) : null
   }
   const local = async (path) => (await fetch(`${m.url}${path}`)).json()
   const project = (await post('/api/projects', { name: 'mega', checkout: t.checkout(`mega-${name}`) })).id
@@ -180,6 +185,47 @@ const upgrade = async (direction) => {
     check((await uptimes()).some((text) => /^mega up \d/.test(text)) === reports, `${direction}: and how long its mega has, ${reports ? 'which it reports' : 'only once it reports it, which the older build does not'}`)
     const offers = (await local('/api/state')).mcp_profiles
     check(JSON.stringify((await standing()).mcp_profiles) === JSON.stringify(offers), `${direction}: and its state ${offers ? 'has the MCP profiles the machine offers' : 'has no MCP profiles for a machine that says nothing of them'}`)
+  }
+
+  // New conversation from this central's page. it offers a profile only where
+  // both the central and the machine know of them.
+  const conversation = async (id) => (await local('/api/state')).conversations.find((c) => c.id === id)
+  const servers = async (id) => ((await local(`/api/conversations/${id}/mcp`)).servers ?? []).map((s) => s.name)
+  const launchHere = async () => {
+    const known = ((await standing()).mcp_profiles ?? []).length > 0
+    await a.goto(`${under.origin}/#/p/${env}.${project}`)
+    await a.locator('.project-actions').getByRole('button', { name: 'New conversation' }).click()
+    const dialog = a.locator('dialog[open]')
+    await dialog.getByRole('textbox', { name: 'Opening prompt' }).fill('echo\nlaunched after the upgrade')
+    const offered = (await dialog.locator('.profile-field').count()) > 0
+    await until('Launch', () => dialog.getByRole('button', { name: 'Launch', exact: true }).isEnabled())
+    await dialog.getByRole('button', { name: 'Launch', exact: true }).click()
+    await until('the launch', async () => (await dialog.count()) === 0 && a.url().includes(`#/c/${env}.`))
+    const launched = a.url().split(`#/c/${env}.`)[1]
+    await until('its servers', async () => (await servers(launched)).length > 0)
+    return { known, offered, asked: (await conversation(launched)).mcp_profile, servers: await servers(launched) }
+  }
+  if (first) {
+    const got = await launchHere()
+    check(got.offered === got.known && (got.known || (got.asked === undefined && !got.servers.includes('terminus'))), `${direction}: New conversation ${got.known ? 'offers the machine’s MCP profiles' : 'offers no MCP profile for the older machine, and launches as before'}`)
+  } else {
+    await post(`/api/projects/${project}/mcp-profile`, { mcp_profile: 'Studio' }, 'PUT')
+    const profiled = (await post(`/api/projects/${project}/conversations`, { harness: 'claude', prompt: 'echo\nwith the studio', mcp_profile: 'Studio' })).id
+    await until('its turn to end', async () => ((c) => c.state === 'running' && !c.turn_active && c.last_seq > 2)(await conversation(profiled)))
+    await post(`/api/conversations/${profiled}/release`)
+    await until('it to stop', async () => (await conversation(profiled)).state === 'none')
+    const got = await launchHere()
+    check(
+      got.offered === got.known && (got.known ? got.asked === 'Studio' : got.asked === undefined && !got.servers.includes('terminus') && !got.servers.includes('baab')),
+      `${direction}: with a machine default and a project preference, New conversation ${got.known ? 'starts at the preference' : 'from the older central launches with no profile'} (${got.servers.join(', ')})`,
+    )
+    await a.evaluate((hash) => (window.location.hash = hash), `#/c/${env}.${profiled}`)
+    const startButton = a.getByRole('button', { name: 'Start the runtime on this session, sending nothing' })
+    await until('Start', () => startButton.isEnabled())
+    await startButton.click()
+    await until('its servers', async () => (await servers(profiled)).length > 0)
+    const started = await servers(profiled)
+    check(started.includes('baab') && started.includes('hive') && (await conversation(profiled)).mcp_profile === 'Studio', `${direction}: and a conversation that asks for Studio starts with it (${started.join(', ')})`)
   }
 
   const protocol = (await combined()).protocol

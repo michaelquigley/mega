@@ -20,7 +20,8 @@ import { type Owner } from '../owners'
 import { RequestCard } from './RequestCard'
 import { HarnessIcon } from './HarnessIcon'
 import { McpPanel } from './Mcp'
-import { mcpSummaryText, mcpTrouble, mcpTroubleText } from '../mcp'
+import { mcpItemText, mcpTrouble, mcpTroubleText } from '../mcp'
+import { profileGone, profileOffered } from '../profiles'
 import { environmentReason } from '../checkout'
 import { dialogOpen } from '../modal'
 import { edit, forget, lostOn, send, settle, useKept } from '../drafts'
@@ -137,7 +138,7 @@ type Open = 'release' | 'naming' | 'remove' | 'mcp' | null
 // is one line at rest, takes the focus when the conversation is opened, and
 // opens once it holds a draft and focus is anywhere in the cluster.
 export function InputPanel(props: InputPanelProps) {
-  const { conversation, project, owner, waits, readable, log, stale, error, attempt, onOrphaned, showNative, onShowNative, onRemoved, newer, onLatest, heldBy, dock, isFollowing, types, held } = props
+  const { conversation, project, owner, waits, readable, log, stale, error, attempt, onOrphaned, showNative, onShowNative, onRemoved, newer, onLatest, dock, isFollowing, types, held } = props
   // a command waits while another is out, or for the machine.
   const busy = props.busy || waits !== null
   // what a command asks carries the view it was pressed in (owners.ts).
@@ -221,6 +222,12 @@ export function InputPanel(props: InputPanelProps) {
   }, [menu])
 
   const { state, turn_active: active, pending } = conversation
+  // the profile the next start would ask for, where the machine no longer
+  // holds it: a start would be refused, so every way of starting waits for
+  // another to be chosen. a running conversation takes prompts as before.
+  const profile = conversation.mcp_profile ?? ''
+  const lostProfile = state === 'none' && profileGone(owner.mcpProfiles, profile)
+  const heldBy = props.heldBy ?? (lostProfile ? `Its MCP profile, ${profile}, is unavailable: choose another in More` : null)
   const background = conversation.background ?? []
   const docked = [...pending].sort((a, b) => (Date.parse(a.at ?? '') || 0) - (Date.parse(b.at ?? '') || 0))
   // the approval the keys answer: the oldest docked, never a question, so
@@ -479,6 +486,7 @@ export function InputPanel(props: InputPanelProps) {
   // own: only this gesture starts a runtime without a prompt.
   const canStart = state === 'none' && !!conversation.native_id
   const harness = harnessOf(conversation.harness)
+  const mcpItem = mcpItemText(conversation, owner.mcpProfiles)
   // a pi dialog holds pi open: closing its input does not stop it, so a
   // release ends its process, and the command the dialog gates never runs.
   const piDialogPending = conversation.harness === 'pi' && pending.length > 0
@@ -552,7 +560,7 @@ export function InputPanel(props: InputPanelProps) {
             <MenuItem icon="unarchive" word="Re-activate" disabled={busy} onClick={reactivate} />
           ) : (
             <>
-              {harness?.listsMcp && <MenuItem icon="extension" word={mcpSummaryText(conversation)} disabled={waits !== null} onClick={() => choose('mcp')} />}
+              {mcpItem !== null && <MenuItem icon="extension" word={mcpItem} disabled={waits !== null} onClick={() => choose('mcp')} />}
               {/* Start is the input panel's control, offered here beside
                   Release and enabled exactly when that control is. */}
               <MenuItem
@@ -642,6 +650,11 @@ export function InputPanel(props: InputPanelProps) {
         </div>
       ) : (
         <>
+        {lostProfile && (
+          <p className="notice profile-lost" role="status">
+            This conversation&apos;s MCP profile, {profile}, is no longer in the machine&apos;s mega.yaml, so it cannot start. Choose another or No profile in More, or put {profile} back and restart mega.
+          </p>
+        )}
         <ActivityLine conversation={conversation} log={log} stale={stale} />
         <form className="reply" ref={formRef} onSubmit={(event) => void onSend(event)}>
           {expanded && (
@@ -790,7 +803,7 @@ export function InputPanel(props: InputPanelProps) {
         </>
       )}
 
-      {open === 'mcp' && <McpPanel conversation={conversation} onClose={() => setOpen(null)} />}
+      {open === 'mcp' && <McpPanel conversation={conversation} owner={owner} busy={busy} onClose={() => setOpen(null)} />}
       {open === 'release' && (
         <Dialog title="Release this conversation" onClose={() => setOpen(null)}>
           {(opened) => (
@@ -798,6 +811,7 @@ export function InputPanel(props: InputPanelProps) {
             <p>
               Release stops the runtime. The next prompt or Start brings the conversation back on the same session.
               {(active || pending.length > 0) && ' The turn in flight is interrupted first.'}
+              {profileOffered(owner.mcpProfiles, profile) && ' While it is stopped, More can change its MCP profile.'}
             </p>
             {piDialogPending && (
               <p className="notice release-pi-dialog">

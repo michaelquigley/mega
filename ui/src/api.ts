@@ -184,6 +184,11 @@ export function unanswered(machine: string, failure: unknown): string | null {
 export const renameProject = (id: string, name: string, view: View) =>
   request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, { name }, undefined, viewed(view))
 
+// setProjectMcpProfile sets the MCP profile a project prefers for new
+// conversations, '' to follow its machine's default.
+export const setProjectMcpProfile = (id: string, name: string, view: View) =>
+  request<Project>('PUT', `/api/projects/${encodeURIComponent(id)}/mcp-profile`, { mcp_profile: name }, undefined, viewed(view))
+
 // a star in all projects is the project's own: the service writes it, and
 // every browser learns of it through the stream's state_changed. central's
 // are its own, and never reach a machine.
@@ -237,6 +242,8 @@ export interface LaunchChoice {
   permissionMode: string
   model: string
   effort: string
+  // '' for none, which is sent as nothing at all.
+  mcpProfile: string
   types: string[]
   workingContexts: string[]
 }
@@ -249,6 +256,7 @@ export const startConversation = (projectId: string, harness: string, name: stri
     permission_mode: choice.permissionMode,
     model: choice.model,
     effort: choice.effort,
+    ...(choice.mcpProfile ? { mcp_profile: choice.mcpProfile } : {}),
     types: choice.types,
     working_contexts: choice.workingContexts,
   }, undefined, viewed(view))
@@ -285,6 +293,11 @@ export const setModel = (id: string, model: string, effort: string, view: View) 
 
 export const setPermissionMode = (id: string, mode: string, view: View) =>
   request<ModeOutcome>('POST', `${conversationPath(id)}/permission-mode`, { mode }, undefined, viewed(view))
+
+// setConversationMcpProfile sets the MCP profile a stopped conversation's next
+// start asks for, '' for none. it starts nothing.
+export const setConversationMcpProfile = (id: string, name: string, view: View) =>
+  request<Conversation>('PUT', `${conversationPath(id)}/mcp-profile`, { mcp_profile: name }, undefined, viewed(view))
 
 // updateConversation replaces a conversation's name, types and working
 // contexts, each whole.

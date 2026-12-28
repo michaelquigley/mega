@@ -642,6 +642,56 @@ pre {
   width: 10px;
 }
 
+/* the choice of an MCP profile, with what it requests under it: the same
+   field in New conversation, a project's settings and the MCP dialog. a long
+   name is cut in the closed control, never wider than its place. */
+.profile-field,
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.profile-field label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.profile-field select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.profile-field p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings .profile-form {
+  margin-top: 16px;
+  max-width: 480px;
+}
+
+/* its Save belongs to the choice, not to the foot of the dialog. */
+dialog .profile-form .actions {
+  margin: 0;
+  padding: 0;
+  position: static;
+}
+
+.profile-lost {
+  overflow-wrap: anywhere;
+}
+
+.mcp-reported {
+  border-top: 1px solid var(--line);
+  font-size: inherit;
+  margin: 0;
+  padding-top: 12px;
+}
+
 .mcp-servers,
 .mcp-tools {
   list-style: none;

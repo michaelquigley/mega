@@ -7,7 +7,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { certificate } from './front.mjs'
-import { until } from './mega.mjs'
+import { until, withMCP } from './mega.mjs'
 
 export const username = 'the-operator'
 
@@ -60,14 +60,15 @@ export function central(t, { port: centralPort, frontPort, tls, bin = t.bin, nam
 
   // the machines: megas as the suite's own is, each with its data, log and
   // trust in this run's certificate, or the root tls named. ranger names the
-  // Ranger binary of a machine of a suite that enables one.
-  const machine = (name, port, { types = [], bin: machineBin = bin, ranger } = {}) => {
+  // Ranger binary of a machine of a suite that enables one, and mcp is its
+  // MCP profiles (withMCP).
+  const machine = (name, port, { types = [], bin: machineBin = bin, ranger, mcp = null } = {}) => {
     const at = join(t.dir, name)
     mkdirSync(at)
     const settings = join(at, 'mega.yaml')
     writeFileSync(
       settings,
-      readFileSync(join(t.dir, 'mega.yaml'), 'utf8')
+      withMCP(readFileSync(join(t.dir, 'mega.yaml'), 'utf8'), mcp)
         .replace(/^listen: .*$/m, `listen: 127.0.0.1:${port}`)
         .replace(/^data: .*$/m, `data: ${join(at, 'data')}`)
         .replace(/^name: .*$/m, `name: ${name}`)

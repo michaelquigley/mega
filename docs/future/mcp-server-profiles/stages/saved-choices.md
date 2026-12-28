@@ -2,6 +2,7 @@
 title: Remember the project preference and the conversation choice
 status: built
 terminus: not_clean 1473d033b537
+accepted: 2026-12-28
 ---
 
 # Stage 2

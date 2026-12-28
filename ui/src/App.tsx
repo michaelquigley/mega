@@ -1144,6 +1144,7 @@ export function App({ session }: { session?: StreamSession }) {
               projectId={launching}
               project={launchProject?.name}
               owner={owners(launchProject?.owner)}
+              preferred={launchProject?.mcp_profile}
               unavailable={Object.fromEntries((launchProject?.environment?.missing ?? []).map((m) => [m.harness, m.reason]))}
               types={session ? owners(launchProject?.owner).types : offeredTypes}
               held={heldContexts(active, launching)}

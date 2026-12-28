@@ -1,7 +1,7 @@
 ---
 title: mcp server profiles
-state: building
-since: 2026-12-27
+state: evaluating
+since: 2026-12-28
 created: 2026-12-27
 tags: [feature]
 ---

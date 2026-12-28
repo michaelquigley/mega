@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { select } from '../selection'
-import { joinWorkspace, leaveWorkspace, reactivateConversation, removeProject, renameProject, starInWorkspace, starProject, type View } from '../api'
+import { joinWorkspace, leaveWorkspace, reactivateConversation, removeProject, renameProject, starInWorkspace, starProject, setProjectMcpProfile, type View } from '../api'
 import { environmentReason, missingReason } from '../checkout'
 import { harnessLabel } from '../harnesses'
 import { contextGroups, rowName } from '../naming'
@@ -9,6 +9,8 @@ import type { Conversation, Project, Workspace } from '../types'
 import { AttentionMark } from './AttentionMark'
 import { environmentState } from '../environment'
 import { EnvironmentNotice, EnvironmentSection } from './EnvironmentSection'
+import { profileGone, profileOffered } from '../profiles'
+import { ProfileSelect } from './ProfileSelect'
 import { Icon, IconButton } from './Icon'
 import { fullTime, shortTime } from '../zone'
 import { Types, WorkingContexts } from './Naming'
@@ -243,6 +245,7 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
         >
           <fieldset className="commands" disabled={owner.waits !== null}>
             <RenameField key={project.name} project={project} onRename={(name) => void attempt(() => renameProject(project.id, name, owner.view))} />
+            {profileOffered(owner.mcpProfiles, project.mcp_profile ?? '') && <ProfileField key={project.mcp_profile ?? ''} project={project} owner={owner} />}
           </fieldset>
           {/* the workspaces are the page's own arrangement, central's on
               central, and never wait for the project's machine. */}
@@ -322,6 +325,52 @@ function RenameField({ project, onRename }: { project: Project; onRename: (name:
       <label htmlFor="project-name">Name</label>
       <input id="project-name" value={name} onChange={(event) => setName(event.target.value)} />
       <IconButton type="submit" icon="edit" label="Rename the project" word="Rename" disabled={name.trim() === '' || name.trim() === project.name} />
+    </form>
+  )
+}
+
+// ProfileField is the MCP profile the project prefers for new conversations,
+// changed on Save, with the machine's default as the choice of none. an edit
+// is saved from the view it was begun in, and waits once the machine's view
+// has moved on. it is keyed by the preference, so it starts again from the one
+// the stream brings.
+function ProfileField({ project, owner }: { project: Project; owner: Owner }) {
+  const saved = project.mcp_profile ?? ''
+  const [edit, setEdit] = useState<{ name: string; view: View } | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const name = edit?.name ?? saved
+  const current = edit === null || !onCentral || (edit.view !== undefined && edit.view === owner.view)
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (edit === null || saving || !current || name === saved || profileGone(owner.mcpProfiles, name)) {
+      return
+    }
+    setSaving(true)
+    setError(null)
+    try {
+      await setProjectMcpProfile(project.id, name, edit.view)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure))
+    }
+    setSaving(false)
+  }
+  return (
+    <form className="profile-form" onSubmit={(event) => void onSubmit(event)}>
+      <ProfileSelect
+        label="MCP profile for new conversations"
+        profiles={owner.mcpProfiles}
+        value={name}
+        fallback={owner.mcpDefault ?? ''}
+        disabled={saving}
+        onChange={(next) => setEdit({ name: next, view: edit ? edit.view : owner.view })}
+      />
+      {!current && <p className="notice">{movedOn}</p>}
+      {error && <p className="error">{error}</p>}
+      <span className="actions-row">
+        <IconButton type="submit" icon="check" label="Save the MCP profile for new conversations" word="Save" disabled={saving || !current || name === saved || profileGone(owner.mcpProfiles, name)} />
+        {edit !== null && name !== saved && <IconButton icon="close" label="Cancel the change of MCP profile" disabled={saving} onClick={() => setEdit(null)} />}
+      </span>
     </form>
   )
 }

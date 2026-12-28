@@ -22,6 +22,16 @@ export interface Project {
   // where that machine has Ranger enabled, running or not; absent where it
   // has not, or is too old to say.
   ranger_project?: string
+  // mcp_profile is the MCP profile the project prefers for new conversations;
+  // absent where it follows its machine's default.
+  mcp_profile?: string
+}
+
+// McpProfile is one of a machine's MCP profiles, by its name and its
+// servers' names, which are all a page is told of them.
+export interface McpProfile {
+  name: string
+  servers: string[]
 }
 
 // ProjectEnvironment is a project's shell environment: the repository's
@@ -184,6 +194,9 @@ export interface Conversation {
   permission_mode_choice?: string
   model_choice?: string
   effort_choice?: string
+  // the MCP profile every launch asks for, absent for none. what the harness
+  // then reports is mcp, below.
+  mcp_profile?: string
   // the effort the harness reported, where it reports one (codex). claude
   // never does, so its effort is only ever what was requested.
   effort?: string
@@ -355,6 +368,11 @@ export interface State {
   // the types the launch dialog offers, as mega's config names them; on
   // central each machine's own are with it, in environments.
   types?: string[]
+  // the machine's MCP profiles, by name, [] for none, and the one it suggests
+  // for a new conversation; both absent from a mega built before them, and at
+  // central, where each machine's own are with it, in environments.
+  mcp_profiles?: McpProfile[]
+  mcp_default?: string
   // the named workspaces, in the order they were created; [] for none. All
   // projects is not among them: its members are every project, and its
   // stars are each project's own.
@@ -384,6 +402,9 @@ export interface Environment {
   mismatched?: number
   harnesses?: HarnessStatus[]
   types: string[]
+  // the machine's MCP profiles, as State has a standalone mega's.
+  mcp_profiles?: McpProfile[]
+  mcp_default?: string
   // shutdown is the machine's own gate, as it last reported it.
   shutdown?: ShutdownGate
 }
