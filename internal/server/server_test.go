@@ -24,6 +24,10 @@ import (
 	"github.com/michaelquigley/mega/internal/service"
 )
 
+// mcpSentinel is in all the config says of an MCP server but its name, which
+// is all a page may be told.
+const mcpSentinel = "sentinel_7c1f"
+
 // fixture is a real service over a disposable registry and a fake harness.
 // client and dialer reach it at url, over loopback TCP or over a link
 // (startLinked).
@@ -76,6 +80,11 @@ func build(t *testing.T, onScan func(string, int64)) (*fixture, *Server) {
 		EventLogPath: func(id string) string { return filepath.Join(logs, id, "events.jsonl") },
 		Harnesses:    []harness.Harness{fake},
 		Types:        []string{"design", "review"},
+		MCPProfiles: []service.MCPProfile{
+			{Name: "Development", Servers: []harness.StdioServer{{Name: "terminus", Command: "/opt/" + mcpSentinel, Args: []string{mcpSentinel}}}},
+			{Name: "Studio", Servers: []harness.StdioServer{{Name: "terminus", Command: "/opt/" + mcpSentinel}, {Name: "baab", Command: "/opt/baab", Args: []string{mcpSentinel}, EnvVars: []string{"VAR_" + mcpSentinel}}}},
+		},
+		MCPDefault: "Development",
 		// bash from a base with a temporary HOME: no start-up file of the
 		// operator's is read.
 		Resolver: noProfile(service.DefaultResolver([]string{"HOME=" + t.TempDir(), "SHELL=/bin/bash"})),

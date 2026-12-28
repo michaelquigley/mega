@@ -44,6 +44,12 @@ type Options struct {
 	// state read carries to the page. the service holds no conversation
 	// to them.
 	Types []string
+	// MCPProfiles are the MCP profiles a launch can ask for, in the order
+	// they are offered, and MCPDefault the one a new conversation is
+	// suggested where its project prefers none (config mcp). neither changes
+	// while the service runs.
+	MCPProfiles []MCPProfile
+	MCPDefault  string
 	// OnScan, when a test sets it, runs at each event a history read passes,
 	// before the read moves on. it is called with no lock held, so it may
 	// block to hold the read open.
@@ -77,6 +83,11 @@ type State struct {
 	// Types are the types the launch dialog offers, as the config names
 	// them (Options.Types).
 	Types []string
+
+	// MCPProfiles are the MCP profiles on offer, by name and their servers'
+	// names, and MCPDefault the one suggested, empty for none.
+	MCPProfiles []MCPOffer
+	MCPDefault  string
 
 	// Workspaces are the named workspaces with their members and stars, in
 	// the order they were created. which one a page shows is the page's.
@@ -130,6 +141,8 @@ type Service struct {
 	// home directory.
 	projectsRoot string
 	types        []string
+	mcpProfiles  []MCPProfile
+	mcpDefault   string
 	gate         shutdownGate
 	// background counts the work the service starts for itself: the start-up
 	// check of the harnesses, a read of their versions and a configuration
@@ -177,6 +190,8 @@ func New(reg *registry.Registry, opts Options) (*Service, error) {
 		outside:      outsideSearch{dirs: opts.SearchDirs},
 		projectsRoot: opts.ProjectsRoot,
 		types:        opts.Types,
+		mcpProfiles:  opts.MCPProfiles,
+		mcpDefault:   opts.MCPDefault,
 	}
 	if s.isUntrusted == nil {
 		s.isUntrusted = func(string) bool { return false }
@@ -228,7 +243,7 @@ func (s *Service) State() (State, error) {
 	}
 	harnesses := s.harnessStatusLocked()
 	s.mu.Unlock()
-	return State{Projects: doc.Projects, Conversations: conversations, NeedsYou: needsYou(conversations), Gate: gate, Environments: states, Harnesses: harnesses, Types: s.types, Workspaces: doc.Workspaces}, nil
+	return State{Projects: doc.Projects, Conversations: conversations, NeedsYou: needsYou(conversations), Gate: gate, Environments: states, Harnesses: harnesses, Types: s.types, MCPProfiles: s.mcpOffers(), MCPDefault: s.mcpDefault, Workspaces: doc.Workspaces}, nil
 }
 
 // RegisterProject adds an existing checkout to mega. an empty name
@@ -281,11 +296,14 @@ func (s *Service) RenameProject(id, name string) (model.Project, error) {
 type ProjectChange struct {
 	Name    *string
 	Starred *bool
+	// MCPProfile is the preference for new conversations, empty to follow
+	// the machine's default.
+	MCPProfile *string
 }
 
-// UpdateProject changes a project's display name, its star in all projects,
-// or both, in one registry write. a star is state like the name: written
-// only here, the same in every browser, and in memory only once the write is
+// UpdateProject changes a project's display name, its star in all projects
+// or its preferred MCP profile, in one registry write. each is written only
+// here, the same in every browser, and in memory only once the write is
 // confirmed.
 func (s *Service) UpdateProject(id string, change ProjectChange) (model.Project, error) {
 	var name string
@@ -295,7 +313,12 @@ func (s *Service) UpdateProject(id string, change ProjectChange) (model.Project,
 			return model.Project{}, newError(CodeInvalid, "name is required")
 		}
 	}
-	if change.Name == nil && change.Starred == nil {
+	if change.MCPProfile != nil {
+		if err := s.checkMCPProfile(*change.MCPProfile); err != nil {
+			return model.Project{}, err
+		}
+	}
+	if change.Name == nil && change.Starred == nil && change.MCPProfile == nil {
 		return model.Project{}, newError(CodeInvalid, "nothing to change: give a name or starred")
 	}
 	var project model.Project
@@ -311,6 +334,9 @@ func (s *Service) UpdateProject(id string, change ProjectChange) (model.Project,
 		}
 		if change.Starred != nil {
 			doc.Projects[i].Starred = *change.Starred
+		}
+		if change.MCPProfile != nil {
+			doc.Projects[i].MCPProfile = *change.MCPProfile
 		}
 		project = doc.Projects[i].Clone()
 		return nil

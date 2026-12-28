@@ -5,10 +5,12 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -119,6 +121,8 @@ func start(cfg *config.Config) (*instance, error) {
 		SearchDirs:   cfg.PathSearch.Directories,
 		ProjectsRoot: cfg.ProjectsRoot,
 		Types:        cfg.Types,
+		MCPProfiles:  mcpProfiles(cfg.MCP),
+		MCPDefault:   cfg.MCP.Default,
 		Exit:         exitAtFailedWrite,
 	})
 	if err != nil {
@@ -330,6 +334,21 @@ func environmentResolver(cfg config.Environment) (*environ.Resolver, error) {
 		resolver.Timeout = timeout
 	}
 	return resolver, nil
+}
+
+// mcpProfiles is the config's MCP profiles by name, each with its servers as
+// a launch passes them.
+func mcpProfiles(cfg config.MCP) []service.MCPProfile {
+	var profiles []service.MCPProfile
+	for _, name := range slices.Sorted(maps.Keys(cfg.Profiles)) {
+		profile := service.MCPProfile{Name: name}
+		for _, id := range cfg.Profiles[name] {
+			server := cfg.Servers[id]
+			profile.Servers = append(profile.Servers, harness.StdioServer{Name: id, Command: server.Command, Args: server.Args, EnvVars: server.EnvVars})
+		}
+		profiles = append(profiles, profile)
+	}
+	return profiles
 }
 
 // snapshotStore is the configuration snapshot store under the data

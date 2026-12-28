@@ -70,7 +70,11 @@ type Conversation struct {
 	PermissionMode string `dd:",+omitempty"`
 	Model          string `dd:",+omitempty"`
 	Effort         string `dd:",+omitempty"`
-	ReadSeq        int64  // reading position
+	// MCPProfile names the MCP profile every launch asks for, empty for
+	// none, as in a registry written before profiles. the config holds what
+	// it means, and may no longer hold the name: a launch then refuses.
+	MCPProfile string `dd:"mcp_profile,+omitempty"`
+	ReadSeq    int64  // reading position
 
 	// ArchivedAt is when the operator archived the conversation; zero while
 	// it is active. an archived conversation is read, renamed, removed or

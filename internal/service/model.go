@@ -17,12 +17,14 @@ import (
 
 // LaunchChoice is what the operator chose at launch: the permission mode
 // (claude only), the model and the effort, of which one left empty is copied
-// once from the harness's settings (copyFor); and the conversation's types
-// and working contexts, which are only recorded.
+// once from the harness's settings (copyFor); the MCP profile, of which none
+// is none, whatever the project or the machine prefers; and the
+// conversation's types and working contexts, which are only recorded.
 type LaunchChoice struct {
 	PermissionMode  string
 	Model           string
 	Effort          string
+	MCPProfile      string
 	Types           []string
 	WorkingContexts []string
 }

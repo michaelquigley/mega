@@ -25,6 +25,11 @@ type Project struct {
 	// repository's file: ignore it, or run another activation. none means the
 	// file decides.
 	EnvOverride *EnvOverride `dd:",+omitempty"`
+	// MCPProfile is the MCP profile the launch dialog suggests for a new
+	// conversation here; empty follows the machine's default. it is a name
+	// only, kept when the config no longer holds it, and no conversation
+	// takes it but by a launch that sends it.
+	MCPProfile string `dd:"mcp_profile,+omitempty"`
 
 	// Untrusted is the claude trust notice. it is computed when read and never
 	// persisted, because the operator can change it from a terminal at any time.

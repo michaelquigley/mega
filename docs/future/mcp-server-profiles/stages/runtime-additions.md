@@ -2,6 +2,7 @@
 title: Add stdio servers at native launch and resume
 status: built
 terminus: not_clean ddaf9da882e2
+accepted: 2026-12-28
 ---
 
 # Stage 1

@@ -56,6 +56,16 @@ type station struct {
 // same checkout have the same of everything.
 func newStation(t *testing.T, checkout string, types ...string) *station {
 	t.Helper()
+	return newStationOffering(t, checkout, nil, types...)
+}
+
+// newStationOffering is newStation with MCP profiles, the first the default.
+func newStationOffering(t *testing.T, checkout string, profiles []service.MCPProfile, types ...string) *station {
+	t.Helper()
+	preferred := ""
+	if len(profiles) > 0 {
+		preferred = profiles[0].Name
+	}
 	dir := t.TempDir()
 	reg, err := registry.Load(filepath.Join(dir, "registry.yaml"))
 	if err != nil {
@@ -81,6 +91,8 @@ func newStation(t *testing.T, checkout string, types ...string) *station {
 		EventLogPath: func(id string) string { return filepath.Join(dir, "conversations", id, "events.jsonl") },
 		Harnesses:    []harness.Harness{s.fake},
 		Types:        types,
+		MCPProfiles:  profiles,
+		MCPDefault:   preferred,
 		Resolver:     resolver,
 		OnScan: func(id string, seq int64) {
 			if fn := s.onScan.Load(); fn != nil {

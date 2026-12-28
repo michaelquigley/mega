@@ -2,6 +2,7 @@ package registry
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -482,4 +483,46 @@ func TestRetiredTagsAreDroppedAtTheNextWrite(t *testing.T) {
 	if strings.Contains(string(data), "tags") || !strings.Contains(string(data), "starred: true") || !strings.Contains(string(data), "read_seq: 4") || !strings.Contains(string(data), "\nversion: 1\n") {
 		t.Errorf("the next write:\n%s", data)
 	}
+}
+
+// a registry written before MCP profiles reads as none chosen, and a write
+// that chooses none adds nothing. a name chosen is kept, whatever it names,
+// through a load and another write.
+func TestMCPProfileNames(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.yaml")
+	old := []byte("version: 1\nprojects:\n  - id: p1\n  - id: p2\n    mcp_profile: \"\"\nconversations:\n  - id: c1\n  - id: c2\n    mcp_profile: Removed\n")
+	if err := os.WriteFile(path, old, 0600); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := func(want string) {
+		t.Helper()
+		doc := reg.Snapshot()
+		if got := fmt.Sprintf("%q %q %q %q", doc.Projects[0].MCPProfile, doc.Projects[1].MCPProfile, doc.Conversations[0].MCPProfile, doc.Conversations[1].MCPProfile); got != want {
+			t.Errorf("held %s, want %s", got, want)
+		}
+	}
+	held(`"" "" "" "Removed"`)
+	for _, change := range []func(*Document) error{
+		func(d *Document) error { d.Projects[0].Name = "renamed"; return nil },
+		func(d *Document) error { d.Projects[1].MCPProfile = "Studio"; return nil },
+	} {
+		if err := reg.Update(change); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(body), "mcp_profile:") != 2 {
+		t.Errorf("the write: %s", body)
+	}
+	if reg, err = Load(path); err != nil {
+		t.Fatal(err)
+	}
+	held(`"" "Studio" "" "Removed"`)
 }

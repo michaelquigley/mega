@@ -15,7 +15,8 @@
 //   machine while central is away, and once the new central is up, with a run
 //   of its own, the tab shows it once;
 //   its Environments page, opened afresh, says how long the link has been up,
-//   and the machine's mega only where it reports that;
+//   and the machine's mega only where it reports that; and its state gives the
+//   machine's MCP profiles only where the machine does;
 // - environment first: the machine restarted on the new build with its data,
 //   under the older central;
 // - either way, the machine connecting again by itself, with the enrollment it
@@ -177,6 +178,8 @@ const upgrade = async (direction) => {
     check(await soon(async () => (await uptimes()).some((text) => /^link up \d/.test(text))), `${direction}: its page says how long ${name}’s link has been up (${(await uptimes()).join(', ')})`)
     const reports = (await local('/api/state')).uptime_millis !== undefined
     check((await uptimes()).some((text) => /^mega up \d/.test(text)) === reports, `${direction}: and how long its mega has, ${reports ? 'which it reports' : 'only once it reports it, which the older build does not'}`)
+    const offers = (await local('/api/state')).mcp_profiles
+    check(JSON.stringify((await standing()).mcp_profiles) === JSON.stringify(offers), `${direction}: and its state ${offers ? 'has the MCP profiles the machine offers' : 'has no MCP profiles for a machine that says nothing of them'}`)
   }
 
   const protocol = (await combined()).protocol

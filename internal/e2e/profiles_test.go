@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -29,48 +28,28 @@ import (
 
 // the servers of the profile round trips: the one each fixture's own native
 // settings name, and the two mega adds. Development is shared alone; Studio
-// is both.
+// is both, in the config's words.
 const (
 	nativeServer = "fixture"
 	sharedServer = "mega_shared"
 	studioServer = "mega_studio"
+
+	developmentProfile = "Development"
+	studioProfile      = "Studio"
 )
 
 var exercised = []string{nativeServer, sharedServer, studioServer}
 
-// adapter is what the service asks of every real harness.
-type adapter interface {
-	harness.Harness
-	harness.Locator
-	harness.Versioner
-}
-
-// profiled is a real harness whose Launch is given servers, which nothing in
-// mega chooses yet: a new session gets fresh, and a known one its own.
-type profiled struct {
-	adapter
-	mu    sync.Mutex
-	fresh []harness.StdioServer
-	of    map[string][]harness.StdioServer
-}
-
-func (p *profiled) Launch(spec harness.Spec, sink harness.Sink) (harness.Runtime, error) {
-	p.mu.Lock()
-	spec.Servers = p.fresh
-	if spec.NativeID != "" {
-		spec.Servers = p.of[spec.NativeID]
-	}
-	p.mu.Unlock()
-	return p.adapter.Launch(spec, sink)
-}
-
 // profiles is one harness's exercise.
 type profiles struct {
-	t       *testing.T
-	svc     *service.Service
-	h       *profiled
-	name    string
-	project model.Project
+	t    *testing.T
+	svc  *service.Service
+	h    harness.Harness
+	name string
+	// data is the service's directory, which a restart keeps.
+	data     string
+	resolver service.Resolver
+	project  model.Project
 	// runtimeDir is the XDG_RUNTIME_DIR the project resolves, which the
 	// service's own is not.
 	runtimeDir string
@@ -133,7 +112,24 @@ func eventually(t *testing.T, what string, cond func() string) {
 	}
 }
 
-func newProfiles(t *testing.T, real adapter, fixture string) *profiles {
+// serve starts mega over the exercise's data with both profiles, the shared
+// server on this label. the machine and the project prefer Studio, which
+// must reach no conversation that did not choose it.
+func (p *profiles) serve(label string) {
+	p.t.Helper()
+	shared, studio := p.server(sharedServer, label), p.server(studioServer, "STUDIO-A")
+	p.svc = newE2EServiceOver(p.t, p.data, service.Options{
+		Resolver:  p.resolver,
+		Harnesses: []harness.Harness{p.h},
+		MCPProfiles: []service.MCPProfile{
+			{Name: developmentProfile, Servers: []harness.StdioServer{shared}},
+			{Name: studioProfile, Servers: []harness.StdioServer{shared, studio}},
+		},
+		MCPDefault: studioProfile,
+	})
+}
+
+func newProfiles(t *testing.T, h harness.Harness, fixture string) *profiles {
 	t.Helper()
 	node, err := harness.LookPath(claudeNode(), os.Environ())
 	if err != nil {
@@ -143,16 +139,20 @@ func newProfiles(t *testing.T, real adapter, fixture string) *profiles {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &profiled{adapter: real, of: map[string][]harness.StdioServer{}}
-	p := &profiles{t: t, h: h, name: h.Name(), runtimeDir: t.TempDir()}
+	p := &profiles{t: t, h: h, name: h.Name(), data: t.TempDir(), runtimeDir: t.TempDir()}
 	p.log = filepath.Join(p.runtimeDir, "servers.jsonl")
 	p.server = func(name, label string) harness.StdioServer {
 		return harness.StdioServer{Name: name, Command: node, Args: []string{script, p.log, name, label}, EnvVars: []string{"XDG_RUNTIME_DIR"}}
 	}
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	p.svc = newE2EServiceResolving(t, h, settingVariable{name: "XDG_RUNTIME_DIR", value: p.runtimeDir, base: service.DefaultResolver(os.Environ())})
+	p.resolver = settingVariable{name: "XDG_RUNTIME_DIR", value: p.runtimeDir, base: service.DefaultResolver(os.Environ())}
+	p.serve("SHARED-A")
 	p.project, err = p.svc.RegisterProject(filepath.Base(fixture), fixture, "")
 	if err != nil {
+		t.Fatal(err)
+	}
+	prefer := studioProfile
+	if _, err := p.svc.UpdateProject(p.project.ID, service.ProjectChange{MCPProfile: &prefer}); err != nil {
 		t.Fatal(err)
 	}
 	return p
@@ -304,12 +304,9 @@ func (p *profiles) called(s *session, server, label, text string) {
 	s.expectReply(label, text)
 }
 
-func (p *profiles) start(title, prompt string, servers ...harness.StdioServer) *session {
+func (p *profiles) start(title, prompt, profile string) *session {
 	p.t.Helper()
-	p.h.mu.Lock()
-	p.h.fresh = servers
-	p.h.mu.Unlock()
-	choice := service.LaunchChoice{}
+	choice := service.LaunchChoice{MCPProfile: profile}
 	if p.name == model.HarnessClaude {
 		choice.Model = env("MEGA_E2E_CLAUDE_MODEL", "haiku")
 	}
@@ -320,11 +317,13 @@ func (p *profiles) start(title, prompt string, servers ...harness.StdioServer) *
 	return &session{t: p.t, svc: p.svc, id: conv.ID}
 }
 
-// choose sets what s's next launch is given.
-func (p *profiles) choose(s *session, servers ...harness.StdioServer) {
-	p.h.mu.Lock()
-	defer p.h.mu.Unlock()
-	p.h.of[s.view().NativeID] = servers
+// choose changes a stopped conversation's profile, which must start nothing.
+func (p *profiles) choose(s *session, profile string) {
+	p.t.Helper()
+	v, err := p.svc.SetConversationMCPProfile(s.id, profile)
+	if err != nil || v.MCPProfile != profile || v.State != model.RuntimeNone {
+		p.t.Fatalf("choosing %q: %q, %s, %v", profile, v.MCPProfile, v.State, err)
+	}
 }
 
 func (p *profiles) release(sessions ...*session) {
@@ -364,23 +363,23 @@ func (p *profiles) remembers(nativeID string, own, others []string) {
 }
 
 // exercise is two conversations side by side in one checkout, on Development
-// and on Studio, both released, the profiles swapped with the shared
-// server's definition edited, one returned to idle and one by a prompt, and
-// one then returned to with nothing added. native digests the harness's own
+// and on Studio, both released, mega restarted with the shared server's
+// definition edited, the profiles swapped, one returned to idle and one by a
+// prompt, and one then returned to on no profile. native digests the harness's own
 // MCP settings, which nothing here may change.
 func (p *profiles) exercise(native func() string) {
 	before := native()
 	shared, studio := p.server(sharedServer, "SHARED-A"), p.server(studioServer, "STUDIO-A")
 
 	_, n := p.starts(0)
-	dev := p.start("e2e development", "Reply with the word OPEN-DEV-1c4e. Do not use any tool. Nothing else.", shared)
+	dev := p.start("e2e development", "Reply with the word OPEN-DEV-1c4e. Do not use any tool. Nothing else.", developmentProfile)
 	dev.idle()
 	if p.name == model.HarnessPi {
 		dev.skipUnanswered()
 	}
 	p.runs(dev, n, shared)
 	_, n = p.starts(0)
-	stu := p.start("e2e studio", "Reply with the word OPEN-STU-2d5f. Do not use any tool. Nothing else.", shared, studio)
+	stu := p.start("e2e studio", "Reply with the word OPEN-STU-2d5f. Do not use any tool. Nothing else.", studioProfile)
 	stu.idle()
 	p.runs(stu, n, shared, studio)
 	// the first is still running, on what it was given.
@@ -394,11 +393,14 @@ func (p *profiles) exercise(native func() string) {
 	p.called(stu, studioServer, "STUDIO-A", "CALL-3e6a")
 	devID, stuID := dev.view().NativeID, stu.view().NativeID
 
-	// swapped, with the shared server edited.
+	// mega restarts with the shared server edited, and the two are swapped.
 	p.release(dev, stu)
+	p.svc.Close()
+	p.serve("SHARED-B")
 	shared = p.server(sharedServer, "SHARED-B")
-	p.choose(dev, shared, studio)
-	p.choose(stu, shared)
+	dev, stu = &session{t: p.t, svc: p.svc, id: dev.id}, &session{t: p.t, svc: p.svc, id: stu.id}
+	p.choose(dev, studioProfile)
+	p.choose(stu, developmentProfile)
 	_, n = p.starts(0)
 	if err := p.svc.Start(dev.id); err != nil {
 		p.t.Fatal(err)
@@ -414,7 +416,7 @@ func (p *profiles) exercise(native func() string) {
 
 	// and one of them with nothing added.
 	p.release(dev, stu)
-	p.choose(dev)
+	p.choose(dev, "")
 	_, n = p.starts(0)
 	dev.prompt("Reply with the word NONE-6b9d. Do not use any tool. Nothing else.")
 	dev.idle()

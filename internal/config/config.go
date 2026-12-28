@@ -60,6 +60,8 @@ type Config struct {
 	// all it lists and completes: the home directory when empty. a path
 	// typed in full is registered wherever it is.
 	ProjectsRoot string `dd:"projects_root"`
+	// MCP is the MCP servers mega can add to a conversation, in profiles.
+	MCP MCP `dd:"mcp"`
 	// Types are the types the launch dialog offers a conversation, by name,
 	// in order: DefaultTypes when the config names none. a conversation may
 	// keep a type the list no longer names.
@@ -237,6 +239,9 @@ func (c *Config) Validate() error {
 		if !filepath.IsAbs(dir) {
 			return fmt.Errorf("path_search: '%s' is not absolute; name a directory from / or ~/", dir)
 		}
+	}
+	if err := c.MCP.validate(); err != nil {
+		return err
 	}
 	return checkLoopback(c.Listen)
 }

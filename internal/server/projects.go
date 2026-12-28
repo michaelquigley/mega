@@ -27,6 +27,9 @@ type ProjectView struct {
 	// where it is not. central passes it on as it is, beside the id it
 	// qualifies, since Ranger knows the project by the machine's own name.
 	RangerProject string `dd:",+omitempty"`
+	// MCPProfile is the MCP profile the project prefers for new
+	// conversations; absent where it follows the machine's default.
+	MCPProfile string `dd:"mcp_profile,+omitempty"`
 }
 
 func newProjectView(project model.Project) *ProjectView {
@@ -37,6 +40,7 @@ func newProjectView(project model.Project) *ProjectView {
 		Starred:         project.Starred,
 		Untrusted:       project.Untrusted,
 		CheckoutMissing: project.CheckoutMissing,
+		MCPProfile:      project.MCPProfile,
 	}
 }
 
@@ -54,6 +58,11 @@ type StateView struct {
 	// Types are the types the launch dialog offers, as the config names
 	// them.
 	Types []string
+	// MCPProfiles are the MCP profiles on offer, [] for none, and MCPDefault
+	// the one suggested where a project prefers none. a mega built before
+	// profiles gives neither.
+	MCPProfiles []*MCPProfileView `dd:"mcp_profiles"`
+	MCPDefault  string            `dd:"mcp_default,+omitempty"`
 	// Workspaces are the named workspaces, in the order they were created;
 	// [] for none.
 	Workspaces []*WorkspaceView
@@ -63,6 +72,13 @@ type StateView struct {
 	// neither.
 	UptimeMillis      *int64 `dd:",+omitempty"`
 	RangerStartMillis *int64 `dd:",+omitempty"`
+}
+
+// MCPProfileView is an MCP profile by its name and its servers' names. what
+// the servers run is the machine's own, and never sent.
+type MCPProfileView struct {
+	Name    string
+	Servers []string
 }
 
 // HarnessStatusView is one harness, found where or missing and why, with its
@@ -191,6 +207,8 @@ func (s *Server) getState(w http.ResponseWriter, r *http.Request) {
 		NeedsYou:      state.NeedsYou,
 		TimeZone:      s.zone,
 		Types:         names(state.Types),
+		MCPProfiles:   make([]*MCPProfileView, 0, len(state.MCPProfiles)),
+		MCPDefault:    state.MCPDefault,
 		Workspaces:    make([]*WorkspaceView, 0, len(state.Workspaces)),
 		Shutdown: &ShutdownView{
 			Armed:    state.Gate.Armed,
@@ -198,6 +216,9 @@ func (s *Server) getState(w http.ResponseWriter, r *http.Request) {
 			Idle:     state.Gate.Idle(),
 			Blockers: make([]*blockerView, 0, len(state.Gate.Blockers)),
 		},
+	}
+	for _, p := range state.MCPProfiles {
+		view.MCPProfiles = append(view.MCPProfiles, &MCPProfileView{Name: p.Name, Servers: p.Servers})
 	}
 	for _, h := range state.Harnesses {
 		view.Harnesses = append(view.Harnesses, newHarnessStatusView(h))
@@ -250,6 +271,40 @@ func (s *Server) updateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	project, err := s.svc.UpdateProject(r.PathValue("id"), service.ProjectChange{Name: req.Name, Starred: req.Starred})
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, newProjectView(project))
+}
+
+// mcpProfileRequest names an MCP profile, for a project or a conversation.
+// it is required, and empty is a choice: the machine's default for a
+// project, none for a conversation.
+type mcpProfileRequest struct {
+	MCPProfile *string `dd:"mcp_profile"`
+}
+
+// readMCPProfile is the profile a request names, answering one that names
+// none.
+func readMCPProfile(w http.ResponseWriter, r *http.Request) (name string, ok bool) {
+	var req mcpProfileRequest
+	if !readJSON(w, r, &req) {
+		return "", false
+	}
+	if req.MCPProfile == nil {
+		writeJSON(w, r, http.StatusBadRequest, &errorBody{Code: service.CodeInvalid, Message: "mcp_profile is required; give \"\" for none"})
+		return "", false
+	}
+	return *req.MCPProfile, true
+}
+
+func (s *Server) setProjectMCPProfile(w http.ResponseWriter, r *http.Request) {
+	name, ok := readMCPProfile(w, r)
+	if !ok {
+		return
+	}
+	project, err := s.svc.UpdateProject(r.PathValue("id"), service.ProjectChange{MCPProfile: &name})
 	if err != nil {
 		writeError(w, r, err)
 		return

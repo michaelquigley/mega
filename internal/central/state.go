@@ -46,7 +46,12 @@ type environmentView struct {
 	Mismatched int                         `dd:",+omitempty"`
 	Harnesses  []*server.HarnessStatusView `dd:",+omitempty"`
 	Types      []string
-	Shutdown   *server.ShutdownView `dd:",+omitempty"`
+	// MCPProfiles are the machine's own, and MCPDefault the one it suggests.
+	// absent is a machine that offers no choice of them, as one built before
+	// profiles; [] is one with none.
+	MCPProfiles *[]*server.MCPProfileView `dd:"mcp_profiles,+omitempty"`
+	MCPDefault  string                    `dd:"mcp_default,+omitempty"`
+	Shutdown    *server.ShutdownView      `dd:",+omitempty"`
 }
 
 // projectView is a machine's project with whose it is. Environment, beside
@@ -89,6 +94,9 @@ func (e *environments) view() *stateView {
 			continue
 		}
 		shown.Harnesses, shown.Types, shown.Shutdown = m.report.Harnesses, m.report.Types, m.report.Shutdown
+		if m.report.MCPProfiles != nil {
+			shown.MCPProfiles, shown.MCPDefault = &m.report.MCPProfiles, m.report.MCPDefault
+		}
 		for _, p := range m.report.Projects {
 			shown := &projectView{ProjectView: *p, Owner: enrolled.ID}
 			shown.Starred = slices.Contains(doc.Stars, p.ID)

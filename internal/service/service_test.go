@@ -18,6 +18,12 @@ func allTrusted(string) bool { return false }
 
 func newService(t *testing.T, registryPath string, checker UntrustedChecker, harnesses ...harness.Harness) *Service {
 	t.Helper()
+	return newServiceOffering(t, registryPath, checker, nil, "", harnesses...)
+}
+
+// newServiceOffering is newService with MCP profiles and the default one.
+func newServiceOffering(t *testing.T, registryPath string, checker UntrustedChecker, profiles []MCPProfile, preferred string, harnesses ...harness.Harness) *Service {
+	t.Helper()
 	reg, err := registry.Load(registryPath)
 	if err != nil {
 		t.Fatal(err)
@@ -28,6 +34,8 @@ func newService(t *testing.T, registryPath string, checker UntrustedChecker, har
 		EventLogPath: func(id string) string { return filepath.Join(logs, id, "events.jsonl") },
 		Harnesses:    harnesses,
 		Resolver:     testResolver(t),
+		MCPProfiles:  profiles,
+		MCPDefault:   preferred,
 		// a test that means a write to fail says so (exits); any other is a
 		// fault in the test.
 		Exit: func(reason error) { panic(fmt.Sprintf("a write failed in a test that expects none: %v", reason)) },

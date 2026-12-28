@@ -62,6 +62,9 @@ type ConversationView struct {
 	PermissionModeChoice string `dd:",+omitempty"`
 	ModelChoice          string `dd:",+omitempty"`
 	EffortChoice         string `dd:",+omitempty"`
+	// MCPProfile is the MCP profile every launch asks for; absent for none.
+	// what the runtime then runs is MCP, below.
+	MCPProfile string `dd:"mcp_profile,+omitempty"`
 	// Effort is the effort the harness reported, where it reports one (codex).
 	Effort string `dd:",+omitempty"`
 	// TurnAsked and TurnRan are what the turn in flight asked for and, from
@@ -144,6 +147,7 @@ func newConversationView(conv service.ConversationView) *ConversationView {
 		PermissionModeChoice: conv.PermissionMode,
 		ModelChoice:          conv.Model,
 		EffortChoice:         conv.Effort,
+		MCPProfile:           conv.MCPProfile,
 		TurnAsked:            conv.TurnAsked,
 		TurnRan:              conv.TurnRan,
 		TurnDiffers:          conv.TurnDiffers,
@@ -177,6 +181,7 @@ type startConversationRequest struct {
 	PermissionMode  string
 	Model           string
 	Effort          string
+	MCPProfile      string `dd:"mcp_profile"`
 	Types           []string
 	WorkingContexts []string
 }
@@ -343,7 +348,7 @@ func (s *Server) startConversation(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	conv, err := s.svc.StartConversation(r.PathValue("id"), req.Harness, req.Name, req.Prompt, service.LaunchChoice{PermissionMode: req.PermissionMode, Model: req.Model, Effort: req.Effort, Types: req.Types, WorkingContexts: req.WorkingContexts})
+	conv, err := s.svc.StartConversation(r.PathValue("id"), req.Harness, req.Name, req.Prompt, service.LaunchChoice{PermissionMode: req.PermissionMode, Model: req.Model, Effort: req.Effort, MCPProfile: req.MCPProfile, Types: req.Types, WorkingContexts: req.WorkingContexts})
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -570,6 +575,21 @@ func (s *Server) setModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, r, http.StatusOK, &modeOutcomeView{Outcome: outcome.Outcome, Message: outcome.Message})
+}
+
+// setConversationMCPProfile changes what a stopped conversation's next
+// launch asks for, and launches nothing.
+func (s *Server) setConversationMCPProfile(w http.ResponseWriter, r *http.Request) {
+	name, ok := readMCPProfile(w, r)
+	if !ok {
+		return
+	}
+	conv, err := s.svc.SetConversationMCPProfile(r.PathValue("id"), name)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, newConversationView(conv))
 }
 
 func (s *Server) release(w http.ResponseWriter, r *http.Request) {

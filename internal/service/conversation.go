@@ -37,6 +37,9 @@ func (s *Service) StartConversation(projectID, harnessName, name, prompt string,
 	if err := s.checkModelChoice(harnessName, choice.Model, choice.Effort); err != nil {
 		return ConversationView{}, err
 	}
+	if err := s.checkMCPProfile(choice.MCPProfile); err != nil {
+		return ConversationView{}, err
+	}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -123,6 +126,7 @@ func (s *Service) StartConversation(projectID, harnessName, name, prompt string,
 		PermissionMode: asked.Mode,
 		Model:          asked.Model,
 		Effort:         asked.Effort,
+		MCPProfile:     choice.MCPProfile,
 	}
 	s.update(func(doc *registry.Document) error {
 		doc.Conversations = append(doc.Conversations, conv)
@@ -456,12 +460,16 @@ func (s *Service) prepareLaunchLocked(conv model.Conversation, l *live, env *mod
 	if !ok {
 		return nil, harness.Spec{}, nil, newError(CodeInvalid, fmt.Sprintf("harness '%s' is not available", conv.Harness))
 	}
+	servers, ok := s.mcpServers(conv.MCPProfile)
+	if !ok {
+		return nil, harness.Spec{}, nil, newError(CodeConflict, fmt.Sprintf("the MCP profile '%s' is no longer in this machine's mega.yaml; choose another or none for this conversation, or put it back and restart mega", conv.MCPProfile))
+	}
 	s.updateConversation(conv.ID, func(c *model.Conversation) { c.Runtime = model.RuntimeRunning })
 	inc := &incarnation{exited: make(chan struct{}), launched: make(chan struct{})}
 	l.inc = inc
 	// the recorded request goes with every launch, so a release and a resume
 	// keep it; a terminal visit never changes it.
-	return h, harness.Spec{Cwd: project.Checkout, NativeID: conv.NativeID, PermissionMode: conv.PermissionMode, Model: conv.Model, Effort: conv.Effort}, inc, nil
+	return h, harness.Spec{Cwd: project.Checkout, NativeID: conv.NativeID, PermissionMode: conv.PermissionMode, Model: conv.Model, Effort: conv.Effort, Servers: servers}, inc, nil
 }
 
 // harnessGateLocked rechecks the approved activation just before a harness

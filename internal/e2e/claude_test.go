@@ -654,17 +654,21 @@ func newE2EServiceResolving(t *testing.T, h harness.Harness, resolver service.Re
 // builds it ran on are recorded for the summary (noteBuilds).
 func newE2EServiceWith(t *testing.T, resolver service.Resolver, hs ...harness.Harness) *service.Service {
 	t.Helper()
-	data := t.TempDir()
+	return newE2EServiceOver(t, t.TempDir(), service.Options{Resolver: resolver, Harnesses: hs})
+}
+
+// newE2EServiceOver is a service over the data directory given, with what
+// the options leave out filled in. a round trip that restarts mega closes
+// one and makes another over the same directory.
+func newE2EServiceOver(t *testing.T, data string, opts service.Options) *service.Service {
+	t.Helper()
 	reg, err := registry.Load(filepath.Join(data, "registry.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := service.New(reg, service.Options{
-		Resolver:     resolver,
-		EventLogPath: func(id string) string { return filepath.Join(data, "conversations", id, "events.jsonl") },
-		Harnesses:    hs,
-		Exit:         func(reason error) { panic(reason) }, // no write fails here
-	})
+	opts.EventLogPath = func(id string) string { return filepath.Join(data, "conversations", id, "events.jsonl") }
+	opts.Exit = func(reason error) { panic(reason) } // no write fails here
+	svc, err := service.New(reg, opts)
 	if err != nil {
 		t.Fatal(err)
 	}

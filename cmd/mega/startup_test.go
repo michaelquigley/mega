@@ -8,12 +8,15 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/michaelquigley/mega/internal/config"
+	"github.com/michaelquigley/mega/internal/harness"
 	"github.com/michaelquigley/mega/internal/registry"
+	"github.com/michaelquigley/mega/internal/service"
 )
 
 // freePort is a loopback address nothing listens on.
@@ -276,5 +279,25 @@ func TestDevNullIsNotATerminal(t *testing.T) {
 	defer f.Close()
 	if onTerminal(f) {
 		t.Error("/dev/null counted as a terminal")
+	}
+}
+
+// the config's profiles reach the service by name, each with its servers in
+// the order given, whole.
+func TestMCPProfilesFromTheConfig(t *testing.T) {
+	baab := config.MCPServer{Command: "/opt/baab", Args: []string{"mcp"}, EnvVars: []string{"XDG_RUNTIME_DIR"}}
+	got := mcpProfiles(config.MCP{
+		Servers:  map[string]config.MCPServer{"terminus": {Command: "/opt/terminus"}, "baab": baab},
+		Profiles: map[string][]string{"Studio": {"terminus", "baab"}, "Development": {"terminus"}, "Reversed": {"baab", "terminus"}},
+	})
+	first := harness.StdioServer{Name: "terminus", Command: "/opt/terminus"}
+	second := harness.StdioServer{Name: "baab", Command: baab.Command, Args: baab.Args, EnvVars: baab.EnvVars}
+	want := []service.MCPProfile{
+		{Name: "Development", Servers: []harness.StdioServer{first}},
+		{Name: "Reversed", Servers: []harness.StdioServer{second, first}},
+		{Name: "Studio", Servers: []harness.StdioServer{first, second}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("profiles = %+v", got)
 	}
 }

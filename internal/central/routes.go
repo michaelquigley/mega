@@ -72,6 +72,7 @@ var routes = []route{
 
 	{service: "PATCH /api/projects/{id}", place: action, browser: "renameProject", body: renameOnly, answer: asProject},
 	{service: "DELETE /api/projects/{id}", place: action, browser: "removeProject"},
+	{service: "PUT /api/projects/{id}/mcp-profile", place: action, answer: asProject},
 	{service: "POST /api/projects/{id}/conversations", place: action, browser: "startConversation", answer: asConversation},
 	{service: "POST /api/projects/{id}/adopt", place: action, browser: "adoptSession", answer: asConversation},
 	{service: "POST /api/projects/{id}/environment/approve", place: action, browser: "approveEnvironment", answer: asProject},
@@ -88,6 +89,7 @@ var routes = []route{
 	{service: "POST /api/conversations/{id}/interrupt", place: action, browser: "interruptConversation"},
 	{service: "POST /api/conversations/{id}/permission-mode", place: action, browser: "setPermissionMode"},
 	{service: "POST /api/conversations/{id}/model", place: action, browser: "setModel"},
+	{service: "PUT /api/conversations/{id}/mcp-profile", place: action, answer: asConversation},
 	{service: "POST /api/conversations/{id}/release", place: action, browser: "releaseConversation"},
 	{service: "POST /api/conversations/{id}/resume", place: action, browser: "resumeConversation"},
 	{service: "POST /api/conversations/{id}/start", place: action, browser: "startRuntime"},

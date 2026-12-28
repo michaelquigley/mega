@@ -6,6 +6,8 @@ FEATURE: Environments on central shows how long central, each machine's mega and
 
 FEATURE: Environments on central shows the machines at work. Five minutes of each machine's conversations and link traffic, with its plan limits, stand on one grid under the team's total. It counts conversations through the tab's workspace, and **Show activity outside this workspace** now covers it too.
 
+FEATURE: `mega.yaml` can define stdio MCP servers and group them in named profiles, so two conversations in one checkout can have different tools in Claude Code, Codex or pi. A conversation keeps its profile's name through release, restart and return. For now a profile is chosen through the HTTP API; the pages do not offer it yet. Going back to an older mega loses the choices saved.
+
 CHANGE: Each machine on central has a page of its own, opened from the grid. Its version, Rename, Revoke, Shut down and Restart Ranger have moved there, with its conversations of the last five minutes and its plan limits in full.
 
 CHANGE: The tested range for Claude Code now reaches 2.1.357, so mega no longer calls that build newer than it was tested with.

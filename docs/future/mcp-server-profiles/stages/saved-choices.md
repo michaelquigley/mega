@@ -1,5 +1,7 @@
 ---
 title: Remember the project preference and the conversation choice
+status: built
+terminus: not_clean 1473d033b537
 ---
 
 # Stage 2
@@ -68,3 +70,12 @@ Add the routes to the service patterns and `internal/central/routes.go` as actio
 - Replace the stage 1 injection in the real round trips with actual service options and choices. Run `make e2e`, preserving its map and admission rules. Keep the simultaneous Studio and Development check. Restart the service with the edited definition between release and return.
 - Exercise request validation and response shapes, including explicit clear. Check storage, state and action replies with a distinct sentinel in the configured arguments. Inspect fields introduced by this feature for accidental disclosure. Native transcripts, errors and tool inputs are still harness output. Verify cross-machine routing with like-named profiles of different membership and stale actions that send nothing.
 - Update the guide for configuration, storage, API, adapters and compatibility, the built design for the choices now available, and the changelog for the operator. Follow the [shared gates](../plan.md#shared-setup-and-handoff).
+
+## Progress
+
+Built on 2026-12-28 and left uncommitted. The catalog, the two saved names, the API and central's part work as [mega.md](../../../current/mega.md) describes under "MCP profiles". No page offers a choice yet. The evidence is in the [journal](../../../journal/2026-12-28.md#stage-2-of-mcp-server-profiles-is-built).
+
+- `make test` passes. The full `make e2e` passes on all three harnesses. `TestClaudeProfiles`, `TestCodexProfiles` and `TestPiProfiles` now use real service options and choices, with a service restart on an edited Studio between release and return.
+- The link protocol stays 1. The `upgrade` suite passes in both orders from `b10725e`, with one new step for the profiles in central's state.
+- Terminus `1473d033b537` was `not_clean`. Its two blocking findings repeat the two Michael vetoed in stage 1, under new names and with no new evidence. No other blocking finding was raised. After it came only one sentence in `mega.md`, one code comment and these records.
+- For stage 3: the two new routes have no `browser` name in `internal/central/routes.go`, since no page calls them. `mcp_profiles` is absent for a machine too old to offer profiles and `[]` for one with none.
