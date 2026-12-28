@@ -4,6 +4,7 @@ filters:
   Development: 'state:building OR state:evaluating | tags progress curation'
   Releases: 'has:milestone | milestone subsystem progress'
   Curation: 'has:curation | progress curation'
+  Spikes: 'tag:spike | tags milestone progress curation'
 defaults:
   roadmap: Compact
   queue: Overview

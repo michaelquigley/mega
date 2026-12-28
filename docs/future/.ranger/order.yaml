@@ -22,8 +22,11 @@
 - updating-harnesses-from-mega
 - search-over-what-was-said
 - a-rows-own-menu-on-a-right-click
-- ui-nitpicks
 - projects-that-come-and-go
+- mcp-server-profiles
+- ui-nitpicks
+- narratus-tool
+- environment-metrics-history
 - zrok-tool
 - claude-21354-puts-rm-guard-first-on-path
 - project-mcp-servers-and-hooks-run-without-approval
@@ -31,5 +34,3 @@
 - conversation-summarizer
 - dfw-window-mode
 - mega-on-macos-and-windows
-- uptime-on-environments
-- environment-page-sparklines-and-monitoring
