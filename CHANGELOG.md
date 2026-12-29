@@ -8,9 +8,15 @@ FEATURE: Environments on central shows the machines at work. Five minutes of eac
 
 FEATURE: `mega.yaml` can define stdio MCP servers and group them in named profiles, so two conversations in one checkout can have different tools in Claude Code, Codex or pi. Choose one in New conversation, set a project's usual one in its Project settings, or release a conversation and change it from More. A conversation keeps its choice through release, restart and return. Going back to an older mega loses the choices saved.
 
+FEATURE: **Shut down Central** on the Environments page ends central after a confirmation, while every agent goes on working. With `Restart=always` in central's systemd unit it comes back on whatever build is installed. A unit from the earlier guide has `Restart=on-failure`, which leaves central down: change it before using the button.
+
 CHANGE: Each machine on central has a page of its own, opened from the grid. Its version, Rename, Revoke, Shut down and Restart Ranger have moved there, with its conversations of the last five minutes and its plan limits in full.
 
 CHANGE: The tested range for Claude Code now reaches 2.1.357, so mega no longer calls that build newer than it was tested with.
+
+CHANGE: More buttons are glyphs, each with its name in a tooltip, and most of the explanatory text is gone. Words stay on approvals, confirmations and where they tell choices apart. The version panel says how long ago a build was made, and mentions the page only when it is out of date.
+
+CHANGE: The Environments pages give each machine's activity, link and plan limits more height.
 
 ## v0.1.4
 

@@ -255,11 +255,6 @@ export function LaunchDialog({ projectId, project, owner, preferred, unavailable
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        <p className="muted">
-          The model, effort and mode start as your settings name them, and stay this
-          conversation&apos;s until you change them. Approvals the mode asks for reach you here, and the
-          checkout&apos;s own instructions, hooks and permission rules apply as in a terminal.
-        </p>
         {error && <p className="error">{error}</p>}
         <div className="actions">
           <IconButton

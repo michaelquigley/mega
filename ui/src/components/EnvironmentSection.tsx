@@ -99,7 +99,7 @@ export function EnvironmentSection({ project }: { project: Project }) {
       <details className="env-override" open={!!env.override}>
         <summary>Local override</summary>
         <p className="muted">
-          Your own choice for this project on this machine, kept in this mega, not the repository. It needs no approval.
+          Kept in this mega, not the repository, and needs no approval.
         </p>
         {env.override ? (
           <p>
@@ -122,7 +122,6 @@ export function EnvironmentSection({ project }: { project: Project }) {
         <IconButton
           icon="save"
           label="Save this activation as the local override, to run in place of the repository's file"
-          word="Save"
           disabled={busy || draft.trim() === '' || draft.trim() === (env.override?.activate ?? '')}
           onClick={() => void attempt(() => setEnvironmentOverride(project.id, { ignore: false, activate: draft }, view))}
         />
@@ -169,8 +168,7 @@ function Summary({ env }: { env: ProjectEnvironment }) {
     case 'none':
       return (
         <p>
-          No <code>.mega/environment.yaml</code> in the checkout: agents here run in your shell&apos;s own environment, as a new
-          terminal opened in the checkout has it.
+          No <code>.mega/environment.yaml</code> in the checkout: agents here run in your shell&apos;s own environment.
         </p>
       )
     case 'ignored':
@@ -312,7 +310,7 @@ function Resolution({ env, values }: { env: ProjectEnvironment; values: Resolved
   const r = env.resolved
   if (!r) {
     return (
-      <p className="muted">Not resolved yet: it resolves when something starts here, or on request.</p>
+      <p className="muted">Not resolved yet.</p>
     )
   }
   if (r.error) {

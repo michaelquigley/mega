@@ -130,8 +130,8 @@ function MachineName({ environment, owner, protocol, stale, attempt }: { environ
     return (
       <form className="inline-form" onSubmit={rename}>
         <input aria-label="Environment name" autoFocus value={draft} onChange={(event) => setDraft(event.target.value)} />
-        <IconButton type="submit" icon="edit" label={`Rename ${name}`} word="Rename" disabled={stale || draft.trim() === '' || draft.trim() === name} />
-        <IconButton icon="close" label="Cancel" word="Cancel" onClick={() => setDraft(null)} />
+        <IconButton type="submit" icon="check" label={`Rename ${name}`} disabled={stale || draft.trim() === '' || draft.trim() === name} />
+        <IconButton icon="close" label="Cancel" onClick={() => setDraft(null)} />
       </form>
     )
   }

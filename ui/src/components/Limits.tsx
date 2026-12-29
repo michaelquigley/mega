@@ -12,7 +12,6 @@ import { PopOut } from './PopOut'
 export function PlanLimits({ statuses, side }: { statuses: HarnessStatus[] | undefined; side: 'up' | 'right' }) {
   return (
     <PopOut icon="data_usage" label="Plan limits" title="Plan limits" side={side} className="plan-limits">
-      <p className="muted limits-note">As each harness last reported them, from whichever of its conversations ran. The mark shows how much of the window has elapsed.</p>
       <HarnessSections statuses={statuses} />
     </PopOut>
   )
@@ -22,9 +21,7 @@ export function PlanLimits({ statuses, side }: { statuses: HarnessStatus[] | und
 export function MachineLimits({ statuses, owner }: { statuses: HarnessStatus[] | undefined; owner: Owner }) {
   return (
     <>
-      <p className="muted limits-note">
-        {!owner.live && 'Last known. '}As last reported on {owner.name}. The mark shows how much of the window has elapsed.
-      </p>
+      {!owner.live && <p className="muted limits-note">Last known.</p>}
       <div className="machine-columns">
         <HarnessSections statuses={statuses} />
       </div>

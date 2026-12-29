@@ -212,7 +212,7 @@ await until('the counts', async () => {
 await openMCP()
 await until('the report', async () => (await dialog.locator('.mcp-server').count()) === 7)
 check((await field(dialog).isDisabled()) && (await field(dialog).inputValue()) === 'Studio' && (await save(dialog).count()) === 0 && (await dialog.locator('.profile-form').innerText()).includes('Release the conversation to change it.'), 'running, More names the profile, and says to release first')
-check((await dialog.locator('.mcp-reported').innerText()) === 'Reported by Claude Code' && (await dialog.innerText()).includes('This list is read only'), 'the servers Claude reports are under a heading of their own, which alone is read only')
+check((await dialog.locator('.mcp-reported').innerText()) === 'Reported by Claude Code' && (await dialog.innerText()).includes('Reconnect, enable or disable servers in Claude Code itself.'), 'the servers Claude reports are under a heading of their own, which says where they are managed')
 check((await dialog.locator('.profile-form .mcp-status').count()) === 0 && (await dialog.locator('.mcp-failed .mcp-name').innerText()) === 'broken', 'the request carries no connection mark, and a failed server that is Claude’s own is in the report alone')
 await t.shot(page, 'running')
 await dialog.getByRole('button', { name: 'Close' }).click()
@@ -262,7 +262,7 @@ await until('released', async () => (await convOf(studio.id)).state === 'none')
 const at = await lastSeq(studio.id)
 await until('the page to have it', async () => (await page.locator('.conversation-head .state').textContent()) === 'No runtime')
 const said = await openMCP()
-check(said === 'MCP profile: Studio' && (await field(dialog).isEnabled()) && (await dialog.locator('.profile-form').innerText()).includes('Saving starts nothing: the next Start or prompt uses it.') && (await dialog.locator('h2').textContent()) === 'MCP profile' && (await dialog.locator('.mcp-reported').count()) === 0, `released, the item names what the next start asks for ("${said}"), and it can be changed`)
+check(said === 'MCP profile: Studio' && (await field(dialog).isEnabled()) && (await dialog.locator('.profile-form').innerText()).includes('Used from the next start.') && (await dialog.locator('h2').textContent()) === 'MCP profile' && (await dialog.locator('.mcp-reported').count()) === 0, `released, the item names what the next start asks for ("${said}"), and it can be changed`)
 await field(dialog).selectOption(long)
 await t.shot(page, 'stopped')
 check(await narrow('stopped', dialog), 'at 360px the dialog holds a long name')
@@ -307,7 +307,7 @@ await open(pi)
 check((await page.locator('.message.assistant').first().innerText()).includes('baab') && (await page.locator('.harness-notice').innerText()).includes('pi asks for nothing unless an extension asks'), 'pi has Studio’s servers, and its notice still says how it asks')
 const piSaid = await openMCP()
 check(
-  piSaid === 'MCP profile: Studio' && (await dialog.locator('h2').textContent()) === 'MCP profile' && (await field(dialog).isDisabled()) && (await dialog.innerText()).includes('pi does not report its MCP servers to mega') && (await dialog.locator('.mcp-reported, .mcp-servers').count()) === 0 && (await page.locator('.more-mark').count()) === 0,
+  piSaid === 'MCP profile: Studio' && (await dialog.locator('h2').textContent()) === 'MCP profile' && (await field(dialog).isDisabled()) && (await dialog.innerText()).includes('pi does not tell mega whether its MCP servers connected.') && (await dialog.locator('.mcp-reported, .mcp-servers').count()) === 0 && (await page.locator('.more-mark').count()) === 0,
   `on pi, More has the request, and says pi reports none: no list, no count, no mark ("${piSaid}")`,
 )
 await t.shot(page, 'pi')

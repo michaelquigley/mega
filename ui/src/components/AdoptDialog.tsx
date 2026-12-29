@@ -181,9 +181,7 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
             )}
           </fieldset>
           <section className="session-look" aria-label="The session picked" aria-live="polite">
-            {!chosen ? (
-              <p className="muted">Pick a session to see how it began and how it left off.</p>
-            ) : !shownLook ? (
+            {!chosen ? null : !shownLook ? (
               <p className="muted">Reading the session…</p>
             ) : shownLook.error ? (
               <p className="error">{shownLook.error}</p>
@@ -204,7 +202,7 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
           </p>
           {error && <p className="error">{error}</p>}
           <div className="actions">
-            <IconButton type="submit" icon="download" label="Adopt" word="Adopt" disabled={submitting || !chosen || !opened.current} />
+            <IconButton type="submit" icon="download" label="Adopt" disabled={submitting || !chosen || !opened.current} />
           </div>
         </div>
       </form>

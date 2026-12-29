@@ -168,7 +168,7 @@ export function RangerPane({ project, owner, shown }: { project: Project; owner:
       {failed !== null && (
         <div className="ranger-failed" role="alert">
           <p className="error">Ranger could not be opened. {asSentence(failed.replace(/[.\s]+$/, ''))}.</p>
-          <IconButton icon="refresh" label="Try opening Ranger again" word="Retry" onClick={() => setAttempt((n) => n + 1)} />
+          <IconButton icon="refresh" label="Try opening Ranger again" onClick={() => setAttempt((n) => n + 1)} />
         </div>
       )}
       {failed === null && !ready && (

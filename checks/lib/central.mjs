@@ -56,6 +56,14 @@ export function central(t, { port: centralPort, frontPort, tls, bin = t.bin, nam
     stopping.kill('SIGINT')
     return gone
   }
+  // ended waits for a central that stops by itself, as its page's Shut down
+  // stops it, and gives its exit status.
+  const ended = async () => {
+    const stopping = running
+    const code = stopping.exitCode ?? (await new Promise((r) => stopping.once('exit', r)))
+    running = null
+    return code
+  }
   process.on('exit', () => running?.kill('SIGKILL'))
 
   // the machines: megas as the suite's own is, each with its data, log and
@@ -115,5 +123,5 @@ export function central(t, { port: centralPort, frontPort, tls, bin = t.bin, nam
     }
   }
 
-  return { origin, key, cert, config, record, env, setPassword, start, stop, machine }
+  return { origin, key, cert, config, record, env, setPassword, start, stop, ended, machine }
 }

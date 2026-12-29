@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { ApiError } from '../api'
-import { addEnvironment, signOut, type Invitation } from '../central'
-import { gateLine, type MachineStop } from '../gate'
+import { useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { ApiError, unanswered } from '../api'
+import { addEnvironment, shutDownCentral, signOut, type Invitation } from '../central'
+import { clockTime, gateLine, type MachineStop } from '../gate'
 import { asSentence, harnesses } from '../harnesses'
 import { isCurrent, peakOf, scopeOf, together, trafficIn, useActivity, usePeak, workIn, type Scope } from '../observations'
 import type { Owner, OwnerOf } from '../owners'
+import { PageStale } from '../pageState'
 import { hashOf } from '../selection'
 import type { StreamState } from '../stream'
 import type { Environment, State } from '../types'
@@ -18,10 +19,11 @@ import { Owned } from './Owner'
 import { Inspect, LinkTrace, PointedTime, TraceScale, WorkCounts, WorkTrace } from './Trace'
 import { Uptime } from './Uptime'
 
-// the link between this browser and central, which is all the heading says.
-const linkLabels: Record<StreamState, string> = {
+// the link between this browser and central, said only while the page waits
+// for it.
+const linkLabels: Record<StreamState, string | null> = {
   connecting: 'Connecting to central',
-  connected: 'Connected to central',
+  connected: null,
   disconnected: 'Reconnecting to central',
 }
 
@@ -44,11 +46,16 @@ interface EnvironmentsProps {
   // the shutdowns this tab has asked of central, by machine.
   stops: ReadonlyMap<string, MachineStop>
   onShutDown: ShutDownOn
+  // what came of shutting central itself down from this tab, until another run
+  // of it is read.
+  ended: string | null
+  onShutDownCentral: (said: string) => void
   onEnded: () => void
 }
 
 // Environments is central's pages of the machines enrolled with it: the grid
-// of them all, with adding one and signing out, and a page for each.
+// of them all, with adding one, shutting central down and signing out, and a
+// page for each.
 export function Environments(props: EnvironmentsProps) {
   const { id, state, owners, stale, visible, view, shows, stops, onShutDown, onEnded } = props
   const [error, setError] = useState<string | null>(null)
@@ -103,6 +110,8 @@ function Grid({
   stale,
   link,
   stops,
+  ended,
+  onShutDownCentral,
   onEnded,
   watched,
   scope,
@@ -112,6 +121,7 @@ function Grid({
 }: EnvironmentsProps & { watched: boolean; scope: Scope; from: string; attempt: Attempt; alert: ReactNode }) {
   const { environments = [], protocol = 0, enroll_at = '' } = state
   const [leaving, setLeaving] = useState(false)
+  const [ending, setEnding] = useState(false)
   const [adding, setAdding] = useState(false)
   const observed = useActivity('', state.run, watched && environments.length > 0, onEnded)
   const machines = environments.map((environment) => {
@@ -147,13 +157,18 @@ function Grid({
       <header>
         <h1>Environments</h1>
         <span className="muted" role="status">
-          {link === 'connected' && !stale && <i className="standing-dot live" />}
           {link === 'connected' && stale ? 'Catching up with central' : linkLabels[link]}
         </span>
-        <button type="button" disabled={leaving} onClick={() => void leave()}>
-          Sign out
-        </button>
+        <span className="central-commands">
+          <IconButton icon="power_settings_new" label="Shut down Central" disabled={stale} onClick={() => setEnding(true)} />
+          <IconButton icon="logout" label="Sign out" disabled={leaving} onClick={() => void leave()} />
+        </span>
       </header>
+      {ended !== null && (
+        <p className="notice" role="status">
+          {ended}
+        </p>
+      )}
       {alert}
       {environments.length === 0 ? (
         <p className="muted">No environments yet.</p>
@@ -234,8 +249,9 @@ function Grid({
           </ul>
         </Inspect>
       )}
-      <IconButton icon="add" label="Add an environment" word="Add environment" disabled={stale} onClick={() => setAdding(true)} />
+      <IconButton icon="add" label="Add an environment" word={environments.length === 0 && 'Add environment'} disabled={stale} onClick={() => setAdding(true)} />
       {adding && <AddEnvironment environments={environments} enrollAt={enroll_at} onEnded={onEnded} onClose={() => setAdding(false)} />}
+      {ending && <ShutDownCentral onAsked={onShutDownCentral} onEnded={onEnded} onClose={() => setEnding(false)} />}
     </section>
   )
 }
@@ -247,6 +263,49 @@ function Meters({ environment, owner }: { environment: Environment; owner: Owner
     <Owned owner={owner}>
       <LimitMeters statuses={environment.harnesses} />
     </Owned>
+  )
+}
+
+// ShutDownCentral confirms ending central itself, which waits for no agent.
+// whether it is started again is up to what runs it. onAsked is told what came
+// of it, once central took it or may have.
+function ShutDownCentral({ onAsked, onEnded, onClose }: { onAsked: (said: string) => void; onEnded: () => void; onClose: () => void }) {
+  const stale = useContext(PageStale)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const confirm = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await shutDownCentral()
+      onAsked(`Central was asked to shut down at ${clockTime(new Date())}. This page comes back by itself when Central starts again.`)
+    } catch (failure) {
+      if (failure instanceof ApiError && (failure.code === 'signed_out' || failure.code === 'forbidden')) {
+        onEnded()
+        return
+      }
+      const lost = unanswered('Central', failure)
+      if (lost === null) {
+        setError(`${asSentence(failure instanceof Error ? failure.message : String(failure))}.`)
+        setBusy(false)
+        return
+      }
+      onAsked(`Whether Central is shutting down is not known: ${lost}.`)
+    }
+    onClose()
+  }
+  return (
+    <Dialog title="Shut down Central" onClose={onClose}>
+      <p>Your agents keep working on their own machines. This page is out of reach until Central&apos;s service manager starts it again.</p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="actions">
+        <IconButton icon="power_settings_new" label="Shut down Central now" word="Shut down" disabled={busy || stale} onClick={() => void confirm()} />
+      </div>
+    </Dialog>
   )
 }
 
@@ -313,7 +372,7 @@ function AddEnvironment({ environments, enrollAt, onEnded, onClose }: { environm
             <code>{invitation.token}</code>
             <CopyButton text={invitation.token} label="Copy the token" />
           </div>
-          <p className="muted">The token works once, within ten minutes, and isn&apos;t shown again. If it&apos;s lost, add the environment again under the same name. Requesting another token for the same name, or restarting central, invalidates this one.</p>
+          <p className="muted">The token works once, within ten minutes. If it&apos;s lost, or Central restarts first, add the environment again under the same name.</p>
         </>
       )}
     </Dialog>

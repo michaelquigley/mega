@@ -85,6 +85,8 @@ export function App({ session }: { session?: StreamSession }) {
   // what the service says of its build, read on each connection, and the
   // identity of the interface it serves, from every state read.
   const [about, setAbout] = useState<About | null>(null)
+  // central shut down from this tab: the run of it, and what came of that.
+  const [centralEnded, setCentralEnded] = useState<{ run: string | undefined; said: string } | null>(null)
   const [serviceBuild, setServiceBuild] = useState('')
 
   // the tab's address: its workspace, and what is selected. the view is what
@@ -919,6 +921,7 @@ export function App({ session }: { session?: StreamSession }) {
     }
   }
 
+  const endedHere = centralEnded !== null && centralEnded.run === state?.run ? centralEnded.said : null
   let main
   if (rangerShown) {
     main = null
@@ -1017,6 +1020,8 @@ export function App({ session }: { session?: StreamSession }) {
         shows={shows}
         stops={stops}
         onShutDown={stopMachine}
+        ended={endedHere}
+        onShutDownCentral={(said) => setCentralEnded({ run: state.run, said })}
         onEnded={session.onEnded}
       />
     )
@@ -1103,7 +1108,7 @@ export function App({ session }: { session?: StreamSession }) {
             }}
             onCancel={() => void gateAction(cancelShutdown)}
           />
-          {loadError && state !== null && shutDownAt === null && <p className="error main-error">{session ? "central's" : "mega's"} state could not be read: {loadError}</p>}
+          {loadError && state !== null && shutDownAt === null && endedHere === null && <p className="error main-error">{session ? "central's" : "mega's"} state could not be read: {loadError}</p>}
           {main}
           {rangers.map(({ id, epoch }) => {
             const project = state?.projects.find((p) => p.id === id)

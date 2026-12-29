@@ -616,7 +616,7 @@ export function InputPanel(props: InputPanelProps) {
     <div className={`panel-cluster${expanded ? ' expanded' : ''}`} ref={clusterRef} onFocus={onFocus} onBlur={onBlur}>
       {newer && (
         <div className="newer">
-          <IconButton icon="arrow_downward" label="Newer activity below" word="Newer activity below" onClick={onLatest} />
+          <IconButton icon="arrow_downward" label="Newer activity below" onClick={onLatest} />
         </div>
       )}
       {docked.length > 0 && (
@@ -644,7 +644,7 @@ export function InputPanel(props: InputPanelProps) {
             Archived {shortTime(archivedAt)}: it takes no prompt until it is re-activated.
           </span>
           <span className="archived-actions">
-            <IconButton icon="unarchive" label="Re-activate this conversation" word="Re-activate" disabled={busy} onClick={reactivate} />
+            <IconButton icon="unarchive" label="Re-activate this conversation" disabled={busy} onClick={reactivate} />
             {more}
           </span>
         </div>
@@ -995,7 +995,7 @@ function NamingForm({
         </p>
       )}
       <div className="actions">
-        <IconButton type="submit" icon="check" label="Save the name, types and working contexts" word="Save" disabled={nothing || unchanged || waiting} />
+        <IconButton type="submit" icon="check" label="Save the name, types and working contexts" disabled={nothing || unchanged || waiting} />
       </div>
     </form>
   )

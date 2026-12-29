@@ -70,8 +70,14 @@ func runCentral(_ *cobra.Command, _ []string) error {
 	shutdownDone := make(chan struct{})
 	go func() {
 		defer close(shutdownDone)
-		<-ctx.Done()
-		dl.Infof("shutting down")
+		select {
+		case <-ctx.Done():
+			dl.Infof("shutting down")
+		case <-inst.central.ShutdownRequested():
+			dl.Infof("shutting down, as asked from a page")
+			// the environments' side ends by the same context.
+			stop()
+		}
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), service.ShutdownTimeout)
 		defer cancel()
 		if err := inst.server.Shutdown(shutdownCtx); err != nil {

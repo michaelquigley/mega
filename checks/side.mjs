@@ -420,12 +420,12 @@ await panel.waitFor()
 const said = await panel.textContent()
 const logFile = join(t.dir, 'xdg/state/mega/mega.log')
 check(
-  said.includes('side-check') && ((await panel.locator('dd[data-name]').textContent()) ?? '').includes('Set as name in the config file.'),
-  'its panel gives the name and that the config set it',
+  (await panel.locator('dd[data-name]').textContent()) === 'side-check',
+  'its panel gives the name',
 )
 check(
-  said.includes(`${about.version} (developer build)`) && said.includes(about.go) && said.includes(about.target) && said.includes(logFile) && said.includes('This mega is writing to it.') && said.includes(sdk) && said.includes('Running the interface this mega serves.'),
-  `its panel gives the version, Go, the target, the log file, the Claude Agent SDK and this page's standing`,
+  said.includes(`${about.version} (developer build)`) && said.includes(about.go) && said.includes(about.target) && said.includes(logFile) && said.includes(sdk) && !said.includes('This page'),
+  'its panel gives the version, Go, the target, the log file and the Claude Agent SDK, and nothing of a page that is current',
 )
 // and each harness: its tested range and the version found. the fake codex
 // says one inside its range; the stand-in claude code, /bin/false, says
@@ -489,6 +489,11 @@ await api('PATCH', `/api/projects/${Alpha.id}`, { starred: true })
 await checkFootStatus(t, page, newer, 'filled/refresh', 'light-dark(#765715, #d9b75b)', { name: 'side-check' })
 await page.getByRole('button', { name: /^Expand the side panel/ }).click()
 check((await page.evaluate(() => window.__stayed)) === true, 'the page showing the newer build has not reloaded')
+await page.locator('.side-foot .version-label').click()
+await page.locator('dialog[open]').waitFor()
+check(((await page.locator('dialog[open] .notice-text').allTextContents()) ?? []).includes(`${newer}.`), 'the version panel says so too')
+await t.shot(page, 'version-out-of-date')
+await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click()
 await page.unroute('**/api/state')
 await api('PATCH', `/api/projects/${Alpha.id}`, { starred: false })
 await until('Live again', async () => (await footStatus(page)) === 'Live')
@@ -619,7 +624,11 @@ const popOut = page.getByRole('dialog', { name: 'Plan limits' })
 const limitsOf = (label) => popOut.locator('section.limits-harness', { has: page.locator('h3', { hasText: new RegExp(`^${label}$`) }) })
 // a window's row, by the name the pop-out shows for it, never the adapter's id.
 const windowOf = (label, name) => limitsOf(label).locator('li.limit', { has: page.locator('.limit-label', { hasText: new RegExp(`^${name}$`) }) })
-const partOf = async (line, part) => (await line.locator(`.limit-${part}`).count()) === 1 ? await line.locator(`.limit-${part}`).textContent() : null
+// it is one read, since a part can go between two as the clock passes a reset.
+const partOf = async (line, part) => {
+  const said = await line.locator(`.limit-${part}`).allTextContents()
+  return said.length === 1 ? said[0] : null
+}
 // barOf is a window's bar as drawn: the share of its track filled, to the
 // hundredth, or null where it has none.
 const barOf = async (line) => {
@@ -2536,7 +2545,7 @@ await rail.waitFor()
 check(((await rail.locator('.rail-version').getAttribute('title')) ?? '').startsWith(`mega ${host}, `), 'and the rail’s title')
 await rail.locator('.rail-version').click()
 await page.locator('dialog[open]').waitFor()
-check(((await page.locator('dialog[open] dd[data-name]').textContent()) ?? '').includes('The machine’s hostname'), 'and the version panel, saying it is the hostname')
+check((await page.locator('dialog[open] dd[data-name]').textContent()) === host, 'and the version panel')
 await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click()
 
 await t.done()

@@ -189,8 +189,8 @@ export function NewWorkspace({ onCreated, onCancel }: { onCreated: (workspace: W
       {created === null ? (
         <form className="inline-form" onSubmit={(event) => void onSubmit(event)}>
           <input aria-label="Workspace name" placeholder="Workspace name" autoFocus value={name} onChange={(event) => setName(event.target.value)} />
-          <IconButton type="submit" icon="add" label="Create the workspace" word="Create workspace" disabled={busy || name.trim() === ''} />
-          <IconButton icon="close" label="Cancel" word="Cancel" onClick={onCancel} />
+          <IconButton type="submit" icon="add" label="Create the workspace" disabled={busy || name.trim() === ''} />
+          <IconButton icon="close" label="Cancel" onClick={onCancel} />
         </form>
       ) : (
         unopened && (
@@ -198,7 +198,7 @@ export function NewWorkspace({ onCreated, onCancel }: { onCreated: (workspace: W
             <p className="workspace-created" role="status">
               Created <strong>{created.name}</strong>, but mega&rsquo;s state could not be read, so it cannot be opened yet. Choose it from the switcher once the page has caught up.
             </p>
-            <IconButton icon="close" label="Close" word="Close" onClick={onCancel} />
+            <IconButton icon="close" label="Close" onClick={onCancel} />
           </>
         )
       )}
@@ -259,7 +259,7 @@ export function ManageWorkspace({ state, view, onDeleted }: { state: State; view
           </div>
         )}
       </header>
-      {workspace ? (
+      {workspace && (
         <label className="workspace-outside">
           <input type="checkbox" checked={workspace.show_outside} onChange={(event) => void attempt(() => showOutside(workspace.id, event.target.checked))} />
           <span>
@@ -269,8 +269,6 @@ export function ManageWorkspace({ state, view, onDeleted }: { state: State; view
             </span>
           </span>
         </label>
-      ) : (
-        <p className="muted">Every registered project appears here.</p>
       )}
       {error && <p className="error">{error}</p>}
       <section className="workspace-projects" aria-label="Projects">
@@ -355,8 +353,8 @@ function RenameWorkspace({ workspace, onDone, attempt }: { workspace: Workspace;
   return (
     <form className="inline-form" onSubmit={onSubmit}>
       <input aria-label="Workspace name" autoFocus value={name} onChange={(event) => setName(event.target.value)} />
-      <IconButton type="submit" icon="edit" label="Rename the workspace" word="Rename" disabled={name.trim() === '' || name.trim() === workspace.name} />
-      <IconButton icon="close" label="Cancel" word="Cancel" onClick={onDone} />
+      <IconButton type="submit" icon="check" label="Rename the workspace" disabled={name.trim() === '' || name.trim() === workspace.name} />
+      <IconButton icon="close" label="Cancel" onClick={onDone} />
     </form>
   )
 }

@@ -56,10 +56,11 @@ export function FirstRun({ status }: { status: HarnessStatus[] | undefined }) {
           })}
         </ul>
       )}
-      <p className="muted">
-        mega looks for them in your shell&apos;s environment, as a project with no activation of its own gets it. A project&apos;s page says what
-        its own environment is missing.
-      </p>
+      {status?.some((s) => !s.found) && (
+        <p className="muted">
+          mega looks for them in your shell&apos;s environment. A project&apos;s page says what its own environment is missing.
+        </p>
+      )}
     </div>
   )
 }

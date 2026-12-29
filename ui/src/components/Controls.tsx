@@ -70,7 +70,7 @@ export function ModelControl({
       />
       {changed && (
         <>
-          <IconButton icon="check" label="Apply the model and effort" word="Apply" disabled={disabled || draft.model === ''} onClick={() => void onApply(draft.model, draft.effort)} />
+          <IconButton icon="check" label="Apply the model and effort" disabled={disabled || draft.model === ''} onClick={() => void onApply(draft.model, draft.effort)} />
           <IconButton icon="undo" label="Undo the change" disabled={disabled} onClick={() => setDraft(stored)} />
         </>
       )}

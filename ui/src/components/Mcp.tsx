@@ -32,7 +32,7 @@ export function McpPanel({ conversation, owner, busy, onClose }: { conversation:
               since another runtime may be up once it is back. */}
           {reports && stale && <p className="muted">The servers are read again once the connection is back.</p>}
           {reports && !stale && <ServerReport key={conversation.mcp_profile ?? ''} conversation={conversation} headed={offered} />}
-          {!lists && <p className="muted">{harnessName(conversation.harness)} does not report its MCP servers to mega, so whether they connected is not shown here.</p>}
+          {!lists && <p className="muted">{harnessName(conversation.harness)} does not tell mega whether its MCP servers connected.</p>}
         </>
       )}
     </Dialog>
@@ -62,7 +62,7 @@ function ProfileChoice({ conversation, owner, editable, waiting, view, onSaved }
       setSaving(false)
     }
   }
-  let when = 'Saving starts nothing: the next Start or prompt uses it.'
+  let when = 'Used from the next start.'
   if (conversation.archived_at) {
     when = 'Re-activate the conversation to change it.'
   } else if (conversation.state === 'unsupervised') {
@@ -77,7 +77,7 @@ function ProfileChoice({ conversation, owner, editable, waiting, view, onSaved }
       {error && <p className="error">{error}</p>}
       {editable && (
         <div className="actions">
-          <IconButton type="submit" icon="check" label="Save the MCP profile" word="Save" disabled={held} />
+          <IconButton type="submit" icon="check" label="Save the MCP profile" disabled={held} />
         </div>
       )}
     </form>
@@ -162,7 +162,7 @@ function ServerReport({ conversation, headed }: { conversation: Conversation; he
       {headed && <h3 className="mcp-reported">Reported by {harness}</h3>}
       {body}
       <p className="muted">
-        {headed ? 'This list is read' : 'Read'} only: reconnecting, enabling and disabling servers are done in {harness} itself.
+        Reconnect, enable or disable servers in {harness} itself.
       </p>
     </>
   )

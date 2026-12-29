@@ -4348,6 +4348,15 @@ kbd {
   margin-right: auto;
 }
 
+.central-commands {
+  display: flex;
+  gap: 4px;
+}
+
+.central-page > .notice {
+  margin: 14px 0 0;
+}
+
 .trace-head {
   align-items: center;
   align-content: flex-start;
@@ -4445,8 +4454,8 @@ kbd {
 /* the work stands on a line clear of the foot, where the marks for what waits
    are. */
 .history {
-  height: 52px;
-  margin-top: 6px;
+  height: 64px;
+  margin-top: 12px;
 }
 
 .history svg {
@@ -4461,13 +4470,13 @@ kbd {
 }
 
 .lane {
-  height: 11px;
-  margin-top: 3px;
+  height: 14px;
+  margin-top: 6px;
 }
 
 .link-trace {
-  height: 17px;
-  margin: 2px 0;
+  height: 24px;
+  margin: 6px 0;
 }
 
 .trace-scale {
@@ -4475,7 +4484,7 @@ kbd {
   display: flex;
   font-size: 11px;
   justify-content: space-between;
-  margin-top: 3px;
+  margin-top: 6px;
 }
 
 .trace-pointed {
@@ -4517,12 +4526,12 @@ kbd {
 
 .central-uptime {
   display: flex;
-  margin: 2px 0 0;
+  margin: 6px 0 0;
 }
 
 /* the team, over the machines. */
 .team {
-  margin: 14px 0 30px;
+  margin: 22px 0 36px;
 }
 
 .team > .trace-head {
@@ -4535,8 +4544,8 @@ kbd {
 }
 
 .team .history {
-  height: 112px;
-  margin-top: 8px;
+  height: 136px;
+  margin-top: 14px;
 }
 
 .trace-key {
@@ -4545,7 +4554,7 @@ kbd {
   flex-wrap: wrap;
   font-size: 13px;
   gap: 5px 18px;
-  margin-top: 6px;
+  margin-top: 14px;
 }
 
 .trace-key i {
@@ -4609,7 +4618,7 @@ kbd {
   border-top: 1px solid var(--line);
   color: inherit;
   display: block;
-  padding: 12px 0 30px;
+  padding: 18px 0 36px;
   text-decoration: none;
 }
 
@@ -4663,15 +4672,15 @@ kbd {
   font-size: 11px;
   gap: 2px 8px;
   justify-content: space-between;
-  margin-top: 5px;
+  margin-top: 14px;
 }
 
 .few .history {
-  height: 62px;
+  height: 72px;
 }
 
 .few .link-trace {
-  height: 20px;
+  height: 28px;
 }
 
 .few .link-rates {
@@ -4687,7 +4696,7 @@ kbd {
   border-radius: 4px;
   display: block;
   font-size: 13px;
-  margin-top: 6px;
+  margin-top: 10px;
   padding: 2px 8px;
 }
 
@@ -4696,15 +4705,15 @@ kbd {
   color: var(--muted);
   display: grid;
   font-size: 13px;
-  gap: 4px 22px;
-  margin-top: 8px;
+  gap: 10px 22px;
+  margin-top: 16px;
 }
 
 .meter-set {
   align-items: center;
   align-content: start;
   display: grid;
-  gap: 4px 10px;
+  gap: 8px 10px;
   grid-template-columns: 80px repeat(2, minmax(0, 1fr));
 }
 
@@ -4826,12 +4835,12 @@ kbd {
   min-width: 0;
 }
 
-:is(.machine-identity, .machine-tour, .machine-page .about) .icon-button:not(.with-word) {
+:is(.central-commands, .machine-identity, .machine-tour, .machine-page .about) .icon-button:not(.with-word) {
   background: none;
   border-color: transparent;
 }
 
-:is(.machine-identity, .machine-tour, .machine-page .about) .icon-button:not(.with-word, :disabled):hover {
+:is(.central-commands, .machine-identity, .machine-tour, .machine-page .about) .icon-button:not(.with-word, :disabled):hover {
   background: var(--panel);
 }
 
@@ -4840,26 +4849,26 @@ kbd {
 }
 
 .machine-page .trace-head {
-  margin: 10px 0 5px;
+  margin: 16px 0 6px;
 }
 
 .machine-page .history {
-  height: 80px;
+  height: 96px;
 }
 
 .machine-page .link-trace {
-  height: 38px;
+  height: 48px;
 }
 
 .machine-page .link-rates {
   font-size: 12px;
-  margin: 8px 0;
+  margin: 12px 0;
 }
 
 .machine-page section {
   border-top: 1px solid var(--line);
-  margin-top: 10px;
-  padding: 14px 0;
+  margin-top: 18px;
+  padding: 22px 0;
 }
 
 .machine-page h2 {
@@ -4945,7 +4954,7 @@ kbd {
   }
 
   .team .history {
-    height: 86px;
+    height: 104px;
   }
 }
 

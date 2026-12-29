@@ -1,4 +1,4 @@
-import { request } from './api'
+import { ApiError, request } from './api'
 
 // the page is the same on a standalone mega and on central, whose service
 // marks it (ui/middleware.go). central's page asks who is signed in before
@@ -18,7 +18,7 @@ interface SessionStatus {
   csrf?: string
 }
 
-// answerInTime ends a read central has not answered in full after 20 seconds.
+// answerInTime ends a request central has not answered in full after 20 seconds.
 export const answerInTime = () => AbortSignal.timeout(20_000)
 
 function loginOf(status: SessionStatus): Login | null {
@@ -38,6 +38,18 @@ export const readLogin = async () => loginOf(await request<SessionStatus>('GET',
 export const signIn = async (username: string, password: string) => loginOf(await request<SessionStatus>('POST', '/api/session', { username, password }))
 
 export const signOut = () => request<void>('DELETE', '/api/session')
+
+// shutDownCentral ends central itself, whose service manager may start it
+// again. the machines and their agents go on without it. only its own
+// acceptance, a 202, says it is ending: any other success came from something
+// in between.
+export async function shutDownCentral(): Promise<void> {
+  let status = 0
+  await request<void>('POST', '/api/shutdown', undefined, (response) => (status = response.status), { signal: answerInTime() })
+  if (status !== 202) {
+    throw new ApiError('unreadable', `a ${status} came back in place of central's acceptance`)
+  }
+}
 
 // Invitation is a name central is holding, the id the machine that takes it
 // up will have, and the token it needs, which is in no other answer.

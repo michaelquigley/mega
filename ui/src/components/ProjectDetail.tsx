@@ -130,7 +130,7 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
         </div>
         <span className="section-actions project-actions">
           <IconButton icon="download" label={heldBy ?? 'Adopt a session'} word="Adopt" disabled={heldBy !== null} onClick={onAdopt} />
-          <IconButton icon="add_comment" label={heldBy ?? 'New conversation'} word="New conversation" disabled={heldBy !== null} onClick={onLaunch} />
+          <IconButton icon="add_comment" label={heldBy ?? 'New conversation'} word={conversations.length === 0 && 'New conversation'} disabled={heldBy !== null} onClick={onLaunch} />
         </span>
         <span className="project-checkout">
           <OwnerName owner={owner} />
@@ -212,7 +212,6 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
                     <IconButton
                       icon="unarchive"
                       label={`Re-activate ${conversation.title}`}
-                      word="Re-activate"
                       disabled={owner.waits !== null}
                       onClick={() => void attempt(() => reactivateConversation(conversation.id, owner.view))}
                     />
@@ -324,7 +323,7 @@ function RenameField({ project, onRename }: { project: Project; onRename: (name:
     <form className="inline-form" onSubmit={onSubmit}>
       <label htmlFor="project-name">Name</label>
       <input id="project-name" value={name} onChange={(event) => setName(event.target.value)} />
-      <IconButton type="submit" icon="edit" label="Rename the project" word="Rename" disabled={name.trim() === '' || name.trim() === project.name} />
+      <IconButton type="submit" icon="check" label="Rename the project" disabled={name.trim() === '' || name.trim() === project.name} />
     </form>
   )
 }
@@ -368,7 +367,7 @@ function ProfileField({ project, owner }: { project: Project; owner: Owner }) {
       {!current && <p className="notice">{movedOn}</p>}
       {error && <p className="error">{error}</p>}
       <span className="actions-row">
-        <IconButton type="submit" icon="check" label="Save the MCP profile for new conversations" word="Save" disabled={saving || !current || name === saved || profileGone(owner.mcpProfiles, name)} />
+        <IconButton type="submit" icon="check" label="Save the MCP profile for new conversations" disabled={saving || !current || name === saved || profileGone(owner.mcpProfiles, name)} />
         {edit !== null && name !== saved && <IconButton icon="close" label="Cancel the change of MCP profile" disabled={saving} onClick={() => setEdit(null)} />}
       </span>
     </form>

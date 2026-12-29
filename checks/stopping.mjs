@@ -124,7 +124,7 @@ const armOn = (name) => a.getByRole('button', { name: `Shut down ${name} when ev
 const nowOn = (name) => a.getByRole('button', { name: `Shut down ${name} now` })
 const cancelOn = (name) => a.getByRole('button', { name: `Cancel the shutdown of ${name}` })
 const held = 'Waiting to shut down fortyfive once every agent there is idle; cancel the shutdown to start new work there'
-const newConversation = a.locator('.project-actions button').filter({ hasText: 'New conversation' })
+const newConversation = a.locator('.project-actions button').last()
 const sendButton = a.locator('.control-bar button[type=submit]')
 const box = a.getByLabel('Reply', { exact: true })
 const of = (method, tail) => sent.filter((r) => r.method === method && r.path.endsWith(tail))
@@ -216,7 +216,7 @@ await a.keyboard.press('Control+Enter')
 check(await soon(() => a.locator('.message.assistant').getByText('twentytwo works on').isVisible()), 'and a prompt to twentytwo is answered')
 const all = await t.page({ beside: a, init: notes })
 await all.goto(`${origin}/#/p/${q('fortyfive', project.outside)}`)
-const elsewhere = all.locator('.project-actions button').filter({ hasText: 'New conversation' })
+const elsewhere = all.locator('.project-actions button').last()
 check(await soon(async () => (await elsewhere.getAttribute('aria-label')) === held && (await elsewhere.isDisabled())), 'fortyfive’s project outside hq waits too, in a tab on all projects')
 
 // the one gate from either page.

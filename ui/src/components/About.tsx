@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { getAbout, getAboutOn, restartRanger, startRanger, unanswered, type View } from '../api'
-import { dateTime } from '../zone'
+import { ago, dateTime, fullTime, parse } from '../zone'
 import { newerLabel } from '../build'
+import { useWallNow } from '../clock'
 import { asSentence, harnesses } from '../harnesses'
 import type { Owner } from '../owners'
 import { LAST_KNOWN_STATEMENT, PageStale } from '../pageState'
@@ -12,10 +13,11 @@ import { Uptime } from './Uptime'
 import { rangerReplaced, rangerReplacements } from '../rangers'
 
 // AboutPanel is what 'mega version' prints, from the service's build
-// information, with where it logs, and whether this page runs the interface
-// the service now serves. a machine's service adds the Claude Agent SDK the
-// shim runs, each harness's tested range and the version the service found,
-// and where the configuration snapshots are and when the newest was taken;
+// information, with where it logs, and, while the service it is in touch with
+// serves another interface than this page runs, that the page is out of date.
+// a machine's service adds the Claude Agent SDK the shim runs, each harness's
+// tested range and the version the service found, and where the configuration
+// snapshots are and when the newest was taken;
 // central has none of these, and its panel is its build alone. it reads the
 // service again as it opens, since a snapshot may have been taken since the
 // page connected. the harnesses come from the state when it has them,
@@ -40,13 +42,19 @@ export function AboutPanel({
   return (
     <Dialog title="This mega" wide onClose={onClose}>
       <dl className="about">
-        <BuildRows about={about} who="This mega" />
+        <BuildRows about={about} />
         {isMachine(about) && <MachineRows about={about} statuses={live ?? about.harnesses} />}
         {isMachine(about) && about.ranger && (
           <RangerRows status={about.ranger} name={about.name} view={undefined} current={current} onAnswered={reread} />
         )}
-        <dt>This page</dt>
-        <dd>{newer ? newerLabel : 'Running the interface this mega serves.'}</dd>
+        {newer && !stale && (
+          <>
+            <dt>This page</dt>
+            <dd>
+              <span className="notice-text">{newerLabel}.</span>
+            </dd>
+          </>
+        )}
       </dl>
       {/* while the page is stale the dialog says so itself, and what it opens
           on, until its first read answers, is not marked. */}
@@ -118,7 +126,7 @@ function Reread({ name, failed, lastKnown, onRetry }: { name: string; failed: st
           <p className="error" role="alert">
             The version on {name} could not be read. {failed}.
           </p>
-          <IconButton icon="refresh" label={`Read the version on ${name} again`} word="Try again" onClick={onRetry} />
+          <IconButton icon="refresh" label={`Read the version on ${name} again`} onClick={onRetry} />
         </div>
       )}
     </>
@@ -167,7 +175,7 @@ export function MachineVersion({ id, owner, uptime, rangerStart }: { id: string;
       {read === null && failed === null && <p className="muted">{view === undefined ? `The version on ${name} is read once it is live.` : `Reading the version on ${name}…`}</p>}
       {read !== null && (
         <dl className="about" aria-label={`Version on ${name}`}>
-          <BuildRows about={read} who={name} />
+          <BuildRows about={read} />
           <MachineRows about={read} statuses={read.harnesses} />
           {read.ranger && <RangerRows status={read.ranger} machine={id} name={name} view={view} current={current} up={same ? uptime - rangerStart : undefined} onAnswered={reread} />}
         </dl>
@@ -177,18 +185,24 @@ export function MachineVersion({ id, owner, uptime, rangerStart }: { id: string;
   )
 }
 
-// BuildRows is what any mega, central included, says of its build. who names
-// the mega that writes the log file.
-function BuildRows({ about, who }: { about: About; who: string }) {
+// Built is how long ago a build was made, with the moment itself in the title.
+// what is no time is shown as it came. a build is never from the future: the
+// machine that made it may have had a faster clock.
+function Built({ at }: { at: string }) {
+  const now = useWallNow()
+  const made = parse(at)
+  return made ? <time dateTime={at} title={fullTime(made)}>{ago(Math.min(made.getTime(), now), now)}</time> : at
+}
+
+// BuildRows is what any mega, central included, says of its build. the log
+// file is said not to be written where the log goes to a terminal instead.
+function BuildRows({ about }: { about: About }) {
   return (
     <>
       {about.name && (
         <>
           <dt>Name</dt>
-          <dd data-name="">
-            {about.name}
-            <span className="muted">{about.name_from === 'config' ? 'Set as name in the config file.' : 'The machine’s hostname; set name in the config file to call it something else.'}</span>
-          </dd>
+          <dd data-name="">{about.name}</dd>
         </>
       )}
       <dt>Version</dt>
@@ -207,7 +221,9 @@ function BuildRows({ about, who }: { about: About; who: string }) {
       {about.built && (
         <>
           <dt>Built</dt>
-          <dd>{about.built}</dd>
+          <dd data-built="">
+            <Built at={about.built} />
+          </dd>
         </>
       )}
       {about.branch && (
@@ -223,7 +239,7 @@ function BuildRows({ about, who }: { about: About; who: string }) {
       <dt>Log file</dt>
       <dd>
         <code>{about.log_file}</code>
-        <span className="muted">{about.logs_to_file ? `${who} is writing to it.` : 'Written when mega serves with no terminal; this one logs to its terminal.'}</span>
+        {!about.logs_to_file && <span className="muted">Not being written: the log is going to the terminal.</span>}
       </dd>
     </>
   )
@@ -351,7 +367,7 @@ function RangerRows({
             <IconButton
               icon={restarting ? 'refresh' : 'play_arrow'}
               label={machine === undefined ? command : `${command}${on}`}
-              word={busy ?? (machine === undefined && command)}
+              word={busy}
               disabled={unable}
               onClick={() => void act()}
             />

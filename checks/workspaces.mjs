@@ -942,7 +942,7 @@ check(true, 'unchecked, loose leaves, its star goes with it, and the watcher dro
 await page.goto(at(null, '#/w'))
 await page.locator('.workspace-page h1', { hasText: /^all projects$/ }).waitFor()
 const allBoxes = await page.locator('.workspace-list input[type=checkbox]').evaluateAll((bs) => bs.map((b) => b.checked && b.disabled))
-check(allBoxes.length === 5 && allBoxes.every(Boolean) && (await page.getByText('Every registered project appears here.').count()) === 1 && (await page.getByRole('button', { name: 'Delete workspace' }).count()) === 0, 'all projects’ page holds every project, its boxes fixed, with no option and no delete')
+check(allBoxes.length === 5 && allBoxes.every(Boolean) && (await page.getByRole('button', { name: 'Delete workspace' }).count()) === 0, 'all projects’ page holds every project, its boxes fixed, with no option and no delete')
 await page.getByRole('button', { name: 'Star stage in all projects' }).click()
 await until('stage starred', async () => (await readState()).projects.find((p) => p.id === stage.id).starred === true)
 check((await memberOf(demo, stage)).starred === false, 'a star there is the project’s own, and demo’s stays as it was')

@@ -35,6 +35,10 @@
 //   enroll', one while it runs and one before it starts, with a connection
 //   lost while a token is up; a name refused, a machine renamed, and central
 //   restarted with both coming back;
+// - central shut down from its page, after a confirmation and an answer that
+//   never comes, and another build started in its place: a clean exit, the
+//   machines working on, the same tab under the same sign-in, both machines
+//   back and the new build shown, with how long ago it was made;
 // - a machine stopped, revoked while away and turned away on its return, and
 //   one revoked while connected, its own page still working. a machine of
 //   another protocol is shown from a state read made up for it;
@@ -44,13 +48,14 @@
 // - no page errors and nothing fetched off loopback.
 //
 // it saves shots/{login,login-dark,refused,environments,environments-dark,
-// add,token,joined,two,two-dark,last-known,revoke,mismatched}.png.
-import { spawnSync } from 'node:child_process'
+// add,token,joined,two,two-dark,last-known,shut-down-central,central-down,
+// next-build,revoke,mismatched}.png.
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { central, username } from './lib/central.mjs'
 import { front } from './lib/front.mjs'
-import { checkPort, requireScratchPort, suite, until } from './lib/mega.mjs'
+import { checkPort, repo, requireScratchPort, suite, until } from './lib/mega.mjs'
 
 const centralPort = checkPort() + 1
 const frontPort = checkPort() + 2
@@ -105,7 +110,7 @@ const watch = (page) => {
 }
 const heading = (page, name) => page.getByRole('heading', { name, exact: true })
 const atLogin = (page) => page.getByRole('button', { name: 'Sign in' }).isVisible()
-const live = async (page) => (await heading(page, 'Environments').isVisible()) && (await page.getByText('Connected to central').isVisible())
+const live = async (page) => (await heading(page, 'Environments').isVisible()) && (await page.locator('.side-foot .stream-connected').isVisible())
 const signIn = async (page, pass = password) => {
   await page.getByLabel('Username').fill(username)
   await page.getByLabel('Password').fill(pass)
@@ -140,6 +145,9 @@ check(asked.length === 1 && asked[0] === '/api/session' && seen.sockets.length =
 await signIn(a)
 must(await soon(() => live(a)), 'signing in shows the Environments page, live')
 check(await a.getByText('No environments yet.').isVisible(), 'which has no environments')
+const words = (page) => page.locator('.central-page header button .word').count()
+check((await a.locator('.central-page header').innerText()).trim() === 'Environments' && (await words(a)) === 0, 'its heading says nothing of the link while it is up, and its controls are glyphs')
+check((await a.getByRole('button', { name: 'Add an environment' }).innerText()).trim() === 'Add environment', 'with nothing there yet, adding one is in words')
 await t.shot(a, 'environments')
 await a.emulateMedia({ colorScheme: 'dark' })
 await t.shot(a, 'environments-dark')
@@ -377,6 +385,56 @@ check((await soon(() => a.locator('.stale-bar').getByText('Showing last known st
 await t.shot(a, 'last-known')
 await start()
 check((await shows(a, 'fortyfive', 'Live')) && (await shows(a, 'the other desk', 'Live')), 'central restarted, both machines come back by themselves')
+
+// central shut down from its page, and another build of it started in its
+// place, as its service manager starts whatever is installed. the build says
+// it was made three days ago.
+check((await a.getByRole('button', { name: 'Add an environment' }).innerText()).trim() === '', 'with machines there, adding another is a glyph')
+const next = join(t.dir, 'next-mega')
+const stamp = 'github.com/michaelquigley/push/build'
+const made = new Date(Date.now() - 3 * 86400000).toISOString().replace(/\.\d+Z$/, 'Z')
+execFileSync('go', ['build', '-ldflags', `-X ${stamp}.Version=v9.9.9 -X ${stamp}.Hash=abcdef0123456789 -X ${stamp}.Date=${made}`, '-o', next, './cmd/mega'], { cwd: repo, stdio: 'inherit' })
+const down = a.getByRole('button', { name: 'Shut down Central', exact: true })
+const confirm = dialog.getByRole('button', { name: 'Shut down Central now' })
+const runOf = async () => (await combined()).run
+const firstRun = await runOf()
+await mark(a)
+await down.click()
+await t.shot(a, 'shut-down-central')
+check((await confirm.innerText()).trim() === 'Shut down', 'Shut down Central asks first, its confirmation in words')
+await dialog.getByRole('button', { name: 'Close' }).click()
+check((await runOf()) === firstRun && (await live(a)), 'closed, it does nothing')
+await a.route('**/api/shutdown', (route) => route.abort())
+await down.click()
+await confirm.click()
+check(await soon(() => a.getByText(/^Whether Central is shutting down is not known: /).isVisible()), 'an answer that never comes is said to be unknown')
+check((await runOf()) === firstRun && (await down.isEnabled()), 'and nothing is asked again but by the operator')
+await a.unroute('**/api/shutdown')
+await a.route('**/api/shutdown', (route) => route.fulfill({ status: 200, body: '' }))
+await down.click()
+await confirm.click()
+check((await soon(() => a.getByText(/^Whether Central is shutting down is not known: what came back was not its answer/).isVisible())) && (await runOf()) === firstRun, 'nor is a success that is not central’s own taken for one')
+await a.unroute('**/api/shutdown')
+await down.click()
+await confirm.click()
+check((await under.ended()) === 0, 'confirmed, central exits cleanly')
+check(await soon(async () => (await a.getByText(/^Central was asked to shut down at /).isVisible()) && (await a.getByText('Reconnecting').isVisible()) && (await down.isDisabled())) && (await a.locator('.main-error').count()) === 0, 'the page says it asked and waits for it, with no error for what was meant')
+await t.shot(a, 'central-down')
+const told = await fetch(`${fortyfive.url}/api/conversations/${work.fortyfive.conversation}/prompt`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'while central is away' }) })
+const meanwhile = async () => (await (await fetch(`${fortyfive.url}/api/conversations/${work.fortyfive.conversation}/events`)).json()).events
+check(told.ok && (await soon(async () => ((events) => events.slice(events.findIndex((e) => e.text === 'while central is away')).some((e) => e.kind === 'assistant'))(await meanwhile()))), 'an agent works on meanwhile')
+await start(next)
+check((await soon(() => live(a), 20000)) && (await same(a)), 'started again, the tab is live under the same sign-in, the same page')
+check((await shows(a, 'fortyfive', 'Live')) && (await shows(a, 'the other desk', 'Live')) && (await runOf()) !== firstRun, 'both machines reconnect to the new run')
+check(await soon(async () => (await a.getByText(/^Central was asked to shut down at /).count()) === 0), 'and the note of the shutdown goes')
+check(await soon(async () => (await a.locator('.side-foot .version-label').innerText()) === 'v9.9.9'), 'the version shown is the new build’s')
+await a.locator('.side-foot .version-label').click()
+await dialog.locator('.about').waitFor()
+const built = dialog.locator('dd[data-built]')
+check((await built.innerText()) === '3 days ago' && ((await built.locator('time').getAttribute('title')) ?? '').includes(String(new Date(made).getFullYear())), 'which says how long ago it was built, with the time in its title')
+check(!(await dialog.innerText()).includes('This page') && !(await dialog.innerText()).includes('is writing to it'), 'and nothing of a page that is current, or a log that is being written')
+await t.shot(a, 'next-build')
+await dialog.getByRole('button', { name: 'Close' }).click()
 
 // revoked while away, and while connected.
 await twentytwo.stop()

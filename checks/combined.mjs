@@ -363,7 +363,7 @@ check(await soon(async () => (await box.inputValue()) === 'a draft kept across t
     rows.Version === own.version + (own.developer ? ' (developer build)' : '') &&
     rows['Log file'].startsWith(own.log_file) &&
     own.log_file.endsWith('central.log') &&
-    rows['This page'] === 'Running the interface this mega serves.' &&
+    !('This page' in rows) &&
     !('Claude Agent SDK' in rows) &&
     !('Configuration snapshots' in rows) &&
     ['Claude', 'Codex', 'pi'].every((h) => !(h in rows))
@@ -773,7 +773,7 @@ await a.locator('.project-page').waitFor()
 // its settings were opened earlier, and the page keeps them so.
 if (!(await a.locator('.project-workspaces').isVisible())) await a.getByText('Project settings').click()
 check((await a.locator('.project-actions button:not(:disabled)').count()) === 0 && (await a.locator('.project-workspaces input:not(:disabled)').count()) === 1, 'its project’s commands wait, and its workspaces do not')
-check((await a.locator('.project-actions button').filter({ hasText: 'New conversation' }).getAttribute('aria-label')) === awayFor, 'with the reason the rail’s New conversation gave')
+check((await a.locator('.project-actions button').last().getAttribute('aria-label')) === awayFor, 'with the reason the rail’s New conversation gave')
 await a.getByRole('button', { name: 'Star shared in all projects' }).click()
 await ask('PATCH', `/api/workspaces/${hqID}/projects/${q('twentytwo', project.twentytwo)}`, { starred: true })
 check(await soon(async () => (await arranged()) === 'fortyfive* twentytwo* | twentytwo'), `its project is arranged at central while it is away (${await arranged()})`)

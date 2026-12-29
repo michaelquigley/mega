@@ -92,7 +92,7 @@ export function ShutdownBanner({ gate, shutDownAt, phase, stale, busy, error, sh
             <p>
               {stale
                 ? "The page has lost the service, so this is only what it last read. Shut down is offered again once it reads mega's state."
-                : 'Nothing is in flight, nothing waits for an answer, and no background job runs. Shut down releases every runtime and stops the service.'}
+                : 'Shut down releases every runtime and stops the service.'}
             </p>
           </>
         ) : (

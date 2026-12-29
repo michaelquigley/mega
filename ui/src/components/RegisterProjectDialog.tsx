@@ -321,9 +321,7 @@ export function RegisterProjectDialog({ workspace: opened, machines, refresh, on
           <p role="status" className="notice">
             {owner?.waits ?? `${machine} has reported again since it was chosen.`}{' '}
             {owner?.live && (
-              <button type="button" disabled={submitting} onClick={() => choose(chosen.id)}>
-                Look again
-              </button>
+              <IconButton icon="refresh" label="Look again" disabled={submitting} onClick={() => choose(chosen.id)} />
             )}
           </p>
         )}

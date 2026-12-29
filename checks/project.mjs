@@ -200,7 +200,7 @@ const treeGroups = (p) =>
       return Math.abs(a - b) < 1
     }
   })
-  check(head.starBeside && same(head.words, ['Adopt', 'New conversation']) && head.actionsRight && head.checkout === t.checkout('relay') && head.checkoutUnder, `the head: the name and star at the left, Adopt and New conversation in words at the right, the checkout under them: ${JSON.stringify(head)}`)
+  check(head.starBeside && same(head.words, ['Adopt', undefined]) && head.actionsRight && head.checkout === t.checkout('relay') && head.checkoutUnder, `the head: the name and star at the left, Adopt in words and New conversation’s glyph at the right, the checkout under them: ${JSON.stringify(head)}`)
   check((await p.locator('.held-reason').count()) === 0, 'with nothing holding work, nothing is said by the actions')
 
   // the groups: the tree's, in the tree's order, and the tree draws the same.
@@ -303,12 +303,12 @@ const treeGroups = (p) =>
   // the archive, newest archived first, one row each, with Re-activate.
   await p.locator('.disclosure.archived > summary').click()
   const archive = await p.locator('.archived-list > li').evaluateAll((all) =>
-    all.map((li) => ({ title: li.querySelector('.tree-label').textContent, side: li.querySelector('.row-harness').textContent, reactivate: li.querySelector('button[aria-label^="Re-activate"] .word')?.textContent })),
+    all.map((li) => ({ title: li.querySelector('.tree-label').textContent, side: li.querySelector('.row-harness').textContent, reactivate: li.querySelector('button[aria-label^="Re-activate"]')?.textContent })),
   )
   check(
     same(archive.map((a) => a.title), ['spike: resumable uploads over websockets', 'storage · first pass', 'sync · early tests']) &&
-      archive.every((a) => /^(Claude Code|Codex|pi) · archived /.test(a.side) && a.reactivate === 'Re-activate'),
-    `the archive, newest archived first, each with its harness, when, and Re-activate: ${JSON.stringify(archive)}`,
+      archive.every((a) => /^(Claude Code|Codex|pi) · archived /.test(a.side) && a.reactivate === ''),
+    `the archive, newest archived first, each with its harness, when, and Re-activate’s glyph: ${JSON.stringify(archive)}`,
   )
   await p.locator('.archived-list > li', { hasText: 'early tests' }).locator('button[aria-label^="Re-activate"]').click()
   await until('early tests back under sync', async () => {

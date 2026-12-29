@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -83,6 +84,9 @@ type Server struct {
 	upgrader  websocket.Upgrader
 	heartbeat time.Duration
 	pace      pace
+	// ending is closed once a page has shut central itself down.
+	ending   chan struct{}
+	endingAt sync.Once
 	// upgraded is called between a stream's upgrade and its registration, for
 	// a test to end the session there. awaiting is called as an action starts
 	// to wait for a stream, with what ends the wait, and deciding just before
@@ -129,6 +133,7 @@ func New(store *Store, opts Options) (*Server, error) {
 		protocol:  link.Version,
 		heartbeat: defaultHeartbeat,
 		pace:      defaultPace,
+		ending:    make(chan struct{}),
 		upgraded:  func() {},
 		awaiting:  func(context.Context) {},
 		deciding:  func() {},
@@ -147,6 +152,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/state", s.signedIn(s.state))
 	api.HandleFunc("GET /api/version", s.signedIn(s.version))
 	api.HandleFunc("GET /api/activity", s.signedIn(s.activity))
+	api.HandleFunc("POST /api/shutdown", s.signedIn(s.shutDownCentral))
 	for _, rt := range routes {
 		switch rt.place {
 		case read:
@@ -294,6 +300,20 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request, session Session
 // version is central's own build. a machine's is its own read.
 func (s *Server) version(w http.ResponseWriter, r *http.Request, _ Session) {
 	writeJSON(w, r, http.StatusOK, &s.about)
+}
+
+// ShutdownRequested is closed once a page has shut central itself down.
+func (s *Server) ShutdownRequested() <-chan struct{} {
+	return s.ending
+}
+
+// shutDownCentral ends central itself (POST /api/shutdown), as SIGTERM does.
+// it waits for no agent, since every machine works on without central, and
+// starting it again is its service manager's. a machine's own shutdown is
+// shutDown.
+func (s *Server) shutDownCentral(w http.ResponseWriter, _ *http.Request, _ Session) {
+	w.WriteHeader(http.StatusAccepted)
+	s.endingAt.Do(func() { close(s.ending) })
 }
 
 type nameRequest struct {

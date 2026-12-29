@@ -253,6 +253,8 @@ func TestWhatIsRefused(t *testing.T) {
 		{"a rename of no environment", b, "PATCH", "/api/environments/a", `{"name":"fortyfive"}`, nil, http.StatusNotFound},
 		{"a revocation with no token", browser{cookie: b.cookie}, "DELETE", "/api/environments/a", "", nil, http.StatusForbidden},
 		{"a revocation of no environment", b, "DELETE", "/api/environments/a", "", nil, http.StatusNotFound},
+		{"central's shutdown with no session", browser{}, "POST", "/api/shutdown", "", nil, http.StatusUnauthorized},
+		{"central's shutdown with no token", browser{cookie: b.cookie}, "POST", "/api/shutdown", "", nil, http.StatusForbidden},
 		{"sign-out with no session", browser{}, "DELETE", "/api/session", "", nil, http.StatusUnauthorized},
 		{"sign-out with no token", browser{cookie: b.cookie}, "DELETE", "/api/session", "", nil, http.StatusForbidden},
 		{"sign-out with another's token", browser{cookie: b.cookie, csrf: r.signIn(browser{}).csrf}, "DELETE", "/api/session", "", nil, http.StatusForbidden},
@@ -271,6 +273,11 @@ func TestWhatIsRefused(t *testing.T) {
 	if a := r.ask(b, "GET", "/api/session", "", nil); !a.body.SignedIn {
 		t.Error("a refused request signed the browser out")
 	}
+	select {
+	case <-r.server.ShutdownRequested():
+		t.Error("a refused request shut central down")
+	default:
+	}
 
 	for name, edit := range map[string]func(http.Header){
 		"another origin": func(h http.Header) { h.Set("Origin", "https://evil.example") },
@@ -283,6 +290,26 @@ func TestWhatIsRefused(t *testing.T) {
 	}
 	if _, status, err := r.dial(browser{}, nil); err == nil || status != http.StatusUnauthorized {
 		t.Errorf("a stream with no session: %d %v", status, err)
+	}
+}
+
+// a signed-in page shuts central itself down, and is answered. two pages may
+// ask at once.
+func TestCentralIsShutDownFromAPage(t *testing.T) {
+	r := newRig(t, testStore(t))
+	b := r.signIn(browser{})
+	for range 2 {
+		if a := r.ask(b, "POST", "/api/shutdown", "", nil); a.status != http.StatusAccepted {
+			t.Fatalf("shutting central down: %d %s", a.status, a.raw)
+		}
+	}
+	select {
+	case <-r.server.ShutdownRequested():
+	default:
+		t.Error("central was not told to stop")
+	}
+	if a := r.ask(b, "GET", "/api/session", "", nil); !a.body.SignedIn {
+		t.Error("shutting central down signed the browser out")
 	}
 }
 
