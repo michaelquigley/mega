@@ -63,8 +63,11 @@ run(scratch, 'git', ['clone', '-q', repo, src])
 git('remote', 'remove', 'origin')
 execFileSync('bash', ['-c', `git -C "$1" ls-files -z | (cd "$1" && xargs -0 rm -f) && cd "$0" && git ls-files -coz --exclude-standard | while IFS= read -r -d '' f; do [ ! -e "$f" ] || printf '%s\\0' "$f"; done | tar -c --null -T - | tar -x -C "$1"`, repo, src])
 // push's ci scripts, at the version the workflow pins.
-const pin = /--branch (\S+) --depth 1 (\S+) _push/.exec(readFileSync(join(src, '.github/workflows/ci.yml'), 'utf8'))
-run(scratch, 'git', ['clone', '-q', '-c', 'advice.detachedHead=false', '--branch', pin[1], '--depth', '1', pin[2], at('push')])
+const workflow = readFileSync(join(src, '.github/workflows/ci.yml'), 'utf8')
+const pin = /repository: michaelquigley\/push\s+ref: '([0-9a-f]{40})'/.exec(workflow)
+if (!pin) throw new Error('no push commit pinned in ci.yml')
+run(scratch, 'git', ['clone', '-q', '--no-checkout', 'https://github.com/michaelquigley/push.git', at('push')])
+run(at('push'), 'git', ['checkout', '-q', '--detach', pin[1]])
 run(src, 'npm', ['--prefix', 'ui', 'ci', '--no-audit', '--no-fund'])
 run(src, 'npm', ['--prefix', 'ui', 'run', 'build'])
 
@@ -82,8 +85,8 @@ const build = (name, ref) => {
   const env = { CGO_ENABLED: '0', GOOS: 'linux', GOARCH: 'amd64', GITHUB_REF: ref, GITHUB_REF_NAME: ref.replace(/^refs\/\w+\//, ''), GITHUB_REPOSITORY: 'michaelquigley/mega' }
   const dir = at(name)
   mkdirSync(dir)
-  run(src, 'go', ['build', '-ldflags', run(src, at('push/ci/ldflags.sh'), [], env).trim(), '-o', at(`mega-${name}`), './cmd/mega'], env)
-  run(dir, join(src, 'ci/archive.sh'), [at(`mega-${name}`)], env)
+  run(src, 'go', ['build', '-ldflags', run(src, at('push/ci/ldflags.sh'), [], env).trim(), '-o', at('mega'), './cmd/mega'], env)
+  run(dir, join(src, 'ci/archive.sh'), [at('mega'), at('push/ci/archive.sh')], env)
   run(dir, 'tar', ['-xzf', 'mega-linux-amd64.tar.gz'])
   const built = { name, mega: join(dir, 'mega'), bridge: readFileSync(shim), ...JSON.parse(readFileSync(join(dir, 'build.json'), 'utf8')) }
   console.log(`${name}: ${JSON.stringify({ version: built.version, commit: built.commit, ref: built.ref, target: built.target })}`)

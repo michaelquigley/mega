@@ -55,3 +55,50 @@ Give each depot entry a different file called `mega`. Give both the same build i
   push list mega --config "$PWD/mega-ci.yaml"
 )
 ```
+
+## Draft releases without GitHub
+
+Run the workflow's release step with a stand-in for `gh`. The matching tag, if present, is on page two. A failed second page must stop the job even if the first page was valid. The published and duplicate cases should also fail without writing anything. This check uses Python with PyYAML to read the workflow.
+
+```bash
+(
+  set -eu
+  scratch=$(mktemp -d /tmp/mega-draft.XXXXXXXX)
+  trap 'rm -rf -- "$scratch"' EXIT
+  python3 -c 'import yaml, sys; print(yaml.safe_load(sys.stdin)["jobs"]["release"]["steps"][-1]["run"])' <.github/workflows/ci.yml >"$scratch/release"
+  cd "$scratch"
+  export TAG=v99.0.0 GH_REPO=example/mega
+  gh() {
+    if [[ $1 == release ]]; then
+      echo "$*" >>writes
+      return
+    fi
+    [[ $* == "api --paginate repos/$GH_REPO/releases?per_page=100" ]] || return 1
+    echo '[{"tag_name":"v1","draft":false}]'
+    case $scenario in
+      missing) echo '[]' ;;
+      failed) return 1 ;;
+      draft) echo '[{"tag_name":"v99.0.0","draft":true}]' ;;
+      published) echo '[{"tag_name":"v99.0.0","draft":false}]' ;;
+      duplicate) echo '[{"tag_name":"v99.0.0","draft":true},{"tag_name":"v99.0.0","draft":false}]' ;;
+    esac
+  }
+  export -f gh
+  export scenario
+  asset=mega-$TAG-linux-amd64.tar.gz
+  for scenario in missing draft published failed duplicate; do
+    : >writes
+    echo "$scenario" >mega-linux-amd64.tar.gz
+    status=0
+    bash -e release || status=$?
+    [[ $(cat "$asset") == "$scenario" ]]
+    case $scenario in
+      missing) [[ $status == 0 && $(cat writes) == "release create $TAG $asset --draft --verify-tag --title $TAG --notes-file notes.md" ]]
+               grep -q 'mega setup claude' notes.md ;;
+      draft) [[ $status == 0 && $(cat writes) == "release upload $TAG $asset --clobber" ]] ;;
+      *) [[ $status != 0 && ! -s writes ]] ;;
+    esac
+    echo "$scenario passed"
+  done
+)
+```

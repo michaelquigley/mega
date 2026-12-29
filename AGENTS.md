@@ -30,7 +30,11 @@ This checkout uses [Ranger v2](https://github.com/michaelquigley/ranger/blob/mai
 
 Hand off the item directory. Keep any `design.md`, `plan.md` and `stages/` beside `index.md` through evaluation. The planner lists the stage filenames without `.md` in order under `stages` in the plan's frontmatter and records the Mercurius verdict and session ID there. The implementer records progress and the actual Terminus verdict and run ID in `stages/<name>.md`. The design agent adds `accepted: YYYY-MM-DD` after Michael accepts the stage. Check the result with `ranger show <slug>` and `ranger flags`.
 
-Leave captures unranked and leave `.ranger/` alone. Michael directs moves into Building or Evaluating. When moving an item, set `state` and today's `since` and keep `created`. Never delete items unasked.
+Move the item into Building when implementation starts. Keep it there through intermediate stages, even after Michael accepts them. Move it into Evaluating once the whole change has landed for use. Neither move needs a separate instruction from Michael.
+
+On a move, update `state` and set `since` to today's date in `index.md`. Preserve `created` and the item's rank. Michael decides when to retire an item. Never delete items unasked.
+
+Leave new captures unranked. Agree on priorities with Michael unless he delegates that decision. To put the agreed order in place or rank items within that delegation, check the unfiltered lane and update `.ranger/order.yaml`. Preserve the relative order of unrelated items.
 
 ## Terminus review
 
@@ -44,9 +48,9 @@ When waiting for a batch review, prefer `terminus review --kind working-tree`. I
 
 - **Scope.** A batch fixes only what it changed. List findings on unchanged code at handoff without asking Michael, even when the file changed elsewhere. Open a card only for a fault an operator would meet in ordinary use. When the same fault appears on several surfaces, stop fixing individual instances and list them on one card for the root cause.
 - **Blocking findings.** Identify the fault an operator could hit and how the batch introduced it. Fix and verify routine oversights. You can veto a false alarm. You can also veto a valid blocker if the risk is minor, you have authority to accept it and the cost of the fix clearly outweighs the benefit.
-- **Second finding in the same function.** Stop fixing there and bring it to Michael for a design decision, even if you would otherwise handle it yourself. Include the run and finding IDs and your recommendation.
+- **When fixes accumulate.** Before each round of fixes, look at the whole change since review began. If one fix keeps leading to another, the design is getting substantially more complicated or the review is going in circles, pause that line of work. Show Michael where it started, with the relevant run and finding IDs, and recommend a way forward. Continue independent work where you can.
 - **Advisories are optional.** Take one only when it materially improves the work. A small fix alone is no reason to take it.
-- **Vetoes stand.** Record each veto in the journal with the run and finding IDs, who decided and why. A repeat under any ID needs no new decision and does not count as a second finding unless new evidence changes the case.
+- **Vetoes stand.** Record each veto in the journal with the run and finding IDs, who decided and why. A repeat under any ID needs no new decision unless new evidence changes the case.
 - **When to stop.** Rerun Terminus after substantive fixes. Cosmetic, naming and documentation corrections alone need no further round. Hand off when each blocking finding in scope has been fixed or vetoed. Report the run IDs, actual verdict and any vetoes, even when the verdict is `not_clean`.
 
 ## Working rules

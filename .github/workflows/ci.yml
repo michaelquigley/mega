@@ -61,8 +61,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: fetch push ci scripts
-        run: git clone --branch v0.2.1 --depth 1 https://github.com/michaelquigley/push.git _push
+      - name: checkout push ci scripts
+        uses: actions/checkout@v6
+        with:
+          repository: michaelquigley/push
+          ref: '65cfb29f3324c4cfb1039f48aa9b954688b838b0' # v0.2.2
+          path: _push
 
       - name: setup go
         uses: actions/setup-go@v6
@@ -89,13 +93,12 @@ jobs:
           go build -ldflags "${LDFLAGS}" -o mega ./cmd/mega
 
       - name: check the stamp and archive
-        run: ci/archive.sh ./mega
+        run: ci/archive.sh ./mega _push/ci/archive.sh
 
       - name: smoke test the archive
         run: ci/smoke.sh mega-linux-amd64.tar.gz
 
-      # push's feed looks for this artifact by name, on these refs alone. a
-      # rerun replaces it, so a run never has two.
+      # push feed sees the same short name for a branch and a tag named v2.
       - name: upload artifact
         if: >-
           github.event_name == 'push' && !github.event.deleted &&
@@ -127,6 +130,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
+          set -eo pipefail
           archive="mega-${TAG}-linux-amd64.tar.gz"
           mv mega-linux-amd64.tar.gz "${archive}"
           cat >notes.md <<EOF
@@ -141,8 +145,12 @@ jobs:
 
           To update an installed mega, replace the binary, shut mega down when its agents are idle and start it again. With Claude Code, run \`mega setup claude\` before the first start, and after each update while mega is stopped. The [README](https://github.com/${GH_REPO}/blob/${TAG}/README.md) says what else a machine needs, and the [changelog](https://github.com/${GH_REPO}/blob/${TAG}/CHANGELOG.md) what changed.
           EOF
-          case "$(gh release view "${TAG}" --json isDraft --jq .isDraft || true)" in
-            false) echo "${TAG} is already published"; exit 1 ;;
+          # only a successful lookup with no matching tag permits creation.
+          draft=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -r --arg tag "$TAG" '.[] | select(.tag_name == $tag) | .draft')
+          case "$draft" in
+            false) printf "release '%s' is already published\n" "$TAG" >&2; exit 1 ;;
             true) gh release upload "${TAG}" "${archive}" --clobber ;;
-            *) gh release create "${TAG}" "${archive}" --draft --verify-tag --title "${TAG}" --notes-file notes.md ;;
+            '') gh release create "${TAG}" "${archive}" --draft --verify-tag --title "${TAG}" --notes-file notes.md ;;
+            *) printf "unexpected release status for '%s'\n" "$TAG" >&2; exit 1 ;;
           esac
