@@ -1,7 +1,7 @@
 ---
 title: Find a project and come back to the search
 status: built
-terminus: clean 643960d13be0
+terminus: clean 069e87965dbe
 ---
 
 # Stage 1
@@ -34,9 +34,10 @@ Run `search workspaces side rail panel combined environment` and the [shared gat
 
 ## Progress
 
-Built on 2026-12-29 and left uncommitted for design review. The [guide](../../../current/mega.md) describes Search as built, and the [journal](../../../journal/2026-12-29.md#project-search-is-built) has the evidence.
+Built on 2026-12-29 in `3b5b2d7`. The [guide](../../../current/mega.md) describes Search as built, and the [journal](../../../journal/2026-12-29.md#project-search-is-built) has the evidence.
 
-- **The shortcut needs a decision from Michael.** LibreWolf's default settings hide Shift on the space, so Ctrl+Shift+Space arrives as Ctrl+Space and goes to the reply box. The magnifying glass works there, as do history, focus and drafts, in a headless [probe](../../../../probes/search/README.md) of LibreWolf 162.0.1. His own profile has not been tried.
+- Michael confirmed Ctrl+Shift+Space opens Search in his browser. Keep the shortcut and put Search immediately after the light/dark toggle on the panel and rail. The magnifying glass also works in a [fresh LibreWolf profile](../../../../probes/search/README.md) where the shortcut arrives as Ctrl+Space.
 - **The footer's selected state is shared,** so the Environments button now shows it too on its own page.
 - The stage's seven suites and `make test` pass. A full browser run passed apart from steps in `activity` and `project` that depend on where the scratch directory is. Both passed from a shorter path, `activity` in `/tmp`.
 - Terminus `643960d13be0` was `clean`. Two of its three advisories are fixed. Elio vetoed `search-unavailable-empty-central` as too rare to earn the code.
+- After the footer reorder, `make test` and the `search`, `rail` and `side` suites passed. Tab now goes from the palette toggle to Search. Terminus `069e87965dbe` was `clean` with no findings.

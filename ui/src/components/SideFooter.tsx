@@ -72,18 +72,18 @@ export function SideFooter(props: SideFooterProps) {
     <footer className="side-foot">
       <div className="side-foot-actions">
         <IconButton
+          className="palette-toggle"
+          icon={shownPalette === 'dark' ? 'light_mode' : 'dark_mode'}
+          label={shownPalette === 'dark' ? 'Switch to the light palette' : 'Switch to the dark palette'}
+          onClick={palette.toggle}
+        />
+        <IconButton
           className={selection?.kind === 'search' ? 'pressed' : undefined}
           icon="search"
           label={view.unavailable ? 'Search (this workspace is unavailable)' : `Search (${searchShortcut})`}
           aria-current={selection?.kind === 'search' ? 'true' : undefined}
           disabled={view.unavailable}
           onClick={onSearch}
-        />
-        <IconButton
-          className="palette-toggle"
-          icon={shownPalette === 'dark' ? 'light_mode' : 'dark_mode'}
-          label={shownPalette === 'dark' ? 'Switch to the light palette' : 'Switch to the dark palette'}
-          onClick={palette.toggle}
         />
         {onCentral ? (
           <IconButton className={selection?.kind === 'environments' ? 'pressed' : undefined} icon="dns" label="Environments" onClick={() => select({ kind: 'environments', id: '' })} />

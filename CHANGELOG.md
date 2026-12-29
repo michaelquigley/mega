@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-FEATURE: **Search** finds a project by part of its name or checkout path, and on central by its machine's name. Open it from the magnifying glass at the foot of the side panel or with Ctrl+Shift+Space. It looks in the tab's workspace until you choose All projects, and Back returns to the search as you left it.
+FEATURE: **Search** finds a project by part of its name or checkout path, and on central by its machine's name. Use Ctrl+Shift+Space or the magnifying glass just after the light/dark toggle on the panel or rail. Search looks in the tab's workspace until you choose All projects, and Back returns to the search as you left it.
 
 FEATURE: Environments on central shows how long central, each machine's mega and each link have been up, and a machine's page how long its Ranger has. After a restart on the same build you can tell whether mega came back or only the link reconnected. A machine shows its mega's and Ranger's once it runs this build.
 

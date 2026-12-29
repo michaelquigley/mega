@@ -415,7 +415,8 @@ Where things go:
     - a release with a dialog pending, whose dialog warns that pi is ended and the gated command does not run, leaving the dialog's row "never answered". The release dialog is a confirmation: it says Release stops the runtime and the next prompt or Start brings the conversation back on the same session, with no terminal command and no copy control.
 
   It saves the pi dialog and the release warning as `shots/pi-{dialog,release-warning}.png`, the closed question's history as `shots/question-unconfirmed.png`, the question card with its copy controls as `shots/question-copy.png`, and the approval the keys answer, with its Allow's title written under it by the check, since the browser draws a title outside the page, as `shots/approval-key.png`.
-- **`search.mjs`** (59 steps): Search, on a standalone mega and at central. It checks the following:
+- **`search.mjs`** (60 steps): Search, on a standalone mega and at central. It checks the following:
+  - Tab from the palette toggle goes straight to Search in the expanded panel.
   - opened from the rail over an unsent draft and a side filter, both there on the way back; its button drawn as selected; the cursor in its field;
   - words found in part, in another case, across a name and a path; nothing found, the field cleared, a workspace with no project, and no widening for any of them;
   - the result reached and opened by the keyboard alone, with nothing asked of the project and no unread conversation read;

@@ -434,7 +434,7 @@ const actions = await compactFoot.locator('.side-foot-actions button').evaluateA
   const { x, y, width, height } = button.getBoundingClientRect()
   return { name: button.getAttribute('aria-label'), center: x + width / 2, top: y, bottom: y + height }
 }))
-const expected = ['Search (Ctrl+Shift+Space)', 'Switch to the dark palette', 'Plan limits', 'Keyboard shortcuts', 'Shut down when every agent is idle', "Expand the side panel (Ctrl+')"]
+const expected = ['Switch to the dark palette', 'Search (Ctrl+Shift+Space)', 'Plan limits', 'Keyboard shortcuts', 'Shut down when every agent is idle', "Expand the side panel (Ctrl+')"]
 const statusBox = await compactFoot.getByRole('img', { name: 'Live' }).boundingBox()
 const aboutBox = await compactFoot.getByRole('button', { name: /show the build/ }).boundingBox()
 check(actions.map(({ name }) => name).join('|') === expected.join('|')
