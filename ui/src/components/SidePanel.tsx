@@ -50,6 +50,8 @@ interface SidePanelProps {
   onLaunch: (projectId: string) => void
   // the rail's count: the next waiting conversation, as Ctrl+/ opens it.
   onNextWaiting: () => void
+  // the footer's Search, as Ctrl+Shift+Space opens it.
+  onSearch: () => void
   // the shutdown gate, the page's own shutdown, and the gate's controls.
   gate: ShutdownGate | undefined
   shutDownAt: Date | null

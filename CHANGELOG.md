@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+FEATURE: **Search** finds a project by part of its name or checkout path, and on central by its machine's name. Open it from the magnifying glass at the foot of the side panel or with Ctrl+Shift+Space. It looks in the tab's workspace until you choose All projects, and Back returns to the search as you left it.
+
 FEATURE: Environments on central shows how long central, each machine's mega and each link have been up, and a machine's page how long its Ranger has. After a restart on the same build you can tell whether mega came back or only the link reconnected. A machine shows its mega's and Ranger's once it runs this build.
 
 FEATURE: Environments on central shows the machines at work. Five minutes of each machine's conversations and link traffic, with its plan limits, stand on one grid under the team's total. It counts conversations through the tab's workspace, and **Show activity outside this workspace** now covers it too.
@@ -17,6 +19,8 @@ CHANGE: The tested range for Claude Code now reaches 2.1.357, so mega no longer 
 CHANGE: More buttons are glyphs, each with its name in a tooltip, and most of the explanatory text is gone. Words stay on approvals, confirmations and where they tell choices apart. The version panel says how long ago a build was made, and mentions the page only when it is out of date.
 
 CHANGE: The Environments pages give each machine's activity, link and plan limits more height.
+
+CHANGE: Opening a project whose environment file has changed no longer runs `git` in its checkout. Mega looks up the approved version when you open Environment.
 
 ## v0.1.4
 

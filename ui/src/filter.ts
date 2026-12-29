@@ -28,6 +28,13 @@ const none: Filter = { text: '', types: [] }
 // to case.
 const words = (text: string): string[] => text.toLowerCase().split(/\s+/).filter((word) => word !== '')
 
+// holds is whether every word typed is found in one of said, without regard to
+// case. nothing typed is found in anything.
+export function holds(text: string, said: string[]): boolean {
+  const lowered = said.map((s) => s.toLowerCase())
+  return words(text).every((word) => lowered.some((s) => s.includes(word)))
+}
+
 // filterOn is whether the filter narrows anything: a word in the box, or a
 // type pressed.
 export const filterOn = (filter: Filter): boolean => words(filter.text).length > 0 || filter.types.length > 0
@@ -40,8 +47,7 @@ export function matches(conversation: Conversation, project: string[], filter: F
   if (filter.types.length > 0 && !conversation.types.some((type) => filter.types.includes(type))) {
     return false
   }
-  const said = [conversation.title, ...conversation.working_contexts, ...conversation.types, ...project].map((s) => s.toLowerCase())
-  return words(filter.text).every((word) => said.some((s) => s.includes(word)))
+  return holds(filter.text, [conversation.title, ...conversation.working_contexts, ...conversation.types, ...project])
 }
 
 // named is whether a project's names, its own and its machine's, hold every
@@ -50,9 +56,7 @@ export function matches(conversation: Conversation, project: string[], filter: F
 // and on central's page by its machine's too. a pressed type still keeps only
 // the projects holding a conversation of that type.
 export function named(project: string[], filter: Filter): boolean {
-  const typed = words(filter.text)
-  const names = project.map((name) => name.toLowerCase())
-  return filter.types.length === 0 && typed.length > 0 && typed.every((word) => names.some((name) => name.includes(word)))
+  return filter.types.length === 0 && words(filter.text).length > 0 && holds(filter.text, project)
 }
 
 // contextsShown is the working contexts a conversation is shown under in the

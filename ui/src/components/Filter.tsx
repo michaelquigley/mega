@@ -7,8 +7,7 @@ import { TypeGlyph } from './Naming'
 // FilterBox is the side panel's filter: a box for what is typed, a control
 // that clears the filter while it is on, and a toggle for each of the
 // config's types, its glyph or its letter, named in its title. Escape in the
-// box clears the filter and leaves it. search over what was said is to grow
-// from this box.
+// box clears the filter and leaves it.
 export function FilterBox({ types, inputRef }: { types: string[]; inputRef: Ref<HTMLInputElement> }) {
   const current = useSyncExternalStore(filter.subscribe, filter.get)
   const on = filterOn(current)

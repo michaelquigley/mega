@@ -231,7 +231,7 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
             onToggle={toggle('environment')}
           >
             <fieldset className="commands" disabled={owner.waits !== null}>
-              <EnvironmentSection key={project.id} project={project} />
+              <EnvironmentSection key={project.id} project={project} open={open.environment} />
             </fieldset>
           </Disclosure>
         )}

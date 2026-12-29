@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import { onCentral } from './central'
 
 // the tab's address says what it shows: the workspace in the query,
@@ -8,11 +9,13 @@ import { onCentral } from './central'
 
 // a selection: a project or a conversation by id; a project's Ranger, by the
 // project's id (ranger), whose own route follows in the hash, as
-// #/r/<id>/i/<slug>; the management page of the tab's workspace (workspace,
-// id ''); or the page that creates one (new-workspace, id ''). central also
+// #/r/<id>/i/<slug>; Search in the tab's workspace (search, id ''), whose text
+// and scope are on its history entry; the management page of the tab's
+// workspace (workspace, id ''); or the page that creates one (new-workspace,
+// id ''). central also
 // has the page of its machines (environments, id ''), and a page for each, by
 // its enrollment's id (environments).
-export type Selection = { kind: 'project' | 'conversation' | 'ranger' | 'workspace' | 'new-workspace' | 'environments'; id: string }
+export type Selection = { kind: 'project' | 'conversation' | 'ranger' | 'search' | 'workspace' | 'new-workspace' | 'environments'; id: string }
 
 // rangerPrefix is the start of a project's Ranger address, which Ranger is
 // given as its hash prefix: its route continues it with / or ?.
@@ -28,6 +31,9 @@ export function parseHash(): Selection | null {
   const environments = onCentral && /^#\/environments(?:\/(.+))?$/.exec(window.location.hash)
   if (environments) {
     return { kind: 'environments', id: decodeURIComponent(environments[1] ?? '') }
+  }
+  if (window.location.hash === '#/search') {
+    return { kind: 'search', id: '' }
   }
   if (window.location.hash === '#/w') {
     return { kind: 'workspace', id: '' }
@@ -48,6 +54,8 @@ export function parseHash(): Selection | null {
 
 export function hashOf(selection: Selection): string {
   switch (selection.kind) {
+    case 'search':
+      return '#/search'
     case 'workspace':
       return '#/w'
     case 'new-workspace':
@@ -115,14 +123,38 @@ export interface Address {
   restored: boolean
 }
 
+// Search is what the tab's history entry holds of a search: what is typed,
+// whether it looks in every project rather than the tab's workspace alone, and
+// the project last opened from it, which Back gives the focus to. an entry that
+// holds none is a fresh search. replaced counts the times an entry held a search
+// other than the one shown, so the page can tell that from its own changes.
+export interface Search {
+  text: string
+  everywhere: boolean
+  opened: string | null
+  replaced: number
+}
+
 let href = ''
 let current: Address = { workspace: null, selection: null, restored: false }
+let held: Search = { text: '', everywhere: false, opened: null, replaced: 0 }
 const listeners = new Set<() => void>()
+
+function readSearch() {
+  const kept = (window.history.state as { search?: Partial<Record<keyof Search, unknown>> } | null)?.search
+  const text = typeof kept?.text === 'string' ? kept.text : ''
+  const everywhere = kept?.everywhere === true
+  const opened = typeof kept?.opened === 'string' ? kept.opened : null
+  if (text !== held.text || everywhere !== held.everywhere || opened !== held.opened) {
+    held = { text, everywhere, opened, replaced: held.replaced + 1 }
+  }
+}
 
 function read(): Address {
   if (window.location.href !== href) {
     href = window.location.href
     current = { workspace: addressedWorkspace(), selection: parseHash(), restored: false }
+    readSearch()
   }
   remember()
   return current
@@ -134,25 +166,59 @@ const notify = () => {
   }
 }
 
+// two history entries can have one address and hold different searches, so
+// Back and Forward read the search again even where the address is the same.
+const moved = () => {
+  if (window.location.href === href) {
+    readSearch()
+  }
+  notify()
+}
+
 // address is the tab's address, as React reads it: a press, a link, Back
 // and Forward all move it.
 export const address = {
   subscribe(listener: () => void) {
     if (listeners.size === 0) {
       window.addEventListener('hashchange', notify)
-      window.addEventListener('popstate', notify)
+      window.addEventListener('popstate', moved)
     }
     listeners.add(listener)
     return () => {
       listeners.delete(listener)
       if (listeners.size === 0) {
         window.removeEventListener('hashchange', notify)
-        window.removeEventListener('popstate', notify)
+        window.removeEventListener('popstate', moved)
       }
     }
   },
   get: read,
 }
+
+// search is the search the tab's history entry holds. a change is written to
+// that entry, so Back passes over no step for each character typed.
+export const search = {
+  subscribe: address.subscribe,
+  get: () => {
+    read()
+    return held
+  },
+  set(change: Partial<Omit<Search, 'replaced'>>) {
+    held = { ...held, ...change }
+    const { text, everywhere, opened } = held
+    try {
+      window.history.replaceState({ search: { text, everywhere, opened } }, '')
+    } catch {
+      // a browser can refuse many changes in a short time: the page has this
+      // one, and the entry takes it with the next.
+    }
+    notify()
+  },
+}
+
+// ordinaryPress is a press on a link that the page may follow in place: a
+// middle or modified one is the browser's, for a new tab.
+export const ordinaryPress = (event: MouseEvent) => event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
 
 // switchWorkspace moves the tab to another workspace in place, with the
 // address and the selection moving together in one history entry: restore is

@@ -4,11 +4,13 @@ import { onCentral } from '../central'
 import { useWallNow } from '../clock'
 import { palette } from '../prefs'
 import { select, type Selection } from '../selection'
+import type { View } from '../workspaces'
 import { connectionLabels, footerConnection, serviceAddress, type Knowledge, type StreamState } from '../stream'
 import type { About, HarnessStatus, ShutdownGate } from '../types'
 import { waitingLabel, type Waiting } from '../waiting'
 import { Icon, IconButton, type IconName } from './Icon'
 import { PlanLimits } from './Limits'
+import { searchShortcut } from './Search'
 import { KeyboardShortcuts } from './Shortcuts'
 import { panelShortcut } from './SidePanel'
 
@@ -16,6 +18,8 @@ interface SideFooterProps {
   collapsed: boolean
   onToggle: () => void
   onAbout: () => void
+  onSearch: () => void
+  view: View
   about: About | null
   harnesses: HarnessStatus[] | undefined
   gate: ShutdownGate | undefined
@@ -57,7 +61,7 @@ const glyphs: Record<Status, { icon: IconName; tone: 'muted' | 'error' | 'amber'
 // where a standalone mega's own limits and shutdown are: each machine has its
 // own.
 export function SideFooter(props: SideFooterProps) {
-  const { collapsed, onToggle, onAbout, about, harnesses, gate, gateBusy, onArm, shutDownAt, shutDownHeard } = props
+  const { collapsed, onToggle, onAbout, onSearch, view, about, harnesses, gate, gateBusy, onArm, shutDownAt, shutDownHeard } = props
   const { loaded, stale, newer, knowledge, streamState, waiting, selection } = props
   const shownPalette = useSyncExternalStore(palette.subscribe, palette.get)
   const side = collapsed ? 'right' : 'up'
@@ -67,6 +71,14 @@ export function SideFooter(props: SideFooterProps) {
   return (
     <footer className="side-foot">
       <div className="side-foot-actions">
+        <IconButton
+          className={selection?.kind === 'search' ? 'pressed' : undefined}
+          icon="search"
+          label={view.unavailable ? 'Search (this workspace is unavailable)' : `Search (${searchShortcut})`}
+          aria-current={selection?.kind === 'search' ? 'true' : undefined}
+          disabled={view.unavailable}
+          onClick={onSearch}
+        />
         <IconButton
           className="palette-toggle"
           icon={shownPalette === 'dark' ? 'light_mode' : 'dark_mode'}

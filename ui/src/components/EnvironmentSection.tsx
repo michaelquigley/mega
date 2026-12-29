@@ -21,8 +21,10 @@ const when = (at?: string) => (at ? dateTime(new Date(at)) : 'unknown')
 // versions side by side when it changed after approval, the local override,
 // the variables the activation changes (their values only on request, from a
 // live resolution held in this page alone), when it last resolved, and what a
-// harness cannot find in it.
-export function EnvironmentSection({ project }: { project: Project }) {
+// harness cannot find in it. it is there while its disclosure is closed, so an
+// override being typed is kept, but the approved version is looked up in Git
+// only while open: reaching the project's page runs nothing in the checkout.
+export function EnvironmentSection({ project, open }: { project: Project; open: boolean }) {
   const env = project.environment
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -76,7 +78,7 @@ export function EnvironmentSection({ project }: { project: Project }) {
       </div>
       {env.status === 'names_changed' && <NamesChanged env={env} />}
       {env.status === 'changed' ? (
-        <Compare projectId={project.id} env={env} busy={busy} onApprove={(digest) => void attempt(() => approveEnvironment(project.id, digest, view))} />
+        open && <Compare projectId={project.id} env={env} busy={busy} onApprove={(digest) => void attempt(() => approveEnvironment(project.id, digest, view))} />
       ) : (
         env.file.present && (
           <FileBox

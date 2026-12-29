@@ -434,14 +434,14 @@ const actions = await compactFoot.locator('.side-foot-actions button').evaluateA
   const { x, y, width, height } = button.getBoundingClientRect()
   return { name: button.getAttribute('aria-label'), center: x + width / 2, top: y, bottom: y + height }
 }))
-const expected = ['Switch to the dark palette', 'Plan limits', 'Keyboard shortcuts', 'Shut down when every agent is idle', "Expand the side panel (Ctrl+')"]
+const expected = ['Search (Ctrl+Shift+Space)', 'Switch to the dark palette', 'Plan limits', 'Keyboard shortcuts', 'Shut down when every agent is idle', "Expand the side panel (Ctrl+')"]
 const statusBox = await compactFoot.getByRole('img', { name: 'Live' }).boundingBox()
 const aboutBox = await compactFoot.getByRole('button', { name: /show the build/ }).boundingBox()
 check(actions.map(({ name }) => name).join('|') === expected.join('|')
   && actions.every(({ center, top }, i) => Math.abs(center - (panelBox.x + (panelBox.width - 1) / 2)) <= 1 && (i === 0 || top >= actions[i - 1].bottom))
   && statusBox.y >= actions.at(-1).bottom && aboutBox.y >= statusBox.y + statusBox.height
   && Math.abs(panelBox.y + panelBox.height - aboutBox.y - aboutBox.height - 10) <= 1,
-'the rail has five centered controls in order, with status and About below them at its foot')
+'the rail has six centered controls in order, with status and About below them at its foot')
 check(await projects.locator('.rail-mark').count() === 25 && (await last.boundingBox()).y >= listBox.y + listBox.height,
   '25 starred projects overflow the list above the footer')
 await last.scrollIntoViewIfNeeded()

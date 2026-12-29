@@ -1,12 +1,13 @@
 import { replyShortcut } from './InputPanel'
 import { PopOut } from './PopOut'
+import { searchShortcut } from './Search'
 import { panelShortcut } from './SidePanel'
 import { filterShortcut } from '../filter'
 import { switcherShortcut } from '../workspaces'
 
 // the keys mega handles, as the shortcut reference lists them, grouped by
 // where they work. each entry says what its handler does and when it does
-// nothing: App.tsx (Ctrl+/), SidePanel.tsx (Ctrl+', Ctrl+` and Ctrl+|), rows.ts
+// nothing: App.tsx (Ctrl+/ and Ctrl+Shift+Space), SidePanel.tsx (Ctrl+', Ctrl+` and Ctrl+|), rows.ts
 // (the side panel's rows), InputPanel.tsx (Ctrl+Space, the reply box's
 // Ctrl+Enter and Escape, and the allow keys), LaunchDialog.tsx (the opening prompt's Ctrl+Enter). the ordinary keys of a
 // single field or menu stay with it and are not listed. the list is made as
@@ -17,6 +18,7 @@ const groups = (): { where: string; note?: string; keys: { keys: string; does: s
     where: 'Anywhere',
     keys: [
       { keys: 'Ctrl+/', does: 'Open the next conversation the needs-you list shows, except in a dialog' },
+      { keys: searchShortcut, does: 'Open Search, or put the cursor back in its field, except in a dialog' },
       { keys: panelShortcut, does: 'Show or hide the side panel' },
       { keys: filterShortcut, does: 'Put the cursor in the side panel’s filter, opening the panel first, except in a dialog; Escape there clears the filter' },
       { keys: switcherShortcut, does: 'Open or close the workspace switcher, on the panel or beside the rail, except in a dialog' },

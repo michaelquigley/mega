@@ -37,6 +37,7 @@ import playArrow from '@material-design-icons/svg/filled/play_arrow.svg?raw'
 import powerSettingsNew from '@material-design-icons/svg/filled/power_settings_new.svg?raw'
 import reply from '@material-design-icons/svg/filled/reply.svg?raw'
 import rocketLaunch from '@material-design-icons/svg/filled/rocket_launch.svg?raw'
+import search from '@material-design-icons/svg/filled/search.svg?raw'
 import send from '@material-design-icons/svg/filled/send.svg?raw'
 import star from '@material-design-icons/svg/filled/star.svg?raw'
 import starBorder from '@material-design-icons/svg/filled/star_border.svg?raw'
@@ -129,6 +130,7 @@ const icons = {
   power_settings_new: powerSettingsNew,
   reply,
   rocket_launch: rocketLaunch,
+  search,
   send,
   star,
   star_border: starBorder,

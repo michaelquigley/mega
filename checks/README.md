@@ -237,12 +237,12 @@ Where things go:
     Against the adapters and page before this step, the dialog lists 50 of each and the step fails.
 
   It saves `shots/register.png` and `shots/adopt-{narrow,1280,wide}.png`.
-- **`environment.mjs`** (36 steps): a project's environment on its page. It checks the following:
+- **`environment.mjs`** (39 steps): a project's environment on its page. It checks the following:
   - the environment's disclosure, closed, saying where the environment comes from and whether it is approved;
   - the unapproved state, and its refusal on New conversation and Adopt;
   - approval, and the names it records;
   - the environment line in the header's session details;
-  - a changed file shown beside the approved version;
+  - a project whose file changed, reached through Search, saying so without the approved version being looked up; then, the environment opened, the two versions side by side. Closed and opened again, it keeps an override being typed;
   - the refusal on Send and Start, and approving again;
   - nothing for the environment on the control bar while nothing needs attention; a runtime in an older environment marked on the bar, in view at the foot of a long conversation with the header scrolled away, the header keeping the fingerprint; then the refusal on the mark once released;
   - a sourced file changing the names;
@@ -415,6 +415,16 @@ Where things go:
     - a release with a dialog pending, whose dialog warns that pi is ended and the gated command does not run, leaving the dialog's row "never answered". The release dialog is a confirmation: it says Release stops the runtime and the next prompt or Start brings the conversation back on the same session, with no terminal command and no copy control.
 
   It saves the pi dialog and the release warning as `shots/pi-{dialog,release-warning}.png`, the closed question's history as `shots/question-unconfirmed.png`, the question card with its copy controls as `shots/question-copy.png`, and the approval the keys answer, with its Allow's title written under it by the check, since the browser draws a title outside the page, as `shots/approval-key.png`.
+- **`search.mjs`** (59 steps): Search, on a standalone mega and at central. It checks the following:
+  - opened from the rail over an unsent draft and a side filter, both there on the way back; its button drawn as selected; the cursor in its field;
+  - words found in part, in another case, across a name and a path; nothing found, the field cleared, a workspace with no project, and no widening for any of them;
+  - the result reached and opened by the keyboard alone, with nothing asked of the project and no unread conversation read;
+  - Back on the result opened, or in the field once a rename has taken it out of the results; typing adding no step; two searches at one address, each with its own text, scope and result; a reload;
+  - Ctrl+Shift+Space from the reply box and again in Search, and not behind a dialog, with Alt or Meta, or while text is composed; Ctrl+Space left to the reply box;
+  - a result outside the workspace opened in a new tab, and in this one in the same document, joining and starring nothing;
+  - no project listed while the workspace resolves, nor in one that is gone;
+  - a long path at two widths;
+  - at central, one production on two machines at one path: the workspace's copy alone, then both, told apart; the other opened and returned to with a reply in Music unsent; a machine out of reach, and one that has yet to report after a restart. It runs a central, its front end and two machines on the four ports above the suite's own. It saves `shots/{search,search-dark,search-rail,search-narrow,search-none,central,central-dark,last-known,unreported}.png`.
 - **`shutdown.mjs`** (66 steps): the shutdown gate. Its service runs in `Asia/Kolkata` and its pages in UTC. It checks the following:
   - arming from the rail, which replaces the arm control with the gate badge, and arming from the expanded footer. The banner names what it waits for by count and by name, and marks the operator's request;
   - a second page seeing it;

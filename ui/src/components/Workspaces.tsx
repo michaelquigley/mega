@@ -1,7 +1,7 @@
 import { useContext, useState, type FormEvent, type MouseEvent } from 'react'
 import { createWorkspace, deleteWorkspace, joinWorkspace, leaveWorkspace, renameWorkspace, showOutside, starInWorkspace, starProject } from '../api'
 import { onCentral } from '../central'
-import { workspaceHref } from '../selection'
+import { ordinaryPress, workspaceHref } from '../selection'
 import { Owners, placed } from '../owners'
 import { byName } from '../tree'
 import type { Project, State, Workspace } from '../types'
@@ -61,7 +61,7 @@ export function WorkspaceSwitcher({ workspaces, view, needs, stale, rail, open, 
     const needed = needs.get(id)
     const needsText = stale ? 'Last known: needs you' : 'Needs you'
     const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
-      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      if (!ordinaryPress(event)) {
         return
       }
       event.preventDefault()

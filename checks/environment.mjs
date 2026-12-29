@@ -125,15 +125,38 @@ check(true, `released, the bar marks the environment with the refusal: "${change
 const start = page.locator(`.panel-cluster button[aria-label="${changedRefusal}"]`)
 await until('Start shows the refusal', async () => (await start.count()) >= 2)
 check(await start.last().isDisabled(), 'Start carries the refusal and is disabled')
-await page.goto(`${url}/#/p/${A.id}`)
+// reached through Search, the project's page says the file changed and asks
+// nothing of Git until the environment is opened.
+let approvedReads = 0
+page.on('request', (r) => {
+  if (new URL(r.url()).pathname.endsWith('/environment/approved')) approvedReads++
+})
+await page.keyboard.press('Control+Shift+Space')
+await page.getByRole('searchbox').fill('alpha')
+await page.locator('.search-results a').click()
+await page.locator('.environment-disclosure .disclosure-summary').waitFor()
+await page.waitForLoadState('networkidle')
+check(approvedReads === 0 && (await page.locator('.env-notice').innerText()).includes(changedRefusal), `found through Search, the project says its file changed, and the approved version is not looked up (${approvedReads})`)
 await openEnv()
 const compare = env.locator('.env-compare')
 await compare.waitFor()
+check(approvedReads === 1, `opening the environment looks it up (${approvedReads})`)
 await until('the approved version from git', async () => (await compare.locator('pre.env-file').count()) === 2)
 const versions = await compare.locator('pre.env-file').allTextContents()
 check(!versions[0].includes('EXTRA') && versions[1].includes('EXTRA=changed'), 'the approved and current versions sit side by side')
 check((await compare.textContent()).includes('from commit') || (await compare.textContent()).includes('from the git index'), 'the approved version says where it was found')
 await shot('changed')
+// closed and opened again, an override being typed is still there.
+const overrideDraft = env.locator('details.env-override textarea')
+await env.locator('details.env-override summary').click()
+await overrideDraft.fill('export DRAFT=kept')
+await page.locator('details.environment-disclosure > summary').click()
+await until('the comparison gone', async () => (await compare.count()) === 0)
+await openEnv()
+await until('both versions again', async () => (await compare.locator('pre.env-file').count()) === 2)
+check((await overrideDraft.inputValue()) === 'export DRAFT=kept', 'closing the environment puts the comparison away and keeps an override being typed')
+await overrideDraft.fill('')
+await env.locator('details.env-override summary').click()
 
 // approving again lifts the refusal.
 await compare.getByRole('button', { name: 'Approve the changed version, so mega runs it' }).click()

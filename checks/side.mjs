@@ -821,6 +821,7 @@ const keysWanted = [
     note: null,
     keys: [
       'Ctrl+/: Open the next conversation the needs-you list shows, except in a dialog',
+      'Ctrl+Shift+Space: Open Search, or put the cursor back in its field, except in a dialog',
       "Ctrl+': Show or hide the side panel",
       'Ctrl+`: Put the cursor in the side panel’s filter, opening the panel first, except in a dialog; Escape there clears the filter',
       'Ctrl+|: Open or close the workspace switcher, on the panel or beside the rail, except in a dialog',
@@ -871,7 +872,7 @@ await keysPop.waitFor()
 const keysGot = await keysRead()
 check(JSON.stringify(keysGot) === JSON.stringify(keysWanted), `the footer item opens the reference, grouped by where the keys work: ${JSON.stringify(keysGot)}`)
 check(
-  (await page.locator('dialog[open]').count()) === 0 && (await keysPop.evaluate((p) => p.contains(document.activeElement))) && (await footKeys.getAttribute('aria-expanded')) === 'true' && (await keysPop.locator('kbd').count()) === 14,
+  (await page.locator('dialog[open]').count()) === 0 && (await keysPop.evaluate((p) => p.contains(document.activeElement))) && (await footKeys.getAttribute('aria-expanded')) === 'true' && (await keysPop.locator('kbd').count()) === 15,
   'it is no modal dialog, takes focus, its item says it is open, and each key is in its own box',
 )
 await keysPop.screenshot({ path: `${t.dir}/shots/shortcuts.png` })
@@ -1462,7 +1463,7 @@ const threeRows = (rows) => rows.every((r, i) => r.off <= 1 && (i === 0 || r.top
 const rowsAt200 = await footRows()
 check(threeRows(rowsAt200), `at 200px the footer is three rows, each centred, the controls, the status and the name, and the version: ${JSON.stringify(rowsAt200)}`)
 check(
-  narrow.length === 6 && narrow.every((c) => c.reachable) && narrow.some((c) => c.name === 'Keyboard shortcuts') && Math.round(collapseAt.y) === Math.round(rowsAt200[0].top) && Math.round(collapseAt.x + collapseAt.width) === Math.max(...narrow.map((c) => c.right)),
+  narrow.length === 7 && narrow.every((c) => c.reachable) && narrow.some((c) => c.name === 'Keyboard shortcuts') && Math.round(collapseAt.y) === Math.round(rowsAt200[0].top) && Math.round(collapseAt.x + collapseAt.width) === Math.max(...narrow.map((c) => c.right)),
   `at 200px every footer control, the keyboard shortcuts with them, is in the panel and can be pressed, the collapse control last in its row: ${JSON.stringify(narrow)}`,
 )
 await page.locator('nav.sidebar .side-foot').screenshot({ path: `${t.dir}/shots/foot-narrow.png` })

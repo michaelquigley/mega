@@ -17,6 +17,7 @@ import { LaunchDialog } from './components/LaunchDialog'
 import { FirstRun } from './components/FirstRun'
 import { ProjectDetail } from './components/ProjectDetail'
 import { RegisterProjectDialog } from './components/RegisterProjectDialog'
+import { SearchPage } from './components/Search'
 import { SidePanel } from './components/SidePanel'
 import { PageFrame } from './components/PageFrame'
 import { EmptyWorkspace, ManageWorkspace, NewWorkspace, Unavailable } from './components/Workspaces'
@@ -617,6 +618,7 @@ export function App({ session }: { session?: StreamSession }) {
   // the types the filter offers: the config's, once the state is read, or on
   // central every machine's.
   const machines = session ? (state?.environments ?? []) : []
+  const unreported = machines.filter((m) => !m.reported_at).map((m) => m.name)
 
   // on central's page each machine has its own gate, shown and acted on from
   // Environments. a shutdown this tab asked of central stands apart from what
@@ -760,6 +762,37 @@ export function App({ session }: { session?: StreamSession }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [openNextWaiting])
+
+  // Search, from its button or ctrl+shift+space, by physical key so it holds
+  // across layouts: a fresh one in the tab's workspace, or, with one open, the
+  // cursor back in its field with what it holds selected. it does nothing
+  // behind a dialog, where the key is taken all the same, nor in a workspace
+  // that is not there to search. a key that is part of composing text is the
+  // input method's.
+  const searchField = useRef<HTMLInputElement>(null)
+  const searchable = !view.unavailable
+  const openSearch = useCallback(() => {
+    if (dialogOpen() || !searchable) {
+      return
+    }
+    if (searchField.current) {
+      searchField.current.focus()
+      searchField.current.select()
+    } else {
+      select({ kind: 'search', id: '' })
+    }
+  }, [searchable])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!isSearchKey(event) || event.isComposing) {
+        return
+      }
+      event.preventDefault()
+      openSearch()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openSearch])
 
   // opening a conversation acknowledges what is on screen: once its history is
   // loaded and current, the reading position moves to its last event. this
@@ -987,6 +1020,8 @@ export function App({ session }: { session?: StreamSession }) {
     main = <Unknown knowledge={knowledge} error={loadError} waiting={[streamWaiting, stateWaiting]} />
   } else if (target && away.length > 0) {
     main = <Away kind={target.kind === 'conversation' ? 'conversation' : 'project'} away={away} known={lastHere !== null} />
+  } else if (selection?.kind === 'search') {
+    main = <SearchPage view={view} everyProject={state.projects} unreported={unreported} field={searchField} />
   } else if (selection?.kind === 'workspace') {
     main = <ManageWorkspace key={view.id ?? ''} state={state} view={view} onDeleted={() => switchWorkspace(null, null)} />
   } else if (selection?.kind === 'new-workspace') {
@@ -1066,6 +1101,7 @@ export function App({ session }: { session?: StreamSession }) {
             }
           }}
           onNextWaiting={openNextWaiting}
+          onSearch={openSearch}
           launchHeld={launchHeld}
           onLaunch={setLaunching}
           gate={gate}
@@ -1078,7 +1114,7 @@ export function App({ session }: { session?: StreamSession }) {
           newer={isNewer(serviceBuild)}
           harnesses={state?.harnesses}
           types={offeredTypes}
-          unreported={machines.filter((m) => !m.reported_at).map((m) => m.name)}
+          unreported={unreported}
           noneLive={session !== undefined && !machines.some((m) => owners(m.id).live)}
         />
         {/* the main column takes focus, never by Tab, so that Escape from the
@@ -1180,6 +1216,13 @@ const ownerOfConversation = (state: State | null, id: string | null) => (id === 
 // takes a keystroke that would type.
 function isNextWaiting(event: KeyboardEvent): boolean {
   return event.ctrlKey && event.code === 'Slash'
+}
+
+// the search shortcut: ctrl+shift+space, by physical key. a browser resisting
+// fingerprinting, as LibreWolf ships, hides the shift on a space and tells the
+// page ctrl+space, the reply box's key (probes/search). the button is there.
+function isSearchKey(event: KeyboardEvent): boolean {
+  return event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey && event.code === 'Space'
 }
 
 // Unknown is the main column before the page has read mega's state once: it

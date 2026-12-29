@@ -69,11 +69,14 @@ The sidebar keeps conversations under their projects. Give related conversations
 
 Use the switcher above **Needs you** to make a workspace for a few projects. The workspace narrows the list of conversations that need you, too. The filter below that list only narrows the project tree.
 
+Use **Search**, the magnifying glass at the foot of the sidebar, to find a project by part of its name or checkout path. On central you can use its machine's name too. It looks in the current workspace until you choose **All projects**. Back returns to your search.
+
 Collapse the sidebar to see one ring per starred project, or all projects if you haven't starred any. Click a ring for that project's conversations. Click the count to open the next one waiting for you.
 
 | Key | Action |
 | --- | --- |
 | Ctrl+/ | Open the next conversation in **Needs you**. |
+| Ctrl+Shift+Space | Open Search, or return to its field. LibreWolf's default settings turn this into Ctrl+Space, so use the magnifying glass there. |
 | Ctrl+' | Switch between the sidebar and the rail. |
 | Ctrl+\` | Focus the project filter. Escape clears it. |
 | Ctrl+\| | Open the workspace switcher. |
