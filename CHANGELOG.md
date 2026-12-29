@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+FEATURE: A project can be suspended, which releases its idle agents and refuses new work there until it is resumed, across restarts and with its checkout gone if need be. Only the API offers it so far (`POST /api/projects/{id}/suspend` and `/resume`); the page has no control for it yet. Resume every suspended project before going back to an older mega on that machine, which would run them as active and forget they were suspended.
+
+CHANGE: Removing a project is refused while something is still under way in it, such as an adoption reading its session. Try again once it finishes.
+
 FEATURE: **Search** finds a project by part of its name or checkout path, and on central by its machine's name. Use Ctrl+Shift+Space or the magnifying glass just after the light/dark toggle on the panel or rail. Search looks in the tab's workspace until you choose All projects, and Back returns to the search as you left it.
 
 FEATURE: Environments on central shows how long central, each machine's mega and each link have been up, and a machine's page how long its Ranger has. After a restart on the same build you can tell whether mega came back or only the link reconnected. A machine shows its mega's and Ranger's once it runs this build.

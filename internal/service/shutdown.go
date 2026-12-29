@@ -88,8 +88,10 @@ func blockerOf(view ConversationView, busy bool) (Blocker, bool) {
 // gateLocked is the gate as of now. callers hold s.mu.
 func (s *Service) gateLocked() Gate {
 	gate := Gate{Armed: s.gate.armed, ArmedAt: s.gate.armedAt}
-	for _, conv := range s.reg.Snapshot().Conversations {
-		if b, ok := blockerOf(s.viewLocked(conv), s.busyLocked(conv.ID)); ok {
+	doc := s.reg.Snapshot()
+	suspended := suspendedIn(doc)
+	for _, conv := range doc.Conversations {
+		if b, ok := blockerOf(s.viewInLocked(conv, suspended[conv.ProjectID]), s.busyLocked(conv.ID)); ok {
 			gate.Blockers = append(gate.Blockers, b)
 		}
 	}

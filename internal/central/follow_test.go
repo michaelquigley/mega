@@ -214,6 +214,7 @@ type combined struct {
 		Untrusted       bool
 		CheckoutMissing string `json:"checkout_missing"`
 		RangerProject   string `json:"ranger_project"`
+		Suspension      string
 	}
 	Conversations []struct {
 		ID        string

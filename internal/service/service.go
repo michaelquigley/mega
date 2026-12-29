@@ -119,6 +119,7 @@ type Service struct {
 	resolver    Resolver
 	base        []string                // the scrubbed base environment, for reading the repository
 	envs        map[string]*ResolvedEnv // each project's latest resolution, in memory only
+	uses        map[string]projectUse   // what is under way in each project; none where nothing is
 	stopWatch   chan struct{}           // closed when the service closes, ending the file watch
 	logPath     func(conversationID string) string
 	harnesses   map[string]harness.Harness
@@ -181,6 +182,7 @@ func New(reg *registry.Registry, opts Options) (*Service, error) {
 		live:        make(map[string]*live),
 		limits:      make(map[string]map[string]model.LimitWindow),
 		envs:        make(map[string]*ResolvedEnv),
+		uses:        make(map[string]projectUse),
 		resolver:    opts.Resolver,
 		base:        environ.Base(os.Environ()),
 		subs:        make(map[*Subscription]struct{}),
@@ -229,8 +231,9 @@ func (s *Service) State() (State, error) {
 	doc := s.reg.Snapshot()
 	conversations := make([]ConversationView, 0, len(doc.Conversations))
 	gate := Gate{Armed: s.gate.armed, ArmedAt: s.gate.armedAt}
+	suspended := suspendedIn(doc)
 	for _, conv := range doc.Conversations {
-		view := s.viewLocked(conv)
+		view := s.viewInLocked(conv, suspended[conv.ProjectID])
 		conversations = append(conversations, view)
 		if b, ok := blockerOf(view, s.busyLocked(conv.ID)); ok {
 			gate.Blockers = append(gate.Blockers, b)
@@ -353,7 +356,8 @@ func (s *Service) UpdateProject(id string, change ProjectChange) (model.Project,
 // conversations' event logs. it never touches the checkout
 // or the native sessions, which discovery lists again if the checkout is
 // registered again. it refuses while any of its conversations has a runtime in
-// any state, as removing that conversation alone would. the project and its
+// any state, as removing that conversation alone would, and while anything else
+// is under way in the project (admitLocked). the project and its
 // conversations leave the registry in one confirmed write, and only then are
 // the logs deleted, in the same order and with the same failure handling as a
 // single conversation's removal.
@@ -372,6 +376,12 @@ func (s *Service) RemoveProject(id string) error {
 			return newError(CodeConflict, fmt.Sprintf("conversation '%s' %s and its project", conv.Title(), reason))
 		}
 		removed = append(removed, conv.ID)
+	}
+	switch use := s.uses[id]; {
+	case use.suspending:
+		return errSuspending
+	case use.admitted > 0:
+		return newError(CodeConflict, "something is still at work in the project's checkout; try removing it again in a moment")
 	}
 	err := s.update(func(doc *registry.Document) error {
 		i := slices.IndexFunc(doc.Projects, func(p model.Project) bool { return p.ID == id })

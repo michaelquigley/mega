@@ -82,6 +82,8 @@ An unreachable environment is not proof its agents stopped. The probes rule out 
 
 **Shutting the service down** on purpose, to update it, is a gate rather than a kill. Nothing is approved, denied or interrupted to get there.
 
+**Suspending a project** puts its agents away on the machine that runs them, for an afternoon or for months. It is one decision for the project, kept by that machine, and it holds whichever page or central asks for work. Mega looks before it stops anything: if any agent has work outstanding it names what is in the way and leaves them all alone, and never waits to finish the job later. It says suspended only once it has seen its own runtimes exit cleanly and saved the decision. That says nothing of a process an agent detached or of a program mega never ran, so it is no promise that the files are at rest. Resuming runs nothing: each conversation waits for its own Start or prompt, with the ordinary checks. For now both are asked through the API alone.
+
 Mega does not support working a session in a terminal while a conversation holds it and then bringing it back. The rule for the operator is Michael's, of 2026-11-23: do not interact with a session outside mega if you want it intact inside mega. It is kept by care, since leases and locks remain deferred.
 
 ## A simpler core

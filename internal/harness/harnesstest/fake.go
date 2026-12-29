@@ -26,6 +26,7 @@ type Harness struct {
 	onLaunch   func()
 	onHistory  func()
 	onVersion  func()
+	onModels   func()
 	catalog    harness.Catalog
 	modelsErr  error // what Models fails with, if set
 	settings   model.TurnSettings
@@ -233,7 +234,22 @@ func (h *Harness) DeferModelChanges(deferred bool) {
 	h.deferred = deferred
 }
 
+// OnModels runs fn at the start of every Models call, before the list is
+// read. fn may block, which holds the read open; it must not call back into
+// the service.
+func (h *Harness) OnModels(fn func()) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.onModels = fn
+}
+
 func (h *Harness) Models(_ context.Context, place harness.Place) (harness.Catalog, error) {
+	h.mu.Lock()
+	onModels := h.onModels
+	h.mu.Unlock()
+	if onModels != nil {
+		onModels()
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.places = append(h.places, place)
@@ -433,6 +449,7 @@ type Runtime struct {
 	holdOnClose  bool
 	holdStops    bool   // an interrupt settles nothing, as pi's with a dialog pending
 	fences       int    // stops fenced
+	onStopping   func() // runs inside each fence
 	rejectWith   error  // an answer refused without settling the request
 	settleAs     string // an answer settled through the sink with this outcome, returning settleErr
 	settleErr    error
@@ -640,8 +657,22 @@ func (r *Runtime) Close() error {
 // go on is refused with ErrStopping, as every adapter refuses it.
 func (r *Runtime) Stopping() {
 	r.mu.Lock()
+	hook := r.onStopping
+	r.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.fences++
+}
+
+// OnStopping runs fn inside every later fence, before it is up. fn may block,
+// as an adapter that stalls there would.
+func (r *Runtime) OnStopping(fn func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.onStopping = fn
 }
 
 // Fences counts the stops fenced.

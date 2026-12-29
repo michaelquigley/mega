@@ -193,6 +193,9 @@ type incarnation struct {
 	// then on nothing this runtime reports is recorded or offered, only its
 	// exit and its settlements.
 	wrong bool
+	// fault is what was wrong with its exit (releaseFault), set before exited
+	// is closed; empty when nothing was.
+	fault string
 }
 
 // errClosed refuses a read once Close has let the record go, in the moment
@@ -339,14 +342,37 @@ func (s *Service) beginStopLocked(l *live, ev *model.Event) {
 	go releaseRuntime(l.runtime, l.turnActive || len(l.pending) > 0)
 }
 
+// suspendedIn is the ids of the suspended projects in doc.
+func suspendedIn(doc *registry.Document) map[string]bool {
+	suspended := make(map[string]bool)
+	for _, project := range doc.Projects {
+		if project.Suspended {
+			suspended[project.ID] = true
+		}
+	}
+	return suspended
+}
+
 // viewLocked joins a recorded conversation with its live state. callers hold s.mu.
 func (s *Service) viewLocked(conv model.Conversation) ConversationView {
+	return s.viewInLocked(conv, suspendedIn(s.reg.Snapshot())[conv.ProjectID])
+}
+
+// viewInLocked is viewLocked for a caller that knows whether the
+// conversation's project is suspended. a suspended project's conversations ask
+// for no attention, whatever their logs hold. the rest of the view is as it
+// is: a runtime recorded running or unsupervised still shows as one. callers
+// hold s.mu.
+func (s *Service) viewInLocked(conv model.Conversation, suspended bool) ConversationView {
 	view := ConversationView{Conversation: conv, State: conv.Runtime}
 	if view.State == "" {
 		view.State = model.RuntimeNone
 	}
 	l := s.live[conv.ID]
-	view.Attention, view.AttentionAt = l.attention(conv)
+	view.Attention = model.AttentionIdle
+	if !suspended {
+		view.Attention, view.AttentionAt = l.attention(conv)
+	}
 	if l == nil {
 		return view
 	}
@@ -812,6 +838,7 @@ func (k *sink) Exited(err error) {
 		return
 	}
 	l := k.l
+	left := l.outstanding()
 	released := l.releasing
 	l.runtime, l.inc, l.releasing = nil, nil, false
 	s.retireRequestsLocked(l)
@@ -839,6 +866,7 @@ func (k *sink) Exited(err error) {
 	case err != nil:
 		ev.Status, ev.Text = model.StatusError, fmt.Sprintf("the runtime exited: %v", err)
 	}
+	k.inc.fault = releaseFault(left, ev, err)
 	s.transition(l, ev, "", func() {
 		l.turnActive, l.turnStartedAt, l.facts, l.background = false, time.Time{}, nil, nil
 		clear(l.unstarted)

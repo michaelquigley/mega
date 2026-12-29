@@ -87,37 +87,76 @@ func (s *Service) Archive(id string) error {
 	return s.updateConversation(id, func(c *model.Conversation) { c.ArchivedAt = time.Now() })
 }
 
+// hold is what keeps an idle conversation's runtime from being released now.
+type hold int
+
+const (
+	holdNone         hold = iota // no runtime, or an idle one
+	holdRequest                  // a request is pending
+	holdUnsupervised             // supervision was lost
+	holdStopping                 // its runtime is stopping
+	holdStarting                 // its runtime is starting
+	holdTurn                     // a turn is in flight, or a prompt on its way to one
+	holdBackground               // a background job is running
+	holdSwitching                // a model or permission mode change is under way
+)
+
+// holdOf says what keeps a conversation from being put away now, with its
+// runtime released if it has one: what Archive and SuspendProject both ask.
+// callers hold s.mu.
+func holdOf(conv model.Conversation, l *live) hold {
+	switch {
+	case l != nil && len(l.pending) > 0:
+		return holdRequest
+	case conv.Runtime == model.RuntimeUnsupervised:
+		return holdUnsupervised
+	case l != nil && l.releasing:
+		return holdStopping
+	case l != nil && l.busy:
+		return holdStarting
+	case l == nil || l.runtime == nil:
+		// a runtime recorded running with none in hand is a launch on its way.
+		if conv.Runtime == model.RuntimeRunning {
+			return holdStarting
+		}
+		return holdNone
+	case l.facts == nil:
+		// in hand, and yet to report the session it holds.
+		return holdStarting
+	case l.turnActive || len(l.unstarted) > 0:
+		return holdTurn
+	case len(l.background) > 0:
+		return holdBackground
+	case l.switching:
+		return holdSwitching
+	}
+	return holdNone
+}
+
 // archiveRefusal says why a conversation cannot be archived now, or returns
 // nil when it can: with no runtime, or with an idle running one that the
 // archive releases. callers hold s.mu.
 func archiveRefusal(conv model.Conversation, l *live) error {
-	starting := newError(CodeConflict, "the conversation's runtime is starting; wait for it to settle before archiving it")
-	switch {
-	case l != nil && len(l.pending) > 0:
-		return newError(CodeConflict, "the conversation has a pending request; answer it before archiving it")
-	case conv.Runtime == model.RuntimeUnsupervised:
-		return newError(CodeConflict, "the conversation lost supervision when the service restarted and its execution is uncertain; resume it before archiving it")
-	case l != nil && l.releasing:
-		return newError(CodeConflict, "the conversation's runtime is stopping; wait for it to stop before archiving it")
-	case l != nil && l.busy:
-		return starting
-	case l == nil || l.runtime == nil:
-		// a runtime recorded running with none in hand is a launch on its way.
-		if conv.Runtime == model.RuntimeRunning {
-			return starting
-		}
+	says := ""
+	switch holdOf(conv, l) {
+	case holdNone:
 		return nil
-	case l.facts == nil:
-		// in hand, and yet to report the session it holds.
-		return starting
-	case l.turnActive || len(l.unstarted) > 0:
-		return newError(CodeConflict, "the conversation has a turn in flight; wait for it to finish before archiving it")
-	case len(l.background) > 0:
-		return newError(CodeConflict, "the conversation has background work running; wait for it to finish before archiving it")
-	case l.switching:
-		return newError(CodeConflict, "a model or permission mode change is under way; wait for it before archiving it")
+	case holdRequest:
+		says = "the conversation has a pending request; answer it before archiving it"
+	case holdUnsupervised:
+		says = "the conversation lost supervision when the service restarted and its execution is uncertain; resume it before archiving it"
+	case holdStopping:
+		says = "the conversation's runtime is stopping; wait for it to stop before archiving it"
+	case holdStarting:
+		says = "the conversation's runtime is starting; wait for it to settle before archiving it"
+	case holdTurn:
+		says = "the conversation has a turn in flight; wait for it to finish before archiving it"
+	case holdBackground:
+		says = "the conversation has background work running; wait for it to finish before archiving it"
+	case holdSwitching:
+		says = "a model or permission mode change is under way; wait for it before archiving it"
 	}
-	return nil
+	return newError(CodeConflict, says)
 }
 
 // Reactivate makes an archived conversation active again, in the place it

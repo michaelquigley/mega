@@ -30,6 +30,12 @@ type Project struct {
 	// only, kept when the config no longer holds it, and no conversation
 	// takes it but by a launch that sends it.
 	MCPProfile string `dd:"mcp_profile,+omitempty"`
+	// Suspended is the operator's decision to put the project away: it takes
+	// no work until resumed, and its checkout may be gone meanwhile. a registry
+	// written before it reads as active, and an active project writes no
+	// field. a build from before it ignores the field and drops it at its next
+	// write.
+	Suspended bool `dd:",+omitempty"`
 
 	// Untrusted is the claude trust notice. it is computed when read and never
 	// persisted, because the operator can change it from a terminal at any time.

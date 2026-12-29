@@ -84,10 +84,13 @@ func (s *Server) passRanger(w http.ResponseWriter, r *http.Request) {
 		refuseRangerPath(w, r, err)
 		return
 	}
-	if err := s.svc.Registered(id); err != nil {
+	// the project is not suspended or removed until Ranger has answered whole.
+	done, err := s.svc.UseProject(id)
+	if err != nil {
 		writeError(w, r, err)
 		return
 	}
+	defer done()
 	if s.ranger == nil {
 		writeJSON(w, r, http.StatusNotFound, &errorBody{Code: codeRangerDisabled, Message: "Ranger is not enabled on this mega"})
 		return

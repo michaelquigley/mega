@@ -42,6 +42,12 @@ func (s *Service) DiscoverHeld(projectID, harnessName string) (Discovered, error
 		s.mu.Unlock()
 		return Discovered{}, err
 	}
+	done, err := s.admitLocked(project)
+	if err != nil {
+		s.mu.Unlock()
+		return Discovered{}, err
+	}
+	defer done()
 	h, ok := s.harnesses[harnessName]
 	if !ok {
 		s.mu.Unlock()
@@ -91,8 +97,13 @@ func (s *Service) Look(projectID, harnessName, nativeID string) (harness.Look, e
 		s.mu.Unlock()
 		return harness.Look{}, err
 	}
+	done, err := s.admitLocked(project)
 	h, ok := s.harnesses[harnessName]
 	s.mu.Unlock()
+	if err != nil {
+		return harness.Look{}, err
+	}
+	defer done()
 	if !ok {
 		return harness.Look{}, newError(CodeInvalid, fmt.Sprintf("harness '%s' is not available", harnessName))
 	}
@@ -142,9 +153,18 @@ func (s *Service) Adopt(projectID, harnessName, nativeID, name string) (Conversa
 	}
 	s.mu.Lock()
 	project, err := s.projectLocked(projectID)
-	if err == nil {
-		err = s.checkoutLocked(project)
+	if err != nil {
+		s.mu.Unlock()
+		return ConversationView{}, err
 	}
+	// admitted until the conversation is registered, or is refused.
+	done, err := s.admitLocked(project)
+	if err != nil {
+		s.mu.Unlock()
+		return ConversationView{}, err
+	}
+	defer done()
+	err = s.checkoutLocked(project)
 	s.mu.Unlock()
 	if err != nil {
 		return ConversationView{}, err

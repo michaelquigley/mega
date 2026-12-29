@@ -30,9 +30,23 @@ type ProjectView struct {
 	// MCPProfile is the MCP profile the project prefers for new
 	// conversations; absent where it follows the machine's default.
 	MCPProfile string `dd:"mcp_profile,+omitempty"`
+	// Suspension is whether the project is active or suspended (Suspension*).
+	// a mega built before suspension gives none, and central passes that on as
+	// none: whether a machine can suspend a project is the machine's to say.
+	Suspension string `dd:",+omitempty"`
 }
 
+// a project's suspension.
+const (
+	SuspensionActive    = "active"
+	SuspensionSuspended = "suspended"
+)
+
 func newProjectView(project model.Project) *ProjectView {
+	suspension := SuspensionActive
+	if project.Suspended {
+		suspension = SuspensionSuspended
+	}
 	return &ProjectView{
 		ID:              project.ID,
 		Name:            project.Name,
@@ -41,6 +55,7 @@ func newProjectView(project model.Project) *ProjectView {
 		Untrusted:       project.Untrusted,
 		CheckoutMissing: project.CheckoutMissing,
 		MCPProfile:      project.MCPProfile,
+		Suspension:      suspension,
 	}
 }
 
@@ -310,6 +325,16 @@ func (s *Server) setProjectMCPProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, r, http.StatusOK, newProjectView(project))
+}
+
+// suspendProject answers once the project is suspended or was not, which may
+// wait for its idle runtimes to exit.
+func (s *Server) suspendProject(w http.ResponseWriter, r *http.Request) {
+	s.command(w, r, s.svc.SuspendProject(r.PathValue("id")))
+}
+
+func (s *Server) resumeProject(w http.ResponseWriter, r *http.Request) {
+	s.command(w, r, s.svc.ResumeProject(r.PathValue("id")))
 }
 
 func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request) {

@@ -58,6 +58,14 @@ func (s *Service) StartConversation(projectID, harnessName, name, prompt string,
 		s.mu.Unlock()
 		return ConversationView{}, err
 	}
+	// admitted until the opening prompt is sent: most of a launch goes by
+	// before there is a conversation to show it.
+	done, err := s.admitLocked(project)
+	if err != nil {
+		s.mu.Unlock()
+		return ConversationView{}, err
+	}
+	defer done()
 	if err := s.checkoutLocked(project); err != nil {
 		s.mu.Unlock()
 		return ConversationView{}, err
@@ -168,6 +176,12 @@ func (s *Service) Prompt(conversationID, text string) error {
 		s.mu.Unlock()
 		return err
 	}
+	done, err := s.admitConversationLocked(conv)
+	if err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	defer done()
 	if err := s.conversationCheckoutLocked(conv); err != nil {
 		s.mu.Unlock()
 		return err
@@ -224,6 +238,12 @@ func (s *Service) Start(conversationID string) error {
 		s.mu.Unlock()
 		return err
 	}
+	done, err := s.admitConversationLocked(conv)
+	if err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	defer done()
 	if err := s.conversationCheckoutLocked(conv); err != nil {
 		s.mu.Unlock()
 		return err
@@ -436,9 +456,16 @@ func (s *Service) startRuntime(conversationID string, l *live, idle bool, place 
 		s.beginStopLocked(l, &model.Event{Status: model.StatusStopping})
 		return newError(CodeUnavailable, "the service is shutting down")
 	}
-	// a turn's comparison resolves model aliases through the list.
-	if conv, err := s.conversationLocked(conversationID); err == nil {
-		go s.prefetchCatalog(conv.Harness, place)
+	// a turn's comparison resolves model aliases through the list. where it is
+	// still to be read, that runs the harness in the checkout after the start
+	// has returned, so it is admitted to the project on its own.
+	if _, warm := s.catalogs.get(conv.Harness); !warm {
+		if done, err := s.admitConversationLocked(conv); err == nil {
+			go func() {
+				defer done()
+				s.prefetchCatalog(conv.Harness, place)
+			}()
+		}
 	}
 	return nil
 }
@@ -1037,17 +1064,6 @@ func (s *Service) view(conversationID string) (ConversationView, error) {
 		return ConversationView{}, err
 	}
 	return s.viewLocked(conv), nil
-}
-
-// Registered says whether a project is registered, as not_found when it is
-// not: what a project's Ranger is asked for must be one of mega's.
-func (s *Service) Registered(projectID string) error {
-	if err := s.lockOpen(); err != nil {
-		return err
-	}
-	defer s.mu.Unlock()
-	_, err := s.projectLocked(projectID)
-	return err
 }
 
 // projectLocked finds a project. callers hold s.mu.

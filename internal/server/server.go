@@ -132,6 +132,8 @@ var routes = []struct {
 	{"PATCH /api/projects/{id}", (*Server).updateProject},
 	{"DELETE /api/projects/{id}", (*Server).deleteProject},
 	{"PUT /api/projects/{id}/mcp-profile", (*Server).setProjectMCPProfile},
+	{"POST /api/projects/{id}/suspend", (*Server).suspendProject},
+	{"POST /api/projects/{id}/resume", (*Server).resumeProject},
 	{"POST /api/workspaces", (*Server).createWorkspace},
 	{"PATCH /api/workspaces/{id}", (*Server).updateWorkspace},
 	{"DELETE /api/workspaces/{id}", (*Server).deleteWorkspace},

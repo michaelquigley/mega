@@ -82,11 +82,17 @@ func (s *Service) Models(projectID, harnessName string) (Models, error) {
 		return Models{}, err
 	}
 	project, err := s.projectLocked(projectID)
+	if err != nil {
+		s.mu.Unlock()
+		return Models{}, err
+	}
+	done, err := s.admitLocked(project)
 	h, ok := s.harnesses[harnessName]
 	s.mu.Unlock()
 	if err != nil {
 		return Models{}, err
 	}
+	defer done()
 	if !ok {
 		return Models{}, newError(CodeInvalid, fmt.Sprintf("harness '%s' is not available", harnessName))
 	}

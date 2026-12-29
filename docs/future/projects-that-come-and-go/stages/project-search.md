@@ -2,6 +2,7 @@
 title: Find a project and come back to the search
 status: built
 terminus: clean 069e87965dbe
+accepted: 2026-12-29
 ---
 
 # Stage 1

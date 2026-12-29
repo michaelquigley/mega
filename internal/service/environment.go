@@ -395,6 +395,13 @@ func (s *Service) ApproveEnvironment(projectID, digest string) (model.Project, e
 		s.mu.Unlock()
 		return model.Project{}, err
 	}
+	// an approval resolves the environment it approves.
+	done, err := s.admitLocked(project)
+	if err != nil {
+		s.mu.Unlock()
+		return model.Project{}, err
+	}
+	defer done()
 	file := environ.ReadFile(project.Checkout)
 	switch {
 	case !file.Present:
@@ -494,6 +501,11 @@ type EnvironmentValues struct {
 // ResolveEnvironment resolves a project's environment now, at the operator's
 // request, and returns the changed variables' values when values is true.
 func (s *Service) ResolveEnvironment(projectID string, values bool) (EnvironmentValues, error) {
+	done, err := s.UseProject(projectID)
+	if err != nil {
+		return EnvironmentValues{}, err
+	}
+	defer done()
 	place, facts, err := s.resolveProject(projectID)
 	if err != nil {
 		return EnvironmentValues{}, err
@@ -552,14 +564,11 @@ type ApprovedVersion struct {
 // scrubbed base environment, with no activation: the project's own cannot be
 // resolved while its file waits on approval, and this only reads.
 func (s *Service) ApprovedVersion(projectID string) (ApprovedVersion, error) {
-	if err := s.lockOpen(); err != nil {
-		return ApprovedVersion{}, err
-	}
-	project, err := s.projectLocked(projectID)
-	s.mu.Unlock()
+	project, done, err := s.useProject(projectID)
 	if err != nil {
 		return ApprovedVersion{}, err
 	}
+	defer done()
 	if project.EnvApproved == nil {
 		return ApprovedVersion{}, newError(CodeNotFound, fmt.Sprintf("nothing has been approved for '%s'", environ.ReadFile(project.Checkout).Path))
 	}

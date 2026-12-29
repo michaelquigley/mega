@@ -17,11 +17,14 @@
 //   its Environments page, opened afresh, says how long the link has been up,
 //   and the machine's mega only where it reports that; and its state gives the
 //   machine's MCP profiles only where the machine does, New conversation
-//   offering a choice of them then and launching as before otherwise;
+//   offering a choice of them then and launching as before otherwise; and it
+//   says whether a project is suspended only where the machine does;
 // - environment first: the machine restarted on the new build with its data,
 //   under the older central, and MCP profiles in its config: a launch from the
 //   older central has none, though the machine suggests one and the project
-//   prefers one, and a conversation that asks for one still starts with it;
+//   prefers one, and a conversation that asks for one still starts with it; and
+//   a project suspended at the machine takes no launch, prompt or start from
+//   the older central, whatever that central shows, until it is resumed there;
 // - either way, the machine connecting again by itself, with the enrollment it
 //   had; then a prompt from central that makes the fake ask, answered from
 //   Needs you: the fake harness receives the prompt once and the answer once,
@@ -185,6 +188,9 @@ const upgrade = async (direction) => {
     check((await uptimes()).some((text) => /^mega up \d/.test(text)) === reports, `${direction}: and how long its mega has, ${reports ? 'which it reports' : 'only once it reports it, which the older build does not'}`)
     const offers = (await local('/api/state')).mcp_profiles
     check(JSON.stringify((await standing()).mcp_profiles) === JSON.stringify(offers), `${direction}: and its state ${offers ? 'has the MCP profiles the machine offers' : 'has no MCP profiles for a machine that says nothing of them'}`)
+    const suspension = (await local('/api/state')).projects.find((p) => p.id === project).suspension
+    const shown = (await combined()).projects.find((p) => p.id === `${env}.${project}`)
+    check(shown.suspension === suspension, `${direction}: and ${suspension ? `calls the project ${suspension}, as the machine does` : 'says nothing of suspension for a machine that does not'}`)
   }
 
   // New conversation from this central's page. it offers a profile only where
@@ -226,6 +232,40 @@ const upgrade = async (direction) => {
     await until('its servers', async () => (await servers(profiled)).length > 0)
     const started = await servers(profiled)
     check(started.includes('baab') && started.includes('hive') && (await conversation(profiled)).mcp_profile === 'Studio', `${direction}: and a conversation that asks for Studio starts with it (${started.join(', ')})`)
+  }
+
+  if (!first) {
+    // suspended at the machine, by its own API, and asked for work through
+    // the older central as its page would ask.
+    const settled = async () => (await local('/api/state')).conversations.every((c) => !c.turn_active && (c.state === 'none' || c.state === 'running'))
+    await until('every agent to be idle', settled)
+    await post(`/api/projects/${project}/suspend`)
+    const suspension = async () => (await local('/api/state')).projects.find((p) => p.id === project).suspension
+    must((await suspension()) === 'suspended', `${direction}: the project is suspended at ${name}`)
+    const conversations = (await local('/api/state')).conversations.length
+    const received0 = received().length
+    const { run, projects } = await combined()
+    const known = projects.find((p) => p.id === `${env}.${project}`).suspension
+    const ask = async (path, data) => {
+      const headers = { Origin: under.origin, 'Mega-CSRF': csrf, 'Mega-Generation': `${run}.${(await standing()).generation}` }
+      const r = await a.context().request.post(`${under.origin}/api/${path}`, { headers, data })
+      return { status: r.status(), body: await r.text() }
+    }
+    const refused = [
+      await ask(`projects/${env}.${project}/conversations`, { harness: 'claude', prompt: 'echo\nnever sent' }),
+      await ask(`conversations/${env}.${id}/prompt`, { text: 'echo\nnever sent' }),
+      await ask(`conversations/${env}.${id}/start`),
+    ]
+    await a.waitForTimeout(500)
+    const idle = (await local('/api/state')).conversations
+    check(
+      refused.every((r) => r.status === 409 && r.body.includes('suspended')) && idle.length === conversations && idle.every((c) => c.state === 'none') && received().length === received0,
+      `${direction}: the older central, which ${known ? 'knows' : 'says nothing'} of it, cannot start work there (${refused.map((r) => r.status).join(', ')})`,
+    )
+    await post(`/api/projects/${project}/resume`)
+    const again = await ask(`conversations/${env}.${id}/prompt`, { text: 'echo\nback at work' })
+    await until('the reply', async () => (await events()).some((e) => e.kind === 'assistant' && e.text === 'back at work'))
+    check((await suspension()) === 'active' && again.status === 202, `${direction}: resumed there, it takes work from the older central again`)
   }
 
   const protocol = (await combined()).protocol

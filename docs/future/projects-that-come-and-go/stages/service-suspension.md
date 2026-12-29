@@ -1,5 +1,7 @@
 ---
 title: Suspend and resume on the owning machine
+status: built
+terminus: clean a539fb4cd3fd
 ---
 
 # Stage 2
@@ -43,3 +45,13 @@ Add bodyless POSTs to `/api/projects/{id}/suspend` and `/api/projects/{id}/resum
 - Exercise other blockers before any release, including shutdown or uncertain supervision. Hold a launch before it creates its conversation, an adoption, a helper and a proxied Ranger change. Race the other direction with release held and try work on the same and another project. Assert effects at the harness, registry, activation marker and proxy. Exercise a partial failure. During a held release, separately report a late turn and a background job with no open turn. Exit with a nil error and the work still reported. Expect refusal in both cases, naming the outstanding work. Try an unchecked scan alone and joined with a nonzero exit, then the ordinary nonzero exit alone. Only the last permits suspension. Stall a fake inside Stopping past a short test deadline. Expect a named refusal before unblocking it, no late suspension and a successful explicit retry after exit. Run targeted Go tests with `-race`.
 - After a restart, Start a saved conversation with a known effort and an empty model catalog. Block the fake's background model lookup past Start's return. Verify Suspend refuses without releasing even the idle runtime, then succeeds on a fresh press once the lookup finishes.
 - Check both HTTP routes on a standalone and through central. Include two machines with like names for projects, stale and lost replies, mixed reports with and without the new field and refusal of old-client work. Extend `checks/upgrade.mjs` for both build orders using the [pre-stage-2 build](../plan.md#shared-decisions). With a new machine use its local API to suspend, prove that the older central cannot start work there, then resume locally. With central first verify absence on the older machine. Keep the suite working paired with itself. Run `upgrade shutdown project conversation environment ranger commands` and the [shared gates](../plan.md#at-each-handoff).
+
+## Progress
+
+Built on 2026-12-29 and uncommitted. **The pre-stage-2 revision is `18d8993`.** Build it from a disposable copy for the upgrade check here and in stage 3. The [guide](../../../current/mega.md#conversations-and-runtimes) describes both commands as built, and the [journal](../../../journal/2026-12-29.md#a-project-can-be-suspended-through-the-api) has the evidence.
+
+- Both routes work on a standalone mega and through central. The page is unchanged. In `internal/central/routes.go` the two routes name no page call yet. Stage 3 adds the names with the calls.
+- Removing a project is now refused while anything admitted to it is under way, an adoption included. It used to win that race.
+- An open Ranger page can cause a refusal that says to try again in a moment.
+- `make test`, the seven suites and `-race` on the suspension tests pass. The upgrade check passes in both orders from `18d8993`, and paired with itself. No adapter changed, so there was no `make e2e`, and no real harness has been suspended yet.
+- Terminus `a539fb4cd3fd` was `clean`. Two of its three advisories are fixed. Remi vetoed `suspend-accepts-late-exit`: an exit in the instant between the deadline and the decision is still a clean exit.

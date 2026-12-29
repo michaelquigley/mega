@@ -329,16 +329,14 @@ func shownPath(home, full string) string {
 // checkout, for an @ word starting with ~/ or /, at most PathsLimit.
 // searched is false for any other query, or with no directory named, and the
 // checkout's search (Paths) answers it. the directories are the operator's
-// own, so they are the same in every project; the project must still exist.
+// own, so they are the same in every project; the project must still exist
+// and be active.
 func (s *Service) OutsidePaths(projectID, q string) (found OutsideFound, searched bool, err error) {
-	if err := s.lockOpen(); err != nil {
-		return OutsideFound{}, false, err
-	}
-	_, err = s.projectLocked(projectID)
-	s.mu.Unlock()
+	done, err := s.UseProject(projectID)
 	if err != nil {
 		return OutsideFound{}, false, err
 	}
+	defer done()
 	if !s.outside.searches(q) {
 		return OutsideFound{}, false, nil
 	}

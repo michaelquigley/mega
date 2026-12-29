@@ -109,7 +109,9 @@ func TestAdoptionReadCanBeRetriedAndTheSnapshotSuppressesLiveEchoes(t *testing.T
 	}
 }
 
-func TestAdoptionRechecksTheOriginalProjectAfterReading(t *testing.T) {
+// a project is not removed from under an adoption that is reading its
+// session: the removal is refused, and the adoption goes on.
+func TestAProjectIsNotRemovedDuringAnAdoption(t *testing.T) {
 	r := adoptionRig(t)
 	reading, release := make(chan struct{}), make(chan struct{})
 	r.fake.OnHistory(func() {
@@ -126,18 +128,15 @@ func TestAdoptionRechecksTheOriginalProjectAfterReading(t *testing.T) {
 	close(release)
 	adoptErr := <-done
 	r.fake.OnHistory(nil)
-	if err != nil {
-		t.Fatal(err)
+	wantCode(t, err, CodeConflict)
+	if adoptErr != nil {
+		t.Fatal(adoptErr)
 	}
-	wantCode(t, adoptErr, CodeNotFound)
-	project, err := r.svc.RegisterProject("registered again", r.project.Checkout, "")
-	if err != nil {
-		t.Fatal(err)
+	if err := r.svc.RemoveProject(r.project.ID); err != nil {
+		t.Fatalf("removing it once the adoption was over: %v", err)
 	}
-	r.project = project
-	r.terminalIsDiscoverable()
-	if len(stateOf(t, r.svc).Conversations) != 0 {
-		t.Fatal("adoption published into a removed project")
+	if got := stateOf(t, r.svc); len(got.Projects) != 0 || len(got.Conversations) != 0 {
+		t.Fatalf("after the removal: %+v", got)
 	}
 }
 

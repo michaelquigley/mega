@@ -78,18 +78,22 @@ func (c *pathCache) listing(place harness.Place, now time.Time) []string {
 	return entry.listing.paths
 }
 
+// drop forgets a checkout's listing.
+func (c *pathCache) drop(checkout string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.entries, checkout)
+}
+
 // Paths searches a project's checkout for paths matching q, best first, at
 // most PathsLimit. it lists names only: it reads no file's contents, changes
 // nothing, and leaves out a symbolic link that resolves outside the checkout.
 func (s *Service) Paths(projectID, q string) ([]string, error) {
-	if err := s.lockOpen(); err != nil {
-		return nil, err
-	}
-	project, err := s.projectLocked(projectID)
-	s.mu.Unlock()
+	project, done, err := s.useProject(projectID)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	// a checkout that cannot be worked in offers no paths; the project's own
 	// notice says why.
 	if checkoutProblem(project.Checkout) != "" {
