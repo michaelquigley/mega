@@ -6,4 +6,4 @@ filters:
   Spikes: 'tag:spike | tags milestone progress curation'
 defaults:
   roadmap: Compact
-  queue: Overview
+  queue: Development
