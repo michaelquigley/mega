@@ -2,6 +2,7 @@
 title: Put a project away and return through Search
 status: built
 terminus: not_clean 46f4e0fc0788
+accepted: 2026-12-30
 ---
 
 # Stage 3
@@ -50,7 +51,7 @@ Run `search project environment workspaces tree rail switcher panel dialogs conv
 
 ## Progress
 
-Built on 2026-12-29, uncommitted on `63ce662`. The [guide](../../../current/mega.md#suspended-projects) describes the page as built, and the [journal](../../../journal/2026-12-29.md#a-project-can-be-put-away-from-the-page) has the evidence.
+Built on 2026-12-29 in `13f2102`. The [guide](../../../current/mega.md#suspended-projects) describes the page as built. The [final design review](../../../journal/2026-12-29.md#stage-3-design-review-on-the-final-build) records both upgrade checks and why the central veto stands.
 
 - Both commands work from the project's page, standalone and through central. A press is remembered for the tab, so leaving the page while agents are stopping does not offer it again.
 - A tab that was out of contact for the whole suspension never sees it, and its open conversation carries on as after any lost connection.

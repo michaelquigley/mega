@@ -2,6 +2,7 @@
 title: Suspend and resume on the owning machine
 status: built
 terminus: clean a539fb4cd3fd
+accepted: 2026-12-30
 ---
 
 # Stage 2

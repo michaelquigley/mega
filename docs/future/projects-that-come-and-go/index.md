@@ -1,7 +1,7 @@
 ---
 title: projects that come and go
-state: building
-since: 2026-12-28
+state: evaluating
+since: 2026-12-30
 created: 2026-12-22
 tags:
   - spike
