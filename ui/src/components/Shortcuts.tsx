@@ -18,7 +18,7 @@ const groups = (): { where: string; note?: string; keys: { keys: string; does: s
     where: 'Anywhere',
     keys: [
       { keys: 'Ctrl+/', does: 'Open the next conversation the needs-you list shows, except in a dialog' },
-      { keys: searchShortcut, does: 'Open Search, or put the cursor back in its field, except in a dialog' },
+      { keys: searchShortcut, does: 'Open Search, which finds suspended projects too, or put the cursor back in its field, except in a dialog' },
       { keys: panelShortcut, does: 'Show or hide the side panel' },
       { keys: filterShortcut, does: 'Put the cursor in the side panel’s filter, opening the panel first, except in a dialog; Escape there clears the filter' },
       { keys: switcherShortcut, does: 'Open or close the workspace switcher, on the panel or beside the rail, except in a dialog' },

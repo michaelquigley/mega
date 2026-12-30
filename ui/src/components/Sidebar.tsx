@@ -60,7 +60,7 @@ interface SidebarProps {
   // the workspace switcher, on its own line above the needs-you list, and
   // what the tree says when the workspace holds no project.
   switcher: ReactNode
-  empty: string | null
+  empty: ReactNode
   // the machines that have reported nothing since central started, by name:
   // the tree says so, since it cannot say they hold nothing.
   unreported: string[]

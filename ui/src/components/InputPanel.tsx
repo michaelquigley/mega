@@ -97,6 +97,12 @@ const staleEnvironment = 'started in an older environment: the project’s has c
 interface InputPanelProps {
   conversation: Conversation
   project: Project
+  // history: the view has seen the project suspended (ConversationView), and
+  // whether it still is. a notice stands in place of everything that would
+  // work in the checkout until the conversation is opened again. it says when
+  // a request waits, made since the project was resumed: the card comes with
+  // the controls, the permission mode among them, and never without.
+  history: 'suspended' | 'resumed' | null
   // the machine it is on; why every command to it waits, or null, which the
   // panel says once, above the reply box; and whether its history can be read.
   owner: Owner
@@ -138,7 +144,7 @@ type Open = 'release' | 'naming' | 'remove' | 'mcp' | null
 // is one line at rest, takes the focus when the conversation is opened, and
 // opens once it holds a draft and focus is anywhere in the cluster.
 export function InputPanel(props: InputPanelProps) {
-  const { conversation, project, owner, waits, readable, log, stale, error, attempt, onOrphaned, showNative, onShowNative, onRemoved, newer, onLatest, dock, isFollowing, types, held } = props
+  const { conversation, project, history, owner, waits, readable, log, stale, error, attempt, onOrphaned, showNative, onShowNative, onRemoved, newer, onLatest, dock, isFollowing, types, held } = props
   // a command waits while another is out, or for the machine.
   const busy = props.busy || waits !== null
   // what a command asks carries the view it was pressed in (owners.ts).
@@ -166,19 +172,25 @@ export function InputPanel(props: InputPanelProps) {
   })
   const changeDraft = (text: string) => edit(conversation.id, text)
 
+  const reading = history !== null
+
   // opening a conversation, however it was opened, puts the cursor in its
   // reply box, at the end of any draft: never while a dialog is open, and
   // never taking the focus from a field the operator is typing in. focus
   // alone leaves the box at one line, so the history does not move; a draft
-  // kept from before opens it.
+  // kept from before opens it. opened again from its history, it is the same;
+  // turned to history, the keys that were in the box go to the history.
   useEffect(() => {
     const box = boxRef.current
+    if (reading && !dialogOpen() && document.activeElement === document.body) {
+      historyOf(clusterRef.current)?.focus({ preventScroll: true })
+    }
     if (!box || dialogOpen() || typingIn(document.activeElement)) {
       return
     }
     box.focus({ preventScroll: true })
     box.setSelectionRange(box.value.length, box.value.length)
-  }, [])
+  }, [reading, clusterRef])
 
   // ctrl+space puts the cursor in the reply box from anywhere on the page,
   // and does nothing while a dialog is open or with the cursor already there.
@@ -202,8 +214,16 @@ export function InputPanel(props: InputPanelProps) {
   // the @ list: a path picked from the checkout goes into the draft, with the
   // @ kept only where the harness attaches the file it names.
   const keepAt = harnesses.find((h) => h.value === conversation.harness)?.attachesMentions ?? false
-  const search = usePathSearch(project.id, keepAt, boxRef, changeDraft)
+  const search = usePathSearch(project.id, keepAt, boxRef, changeDraft, undefined, reading)
   const listId = useId()
+  // a path being typed as the view turned to history is not looked up on
+  // return: the caret asks again.
+  const { close: closeSearch } = search
+  useEffect(() => {
+    if (reading) {
+      closeSearch()
+    }
+  }, [reading, closeSearch])
 
   // the menu takes focus when it opens, and closes on Escape or on a press
   // anywhere outside it.
@@ -229,7 +249,7 @@ export function InputPanel(props: InputPanelProps) {
   const lostProfile = state === 'none' && profileGone(owner.mcpProfiles, profile)
   const heldBy = props.heldBy ?? (lostProfile ? `Its MCP profile, ${profile}, is unavailable: choose another in More` : null)
   const background = conversation.background ?? []
-  const docked = [...pending].sort((a, b) => (Date.parse(a.at ?? '') || 0) - (Date.parse(b.at ?? '') || 0))
+  const docked = reading ? [] : [...pending].sort((a, b) => (Date.parse(a.at ?? '') || 0) - (Date.parse(b.at ?? '') || 0))
   // the approval the keys answer: the oldest docked, never a question, so
   // never a pi dialog either.
   const keyed = docked.find((request) => request.kind === 'permission' && !request.payload?.dialog)
@@ -374,7 +394,7 @@ export function InputPanel(props: InputPanelProps) {
   useLayoutEffect(() => {
     const seen = dockedAt.current
     const now = performance.now()
-    const ids = new Set(pending.map((request) => request.id))
+    const ids = new Set(reading ? [] : pending.map((request) => request.id))
     for (const id of ids) {
       if (!seen.has(id)) {
         seen.set(id, now)
@@ -385,7 +405,7 @@ export function InputPanel(props: InputPanelProps) {
         seen.delete(id)
       }
     }
-  }, [pending])
+  }, [pending, reading])
 
   // allowByKey answers the keyed approval as its own button does, by pressing
   // it: Ctrl+Enter its Allow, Ctrl+Shift+Enter its "Allow this tool for the
@@ -553,27 +573,29 @@ export function InputPanel(props: InputPanelProps) {
       }}
     >
       <IconButton icon="more_vert" label="More" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} />
-      {!archivedAt && harness?.listsMcp && mcpTrouble(conversation) && <span className="more-mark" role="img" aria-label={mcpTroubleText} title={mcpTroubleText} />}
+      {!archivedAt && !reading && harness?.listsMcp && mcpTrouble(conversation) && <span className="more-mark" role="img" aria-label={mcpTroubleText} title={mcpTroubleText} />}
       {menu && (
         <div className="menu" role="menu">
           {archivedAt ? (
             <MenuItem icon="unarchive" word="Re-activate" disabled={busy} onClick={reactivate} />
           ) : (
             <>
-              {mcpItem !== null && <MenuItem icon="extension" word={mcpItem} disabled={waits !== null} onClick={() => choose('mcp')} />}
+              {mcpItem !== null && !reading && <MenuItem icon="extension" word={mcpItem} disabled={waits !== null} onClick={() => choose('mcp')} />}
               {/* Start is the input panel's control, offered here beside
                   Release and enabled exactly when that control is. */}
-              <MenuItem
-                icon="power_settings_new"
-                word="Start"
-                why={canStart ? (heldBy ?? undefined) : undefined}
-                disabled={busy || !canStart || heldBy !== null}
-                onClick={() => {
-                  setMenu(false)
-                  void attempt(() => startRuntime(conversation.id, view))
-                }}
-              />
-              <MenuItem icon="logout" word="Release" disabled={busy || state !== 'running'} onClick={() => choose('release')} />
+              {!reading && (
+                <MenuItem
+                  icon="power_settings_new"
+                  word="Start"
+                  why={canStart ? (heldBy ?? undefined) : undefined}
+                  disabled={busy || !canStart || heldBy !== null}
+                  onClick={() => {
+                    setMenu(false)
+                    void attempt(() => startRuntime(conversation.id, view))
+                  }}
+                />
+              )}
+              {(!reading || state === 'running') && <MenuItem icon="logout" word="Release" disabled={busy || state !== 'running'} onClick={() => choose('release')} />}
               {canResume && (
                 <MenuItem
                   icon="play_arrow"
@@ -613,7 +635,7 @@ export function InputPanel(props: InputPanelProps) {
   )
 
   return (
-    <div className={`panel-cluster${expanded ? ' expanded' : ''}`} ref={clusterRef} onFocus={onFocus} onBlur={onBlur}>
+    <div className={`panel-cluster${expanded && !reading ? ' expanded' : ''}`} ref={clusterRef} onFocus={onFocus} onBlur={onBlur}>
       {newer && (
         <div className="newer">
           <IconButton icon="arrow_downward" label="Newer activity below" onClick={onLatest} />
@@ -638,7 +660,24 @@ export function InputPanel(props: InputPanelProps) {
           {waits}
         </p>
       )}
-      {archivedAt ? (
+      {reading ? (
+        <div className="archived-bar suspended-bar">
+          <span className="archived-line">
+            <span role="status">
+              <a className="plain-link" href={`#/p/${encodeURIComponent(project.id)}`}>
+                {project.name}
+              </a>{' '}
+              {history === 'suspended' ? 'is suspended. This is its history; nothing runs here until the project is resumed.' : pending.length > 0 ? 'is active again, and this conversation is waiting for you. Open it to answer.' : 'is active again. This stays as history until you open the conversation.'}
+            </span>
+            {archivedAt && <span title={`Archived ${fullTime(archivedAt)}`}> Archived {shortTime(archivedAt)}.</span>}
+            {draft !== '' && ' Your draft reply is kept.'}
+          </span>
+          <span className="archived-actions">
+            {history === 'resumed' && <IconButton icon="reply" label="Open conversation" word="Open conversation" onClick={() => select({ kind: 'conversation', id: conversation.id })} />}
+            {more}
+          </span>
+        </div>
+      ) : archivedAt ? (
         <div className="archived-bar">
           <span className="archived-line" title={`Archived ${fullTime(archivedAt)}`}>
             Archived {shortTime(archivedAt)}: it takes no prompt until it is re-activated.

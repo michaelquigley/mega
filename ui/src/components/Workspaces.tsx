@@ -1,7 +1,8 @@
-import { useContext, useState, type FormEvent, type MouseEvent } from 'react'
+import { useContext, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { createWorkspace, deleteWorkspace, joinWorkspace, leaveWorkspace, renameWorkspace, showOutside, starInWorkspace, starProject } from '../api'
 import { onCentral } from '../central'
-import { ordinaryPress, workspaceHref } from '../selection'
+import { hashOf, openSuspended, ordinaryPress, workspaceHref } from '../selection'
+import { isSuspended } from '../suspension'
 import { Owners, placed } from '../owners'
 import { byName } from '../tree'
 import type { Project, State, Workspace } from '../types'
@@ -155,6 +156,41 @@ export function EmptyWorkspace({ name, onManage }: { name: string; onManage: () 
   )
 }
 
+// SuspendedLink opens Search for the tab's workspace's suspended projects.
+export function SuspendedLink({ children }: { children: ReactNode }) {
+  const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (ordinaryPress(event)) {
+      event.preventDefault()
+      openSuspended()
+    }
+  }
+  return (
+    <a className="plain-link" href={hashOf({ kind: 'search', id: '' })} onClick={onClick}>
+      {children}
+    </a>
+  )
+}
+
+// NoActiveProjects is the main column while every project in the tab's
+// workspace is suspended. unreported names central's machines that have yet to
+// say what they hold.
+export function NoActiveProjects({ view, unreported }: { view: View; unreported: string[] }) {
+  return (
+    <section className="workspace-empty">
+      <h1>No active projects</h1>
+      <p className="muted">{view.workspace ? `Every project shown in ${view.name} is suspended.` : 'Every project shown here is suspended.'}</p>
+      <p>
+        <SuspendedLink>Find suspended projects</SuspendedLink>
+      </p>
+      {unreported.map((name) => (
+        <p key={name} className="muted unreported">
+          {name} hasn&apos;t reported yet.
+        </p>
+      ))}
+    </section>
+  )
+}
+
 // NewWorkspace is the main column's form for a new workspace: a name, which
 // the service checks, and then the new workspace's own page. onCreated opens
 // that page once a read of mega's state holds the workspace, and says
@@ -210,7 +246,8 @@ export function NewWorkspace({ onCreated, onCancel }: { onCreated: (workspace: W
 // ManageWorkspace is a workspace's own page, in the main column: its name,
 // whether it counts what waits outside it, and every registered project by
 // name, each with its checkout and, on central, its machine, whether it is
-// a member, and its star here, offered only beside a member. every change is
+// a member, whether it is suspended, and its star here, offered only beside a
+// member. every change is
 // saved at once, as one command for one project, and the page shows what the
 // service confirmed;
 // a refusal is said under the head. all projects holds every project, so
@@ -302,6 +339,7 @@ export function ManageWorkspace({ state, view, onDeleted }: { state: State; view
                     <span className="workspace-project-name">
                       {project.name}
                       <OwnerName owner={ownerOf(project.owner)} />
+                      {isSuspended(project) && <span className="tag">Suspended</span>}
                     </span>
                     <code className="workspace-project-checkout">{project.checkout}</code>
                   </label>

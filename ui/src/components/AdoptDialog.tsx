@@ -7,9 +7,12 @@ import { HarnessIcon } from './HarnessIcon'
 import { IconButton } from './Icon'
 import { DialogStaleNotice } from './DialogStaleNotice'
 import { useOpened } from '../owners'
+import { useSuspensionSeen } from '../suspension'
 
 interface AdoptDialogProps {
   projectId: string
+  // whether the project is suspended now.
+  suspended: boolean
   onClose: () => void
   onAdopted: (conversation: Conversation) => void
 }
@@ -27,7 +30,7 @@ const when = (session: DiscoveredSession) => Date.parse(session.updated_at ?? se
 // began and left off (getLook), beside the list; nothing is read for the
 // rows not picked, and nothing is chosen for the operator. no runtime starts
 // until the first prompt.
-export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps) {
+export function AdoptDialog({ projectId, suspended, onClose, onAdopted }: AdoptDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [harness, setHarness] = useState('claude')
   const [found, setFound] = useState<Record<string, Found>>({})
@@ -38,8 +41,11 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   // what the dialog asks carries the view it was opened from (owners.ts).
+  // once it has seen the project suspended it asks nothing more, and takes no
+  // answer that comes late, even after Resume.
   const opened = useOpened()
   const { view } = opened
+  const away = useSuspensionSeen(suspended)
 
   useEffect(() => {
     dialogRef.current?.showModal()
@@ -47,6 +53,9 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
 
   // every harness is looked in as the dialog opens, for its count.
   useEffect(() => {
+    if (away) {
+      return
+    }
     let cancelled = false
     for (const h of harnesses) {
       discoverSessions(projectId, h.value, view).then(
@@ -62,11 +71,11 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
     return () => {
       cancelled = true
     }
-  }, [projectId, view])
+  }, [projectId, view, away])
 
   // the look at the session picked, read once it is picked, and not from a
   // view that is no longer current.
-  const held = !opened.current
+  const held = away || !opened.current
   useEffect(() => {
     if (!chosen || held) {
       return
@@ -97,7 +106,7 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!chosen || !opened.current) {
+    if (!chosen || held) {
       return
     }
     setSubmitting(true)
@@ -119,7 +128,7 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
             <h2>Adopt a session</h2>
             <IconButton icon="close" label="Cancel" onClick={onClose} />
           </div>
-          <DialogStaleNotice />
+          <DialogStaleNotice suspended={away} />
         </div>
         <div className="adopt-controls">
           <div className="harness-switch" role="radiogroup" aria-label="Harness">
@@ -154,9 +163,11 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
           />
         </div>
         <p className="muted adopt-counts" data-counts="">
-          {here === undefined
-            ? `Looking for ${entry?.label ?? harness} sessions in this checkout…`
-            : 'error' in here
+          {here === undefined && away
+            ? `${entry?.label ?? harness} sessions were not looked for.`
+            : here === undefined
+              ? `Looking for ${entry?.label ?? harness} sessions in this checkout…`
+              : 'error' in here
               ? `${entry?.label ?? harness} cannot be looked in here: ${here.error}`
               : `${listed.length} session${listed.length === 1 ? '' : 's'} no conversation holds${needle ? `, ${rows.length} matching` : ''}${here.held > 0 ? `; ${here.held} left out because a conversation already holds ${here.held === 1 ? 'it' : 'them'}` : ''}.`}
         </p>
@@ -181,7 +192,7 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
             )}
           </fieldset>
           <section className="session-look" aria-label="The session picked" aria-live="polite">
-            {!chosen ? null : !shownLook ? (
+            {!chosen || (away && !shownLook) ? null : !shownLook ? (
               <p className="muted">Reading the session…</p>
             ) : shownLook.error ? (
               <p className="error">{shownLook.error}</p>
@@ -202,7 +213,7 @@ export function AdoptDialog({ projectId, onClose, onAdopted }: AdoptDialogProps)
           </p>
           {error && <p className="error">{error}</p>}
           <div className="actions">
-            <IconButton type="submit" icon="download" label="Adopt" disabled={submitting || !chosen || !opened.current} />
+            <IconButton type="submit" icon="download" label="Adopt" disabled={submitting || !chosen || held} />
           </div>
         </div>
       </form>

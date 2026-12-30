@@ -7,6 +7,7 @@
 // nothing.
 import type { Conversation, Project, State, Workspace } from './types'
 import type { Selection } from './selection'
+import { isSuspended } from './suspension'
 
 export const allProjects = 'all projects'
 
@@ -31,7 +32,9 @@ export interface View {
   // what the switcher and the tab's title call it: its name, all projects,
   // or Workspace unavailable.
   name: string
-  // the projects shown, in the state's order, each with its star here.
+  // the projects in it, in the state's order, each with its star here. the
+  // suspended ones are among them: Search, their pages and their history take
+  // in every one, and the side panel and the rail leave them out (App).
   projects: Project[]
   // the waiting conversations in those projects, in the service's order.
   waiting: string[]
@@ -94,12 +97,19 @@ export function showsConversation(view: View, conversations: Conversation[], id:
 // shown is the selection as the main column may show it: a project, its
 // Ranger or a conversation outside the view is not shown, nor read, and the
 // column is left clear; the workspace's own pages and Search are shown while
-// it exists.
+// it exists. a suspended project's Ranger is closed, and its address shows the
+// project's page.
 export function shown(view: View, conversations: Conversation[], selection: Selection | null): Selection | null {
   switch (selection?.kind) {
     case 'project':
-    case 'ranger':
       return shows(view, selection.id) ? selection : null
+    case 'ranger': {
+      const project = view.projects.find((p) => p.id === selection.id)
+      if (!project) {
+        return null
+      }
+      return isSuspended(project) ? { kind: 'project', id: project.id } : selection
+    }
     case 'conversation':
       return showsConversation(view, conversations, selection.id) ? selection : null
     case 'workspace':
@@ -111,11 +121,15 @@ export function shown(view: View, conversations: Conversation[], selection: Sele
 }
 
 // restoring is what a switch to the workspace id opens: its last
-// conversation in the tab (remembered), while that is still active there,
-// else nothing. nothing carries over from the workspace left.
+// conversation in the tab (remembered), while that is still active there and
+// its project is not suspended, else nothing. nothing carries over from the workspace left.
 export function restoring(state: State | null, id: string | null, remembered: string | null): Selection | null {
   const conversation = state?.conversations.find((c) => c.id === remembered)
-  if (!conversation || conversation.archived_at || !shows(viewOf(state, id), conversation.project_id)) {
+  if (!conversation || conversation.archived_at) {
+    return null
+  }
+  const project = viewOf(state, id).projects.find((p) => p.id === conversation.project_id)
+  if (!project || isSuspended(project)) {
     return null
   }
   return { kind: 'conversation', id: conversation.id }

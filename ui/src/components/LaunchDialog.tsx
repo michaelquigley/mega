@@ -15,6 +15,7 @@ import { IconButton } from './Icon'
 import { DialogStaleNotice } from './DialogStaleNotice'
 import { useOpened, type Owner } from '../owners'
 import { OwnerName } from './Owner'
+import { useSuspensionSeen } from '../suspension'
 
 interface LaunchDialogProps {
   projectId: string
@@ -22,6 +23,8 @@ interface LaunchDialogProps {
   // name, while the page lists it, and its machine on central.
   project: string | undefined
   owner: Owner
+  // whether the project is suspended now.
+  suspended: boolean
   // the MCP profile the project prefers, absent where it follows its machine.
   preferred: string | undefined
   // why each harness that cannot run from mega's environment cannot, by
@@ -41,13 +44,16 @@ interface LaunchDialogProps {
 // offers only concrete values, except claude's mode with no copy (below),
 // which the service copies at creation. claude settings that name no effort level
 // preselect none, and Launch waits until one is chosen.
-export function LaunchDialog({ projectId, project, owner, preferred, unavailable, types, held, onClose, onLaunched }: LaunchDialogProps) {
+export function LaunchDialog({ projectId, project, owner, suspended, preferred, unavailable, types, held, onClose, onLaunched }: LaunchDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const promptRef = useRef<HTMLTextAreaElement>(null)
   const [harness, setHarness] = useState(() => harnesses.find((h) => !unavailable[h.value])?.value ?? 'claude')
   // the launch, and the model list it is made from, are of the view the
-  // dialog was opened from (owners.ts).
-  const opened = useOpened()
+  // dialog was opened from (owners.ts). once it has seen the project suspended
+  // it asks and sends nothing more, even after Resume.
+  const away = useSuspensionSeen(suspended)
+  const from = useOpened()
+  const opened = { view: from.view, current: from.current && !away }
   const { models, error: modelsError, errorCode: modelsCode } = useModels(projectId, harness, true, opened)
   // a harness whose models were refused because it cannot run here is marked
   // as one the project lists as missing.
@@ -133,7 +139,7 @@ export function LaunchDialog({ projectId, project, owner, preferred, unavailable
           <h2>New conversation</h2>
           <IconButton icon="close" label="Cancel" onClick={onClose} />
         </div>
-        <DialogStaleNotice />
+        <DialogStaleNotice suspended={away} />
         {project !== undefined && (
           <p className="launch-destination">
             {project} <OwnerName owner={owner} />
@@ -199,7 +205,7 @@ export function LaunchDialog({ projectId, project, owner, preferred, unavailable
             onChange={(nextModel, nextEffort) => setPicked({ ...own, model: nextModel, effort: nextEffort })}
           />
         </div>
-        {models === null && !modelsError && !cannotRun && <p className="muted">Asking the harness for its models…</p>}
+        {models === null && !modelsError && !cannotRun && !away && <p className="muted">Asking the harness for its models…</p>}
         {modelsError && !cannotRun && (
           <p className="muted">
             The harness did not list its models: {modelsError}. A launch asks for the list again. It takes what you left unchosen from

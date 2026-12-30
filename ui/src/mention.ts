@@ -118,13 +118,15 @@ export interface PathSearch {
 
 // usePathSearch serves the opening prompt and the reply box: open while the caret is in an
 // @-word, filtered by what follows the @, from the service's search of the
-// checkout. Escape closes it for that word; a space ends the word.
+// checkout. Escape closes it for that word; a space ends the word. held asks
+// nothing and shows no list.
 export function usePathSearch(
   projectId: string,
   keepAt: boolean,
   box: RefObject<HTMLTextAreaElement | null>,
   onInsert: (text: string) => void,
   opened?: Opened,
+  held = false,
 ): PathSearch {
   // on central the search is asked from the view of the project's machine,
   // and waits while it has none; what an older view answers is dropped. A
@@ -132,7 +134,7 @@ export function usePathSearch(
   // no longer current.
   const now = useContext(Viewing)?.view
   const view = opened ? opened.view : now
-  const unasked = (onCentral && view === undefined) || (opened !== undefined && !opened.current)
+  const unasked = held || (onCentral && view === undefined) || (opened !== undefined && !opened.current)
   const [tracked, setMention] = useState<Mention | null>(null)
   // a machine that goes out of reach closes the list.
   const mention = unasked ? null : tracked

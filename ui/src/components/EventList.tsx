@@ -23,6 +23,9 @@ interface EventListProps {
   projectId: string
   conversationId: string
   harness: string
+  // quiet asks nothing of the project's checkout: the turns name their models
+  // by the ids recorded.
+  quiet: boolean
   // what a citation credits (citation.ts): the project's name, the
   // conversation's title, and the types its title does not say.
   projectName: string
@@ -65,8 +68,8 @@ function historyBoundary(event: ConversationEvent): boolean {
 // EventList renders recorded history. requests appear here only as history;
 // whether one is answerable comes from the service's pending set, never from
 // the log.
-export function EventList({ events, pending, turnActive, stale, showNative, delta, projectId, conversationId, harness, projectName, title, types, inFlight }: EventListProps) {
-  const { models } = useModels(projectId, harness)
+export function EventList({ events, pending, turnActive, stale, showNative, delta, projectId, conversationId, harness, quiet, projectName, title, types, inFlight }: EventListProps) {
+  const { models } = useModels(projectId, harness, false, undefined, quiet)
   // a landed message's credit, for its own citation and its blocks'. the
   // operator's words are never credited to the agent.
   const credits = { user: credit('prompt', projectName, title, types), assistant: credit('reply', projectName, title, types) }

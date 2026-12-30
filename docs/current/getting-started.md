@@ -71,7 +71,11 @@ Use the switcher above **Needs you** to make a workspace for a few projects. The
 
 Use **Search**, the magnifying glass at the foot of the sidebar, to find a project by part of its name or checkout path. On central you can use its machine's name too. It looks in the current workspace until you choose **All projects**. Back returns to your search.
 
-Collapse the sidebar to see one ring per starred project, or all projects if you haven't starred any. Click a ring for that project's conversations. Click the count to open the next one waiting for you.
+Done with a project for now? Choose **Suspend project** at the foot of its page. Its idle agents stop and it leaves the sidebar. If an agent is still at work, mega names it and stops nothing. Find the project again in Search under **Suspended**, read its conversations there, and choose **Resume project** when you want to work in it. Each agent starts again with your next prompt.
+
+You can take the checkout away while the project is suspended. First check for jobs an agent left running and for anything else writing there, since mega can't see them all. Put the whole checkout back at the same path before you resume. Mega checks that the directory is there, not that it is complete.
+
+Collapse the sidebar to see one ring per starred project, or all projects if none in the sidebar is starred. Click a ring for that project's conversations. Click the count to open the next one waiting for you.
 
 | Key | Action |
 | --- | --- |

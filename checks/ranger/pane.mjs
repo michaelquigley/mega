@@ -35,7 +35,9 @@
 // a stale view refused and resumed by hand, never repeated; Restart Ranger
 // on fortyfive, its binoculars then mounting its new build, while
 // twentytwo's edit stays open, and again with its answer slow and the pane open
-// before it comes; and
+// before it comes; a project suspended from another tab, the refusal leaving
+// an edit open and the suspension closing its pane, shown or hidden, with a
+// bookmark and Resume bringing none back; and
 // the standalone mega's own page. shots/ holds the screens.
 //
 // RANGER_PANE_FIREFOX names a Firefox build Playwright drives (Gecko, as the
@@ -801,7 +803,77 @@ await glyph('twentytwo').click()
 check((await body.count()) === 1 && (await body.inputValue()) === 'Kept through fortyfive’s restart.', 'and twentytwo’s edit is open through that too')
 await T.getByRole('button', { name: 'cancel', exact: true }).click()
 
-// 12. the standalone mega's own page.
+// 12. twentytwo's project suspended from another tab with an edit open here:
+// refused, the edit stands; done, the pane goes, edits and all, and the
+// address is the project's page. nothing brings Ranger back but the glyph.
+{
+  const other = await open({ fixtureTLS: true, beside: a })
+  await other.goto(`${origin}/#/p/${P.twentytwo}`)
+  const suspend = other.getByRole('button', { name: 'Suspend project', exact: true })
+  const resume = other.getByRole('button', { name: 'Resume project', exact: true })
+  const suspension = async () => (await local('twentytwo', '/api/state')).projects.find((p) => p.id === project.twentytwo).suspension
+  const editing = async (text) => {
+    await T.getByRole('button', { name: 'edit', exact: true }).click()
+    await body.fill(text)
+  }
+  const item = 'docs/future/compass-rose/index.md'
+  await T.locator('.surface-nav').getByRole('link', { name: 'roadmap' }).click()
+  await T.locator('.v2-card', { hasText: 'Compass rose' }).locator('.card-link').click()
+  await T.locator('.item-page').waitFor()
+  await editing('Never saved.')
+  const saved = read(checkouts.twentytwo, item)
+  await suspend.waitFor()
+  check((await other.locator('.project-suspend').innerText()).includes('Save Ranger edits first. Suspending closes this project\'s Ranger panes and discards unsaved edits.'), 'beside Suspend, the page says to save Ranger edits first')
+  const holding = await launch('twentytwo', 'ask')
+  must(await soon(async () => (await conv('twentytwo', holding))?.pending.length === 1), 'a conversation on twentytwo asks')
+  await suspend.click()
+  check(
+    (await soon(async () => (await other.locator('.project-suspend .error').innerText()).includes('pending request'))) && (await suspension()) === 'active' && (await body.isVisible()) && (await body.inputValue()) === 'Never saved.',
+    'a refused Suspend leaves the edit open in the other tab',
+  )
+  await post('twentytwo', `/api/conversations/${holding}/answer`, { request_id: (await conv('twentytwo', holding)).pending[0].id, decision: 'allow' })
+  await rest('twentytwo', holding)
+  await suspend.click()
+  await resume.waitFor()
+  check(
+    (await soon(async () => (await pane(P.twentytwo).count()) === 0 && hash() === `#/p/${P.twentytwo}`)) && (await a.locator('.project-suspended').isVisible()) && read(checkouts.twentytwo, item) === saved,
+    `suspended, the pane is gone, the address is the project’s page and the file is as it was (${hash()})`,
+  )
+  await t.shot(a, 'suspended')
+  const bookmark = await open({ fixtureTLS: true, beside: a })
+  const reads = []
+  bookmark.on('request', (r) => r.url().includes('/ranger/') && reads.push(r.url()))
+  await bookmark.goto(`${origin}/#/r/${P.twentytwo}/i/compass-rose`)
+  check((await soon(() => bookmark.locator('.project-suspended').isVisible())) && new URL(bookmark.url()).hash === `#/p/${P.twentytwo}` && reads.length === 0, `a Ranger bookmark opens the project’s page and asks Ranger nothing (${reads.length})`)
+  await bookmark.close()
+  const from = Date.now()
+  await resume.click()
+  await suspend.waitFor()
+  await pause(6000)
+  const quiet = asked.filter((r) => r.at >= from && r.url.includes(`/api/projects/${P.twentytwo}/ranger/`)).length
+  check((await suspension()) === 'active' && quiet === 0 && (await pane(P.twentytwo).count()) === 0 && hash() === `#/p/${P.twentytwo}`, `resumed in the other tab, this one stays on the page and asks Ranger nothing (${quiet})`)
+
+  // a pane kept hidden behind a conversation goes the same way.
+  await glyph('twentytwo').click()
+  await T.locator('.surface-nav').waitFor({ timeout: 30000 })
+  check(await soon(async () => (await T.locator('.item-page').innerText()).includes('Saved across a break.') && (await body.count()) === 0), 'the glyph opens Ranger again, on what is saved')
+  await editing('Never saved either.')
+  await openAt(`#/c/${Q.asking}`)
+  must(await soon(async () => (await pane(P.twentytwo).count()) === 1 && !(await pane(P.twentytwo).isVisible())), 'its pane is kept behind a conversation')
+  const hidden = Date.now()
+  await suspend.click()
+  await resume.waitFor()
+  check((await soon(async () => (await pane(P.twentytwo).count()) === 0)) && hash() === `#/c/${Q.asking}` && (await pane(P.fortyfive).count()) === 1, 'suspended, the hidden pane goes, with the conversation and fortyfive’s pane left as they are')
+  await pause(6000)
+  await resume.click()
+  await suspend.waitFor()
+  await pause(6000)
+  const late = asked.filter((r) => r.at >= hidden && r.url.includes(`/api/projects/${P.twentytwo}/ranger/`)).length
+  check(late === 0 && read(checkouts.twentytwo, item) === saved, `and nothing is read or written for it, suspended or resumed (${late})`)
+  await other.close()
+}
+
+// 13. the standalone mega's own page.
 {
   rangerAt(join(t.dir, 'ranger/bin/ranger'))
   const root = shared('standalone', 'standalone/shared')

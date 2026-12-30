@@ -343,15 +343,22 @@ export function historyPath(id: string, read: HistoryRead): string {
 
 export const getHistory = (id: string, read: HistoryRead, signal: AbortSignal) => request<History>('GET', historyPath(id, read), undefined, undefined, { signal })
 
-// sendPrompt is accepted only by mega's own acceptance, a 202: any other
-// success came from something in between, and says nothing of the prompt.
-export async function sendPrompt(id: string, text: string, view: View): Promise<void> {
+// accepted posts what is accepted only by mega's own acceptance, a 202: any
+// other success came from something in between, and says nothing of it.
+async function accepted(path: string, body: unknown, view: View): Promise<void> {
   let status = 0
-  await request<void>('POST', `${conversationPath(id)}/prompt`, { text }, (response) => (status = response.status), viewed(view))
+  await request<void>('POST', path, body, (response) => (status = response.status), viewed(view))
   if (status !== 202) {
     throw new ApiError('unreadable', `a ${status} came back in place of mega's acceptance`)
   }
 }
+
+export const sendPrompt = (id: string, text: string, view: View) => accepted(`${conversationPath(id)}/prompt`, { text }, view)
+
+// suspending a project releases its idle runtimes and is answered once they
+// have exited, which can take half a minute; resuming one starts nothing.
+export const suspendProject = (id: string, view: View) => accepted(`/api/projects/${encodeURIComponent(id)}/suspend`, undefined, view)
+export const resumeProject = (id: string, view: View) => accepted(`/api/projects/${encodeURIComponent(id)}/resume`, undefined, view)
 
 export interface Answer {
   // dismiss: a pi dialog's own cancel, sent only when the operator presses

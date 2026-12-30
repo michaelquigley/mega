@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { isFilterFocus } from '../filter'
 import { isSwitcherKey, type View, type Wait } from '../workspaces'
 import { dialogOpen } from '../modal'
@@ -11,11 +11,12 @@ import { AboutPanel } from './About'
 import { Rail } from './Rail'
 import { Sidebar } from './Sidebar'
 import { SideFooter } from './SideFooter'
-import { WorkspaceSwitcher } from './Workspaces'
+import { SuspendedLink, WorkspaceSwitcher } from './Workspaces'
 
 interface SidePanelProps {
-  // the tab's workspace, and what it shows: its projects, their active
-  // conversations, the waiting ones among them, and whether a project is in
+  // the tab's workspace, and what it shows: its projects that are not
+  // suspended, which the view has too, their active conversations, the waiting
+  // ones among them, and whether a project is in
   // it; the view says how many more wait outside it, for the switcher.
   view: View
   projects: Project[]
@@ -218,6 +219,14 @@ export function SidePanel(props: SidePanelProps) {
       onNew={props.onNew}
     />
   )
+  let empty: ReactNode = props.view.id !== null ? 'no projects here.' : props.unreported.length > 0 ? null : 'no projects yet.'
+  if (props.view.projects.length > 0) {
+    empty = (
+      <>
+        no active projects. <SuspendedLink>Find suspended projects</SuspendedLink>
+      </>
+    )
+  }
   if (collapsed) {
     return (
       <div className="side collapsed">
@@ -228,7 +237,7 @@ export function SidePanel(props: SidePanelProps) {
   }
   return (
     <div className="side" style={{ width }}>
-      <Sidebar {...props} workspace={props.view.id} unavailable={props.view.unavailable} switcher={switcher} empty={props.view.id !== null ? 'no projects here.' : props.unreported.length > 0 ? null : 'no projects yet.'} footer={footer} filterInput={filterInput} />
+      <Sidebar {...props} workspace={props.view.id} unavailable={props.view.unavailable} switcher={switcher} empty={empty} footer={footer} filterInput={filterInput} />
       {aboutPanel}
       <div
         className="side-handle"

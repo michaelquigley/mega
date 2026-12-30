@@ -36,17 +36,18 @@ export interface ModelsState {
 // useModels loads what a harness offers for a project's checkout. a harness
 // that cannot list its models leaves the list empty and says why. a dialog
 // gives the view it was opened from (opened), and asks only from that one,
-// only while it is current: a newer view is a new dialog's to ask from.
-export function useModels(projectId: string, harness: string, fresh = false, opened?: Opened): ModelsState {
+// only while it is current: a newer view is a new dialog's to ask from. held
+// asks nothing, and keeps a list already read.
+export function useModels(projectId: string, harness: string, fresh = false, opened?: Opened, held = false): ModelsState {
   const [state, setState] = useState<ModelsState & { key: string }>({ key: '', models: null, error: null, errorCode: null })
   // a machine out of reach has no view to ask from: its lists wait until it
   // is live, and are asked again then.
   const now = useContext(Viewing)?.view
   const view = opened ? opened.view : now
-  const held = opened !== undefined && !opened.current
+  const unasked = held || (opened !== undefined && !opened.current)
   const key = `${view ?? ''}\n${projectId}\n${harness}`
   useEffect(() => {
-    if ((onCentral && view === undefined) || held) {
+    if ((onCentral && view === undefined) || unasked) {
       return
     }
     let current = true
@@ -64,7 +65,7 @@ export function useModels(projectId: string, harness: string, fresh = false, ope
     return () => {
       current = false
     }
-  }, [projectId, harness, fresh, view, held, key])
+  }, [projectId, harness, fresh, view, unasked, key])
   return state.key === key ? state : { models: null, error: null, errorCode: null }
 }
 

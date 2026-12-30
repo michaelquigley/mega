@@ -269,7 +269,7 @@ func (s *Service) RegisterProject(name, checkout, workspaceID string) (model.Pro
 	err = s.update(func(doc *registry.Document) error {
 		for _, existing := range doc.Projects {
 			if existing.Checkout == checkout {
-				return newError(CodeConflict, fmt.Sprintf("checkout '%s' is already registered as '%s'", checkout, existing.Name))
+				return newError(CodeConflict, fmt.Sprintf("checkout '%s' is already registered as '%s'; find that project in Search, where a suspended one is listed too", checkout, existing.Name))
 			}
 		}
 		if workspaceID != "" {

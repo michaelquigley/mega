@@ -4,7 +4,7 @@ import { answerInTime } from './central'
 import { ApiError, armShutdown, cancelShutdown, getAbout, getHistory, getState, historyPath, readConversation, shutDown, shutDownOn, shuttingDown, unanswered, type HistoryRead, type View } from './api'
 import { isNewer } from './build'
 import { freezeClock, useWallNow } from './clock'
-import { address, parseHash, select, switchWorkspace, type Selection } from './selection'
+import { address, parseHash, replaceSelection, select, switchWorkspace, type Selection } from './selection'
 import { connectionLabel, serviceAddress, useStream, type Knowledge, type StreamSession } from './stream'
 import { broken, caughtUp, earlier, emptyLog, opened, received, streamed, withNative, withoutNative, type ConversationLog } from './log'
 import { heard, Owners, ownersOf, type Standings } from './owners'
@@ -20,7 +20,7 @@ import { RegisterProjectDialog } from './components/RegisterProjectDialog'
 import { SearchPage } from './components/Search'
 import { SidePanel } from './components/SidePanel'
 import { PageFrame } from './components/PageFrame'
-import { EmptyWorkspace, ManageWorkspace, NewWorkspace, Unavailable } from './components/Workspaces'
+import { EmptyWorkspace, ManageWorkspace, NewWorkspace, NoActiveProjects, Unavailable } from './components/Workspaces'
 import { ShutdownBanner } from './components/Gate'
 import { askToNotify, machineHold, pendingReason, shutdownPhase, shutdownReasons, type MachineStop } from './gate'
 import { claudeCannotRun, environmentReason, missingReason } from './checkout'
@@ -32,6 +32,7 @@ import { dialogOpen, popOutOpen, useDialogOpen, usePopOutOpen } from './modal'
 import { defaultTypes, heldContexts } from './naming'
 import { needing, restoring, shown, viewOf } from './workspaces'
 import { lastConversation } from './prefs'
+import { isSuspended } from './suspension'
 import { RangerPane } from './components/RangerPane'
 import { rangerReplacements } from './rangers'
 
@@ -99,6 +100,13 @@ export function App({ session }: { session?: StreamSession }) {
   const addressed = useSyncExternalStore(address.subscribe, address.get)
   const view = useMemo(() => viewOf(state, addressed.workspace), [state, addressed.workspace])
   const selection = shown(view, state?.conversations ?? [], addressed.selection)
+  // a suspended project's Ranger address, a bookmark's too, becomes its page's.
+  const putAway = addressed.selection?.kind === 'ranger' && selection?.kind === 'project' ? selection.id : null
+  useEffect(() => {
+    if (putAway !== null) {
+      replaceSelection({ kind: 'project', id: putAway })
+    }
+  }, [putAway])
   const selectedConversationId = selection?.kind === 'conversation' ? selection.id : null
   const selectedRef = useRef(selectedConversationId)
   const logRef = useRef(log)
@@ -607,14 +615,18 @@ export function App({ session }: { session?: StreamSession }) {
     wasReady.current = ready
   }, [ready, state, about?.name])
 
-  // what the tab's workspace shows: its projects, with their stars there,
-  // and their conversations; the side panel shows the active ones only, and
-  // an archived one is on its project's page.
+  // what the tab's workspace holds: its projects, with their stars there,
+  // and their conversations. the side panel and the rail show the projects that
+  // are not suspended, and their active conversations; a suspended project is
+  // found by Search and shown on its page, as an archived conversation is.
   const projects = view.projects
   const inView = useMemo(() => new Set(projects.map((p) => p.id)), [projects])
   const shows = useCallback((projectId: string) => inView.has(projectId), [inView])
   const conversations = (state?.conversations ?? []).filter((c) => inView.has(c.project_id))
   const active = conversations.filter((c) => !c.archived_at)
+  const listedProjects = projects.filter((p) => !isSuspended(p))
+  const listedIds = new Set(listedProjects.map((p) => p.id))
+  const listedConversations = active.filter((c) => listedIds.has(c.project_id))
   // the types the filter offers: the config's, once the state is read, or on
   // central every machine's.
   const machines = session ? (state?.environments ?? []) : []
@@ -900,10 +912,10 @@ export function App({ session }: { session?: StreamSession }) {
   }, [projectRemains, removedFrom])
 
   // a switch in the switcher reopens the destination's last conversation in
-  // the tab while it is still active there, and otherwise clears the main
-  // column; nothing carries over from the workspace left, and a reopened
-  // conversation keeps its draft and is read as any open one is. manage
-  // opens the tab's workspace's own page.
+  // the tab while it is still active there, in a project that is not
+  // suspended, and otherwise clears the main column; nothing carries over from
+  // the workspace left, and a reopened conversation keeps its draft and is read
+  // as any open one is. manage opens the tab's workspace's own page.
   const onSwitch = (id: string | null) => switchWorkspace(id, restoring(state, id, lastConversation.get(id)))
   const onManage = () => select({ kind: 'workspace', id: '' })
   // whether the workspace switcher is open, on the panel or the rail: here,
@@ -930,9 +942,10 @@ export function App({ session }: { session?: StreamSession }) {
 
   // the projects whose Ranger this tab has opened, each kept mounted in the
   // main pane while it shows something else, and the one shown. a pane goes
-  // once its project is gone from the state or its machine stops offering
-  // Ranger; one loaded from a Ranger this tab has since restarted goes too,
-  // or is mounted afresh if it is the one shown (rangers.ts).
+  // once its project is gone from the state or suspended, edits and all, or
+  // its machine stops offering Ranger; one loaded from a Ranger this tab has
+  // since restarted goes too, or is mounted afresh if it is the one shown
+  // (rangers.ts).
   const rangerProject = selection?.kind === 'ranger' ? projects.find((p) => p.id === selection.id) : undefined
   const rangerShown = rangerProject?.ranger_project ? rangerProject.id : null
   const replacements = useSyncExternalStore(rangerReplacements.subscribe, rangerReplacements.get)
@@ -942,7 +955,7 @@ export function App({ session }: { session?: StreamSession }) {
     const kept: { id: string; epoch: number }[] = []
     for (const pane of rangers) {
       const project = state.projects.find((p) => p.id === pane.id)
-      if (project?.ranger_project && (pane.epoch === epochOf(project) || pane.id === rangerShown)) {
+      if (project?.ranger_project && !isSuspended(project) && (pane.epoch === epochOf(project) || pane.id === rangerShown)) {
         kept.push({ id: pane.id, epoch: epochOf(project) })
       }
     }
@@ -994,6 +1007,7 @@ export function App({ session }: { session?: StreamSession }) {
           onRemoved={() => select({ kind: 'project', id: selectedConversation.project_id })}
           heldBy={heldBy ?? heldOn(conversationProject.owner) ?? missingReason(conversationProject) ?? environmentReason(conversationProject)}
           onFollowing={(now) => setFollowed({ id: selectedConversation.id, following: now })}
+          visit={addressed.visit}
         />
       </Owned>
     )
@@ -1013,6 +1027,8 @@ export function App({ session }: { session?: StreamSession }) {
           onAdopt={() => setAdopting(selectedProject.id)}
           heldBy={launchHeld(selectedProject)}
           claudeCannotRun={claudeCannotRun(selectedProject, owner.harnesses)}
+          stopping={phase ? shutdownReasons[phase] : machineHold(owner.name ?? '', undefined, stops.get(selectedProject.owner ?? ''))}
+          refresh={refresh}
         />
       </Owned>
     )
@@ -1066,6 +1082,8 @@ export function App({ session }: { session?: StreamSession }) {
     main = <FirstRun status={state.harnesses} />
   } else if (projects.length === 0) {
     main = <EmptyWorkspace name={view.name} onManage={onManage} />
+  } else if (listedProjects.length === 0) {
+    main = <NoActiveProjects view={view} unreported={unreported} />
   } else {
     main = <p className="placeholder">Select a project or a conversation.</p>
   }
@@ -1082,8 +1100,8 @@ export function App({ session }: { session?: StreamSession }) {
           onNew={() => select({ kind: 'new-workspace', id: '' })}
           switcherOpen={switcherOpen}
           onSwitcherOpen={setSwitcherOpen}
-          projects={projects}
-          conversations={active}
+          projects={listedProjects}
+          conversations={listedConversations}
           needsYou={view.waiting}
           shows={shows}
           selection={selection}
@@ -1171,6 +1189,7 @@ export function App({ session }: { session?: StreamSession }) {
           <Owned owner={owners(projects.find((p) => p.id === adopting)?.owner)}>
             <AdoptDialog
               projectId={adopting}
+              suspended={isSuspended(projects.find((p) => p.id === adopting))}
               onClose={() => setAdopting(null)}
               onAdopted={(conversation) => {
                 setAdopting(null)
@@ -1185,6 +1204,7 @@ export function App({ session }: { session?: StreamSession }) {
               projectId={launching}
               project={launchProject?.name}
               owner={owners(launchProject?.owner)}
+              suspended={isSuspended(launchProject)}
               preferred={launchProject?.mcp_profile}
               unavailable={Object.fromEntries((launchProject?.environment?.missing ?? []).map((m) => [m.harness, m.reason]))}
               types={session ? owners(launchProject?.owner).types : offeredTypes}

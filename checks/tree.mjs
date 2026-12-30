@@ -660,6 +660,8 @@ check(
 await edit.getByRole('button', { name: 'implementation' }).click()
 await edit.getByRole('button', { name: 'Save' }).click()
 await until('saved as all three', async () => (await convOf(gl.dp)).types.length === 3)
-check(same((await shownAs(gl.dp)).names, ['design, planning and implementation']), 'a type added in the dialog turns the brain into Godzilla')
+// the service has it before the page has read it.
+const kaiju = async () => same((await shownAs(gl.dp)).names, ['design, planning and implementation'])
+check(await until('the row to follow', kaiju).then(() => true, () => false), 'a type added in the dialog turns the brain into Godzilla')
 
 await t.done()

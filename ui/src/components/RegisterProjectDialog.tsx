@@ -411,7 +411,7 @@ export function RegisterProjectDialog({ workspace: opened, machines, refresh, on
             }}
           />
         </label>
-        {registeredAs && <p className="error">This folder is already registered as {registeredAs}.</p>}
+        {registeredAs && <p className="error">This folder is already registered as {registeredAs}. Find that project in Search, where a suspended one is listed too.</p>}
         {error && <p className="error">{error}</p>}
         {outcome && (
           <p role="status" className="notice">

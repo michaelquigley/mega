@@ -13,6 +13,7 @@ import { unsaid, unsaidTypes } from '../naming'
 import { InputPanel } from './InputPanel'
 import { harnessLabel, harnessOf } from '../harnesses'
 import { fullTime, shortTime } from '../zone'
+import { isSuspended, useSuspensionSeen } from '../suspension'
 
 interface ConversationViewProps {
   conversation: Conversation
@@ -45,6 +46,8 @@ interface ConversationViewProps {
   // active conversations hold, which the naming dialog offers.
   types: string[]
   held: string[]
+  // which visit of the tab's this is (selection.ts).
+  visit: number
 }
 
 const stateLabels: Record<Conversation['state'], string> = {
@@ -59,7 +62,13 @@ const stateLabels: Record<Conversation['state'], string> = {
 // what the harness reports, the history, and the input panel pinned below
 // it, where every control and every pending request lives.
 export function ConversationView(props: ConversationViewProps) {
-  const { conversation, project, owner, waits, readable, log, loading, loadingEarlier, onEarlier, onShowNative, stale, behind, onRemoved, heldBy, onFollowing, types, held } = props
+  const { conversation, project, owner, waits, readable, log, loading, loadingEarlier, onEarlier, onShowNative, stale, behind, onRemoved, heldBy, onFollowing, types, held, visit } = props
+  // history: this view has seen the project suspended, so it reads what was
+  // said and asks nothing of the checkout until the operator opens the
+  // conversation anew on an active project. the notice of it stands in the
+  // reply box's place, in view, and nothing above the history moves.
+  const suspended = isSuspended(project)
+  const history = useSuspensionSeen(suspended, visit) ? (suspended ? 'suspended' : 'resumed') : null
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const showNative = log?.native ?? false
@@ -228,6 +237,7 @@ export function ConversationView(props: ConversationViewProps) {
         projectId={project.id}
         conversationId={conversation.id}
         harness={conversation.harness}
+        quiet={history !== null}
         projectName={project.name}
         title={conversation.title}
         types={unsaidTypes(conversation)}
@@ -248,6 +258,7 @@ export function ConversationView(props: ConversationViewProps) {
       <InputPanel
         conversation={conversation}
         project={project}
+        history={history}
         owner={owner}
         waits={waits}
         readable={readable}

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-FEATURE: A project can be suspended, which releases its idle agents and refuses new work there until it is resumed, across restarts and with its checkout gone if need be. Only the API offers it so far (`POST /api/projects/{id}/suspend` and `/resume`); the page has no control for it yet. Resume every suspended project before going back to an older mega on that machine, which would run them as active and forget they were suspended.
+FEATURE: **Suspend project**, at the foot of a project's page, puts a project away. Its idle agents are released, it leaves the side panel, and new work there is refused until you choose **Resume project**, across restarts and with its checkout gone if need be. Search finds it under **Suspended**, with its conversations to read. Save Ranger edits first, since suspending closes the project's Ranger panes. Resume every suspended project before going back to an older mega on that machine, which would run them as active and forget they were suspended.
 
 CHANGE: Removing a project is refused while something is still under way in it, such as an adoption reading its session. Try again once it finishes.
 

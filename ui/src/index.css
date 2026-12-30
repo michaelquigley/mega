@@ -1716,6 +1716,57 @@ dialog {
   padding-left: 17px;
 }
 
+/* a suspended project's page says so under its head, in a panel of the page's
+   own tone: put away is how the operator left it, not a fault. */
+.project-suspended {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.project-suspended h2,
+.project-suspended p,
+.project-suspend p {
+  margin: 0;
+}
+
+/* what is said of a press is brought into view (ProjectDetail), a little in
+   from the window's edge. */
+.project-suspended,
+.project-suspended [role],
+.project-suspend [role] {
+  scroll-margin-block: 24px;
+}
+
+/* a link in a line of the page's own words, in their colour. */
+.plain-link {
+  color: inherit;
+}
+
+.plain-link:hover,
+.plain-link:focus-visible {
+  color: var(--text);
+}
+
+/* Suspend, at the foot of the page, apart from what is in its settings. */
+.project-suspend {
+  border-top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 0;
+}
+
+.project-suspended p,
+.project-suspend p {
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+}
+
 /* what keeps work from starting, said above the list, with the way to the
    environment's details. */
 .env-notice {
@@ -2651,6 +2702,12 @@ hr.turn {
 .archived-line {
   color: var(--muted);
   font-size: calc(13px * var(--fs));
+}
+
+/* the notice in a suspended project's conversation, in the same place. */
+.suspended-bar .archived-line {
+  flex: 1 1 260px;
+  padding: 4px 0;
 }
 
 .archived-actions {
@@ -4095,6 +4152,7 @@ dialog.adopt-dialog .actions {
   flex: 1 0 100%;
 }
 
+.search-standing,
 .search-outside {
   color: var(--muted);
   font: calc(12px * var(--fs)) var(--mono);

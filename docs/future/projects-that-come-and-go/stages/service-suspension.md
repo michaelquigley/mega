@@ -48,10 +48,10 @@ Add bodyless POSTs to `/api/projects/{id}/suspend` and `/api/projects/{id}/resum
 
 ## Progress
 
-Built on 2026-12-29 and uncommitted. **The pre-stage-2 revision is `18d8993`.** Build it from a disposable copy for the upgrade check here and in stage 3. The [guide](../../../current/mega.md#conversations-and-runtimes) describes both commands as built, and the [journal](../../../journal/2026-12-29.md#a-project-can-be-suspended-through-the-api) has the evidence.
+Built on 2026-12-29 in `63ce662`. **The pre-stage-2 revision is `18d8993`.** Build it from a disposable copy for the upgrade check here and in stage 3. The [guide](../../../current/mega.md#conversations-and-runtimes) describes both commands as built, and the [journal](../../../journal/2026-12-29.md#a-project-can-be-suspended-through-the-api) has the evidence.
 
 - Both routes work on a standalone mega and through central. The page is unchanged. In `internal/central/routes.go` the two routes name no page call yet. Stage 3 adds the names with the calls.
 - Removing a project is now refused while anything admitted to it is under way, an adoption included. It used to win that race.
-- An open Ranger page can cause a refusal that says to try again in a moment.
+- A request from Ranger can cause a refusal even from a hidden pane in the same tab. [Stage 3](suspended-projects.md#other-ways-in) keeps the pane open until the tab sees the project suspended so a refusal preserves unsaved edits.
 - `make test`, the seven suites and `-race` on the suspension tests pass. The upgrade check passes in both orders from `18d8993`, and paired with itself. No adapter changed, so there was no `make e2e`, and no real harness has been suspended yet.
 - Terminus `a539fb4cd3fd` was `clean`. Two of its three advisories are fixed. Remi vetoed `suspend-accepts-late-exit`: an exit in the instant between the deadline and the decision is still a clean exit.

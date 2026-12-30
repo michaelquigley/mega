@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 import { select } from '../selection'
 import { joinWorkspace, leaveWorkspace, reactivateConversation, removeProject, renameProject, starInWorkspace, starProject, setProjectMcpProfile, type View } from '../api'
@@ -16,6 +16,7 @@ import { fullTime, shortTime } from '../zone'
 import { Types, WorkingContexts } from './Naming'
 import { onCentral } from '../central'
 import { movedOn, type Owner } from '../owners'
+import { ask, isSuspended, settleAsked, useAsked } from '../suspension'
 import { OwnerName } from './Owner'
 import { workspaceOrder } from '../workspaces'
 
@@ -37,6 +38,11 @@ interface ProjectDetailProps {
   heldBy: string | null
   // why Claude Code cannot run here, or null: the trust notice waits for it.
   claudeCannotRun: string | null
+  // why Suspend and Resume wait for a shutdown of its machine asked for from
+  // this page, or null. a gate only armed holds neither.
+  stopping: string | null
+  // reads mega's state again, after a Suspend or a Resume is answered.
+  refresh: () => Promise<unknown>
 }
 
 // ProjectDetail is a project's page: its name, star and checkout, with Adopt
@@ -44,20 +50,40 @@ interface ProjectDetailProps {
 // list; its active conversations, grouped by working context as the side
 // tree groups them; and under them three disclosures, closed at first: the
 // archive, the environment, whose summary says where it comes from and
-// whether it is ready, and the project's settings.
-export function ProjectDetail({ project, owner, workspace, workspaces, conversations, stale, onLaunch, onAdopt, heldBy, claudeCannotRun }: ProjectDetailProps) {
+// whether it is ready, and the project's settings. at its foot is Suspend. a
+// suspended project's page says so in place of what keeps work from starting,
+// with Resume, and offers nothing that would run in the checkout: a checkout
+// that is gone is ordinary there.
+export function ProjectDetail({ project, owner, workspace, workspaces, conversations, stale, onLaunch, onAdopt, heldBy, claudeCannotRun, stopping, refresh }: ProjectDetailProps) {
   const [error, setError] = useState<string | null>(null)
   // confirming holds the view Remove was first pressed in: the second press
   // acts from it, and waits once the machine's view has moved on.
   const [confirming, setConfirming] = useState<{ view: View } | null>(null)
   const confirmedFrom = confirming !== null && (!onCentral || (confirming.view !== undefined && confirming.view === owner.view))
-  const [open, setOpen] = useState({ archived: false, environment: false, settings: false })
+  const [open, setOpen] = useState({ archived: false, settings: false })
+  // the environment closes whenever the page sees the project suspended or
+  // loses its machine, and stays closed once a live, active report is back:
+  // looking up the approved version runs Git in the checkout, so it waits for
+  // the operator to open it again.
+  const suspended = isSuspended(project)
+  const quiet = stale || suspended
+  // turn numbers the changes between the two, and the environment is open only
+  // in the turn it was opened in. a reset of its state in the render itself is
+  // not enough: React can bring back a value a press had set (journal,
+  // 2026-12-29).
+  const [turns, setTurns] = useState({ quiet, turn: 0 })
+  if (quiet !== turns.quiet) {
+    setTurns({ quiet, turn: turns.turn + 1 })
+  }
+  const turn = quiet === turns.quiet ? turns.turn : turns.turn + 1
+  const [environmentOpen, setEnvironmentOpen] = useState<number | null>(null)
+  const showsEnvironment = environmentOpen === turn
   const toggle = (part: keyof typeof open) => (now: boolean) => setOpen((was) => (was[part] === now ? was : { ...was, [part]: now }))
   // the environment's disclosure, which the notice above the list opens,
   // brings into view and puts the focus on.
   const environment = useRef<HTMLDetailsElement>(null)
   const showEnvironment = () => {
-    flushSync(() => setOpen((was) => ({ ...was, environment: true })))
+    flushSync(() => setEnvironmentOpen(turn))
     environment.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
     environment.current?.querySelector('summary')?.focus({ preventScroll: true })
   }
@@ -111,6 +137,7 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
     )
   }
 
+  const missing = suspended ? undefined : project.checkout_missing
   return (
     <article className="detail project-page">
       <header className="project-head">
@@ -128,30 +155,33 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
             onClick={() => void attempt(() => (workspace ? starInWorkspace(workspace.id, project.id, !project.starred) : starProject(project.id, !project.starred)))}
           />
         </div>
-        <span className="section-actions project-actions">
-          <IconButton icon="download" label={heldBy ?? 'Adopt a session'} word="Adopt" disabled={heldBy !== null} onClick={onAdopt} />
-          <IconButton icon="add_comment" label={heldBy ?? 'New conversation'} word={conversations.length === 0 && 'New conversation'} disabled={heldBy !== null} onClick={onLaunch} />
-        </span>
+        {!suspended && (
+          <span className="section-actions project-actions">
+            <IconButton icon="download" label={heldBy ?? 'Adopt a session'} word="Adopt" disabled={heldBy !== null} onClick={onAdopt} />
+            <IconButton icon="add_comment" label={heldBy ?? 'New conversation'} word={conversations.length === 0 && 'New conversation'} disabled={heldBy !== null} onClick={onLaunch} />
+          </span>
+        )}
         <span className="project-checkout">
           <OwnerName owner={owner} />
           <code>{project.checkout}</code>
         </span>
-        {heldHere && <p className="held-reason">{heldHere}</p>}
+        {heldHere && !suspended && <p className="held-reason">{heldHere}</p>}
       </header>
-      {project.checkout_missing && (
+      {suspended && <Suspended project={project} owner={owner} stale={stale} stopping={stopping} refresh={refresh} />}
+      {missing && (
         <p className="notice checkout-missing-notice" role="alert">
-          The checkout <code>{project.checkout}</code> {project.checkout_missing === 'not readable' ? 'is not readable' : project.checkout_missing === 'not a directory' ? 'is not a directory' : 'does not exist'}, so nothing can start here: no new conversation, adoption, prompt or Start. The
+          The checkout <code>{project.checkout}</code> {missing === 'not readable' ? 'is not readable' : missing === 'not a directory' ? 'is not a directory' : 'does not exist'}, so nothing can start here: no new conversation, adoption, prompt or Start. The
           conversations and their history are still here. Put the checkout back at that path, or remove the project and register it again where it is now.
         </p>
       )}
-      {project.untrusted && !project.checkout_missing && !claudeCannotRun && (
+      {project.untrusted && !suspended && !missing && !claudeCannotRun && (
         <p className="notice" role="note">
           Claude has not been trusted in this checkout, so it ignores the project&apos;s permission
           rules. Run <code>claude</code> here once and accept the trust dialog; mega will not
           accept it for you.
         </p>
       )}
-      {project.untrusted && !project.checkout_missing && claudeCannotRun && (
+      {project.untrusted && !suspended && !missing && claudeCannotRun && (
         // the environment lists what is missing only once the project has a
         // resolution; before one, the reason is the start-up check's, and the
         // notice gives it itself.
@@ -160,7 +190,7 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
           is installed, you can already run <code>claude</code> in a terminal in this checkout and answer its trust prompt; mega will not accept it for you.
         </p>
       )}
-      <EnvironmentNotice project={project} onShow={showEnvironment} />
+      {!suspended && <EnvironmentNotice project={project} onShow={showEnvironment} />}
       {error && <p className="error">{error}</p>}
       <section className="project-conversations" aria-label="Conversations">
         <h2>
@@ -221,17 +251,20 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
             </ul>
           </Disclosure>
         )}
+        {/* put away with the project and kept in the page, so an override
+            being typed is there on return. */}
         {project.environment && (
           <Disclosure
             ref={environment}
+            hidden={suspended}
             className="environment-disclosure"
             label="Environment"
             summary={<EnvironmentSummary project={project} />}
-            open={open.environment}
-            onToggle={toggle('environment')}
+            open={showsEnvironment}
+            onToggle={(now) => setEnvironmentOpen(now ? turn : null)}
           >
             <fieldset className="commands" disabled={owner.waits !== null}>
-              <EnvironmentSection key={project.id} project={project} open={open.environment} />
+              <EnvironmentSection key={project.id} project={project} compare={showsEnvironment && !quiet} />
             </fieldset>
           </Disclosure>
         )}
@@ -299,7 +332,129 @@ export function ProjectDetail({ project, owner, workspace, workspaces, conversat
           </fieldset>
         </Disclosure>
       </div>
+      {!suspended && project.suspension !== undefined && <Suspend project={project} owner={owner} stale={stale} stopping={stopping} refresh={refresh} />}
     </article>
+  )
+}
+
+interface SuspensionProps {
+  project: Project
+  owner: Owner
+  stale: boolean
+  stopping: string | null
+  refresh: () => Promise<unknown>
+}
+
+// useSuspension is the one press Suspend and Resume are: why it waits, or null
+// once it can be pressed, whether either is on its way, which holds both,
+// whether this one is, and what came of the last, until the page is left or the
+// project gets where it was asked to be. it waits for the page to be current,
+// for the machine and for a stop under way.
+//
+// the page can be long, and Suspend is at its foot, so what is said of a press
+// is brought into view in the tab that pressed: that it is on its way, at the
+// press, and why it was not done, whenever that comes. nothing else moves the
+// page, so a change made in another tab leaves a reader where they are.
+function useSuspension({ project, owner, stale, stopping, refresh }: SuspensionProps, command: 'suspend' | 'resume') {
+  const { id } = project
+  const last = useAsked(id)
+  // what came of the other command, whose control this one stands in place of,
+  // is past.
+  const past = last !== null && !last.sending && last.command !== command
+  useEffect(() => {
+    if (past) {
+      settleAsked(id)
+    }
+  }, [past, id])
+  useEffect(() => () => settleAsked(id), [id])
+  const sending = last?.sending ?? false
+  const waits = stopping ?? owner.waits ?? (stale ? 'Waiting for the page to catch up with mega' : null)
+  const progress = useRef<HTMLParagraphElement>(null)
+  const refusal = useRef<HTMLParagraphElement>(null)
+  const press = () => {
+    if (!sending && waits === null) {
+      flushSync(() => void ask(id, command, owner.name ?? 'mega', owner.view, refresh))
+      progress.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }
+  const said = past ? null : (last?.said ?? null)
+  useLayoutEffect(() => {
+    if (said !== null) {
+      refusal.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [said])
+  // the page can hear the project is suspended before the Suspend is answered,
+  // and its Resume is not what is on its way then.
+  const under = sending && last?.command === command
+  return { last, sending, under, waits, said, press, progress, refusal }
+}
+
+// Suspend puts the project away, from the foot of its page: what that does,
+// what to save first, and the machine's refusal, which names what is at work.
+function Suspend(props: SuspensionProps) {
+  const { project, owner } = props
+  const { sending, under, waits, said, press, progress, refusal } = useSuspension(props, 'suspend')
+  return (
+    <section className="danger project-suspend" aria-label="Suspend project">
+      <p>
+        Put this project away until you resume it. Suspending releases its idle agents on {owner.name ?? 'this machine'} across every workspace, and takes the project off the side panel. Its history stays, here and in Search.
+      </p>
+      {project.ranger_project && <p>Save Ranger edits first. Suspending closes this project&apos;s Ranger panes and discards unsaved edits.</p>}
+      <span className="actions-row">
+        <IconButton icon="pause" label={waits ?? 'Suspend project'} word="Suspend project" disabled={sending || waits !== null} onClick={press} />
+      </span>
+      {under && (
+        <p ref={progress} className="muted" role="status">
+          Suspending: waiting for its idle agents to stop, which can take half a minute.
+        </p>
+      )}
+      {said && (
+        <p ref={refusal} className="error" role="alert">
+          {said}
+        </p>
+      )}
+    </section>
+  )
+}
+
+// Suspended says that a project is put away, what can be done meanwhile, what
+// to look at before its checkout goes, and how to take it up again. the page's
+// last report of a missing checkout does not hold Resume: the machine looks at
+// that moment.
+function Suspended(props: SuspensionProps) {
+  const { owner, stale } = props
+  const { last, sending, under, waits, said, press, progress, refusal } = useSuspension(props, 'resume')
+  // put away from this tab, the page goes to its head, where this stands under
+  // the project's name and path. put away from another, it stays.
+  const panel = useRef<HTMLElement>(null)
+  const pressedHere = last?.command === 'suspend' && !last.refused
+  useLayoutEffect(() => {
+    if (pressedHere) {
+      panel.current?.closest('.main')?.scrollTo(0, 0)
+      panel.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [pressedHere])
+  return (
+    <section ref={panel} className="project-suspended" aria-label="Suspended">
+      <h2>{stale ? 'Suspended (last known)' : 'Suspended'}</h2>
+      <p>
+        Nothing runs here on {owner.name ?? 'this machine'} until you resume the project. You can read its conversations. If the checkout has been taken away, put it back at its path, whole, before you resume.
+      </p>
+      <p className="muted">Check earlier stop warnings, detached jobs and other writers before removing the checkout. mega can&apos;t tell whether its files are at rest.</p>
+      <span className="actions-row">
+        <IconButton icon="play_arrow" label={waits ?? 'Resume project'} word="Resume project" disabled={sending || waits !== null} onClick={press} />
+      </span>
+      {under && (
+        <p ref={progress} className="muted" role="status">
+          Resuming.
+        </p>
+      )}
+      {said && (
+        <p ref={refusal} className="error" role="alert">
+          {said}
+        </p>
+      )}
+    </section>
   )
 }
 
@@ -378,6 +533,7 @@ function ProfileField({ project, owner }: { project: Project; owner: Owner }) {
 // its name and what it holds, which opens it, and its body.
 function Disclosure({
   ref,
+  hidden = false,
   className,
   label,
   summary,
@@ -386,6 +542,8 @@ function Disclosure({
   children,
 }: {
   ref?: Ref<HTMLDetailsElement>
+  // hidden takes the part off the page and keeps what is in it.
+  hidden?: boolean
   className: string
   label: string
   summary?: ReactNode
@@ -394,7 +552,7 @@ function Disclosure({
   children: ReactNode
 }) {
   return (
-    <details ref={ref} className={`disclosure ${className}`} open={open} onToggle={(event) => onToggle(event.currentTarget.open)}>
+    <details ref={ref} hidden={hidden} className={`disclosure ${className}`} open={open} onToggle={(event) => onToggle(event.currentTarget.open)}>
       <summary>
         <Icon name="chevron_right" />
         <span className="disclosure-label">{label}</span>

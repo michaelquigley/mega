@@ -25,7 +25,9 @@
 // selecting whole with one click. and the two wider dialogs, New
 // conversation, its harness and mode on one row and its model and effort on
 // another, the harness alone with no mode, and This mega, each at 720px and
-// at 360px, where their fields stack.
+// at 360px, where their fields stack. and Suspend, at the foot of the busy
+// page: its progress, its refusal and the suspended project in view in the tab
+// that pressed, and a reader in another tab left in place.
 //
 // what it saves, for an eye to judge, in shots/, each {light,dark}:
 //   project-busy-*.png              the busy project, its whole page
@@ -519,6 +521,83 @@ for (const colorScheme of ['light', 'dark']) {
     await p.keyboard.press('Escape')
   }
   await p.close()
+}
+
+// Suspend is at the foot of a page taller than the window. what comes of it is
+// in view in the tab that pressed, and moves nobody in another.
+{
+  const presser = await t.page({ width: 1280, height: 720 })
+  const reader = await t.page({ width: 1280, height: 720 })
+  for (const p of [presser, reader]) await open(p, `/#/p/${relay.id}`)
+  const suspend = (p) => p.getByRole('button', { name: 'Suspend project', exact: true })
+  const scrollTo = (p, part) => p.locator('.main').evaluate((m, to) => m.scrollTo(0, (m.scrollHeight - m.clientHeight) * to), part)
+  // how much of it the window leaves out, in pixels.
+  const outOfView = async (p, selector) => {
+    await p.locator(selector).waitFor()
+    await p.waitForTimeout(300)
+    const { y, height } = await p.locator(selector).boundingBox()
+    return Math.round(Math.max(0, -y, y + height - 720))
+  }
+  // the row in the middle of a reader's window, and where it is now.
+  const middleRow = (p) => p.locator('.project-conversations [data-conversation]').evaluateAll((rows) => rows.findIndex((r) => r.getBoundingClientRect().top > 330))
+  const at = (p, row) => p.locator('.project-conversations [data-conversation]').nth(row).evaluate((r) => r.getBoundingClientRect().top)
+
+  // the reader has been refused once itself, and has gone back to reading.
+  await scrollTo(reader, 1)
+  await suspend(reader).click()
+  await reader.locator('.project-suspend [role="alert"]').waitFor()
+  await scrollTo(reader, 0.5)
+  const row = await middleRow(reader)
+  const before = await at(reader, row)
+  const stayed = async () => {
+    await reader.waitForTimeout(300)
+    return Math.abs((await at(reader, row)) - before) <= 1
+  }
+
+  const held = Promise.withResolvers()
+  await presser.route('**/suspend', async (route) => {
+    await held.promise
+    await route.continue()
+  }, { times: 1 })
+  await scrollTo(presser, 1)
+  await suspend(presser).click()
+  const waiting = await outOfView(presser, '.project-suspend [role="status"]')
+  check(waiting === 0, `pressed at the foot of a long page, what it is waiting for is in view (${waiting}px out)`)
+  await scrollTo(presser, 0)
+  held.resolve()
+  const refusal = await outOfView(presser, '.project-suspend [role="alert"]')
+  check(refusal === 0, `refused, the page shows why, from wherever it was scrolled meanwhile (${refusal}px out)`)
+
+  // left and come back to before the answer.
+  const again = Promise.withResolvers()
+  await presser.route('**/suspend', async (route) => {
+    await again.promise
+    await route.continue()
+  }, { times: 1 })
+  await suspend(presser).click()
+  await presser.locator('nav.sidebar .tree-item', { hasText: 'atlas' }).first().click()
+  await until('atlas', async () => (await presser.locator('.main h1').first().innerText()) === 'atlas')
+  await presser.goBack()
+  await presser.locator('.project-suspend [role="status"]').waitFor()
+  again.resolve()
+  const late = await outOfView(presser, '.project-suspend [role="alert"]')
+  check(late === 0, `and when the page was left and come back to (${late}px out)`)
+
+  const request_id = (await convOf(ids.retry)).pending[0].id
+  must((await api('POST', `/api/conversations/${ids.retry}/answer`, { request_id, decision: 'allow' })).status < 300, 'the request answered')
+  must((await api('POST', `/api/conversations/${ids.e2e}/interrupt`)).status < 300, 'the work interrupted')
+  for (const id of [ids.retry, ids.e2e]) await t.idle(id)
+  await scrollTo(presser, 1)
+  await suspend(presser).click()
+  const done = await outOfView(presser, '.project-suspended')
+  check(done === 0 && (await presser.locator('.project-head h1').boundingBox()).y >= 0, `suspended, the page shows it under the project's name (${done}px out)`)
+  await reader.locator('.project-suspended').waitFor({ state: 'attached' })
+  check(await stayed(), `a reader in another tab, refused once before, has not been moved (${before}, ${await at(reader, row)})`)
+  await presser.getByRole('button', { name: 'Resume project', exact: true }).click()
+  await suspend(reader).waitFor({ state: 'attached' })
+  check(await stayed(), `nor by the project being resumed (${before}, ${await at(reader, row)})`)
+  await presser.close()
+  await reader.close()
 }
 
 await t.done()

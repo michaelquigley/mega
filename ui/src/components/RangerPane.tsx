@@ -103,16 +103,20 @@ export function RangerPane({ project, owner, shown }: { project: Project; owner:
     element.addEventListener('focusin', onFocus)
     load(project.id, attempt)
       .then((ranger) =>
-        ranger.mount(element, {
-          project: name,
-          hashPrefix: rangerPrefix(project.id),
-          fetch: (request: Request) => rangerFetch(request, viewRef.current),
-        }),
+        // a pane gone before its module came mounts nothing: a Ranger mounted
+        // only to be unmounted would still read the project.
+        gone
+          ? null
+          : ranger.mount(element, {
+              project: name,
+              hashPrefix: rangerPrefix(project.id),
+              fetch: (request: Request) => rangerFetch(request, viewRef.current),
+            }),
       )
       .then(
         (view) => {
           if (gone) {
-            view.unmount()
+            view?.unmount()
           } else {
             mounted = view
             setReady(true)

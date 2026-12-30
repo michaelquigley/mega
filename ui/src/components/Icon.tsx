@@ -33,6 +33,7 @@ import lightbulb from '@material-design-icons/svg/filled/lightbulb.svg?raw'
 import logout from '@material-design-icons/svg/filled/logout.svg?raw'
 import moreVert from '@material-design-icons/svg/filled/more_vert.svg?raw'
 import notes from '@material-design-icons/svg/filled/notes.svg?raw'
+import pause from '@material-design-icons/svg/filled/pause.svg?raw'
 import playArrow from '@material-design-icons/svg/filled/play_arrow.svg?raw'
 import powerSettingsNew from '@material-design-icons/svg/filled/power_settings_new.svg?raw'
 import reply from '@material-design-icons/svg/filled/reply.svg?raw'
@@ -126,6 +127,7 @@ const icons = {
   logout,
   more_vert: moreVert,
   notes,
+  pause,
   play_arrow: playArrow,
   power_settings_new: powerSettingsNew,
   reply,

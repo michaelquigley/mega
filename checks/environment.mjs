@@ -14,7 +14,8 @@
 // refusal on New conversation and Adopt; approval; a launch whose header's
 // session details show the environment's fingerprint and changed names; a
 // changed file shown beside the approved
-// version (from git), its refusal on Send and Start, and the runtime started
+// version (from git), and not looked up by a page that saw the project
+// suspended or lost mega until it is opened again; its refusal on Send and Start, and the runtime started
 // in an older environment, marked on the control bar in view at the foot of a
 // long conversation (the header keeping the fingerprint), then the refusal on
 // the mark once released; approving again; the changed
@@ -27,7 +28,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { suite } from './lib/mega.mjs'
+import { reconnectable, suite } from './lib/mega.mjs'
 
 const t = await suite('environment')
 const { url, check, until, api, projectOf, convOf } = t
@@ -157,6 +158,58 @@ await until('both versions again', async () => (await compare.locator('pre.env-f
 check((await overrideDraft.inputValue()) === 'export DRAFT=kept', 'closing the environment puts the comparison away and keeps an override being typed')
 await overrideDraft.fill('')
 await env.locator('details.env-override summary').click()
+
+// put away, or out of touch, the page closes the environment and leaves it
+// closed on return: looking up the approved version runs Git in the checkout,
+// so neither tab asks until the operator opens it again. one tab sees the
+// project suspended; the other loses mega and comes straight back to an active
+// project. the file changes meanwhile, and the marker is untouched by either.
+{
+  const seer = await t.page()
+  const loser = await t.page()
+  const wire = await reconnectable(loser)
+  const asked = { seer: 0, loser: 0 }
+  for (const [name, p] of Object.entries({ seer, loser })) {
+    p.on('request', (r) => {
+      if (new URL(r.url()).pathname.endsWith('/environment/approved')) asked[name]++
+    })
+    await p.goto(`${url}/#/p/${A.id}`)
+    await p.locator('details.environment-disclosure > summary').click()
+    await until('both versions', async () => (await p.locator('.env-compare pre.env-file').count()) === 2)
+    await p.locator('details.env-override summary').click()
+    await p.locator('details.env-override textarea').fill('export DRAFT=unsaved')
+  }
+  const closed = async (p) => !(await p.locator('details.environment-disclosure').evaluate((d) => d.open)) && (await p.locator('.env-compare').count()) === 0
+  const before = { ...asked }
+  await wire.drop()
+  await until('the page out of touch', async () => loser.locator('.stale-bar').isVisible())
+  check(await closed(loser), 'a page that loses mega closes the environment')
+  await seer.getByRole('button', { name: 'Suspend project', exact: true }).click()
+  await seer.locator('.project-suspended').waitFor()
+  const put = [await closed(seer), await seer.locator('details.environment-disclosure').isVisible(), await seer.locator('.env-notice').count()]
+  check(put.join() === 'true,false,0', `a page that sees the project suspended puts it away, with its notice (${put.join(', ')})`)
+  await shot('suspended')
+  envFile('activate: |\n  export MEGA_MARKER=alpha-check-marker\n  export EXTRA=changed-while-away\n')
+  await until('the change read', async () => (await projectOf(A.id)).environment.file.content.includes('changed-while-away'))
+  await seer.getByRole('button', { name: 'Resume project', exact: true }).click()
+  await seer.getByRole('button', { name: 'Suspend project', exact: true }).waitFor()
+  await wire.catchUp()
+  await until('the page back in touch', async () => !(await loser.locator('.stale-bar').isVisible()))
+  await seer.waitForTimeout(1000)
+  const summaries = await Promise.all([seer, loser].map((p) => p.locator('.environment-disclosure .disclosure-summary').innerText()))
+  check((await closed(seer)) && (await closed(loser)) && asked.seer === before.seer && asked.loser === before.loser && summaries.every((s) => s.includes('changed')), `on return both say the file changed, closed, and neither has looked up the approved version (${JSON.stringify(asked)}; ${summaries.join(' | ')})`)
+  for (const [name, p] of Object.entries({ seer, loser })) {
+    await p.locator('details.environment-disclosure > summary').click()
+    await until('both versions again', async () => (await p.locator('.env-compare pre.env-file').count()) === 2)
+    check(asked[name] === before[name] + 1 && (await p.locator('details.env-override textarea').inputValue()) === 'export DRAFT=unsaved' && (await p.locator('.env-compare').innerText()).includes('changed-while-away'), `opened again it looks it up once, with the override being typed still there (${name})`)
+    await p.close()
+  }
+  envFile('activate: |\n  export MEGA_MARKER=alpha-check-marker\n  export EXTRA=changed\n')
+  await until('the file as it was', async () => (await projectOf(A.id)).environment.file.content.endsWith('EXTRA=changed\n'))
+  await page.reload()
+  await openEnv()
+  await until('both versions', async () => (await compare.locator('pre.env-file').count()) === 2 && (await compare.locator('pre.env-file').last().textContent()).endsWith('EXTRA=changed\n'))
+}
 
 // approving again lifts the refusal.
 await compare.getByRole('button', { name: 'Approve the changed version, so mega runs it' }).click()

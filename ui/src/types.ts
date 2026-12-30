@@ -25,6 +25,10 @@ export interface Project {
   // mcp_profile is the MCP profile the project prefers for new conversations;
   // absent where it follows its machine's default.
   mcp_profile?: string
+  // suspension: suspended while the project is put away on its machine; absent
+  // where that machine's mega is older than suspension, whose projects are
+  // active and offer neither Suspend nor Resume.
+  suspension?: 'active' | 'suspended'
 }
 
 // McpProfile is one of a machine's MCP profiles, by its name and its

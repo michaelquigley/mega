@@ -23,8 +23,10 @@ const when = (at?: string) => (at ? dateTime(new Date(at)) : 'unknown')
 // live resolution held in this page alone), when it last resolved, and what a
 // harness cannot find in it. it is there while its disclosure is closed, so an
 // override being typed is kept, but the approved version is looked up in Git
-// only while open: reaching the project's page runs nothing in the checkout.
-export function EnvironmentSection({ project, open }: { project: Project; open: boolean }) {
+// only with compare, which the page gives while the disclosure is open on a
+// live report of an active project: reaching the project's page runs nothing
+// in the checkout.
+export function EnvironmentSection({ project, compare }: { project: Project; compare: boolean }) {
   const env = project.environment
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -77,8 +79,8 @@ export function EnvironmentSection({ project, open }: { project: Project; open: 
         </span>
       </div>
       {env.status === 'names_changed' && <NamesChanged env={env} />}
-      {env.status === 'changed' ? (
-        open && <Compare projectId={project.id} env={env} busy={busy} onApprove={(digest) => void attempt(() => approveEnvironment(project.id, digest, view))} />
+      {env.status === 'changed' && compare ? (
+        <Compare projectId={project.id} env={env} busy={busy} onApprove={(digest) => void attempt(() => approveEnvironment(project.id, digest, view))} />
       ) : (
         env.file.present && (
           <FileBox

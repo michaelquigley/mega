@@ -1,5 +1,7 @@
 ---
 title: Put a project away and return through Search
+status: built
+terminus: not_clean 46f4e0fc0788
 ---
 
 # Stage 3
@@ -45,3 +47,16 @@ Extend `checks/search.mjs` and the existing surface suites. Use two tabs and the
 4. In `checks/ranger/pane.mjs` leave a Ranger edit unsaved. Try a blocked Suspend in another tab and check the draft survives. Then suspend successfully. Check the warning before the press, the pane gone afterwards, the project address and the unchanged file. Cover a hidden pane and a Ranger bookmark too. Resume in the other tab and observe no Ranger reads or writes through a poll interval. Reopen Ranger explicitly and see the saved file. Keep the ordinary switch and reconnect draft checks.
 
 Run `search project environment workspaces tree rail switcher panel dialogs conversation combined commands ranger upgrade` and the [shared gates](../plan.md#at-each-handoff). Update the shortcut and guide, including the path check, the limits of process checks and the two meanings of a missing checkout. Keep the deferred work in the design deferred.
+
+## Progress
+
+Built on 2026-12-29, uncommitted on `63ce662`. The [guide](../../../current/mega.md#suspended-projects) describes the page as built, and the [journal](../../../journal/2026-12-29.md#a-project-can-be-put-away-from-the-page) has the evidence.
+
+- Both commands work from the project's page, standalone and through central. A press is remembered for the tab, so leaving the page while agents are stopping does not offer it again.
+- A tab that was out of contact for the whole suspension never sees it, and its open conversation carries on as after any lost connection.
+- The 14 suites, `ranger/pane.mjs` with the installed Ranger and `make test` pass on one build. The upgrade check passes in both orders from `18d8993`. The search and environment suites also pass in Firefox. No adapter changed, so there was no `make e2e`, and no real harness has been suspended yet.
+- The `tree` suite had a race in one step, on `63ce662` too. The step now waits for the page.
+- After the [design review](../../../journal/2026-12-29.md#stage-3-design-review), the progress, refusal and confirmed suspension come into view in the tab that pressed, and other tabs keep their place. The review's [long page check](../../../../checks/design/suspend-project.mjs) passes, and `project` covers the same trip with a reader in a second tab. Both also pass in Firefox, and the 14 suites, `ranger/pane.mjs` and `make test` passed again.
+- A conversation left open as history now says when its agent is waiting for an answer.
+- Terminus `a150ff3c97b9` and `c67c7f5f00a5`, before the design review, were both `clean`. Luca vetoed `open-dialog-misses-suspension-outside-workspace` as too rare, and answered `suspension-can-shift-reading-position` in the guide alone.
+- After it, `424e9f7cb991` and `aedb928e9ace` were `not_clean`, and their two blockers are fixed. `46f4e0fc0788`, on the final build, is `not_clean` with one blocker, `central-read-failure-outlives-visit`, in code this stage did not change. Luca vetoed it for this stage, and again the dialog advisory.

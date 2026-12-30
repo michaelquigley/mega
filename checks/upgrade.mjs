@@ -18,7 +18,8 @@
 //   and the machine's mega only where it reports that; and its state gives the
 //   machine's MCP profiles only where the machine does, New conversation
 //   offering a choice of them then and launching as before otherwise; and it
-//   says whether a project is suspended only where the machine does;
+//   says whether a project is suspended only where the machine does, the
+//   project's page offering Suspend then and nothing otherwise;
 // - environment first: the machine restarted on the new build with its data,
 //   under the older central, and MCP profiles in its config: a launch from the
 //   older central has none, though the machine suggests one and the project
@@ -214,6 +215,19 @@ const upgrade = async (direction) => {
   if (first) {
     const got = await launchHere()
     check(got.offered === got.known && (got.known || (got.asked === undefined && !got.servers.includes('terminus'))), `${direction}: New conversation ${got.known ? 'offers the machine’s MCP profiles' : 'offers no MCP profile for the older machine, and launches as before'}`)
+    // the project's page offers Suspend only where the machine says whether it
+    // is suspended, and Search has an older machine's among the active.
+    const says = (await combined()).projects.find((p) => p.id === `${env}.${project}`).suspension
+    await a.goto(`${under.origin}/#/p/${env}.${project}`)
+    await a.locator('details.settings').waitFor()
+    const offers = await a.getByRole('button', { name: /^(Suspend|Resume) project$/ }).count()
+    await a.goto(`${under.origin}/#/search`)
+    const found = async (which) => {
+      await a.getByRole('radio', { name: which, exact: true }).check()
+      return a.locator('.search-results a').count()
+    }
+    const listed = [await found('Active'), await found('Suspended')]
+    check(offers === (says === undefined ? 0 : 1) && listed.join() === '1,0', `${direction}: the project’s page ${says === undefined ? 'offers no Suspend for the older machine' : 'offers Suspend'}, and Search lists it as active (${offers}; ${listed.join(', ')})`)
   } else {
     await post(`/api/projects/${project}/mcp-profile`, { mcp_profile: 'Studio' }, 'PUT')
     const profiled = (await post(`/api/projects/${project}/conversations`, { harness: 'claude', prompt: 'echo\nwith the studio', mcp_profile: 'Studio' })).id

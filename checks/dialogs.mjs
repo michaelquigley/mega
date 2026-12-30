@@ -110,7 +110,7 @@ check(
 await field.fill('~/Repos/beta')
 await until('beta named', async () => (await dialog.locator('p.error').count()) === 1)
 check(
-  (await text(dialog.locator('p.error'))) === 'This folder is already registered as Beta.' && (await dialog.getByRole('button', { name: 'Register' }).isDisabled()),
+  (await text(dialog.locator('p.error'))) === 'This folder is already registered as Beta. Find that project in Search, where a suspended one is listed too.' && (await dialog.getByRole('button', { name: 'Register' }).isDisabled()),
   'naming a registered folder says so, and Register waits',
 )
 

@@ -71,7 +71,15 @@ export function hashOf(selection: Selection): string {
 
 export function select(selection: Selection) {
   remember()
-  window.location.hash = hashOf(selection)
+  const hash = hashOf(selection)
+  if (window.location.hash === hash) {
+    // what is open already, chosen again: the address stands, and the visit is
+    // a new one.
+    current = { ...read(), visit: current.visit + 1 }
+    notify()
+    return
+  }
+  window.location.hash = hash
 }
 
 // each project's last place in its Ranger in this tab: the hash and the
@@ -116,44 +124,54 @@ export function workspaceHref(id: string | null): string {
 // Address is the workspace and the selection, read together, and whether a
 // switch in the tab restored that selection (switchWorkspace): true from the
 // switch until the address next moves, by a press, a link, Back or Forward,
-// and never after a reload.
+// and never after a reload. visit numbers the tab's visits to what it shows:
+// it is another each time the address moves, and each time what is open already
+// is chosen again (select).
 export interface Address {
   workspace: string | null
   selection: Selection | null
   restored: boolean
+  visit: number
 }
 
+// Which is which projects a search looks through, by whether they are
+// suspended.
+export type Which = 'all' | 'active' | 'suspended'
+
 // Search is what the tab's history entry holds of a search: what is typed,
-// whether it looks in every project rather than the tab's workspace alone, and
-// the project last opened from it, which Back gives the focus to. an entry that
-// holds none is a fresh search. replaced counts the times an entry held a search
-// other than the one shown, so the page can tell that from its own changes.
+// whether it looks in every project rather than the tab's workspace alone,
+// which of those it looks through, and the project last opened from it, which
+// Back gives the focus to. an entry that holds none is a fresh search. replaced
+// counts the times an entry held a search other than the one shown, so the page
+// can tell that from its own changes.
 export interface Search {
   text: string
   everywhere: boolean
+  only: Which
   opened: string | null
   replaced: number
 }
 
 let href = ''
-let current: Address = { workspace: null, selection: null, restored: false }
-let held: Search = { text: '', everywhere: false, opened: null, replaced: 0 }
+let current: Address = { workspace: null, selection: null, restored: false, visit: 0 }
+let held: Search = { text: '', everywhere: false, only: 'all', opened: null, replaced: 0 }
 const listeners = new Set<() => void>()
 
 function readSearch() {
   const kept = (window.history.state as { search?: Partial<Record<keyof Search, unknown>> } | null)?.search
   const text = typeof kept?.text === 'string' ? kept.text : ''
   const everywhere = kept?.everywhere === true
+  const only = kept?.only === 'active' || kept?.only === 'suspended' ? kept.only : 'all'
   const opened = typeof kept?.opened === 'string' ? kept.opened : null
-  if (text !== held.text || everywhere !== held.everywhere || opened !== held.opened) {
-    held = { text, everywhere, opened, replaced: held.replaced + 1 }
+  if (text !== held.text || everywhere !== held.everywhere || only !== held.only || opened !== held.opened) {
+    held = { text, everywhere, only, opened, replaced: held.replaced + 1 }
   }
 }
 
 function read(): Address {
   if (window.location.href !== href) {
     href = window.location.href
-    current = { workspace: addressedWorkspace(), selection: parseHash(), restored: false }
+    current = { workspace: addressedWorkspace(), selection: parseHash(), restored: false, visit: current.visit + 1 }
     readSearch()
   }
   remember()
@@ -205,15 +223,23 @@ export const search = {
   },
   set(change: Partial<Omit<Search, 'replaced'>>) {
     held = { ...held, ...change }
-    const { text, everywhere, opened } = held
+    const { text, everywhere, only, opened } = held
     try {
-      window.history.replaceState({ search: { text, everywhere, opened } }, '')
+      window.history.replaceState({ search: { text, everywhere, only, opened } }, '')
     } catch {
       // a browser can refuse many changes in a short time: the page has this
       // one, and the entry takes it with the next.
     }
     notify()
   },
+}
+
+// openSuspended opens a fresh search of the tab's workspace for its suspended
+// projects, in a new history entry.
+export function openSuspended() {
+  remember()
+  window.history.pushState({ search: { only: 'suspended' } }, '', window.location.pathname + window.location.search + hashOf({ kind: 'search', id: '' }))
+  moved()
 }
 
 // ordinaryPress is a press on a link that the page may follow in place: a
@@ -228,7 +254,7 @@ export function switchWorkspace(id: string | null, restore: Selection | null) {
   remember()
   window.history.pushState(null, '', workspaceHref(id) + (restore ? hashOf(restore) : ''))
   href = window.location.href
-  current = { workspace: addressedWorkspace(), selection: parseHash(), restored: restore?.kind === 'conversation' }
+  current = { workspace: addressedWorkspace(), selection: parseHash(), restored: restore?.kind === 'conversation', visit: current.visit + 1 }
   notify()
 }
 
