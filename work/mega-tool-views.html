@@ -1,0 +1,318 @@
+<div id="mega-tool-views" class="viz-carousel" aria-label="Finding tools in mega">
+  <section data-variant="Project menu" aria-label="Project menu"><div class="mt"></div></section>
+  <section data-variant="Tool strip" aria-label="Tool strip" hidden><div class="mt"></div></section>
+  <section data-variant="Tools view" aria-label="Tools view" hidden><div class="mt"></div></section>
+</div>
+<style>
+#mega-tool-views .mt {
+  --paper:light-dark(#faf9f7,#1b1c1e); --panel:light-dark(#efeee9,#232427);
+  --ink:light-dark(#24231f,#e6e4de); --faint:light-dark(#615f58,#aaa89f);
+  --line:light-dark(#d1cec5,#38393d); --blue:light-dark(#1f5f8b,#7ab3d9);
+  --live:light-dark(#0f6d30,#46d97a); --selected:light-dark(#c3d2db,#2e3a42);
+  --hint:light-dark(#dfddd5,#323336); --mono:"Nordwand Mono","SFMono-Regular",Consolas,monospace;
+  --serif:"Source Serif 4",Georgia,serif;
+  color:var(--ink); background:var(--paper); font:13px/1.4 var(--mono); border:1px solid var(--line);
+  container-type:inline-size; position:relative; text-align:left;
+}
+#mega-tool-views .mt {
+  & * {box-sizing:border-box}
+  & button, & textarea {font:inherit; color:inherit; background:none; border:none; margin:0; padding:0; text-align:inherit; border-radius:4px}
+  & button {cursor:pointer; display:inline-flex; align-items:center; gap:7px; min-height:28px; padding:3px 6px; line-height:1.3}
+  & button:hover {background:var(--hint)}
+  & button[aria-pressed=true] {color:var(--blue); background:var(--selected)}
+  & svg {display:inline-block; vertical-align:middle; flex:none; width:16px; height:16px}
+  & .screen {display:flex; min-height:500px; align-items:stretch}
+  & .left, & .place, & .project, & .foot, & .stack, & .bar, & .entry, & .tools, & .grow {display:flex; align-items:center}
+  & .grow {flex:1}
+  & .place, & .project, & .bar, & .foot, & .entry {gap:4px}
+  & .left {background:var(--panel); border-right:1px solid var(--line); flex-direction:column; width:237px; flex:none; padding:8px; align-items:stretch}
+  & .place {justify-content:space-between; padding:2px 2px 9px; color:var(--blue); border-bottom:1px solid var(--line)}
+  & .place b {display:flex; align-items:center; gap:7px; font-size:14px}
+  & .project {margin:9px 0 1px; padding-left:3px}
+  & .project strong {font:600 17px var(--serif)}
+  & .project small, & small {font:11px/1.4 var(--mono); color:var(--faint)}
+  & .sub {color:var(--faint); font-size:12px; margin:3px 0 2px 8px}
+  & .branch {border-left:1px solid var(--line); padding-left:6px; margin:0 0 4px 9px}
+  & .branch button, & .pick {width:100%; text-align:left}
+  & .branch button[aria-pressed=true] {color:var(--ink)}
+  & .dot {color:var(--live); font-size:13px}
+  & .foot {margin-top:auto; padding-top:6px; justify-content:space-between; color:var(--faint); border-top:1px solid var(--line)}
+  & .fold {width:45px; align-items:center; padding:7px 3px; gap:7px}
+  & .fold .foot {flex-direction:column; gap:8px; width:100%}
+  & .fold .place {color:var(--blue); border:none; padding:4px 0}
+  & .fold button {width:34px; min-height:34px; justify-content:center}
+  & .ring {display:block; width:19px; height:19px; border-radius:50%; background:conic-gradient(var(--live) 0 45%, transparent 45% 51%, var(--blue) 51% 94%, transparent 94%); mask:radial-gradient(circle, transparent 46%, black 49%)}
+  & .ring.r1 {transform:rotate(35deg)}
+  & .ring.r2 {background:var(--live)}
+  & .stack {flex-direction:column; align-items:stretch; min-width:0; flex:1}
+  & .bar {min-height:44px; border-bottom:1px solid var(--line); padding:6px 15px; flex-wrap:wrap; gap:6px}
+  & .bar strong {font:600 18px var(--serif)}
+  & .tools {gap:2px; flex-wrap:wrap}
+  & .tools button {min-height:30px; padding:5px 7px}
+  & .tools svg {width:17px; height:17px}
+  & .talk {padding:18px clamp(12px,2.7cqw,28px); font:17px/1.52 var(--serif); gap:13px}
+  & .bubble {background:var(--panel); border-radius:6px; padding:9px 12px}
+  & .ask {background:var(--selected)}
+  & .act {font:13px/1.6 var(--mono); color:var(--faint); margin-left:14px; border-left:1px solid var(--line); padding-left:9px}
+  & .address {font:13px/1.6 var(--mono); color:var(--blue); overflow-wrap:anywhere}
+  & .compose {margin-top:auto; padding-top:16px; border-top:1px dashed var(--line)}
+  & .compose textarea {display:block; width:100%; resize:none; padding:8px 11px; border:1px solid var(--line); border-radius:6px 6px 0 0}
+  & .entry {font:15px var(--serif); padding:7px 8px; border:1px solid var(--line); border-radius:0 0 6px 6px; border-top:none; flex-wrap:wrap; gap:8px}
+  & .entry small {font:14px var(--serif)}
+  & .entry svg {color:var(--faint)}
+  & .menu {position:absolute; z-index:2; top:10px; left:43px; width:min(242px,100% - 49px); border:1px solid var(--line); border-radius:6px; background:var(--panel); box-shadow:0 7px 25px #0002; padding:8px}
+  & .menu .place {color:var(--ink); padding:0 0 6px 5px; margin-bottom:4px}
+  & .pick {padding:6px 8px; min-height:33px; gap:10px}
+  & .pick small {margin-left:auto}
+  & .inset {background:var(--paper); display:grid; grid-template-columns:1fr 1fr; gap:2px; margin:2px 0 7px; padding:4px; border-radius:5px; border:1px solid var(--line)}
+  & .inset button {font-size:12px; padding:4px; gap:6px}
+  & .inset svg {width:14px; height:14px}
+  & .modes {display:flex; gap:2px; margin:9px 0 4px}
+  & .modes button {justify-content:center; flex:1; font-size:12px}
+  & .tree, & .details {font-family:var(--mono)}
+  & .tree {padding:3px 0 0 4px}
+  & .tree .branch {margin:0 0 0 16px; padding-left:5px}
+  & .tree .branch .child {padding-left:24px}
+  & .tree .pick {min-height:30px; padding:3px}
+  & .tree button {font-size:12px}
+  & .details {padding:16px clamp(12px,2.7cqw,28px)}
+  & .where {display:flex; gap:4px; margin-bottom:26px; flex-wrap:wrap}
+  & .where button {display:flex; flex-direction:column; align-items:start; gap:0; padding:5px 10px; border:1px solid var(--line)}
+  & .where b {font-weight:500}
+  & .headline {font:600 21px var(--serif); margin:0 0 12px}
+  & .item {border-top:1px solid var(--line); padding:11px 0; display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap}
+  & .item .title {font:17px var(--serif)}
+  & .item .aside {color:var(--faint); font-size:12px}
+  & .scope {color:var(--faint); font-size:12px}
+  & .caption {color:var(--blue); display:flex; align-items:center; gap:6px}
+  & .back {font-size:12px; color:var(--blue)}
+  & button svg {color:inherit}
+  @container (width < 650px) {
+    & .screen {min-height:548px}
+    & .talk {font-size:16px; padding:13px; gap:10px}
+    & .bar {padding:7px 10px}
+    & .details {padding:13px}
+    & .where {margin-bottom:16px}
+    & .where button {font-size:12px; padding:4px 6px}
+    & .entry small {display:none}
+  }
+  @container (width < 455px) {
+    & .screen {min-height:610px}
+    & .talk .intro {display:none}
+    & .tools button {padding:4px 6px}
+    & .tools {gap:0}
+    & .item {align-items:start; flex-direction:column}
+    & .address {font-size:12px}
+    & .where {gap:3px}
+    & .where button {padding:4px}
+  }
+  @media (pointer:coarse) {
+    & .screen {min-height:680px}
+    & button, & .pick, & .tree .pick, & .tools button, & .fold button {min-height:44px; min-width:44px}
+    & .fold {width:48px}
+    & .menu {top:5px}
+    & .left:not(.fold) {width:245px}
+  }
+}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('mega-tool-views')
+  const paths = {
+    Ranger: 'M3 13V8l3-4h3l1 4v8a4 4 0 1 1-7-3Zm18 0V8l-3-4h-3l-1 4v8a4 4 0 1 0 7-3ZM10 10h4M10 14h4M3 13q3-3 7 0m4 0q4-3 7 0',
+    zrok: 'M4 7h15l-4-4m4 4-4 4M20 17H5l4-4m-4 4 4 4',
+    Git: 'M6 3v12m1 1c1-7 11-2 11-9M6 21a3 3 0 1 0 0-6 3 3 0 1 0 0 6ZM18 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5Z',
+    Narratus: 'M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1ZM12 5v15',
+    Terminus: 'M3 5h18v14H3zM6 9l3 3-3 3m6 0h5',
+    Mercurius: 'M6 12l4 4L21 4M21 12v8H3V3h12',
+    tools: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    chats: 'M3 4h18v13H9l-6 4zM7 9h10M7 13h6',
+    workspace: 'M2 9l10-7 10 7-10 7zM3 15l9 6 9-6',
+    collapse:'M11 6l-6 6 6 6m8-12-6 6 6 6', expand:'M5 6l6 6-6 6m8-12 6 6-6 6',
+    close:'M5 5l14 14M19 5 5 19', sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0',
+    search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
+    host:'M2 4h20v13H2zM8 21h8m-4-4v4', back:'M10 4l-8 8 8 8M3 12h18',
+    down:'M6 9l6 6 6-6', right:'M9 6l6 6-6 6', send:'M2 3l20 9-20 9 4-9zM6 12h16',
+    code:'M8 6l-6 6 6 6m8-12 6 6-6 6m-2-16-4 20', pen:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4'
+  }
+  const tools = ['Ranger','zrok','Git','Narratus','Terminus','Mercurius']
+  const projects = [
+    ['mega','fortyfive','tool-foundation','Tool navigation','design preview'],
+    ['ranger','fortyfive','board','Saved filters','board preview'],
+    ['studio','twentytwo','recorder','Pre-roll','recorder preview']
+  ]
+  const records = [
+    [0,'design preview','share','8 min'], [1,'board preview','share','42 min'],
+    [null,'build mirror','access','3 h'], [2,'recorder preview','share','14 min']
+  ]
+  const icon = key => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[key]+'"/></svg>'
+  const button = (action,body,label,style='',on=false) => '<button type="button" data-action="'+action+'" class="'+style+'"'+(label?' aria-label="'+label+'" data-tooltip="'+label+'"':'')+(on?' aria-pressed="true"':'')+'>'+body+'</button>'
+  const fill = '<span class="grow"></span>'
+  const snapshot = () => window.openai?.widgetState?.privateContent
+  const states = []
+  const refresh = []
+  root.querySelectorAll('.mt').forEach((app,variant) => {
+    const design = {folded:variant===1, shortcut:'Ranger'}
+    const defaults = {project:0, conversation:0, tool:'', scope:0, list:variant===2, group:'zrok'}
+    const state = {...defaults}
+    const drafts = projects.map(()=>'keep this up until tomorrow.')
+    const projectMenu = variant===0, strip = variant===1, directory = variant===2
+    let popup = projectMenu ? 'menu0' : ''
+    let narrow = false
+    const restore = saved => {
+      if (!saved || !Number.isInteger(saved.project) || !projects[saved.project] ||
+          !Number.isInteger(saved.conversation) || !projects[saved.conversation] ||
+          !['',...tools].includes(saved.tool) || ![0,1,2].includes(saved.scope) ||
+          !['',...tools].includes(saved.group) || typeof saved.list !== 'boolean') return
+      for (const key of Object.keys(defaults)) state[key]=saved[key]
+      popup=''
+    }
+    states.push(state)
+    restore(snapshot()?.[variant])
+    const toolButton = (name,i,short) => button('open:'+name+':'+i,icon(name)+(short?'':name),short?name+' · '+projects[i][0]:'',short?'':'pick',state.tool===name && state.project===i && !state.scope)
+    const projectButtons = i => toolButton(design.shortcut,i,true)+button('menu'+i,icon('tools'),'Tools for '+projects[i][0],'',popup==='menu'+i)
+    function row(i) {
+      const [project,machine,topic,title] = projects[i]
+      return '<div class="project"><strong>'+project+'</strong><small>'+machine+'</small>'+fill+(projectMenu?projectButtons(i):'')+'</div>'+
+        (popup==='menu'+i?'<div class="inset">'+tools.map(t=>toolButton(t,i,false)).join('')+'</div>':'')+
+        '<div class="sub">'+topic+'</div><div class="branch">'+button('talk:'+i,'<span class="dot">●</span>'+icon(i===0?'pen':'code')+title,'','',!state.tool && i===state.project)+'</div>'
+    }
+    function toolTree() {
+      return '<div class="tree">'+tools.map(name=>{
+        const open = state.group===name
+        let children=''
+        if(open) {
+          const z = name==='zrok'
+          const target = (i,scope,text,extra='') => button('open:'+name+':'+i+':'+scope,text,'',extra,state.tool===name && scope===state.scope && (scope===2 || i===state.project || (scope===1 && projects[i][1]===projects[state.project][1])))
+          if(z) children = target(state.project,2,icon('workspace')+'Central')
+          projects.forEach(([p,m],i)=>{
+            if(z && m!==projects[i-1]?.[1]) children+=target(i,1,icon('host')+m)
+            children+=target(i,0,p+(z?'':' · '+m),z?'child':'')
+          })
+        }
+        return button('group:'+name,icon(open?'down':'right')+icon(name)+name,'','pick')+(open?'<div class="branch">'+children+'</div>':'')
+      }).join('')+'</div>'
+    }
+    function side(folded) {
+      const toggle = button('fold',icon(folded?'expand':'collapse'),folded?'Expand panel':'Fold panel')
+      const switcher = icon('workspace')
+      const global = button(directory?'list':'global',icon('tools')+(folded?'':'Tools'),directory?'Tools view':'Tools across projects','',popup==='global'||popup==='list')
+      if(folded) return '<div class="left fold"><div class="place">'+switcher+'</div>'+projects.map(([p],i)=>button('ring'+i,'<span class="ring r'+i+'"></span>',p+' conversations','',state.project===i && !state.scope)).join('')+
+        '<div class="foot">'+global+icon('sun')+icon('search')+toggle+'</div></div>'
+      const modes = directory?'<div class="modes">'+button('chats','Conversations','','',!state.list)+button('list','Tools','','',state.list)+'</div>':''
+      return '<div class="left"><div class="place"><b>'+switcher+'All projects</b>'+icon('down')+'</div>'+modes+
+        (directory && state.list?toolTree():projects.map((_,i)=>row(i)).join(''))+
+        '<div class="foot">'+icon('sun')+icon('search')+(directory?icon('host'):global)+toggle+'</div></div>'
+    }
+    function menu() {
+      if(!popup) return ''
+      if(popup.startsWith('menu') && !(narrow||design.folded)) return ''
+      const i=Number(popup.at(-1))
+      const ring=popup.startsWith('ring'), global=popup==='global'
+      const close=button('close',icon('close'),'Close')
+      if(ring||popup.startsWith('menu')) return '<div class="menu">'+row(i)+button('close','Close')+'</div>'
+      const name=global?'Across projects':'Tools'
+      const content=global?button('open:zrok:'+state.project+':2',icon('zrok')+'zrok <small>Central</small>','','pick')+
+        [0,2].map(p=>button('open:zrok:'+p+':1',icon('host')+projects[p][1]+' <small>zrok</small>','','pick')).join(''):
+        toolTree()
+      return '<div class="menu"><div class="place"><b>'+name+'</b>'+close+'</div>'+content+'</div>'
+    }
+    function talk(i) {
+      const [name,,,title,preview]=projects[i]
+      return '<div class="stack talk"><div class="bubble intro">The layouts are ready. You can switch between them without losing your place.</div><div class="bubble ask">can you put the '+preview+' up for me? i’d like to try it on the laptop.</div>'+
+        '<div class="act">▸ &nbsp;zrok &nbsp; Create share</div>'+
+        '<div class="bubble">The '+preview+' is live. I’ve attached the share to <b>'+name+'</b>.<div class="address">'+name+'-preview.example.org</div></div>'+
+        '<div class="compose"><textarea rows="2" aria-label="Reply draft" spellcheck="false"></textarea><div class="entry">'+icon('send')+icon('pen')+'<small>'+name+'</small>'+title+fill+'<small>Default ﹀</small>⋮</div></div></div>'
+    }
+    function details(i) {
+      const [name,machine,topic,title]=projects[i]
+      const destinations=[name,machine,'Central']
+      if(state.tool==='zrok') {
+        const rows=records.filter(([p])=>state.scope===2 || (state.scope===1 ? projects[p??0][1]===machine : p===i))
+        return '<div class="details"><div class="where">'+destinations.map((v,j)=>button('scope:'+j,'<small>'+['Project','Instance','Site'][j]+'</small><b>'+v+'</b>','','',j===state.scope)).join('')+'</div>'+
+          '<div class="headline">Active connections</div>'+rows.map(([p,n,kind,time])=>'<div class="item"><div><div class="title"><span class="dot">●</span> '+n+'</div><div class="scope">'+(p==null?'No project':projects[p][0])+' · '+projects[p??0][1]+'</div></div><span class="aside">'+kind+' · '+time+'</span></div>').join('')+'</div>'
+      }
+      const content = {
+        Ranger:['Roadmap',topic,'Building',title],
+        Git:['Working tree','ui/src/App.tsx','Modified',title],
+        Narratus:['Narrations',title,'Latest',topic],
+        Terminus:['Code reviews',title,'Clean',topic],
+        Mercurius:['Design reviews',topic,'Ready to build',title]
+      }[state.tool]
+      return '<div class="details"><div class="headline">'+content[0]+'</div><div class="item"><div><div class="title">'+content[1]+'</div><small>'+content[3]+'</small></div><div class="aside">'+content[2]+'</div></div></div>'
+    }
+    function render(focus) {
+      const i=state.project, [p,m]=projects[i]
+      const bar=strip?'<div class="bar"><strong>'+p+'</strong><small>'+m+'</small>'+fill+'<div class="tools">'+button('talk:'+i,icon('chats'),'Conversation','',!state.tool)+tools.map(t=>toolButton(t,i,true)).join('')+'</div></div>':''
+      const header=state.tool?'<div class="bar"><span class="caption">'+icon(state.tool)+state.tool+'</span>'+(state.tool==='zrok'||strip?'':'<strong>'+p+'</strong><small>'+m+'</small>')+fill+button('talk:'+state.conversation,icon('back')+projects[state.conversation][3],'Back to conversation','back')+'</div>':''
+      app.innerHTML='<div class="screen">'+side(narrow||design.folded)+'<div class="stack">'+bar+'<div aria-live="polite" class="stack">'+header+(state.tool?details(i):talk(i))+'</div></div>'+menu()+'</div>'
+      const draft=app.querySelector('textarea')
+      if(draft) draft.value=drafts[i]
+      if(focus) (app.querySelector('.menu button') || app.querySelector('[data-action="'+focus+'"]') || app.querySelector('.back') || draft)?.focus({preventScroll:true})
+    }
+    const save=()=>window.openai?.setWidgetState?.({modelContent:null,privateContent:states.map(s=>({...s}))}).catch(()=>{})
+    app.addEventListener('input',event=>{if(event.target.tagName==='TEXTAREA') drafts[state.project]=event.target.value})
+    app.addEventListener('keydown',event=>{
+      if(event.key==='Escape' && popup) {
+        const previous=popup
+        popup=''
+        render(previous)
+      }
+    })
+    app.addEventListener('click', event=>{
+      const action=event.target.closest('button')?.dataset.action
+      if(!action) {
+        if(popup && !popup.startsWith('menu') && !event.target.closest('.menu')) {
+          popup=''
+          app.querySelector('.menu')?.remove()
+        }
+        return
+      }
+      const [what,key,index,scope]=action.split(':')
+      const before=popup
+      popup=''
+      if(what==='fold') {
+        if(narrow) popup=directory && state.list?'list':'ring'+state.project
+        else design.folded=!design.folded
+      }
+      if(what.startsWith('menu')||what.startsWith('ring')||what==='global') popup=before===what?'':what
+      if(what==='list') {
+        state.list=true
+        if(narrow||design.folded) popup=before==='list'?'':'list'
+      }
+      if(what==='chats') state.list=false
+      if(what==='group') {state.group=state.group===key?'':key; popup=before}
+      if(what==='open') {state.tool=key; state.project=Number(index); state.scope=Number(scope??0); state.group=key}
+      if(what==='scope') state.scope=Number(key)
+      if(what==='talk') {state.conversation=state.project=Number(key); state.tool=''; state.scope=0; state.list=false}
+      render(event.detail===0?(what==='close'?before:action):null)
+      save()
+    })
+    const size=()=>{
+      if(!app.clientWidth) return
+      const next=app.clientWidth<620
+      if(narrow!==next) {
+        narrow=next
+        if(narrow && directory && state.list && !state.tool) popup='list'
+        if(!narrow && popup==='list') popup=''
+        render()
+      }
+    }
+    render()
+    size()
+    new ResizeObserver(size).observe(app)
+    refresh.push(data=>{
+      if(data && Object.keys(defaults).some(k=>data[k]!==state[k])) {restore(data); render()}
+    })
+    if(globalThis.Tweak) {
+      const tweak=new Tweak({container:app.parentElement,onChange:()=>{popup='';render()}})
+      tweak.addToggle(design,'folded',{label:'Folded rail'})
+      if(projectMenu) tweak.addSelect(design,'shortcut',{label:'Project shortcut',options:tools})
+    }
+  })
+  window.addEventListener('openai:set_globals',event=>{
+    const saved=event.detail?.globals?.widgetState?.privateContent
+    if(saved) refresh.forEach((update,i)=>update(saved[i]))
+  })
+})()
+</script>

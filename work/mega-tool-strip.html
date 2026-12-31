@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mega · A project’s tools</title>
+<style>
+@font-face{font-family:Source;src:url(../ui/node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2);font-weight:200 900}
+@font-face{font-family:Nord;src:url(../ui/public/fonts/nordwand-mono/NordwandMono-Regular.woff2)}
+:root {
+  color-scheme:light dark;
+  --bg:light-dark(#faf9f7,#1b1c1e); --panel:light-dark(#efeee9,#232427);
+  --text:light-dark(#24231f,#e6e4de); --muted:light-dark(#615f58,#9b998f);
+  --line:light-dark(#d1cec5,#38393d); --accent:light-dark(#1f5f8b,#7ab3d9);
+  --selected:light-dark(#c3d2db,#2e3a42); --live:light-dark(#0f6d30,#46d97a);
+  --icon:light-dark(#42413c,#c0beb6);
+  --mono:Nord,monospace; --serif:Source,Georgia,serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{display:flex;flex-direction:column;margin:0;height:100dvh;color:var(--text);background:var(--bg);font:15px/1.5 var(--serif)}
+button,textarea{font:inherit;color:inherit;padding:0;border:0;background:none}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;border-radius:4px}
+button:hover{background:color-mix(in srgb,var(--muted) 13%,transparent)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+button[aria-pressed=true]{color:var(--accent);background:var(--selected)}
+svg{width:18px;height:18px;flex:none;vertical-align:middle;fill:currentColor}
+small,.meta{font:12px/1.4 var(--mono);color:var(--muted)}
+#shell{flex:1;display:flex;min-height:0}
+aside{width:248px;flex:none;background:var(--panel);border-right:1px solid var(--line);padding:6px 9px;display:flex;flex-direction:column;overflow:auto}
+#workspace,.project,#foot,#tools,header,.id,.strip,.controls,.sample,.views{display:flex;align-items:center}
+#workspace{gap:8px;color:var(--accent);font:14px var(--mono);min-height:32px;padding:0 4px;margin-bottom:12px}
+#workspace span:last-child{margin-left:auto}
+.project{gap:5px;padding:0 4px;width:100%;justify-content:start;min-height:32px;font-size:17px;font-weight:600}
+.project .more{margin-left:auto;color:var(--muted);font:14px var(--mono)}
+.group{padding:1px 0 4px 10px;font:12px/1.4 var(--mono);color:var(--muted)}
+.thread{border-left:1px solid var(--line);padding-left:7px;margin:0 0 16px 10px}
+.thread button{width:100%;justify-content:start;padding:2px 6px}
+.thread button[aria-pressed=true]{color:var(--text)}
+.live{color:var(--live);font:16px var(--mono)}
+#foot{margin-top:auto;justify-content:space-between;padding-top:8px;color:var(--icon)}
+#foot button,.slot{width:30px;height:30px}
+.ring{width:20px;height:20px;border-radius:50%;background:conic-gradient(var(--live) 45%,transparent 45% 51%,var(--accent) 51% 95%,transparent 95%);mask:radial-gradient(transparent 46%,black 48%)}
+.ring.r1{transform:rotate(90deg)}
+.ring.r2{background:var(--live)}
+.fold{width:44px;align-items:center;padding:4px 6px 8px}
+.fold #foot{flex-direction:column;gap:6px}
+.fold .slot{display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+main{min-width:0;flex:1;display:flex;flex-direction:column;container-type:inline-size}
+header{flex:none;justify-content:space-between;min-height:38px;gap:8px;padding:0 16px;border-bottom:1px solid var(--line)}
+.id{gap:10px;min-width:0}
+#name{font:600 17px/1.3 var(--serif);padding:3px 0}
+#name:hover{background:none;text-decoration:underline}
+#active{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:1px solid var(--line);padding-left:11px;font-size:15px;color:var(--muted)}
+#tools{gap:3px}
+.strip{gap:3px}
+.strip button{position:relative;color:var(--icon);height:30px;width:31px;font-size:14px}
+.strip button[aria-pressed=true]{color:var(--accent)}
+.strip button span{display:none}
+.strip button:first-child{margin-right:8px}
+.strip button:first-child:after{position:absolute;content:"";right:-6px;height:16px;border-right:1px solid var(--line)}
+header:not(.current) #active{display:none}
+header.quiet{min-height:36px;border-color:transparent}
+.quiet .strip button[aria-pressed=true],.labels .strip button[aria-pressed=true]{background:none}
+.quiet .strip button[aria-pressed=true]:before,.labels .strip button[aria-pressed=true]:before{position:absolute;bottom:-3px;left:6px;right:6px;border-bottom:2px solid currentColor;content:""}
+@container (min-width:850px){
+  .labels .strip button{padding:0 9px;width:auto}
+  .labels .strip button span{display:inline}
+}
+@container (max-width:535px){
+  header{padding:0 8px;gap:3px;flex-wrap:wrap}
+  #active{display:none}
+  #tools{margin-left:auto}
+  .strip{gap:0}
+  .strip button{width:29px}
+  .id{gap:6px}
+}
+@container (max-width:355px){
+  header{padding:3px 8px}
+  #tools,.strip{width:100%;justify-content:space-between}
+}
+#content{display:flex;min-height:0;flex:1;flex-direction:column}
+.view{overflow:auto;flex:1;min-height:0}
+.chat{display:flex;flex-direction:column;font:16.5px/1.52 var(--serif);overflow:hidden}
+.log{flex:1;overflow:auto;padding:16px clamp(12px,3.5cqw,32px) 0}
+.history,.dock{max-width:960px;margin:auto}
+.history{display:grid;gap:16px;padding-bottom:18px}
+h1,h2,p{margin:0}
+h1{font-size:21px;font-weight:600}
+h2{font-size:17px;font-weight:600}
+.history .info{border-bottom:1px solid var(--line);padding-bottom:10px}
+.ask,.reply{padding:9px 12px;border-radius:6px;background:var(--panel)}
+.ask{background:var(--selected)}
+.action{padding-left:10px;border-left:1px solid var(--line);margin-left:20px;color:var(--muted);font:13.2px/1.65 var(--mono)}
+a,.link{color:var(--accent);overflow-wrap:anywhere}
+hr{margin:3px 0;border:none;border-top:1px dashed var(--line)}
+.compose{padding:8px clamp(12px,3.5cqw,32px) 20px}
+.dock{border:1px solid var(--line);border-radius:6px}
+textarea{resize:none;display:block;width:100%;padding:8px 12px}
+.controls{border-top:1px solid var(--line);font-size:14px;gap:8px;padding:5px 7px;flex-wrap:wrap}
+.controls span{color:var(--muted)}
+.controls .end{margin-left:auto}
+.end em{display:inline-block;font-style:normal;border:1px solid var(--line);padding:1px 5px;border-radius:4px}
+@container (max-width:630px){.controls .end{display:none}.compose{padding-bottom:10px}}
+.inner{max-width:960px;padding:16px;margin:0 auto}
+.views{flex-wrap:wrap;gap:12px;padding:0 0 18px;color:var(--muted)}
+.views button{border-bottom:2px solid transparent;border-radius:0}
+.views button[aria-pressed=true]{color:var(--text);background:none;border-color:var(--accent)}
+.lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:12px}
+.lane{background:var(--panel);padding:10px;border-radius:8px}
+.lane h2{color:var(--muted);font-size:14px;padding-bottom:8px}
+.card{font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:13px;margin-bottom:8px}
+.card small{display:block;margin-top:7px}
+.record{padding:13px 0;border-bottom:1px solid var(--line);display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;font-size:17px}
+.record small:last-child{margin-left:auto}
+#popup{position:fixed;z-index:2;min-width:230px;max-width:calc(100vw - 12px);max-height:90dvh;overflow:auto;background:var(--panel);padding:9px;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 24px #0002}
+#popup .thread{margin-bottom:8px}
+#popup .strip{border-top:1px solid var(--line);padding-top:8px}
+#popup .strip button{width:28px}
+.sample{font:12px var(--mono);border-top:1px solid var(--line);padding:6px 12px;gap:6px;justify-content:center;color:var(--muted);flex-wrap:wrap;background:var(--panel)}
+.sample button{height:26px;padding:3px 7px}
+.sample button[aria-pressed=true]{background:var(--bg);box-shadow:0 0 0 1px var(--line);color:var(--text)}
+#reveal{display:none}
+body.plain .sample{display:none}
+body.plain #reveal{display:inline-flex;position:fixed;bottom:4px;right:6px;color:var(--muted);font:11px var(--mono);padding:1px 4px}
+@media(max-width:630px){.sample{padding:4px;gap:2px}.sample .caption{display:none}}
+</style>
+<div id="shell">
+  <aside aria-label="Projects"></aside>
+  <main>
+    <header class="quiet">
+      <div class="id"><button id="name"></button><small id="machine"></small><span id="active"></span></div>
+      <nav id="tools" aria-label="Project tools"></nav>
+    </header>
+    <div id="content"></div>
+  </main>
+</div>
+<div class="sample" aria-label="Compare headers">
+  <span class="caption">Header</span>
+  <button data-mode="quiet" aria-pressed="true">Quiet</button>
+  <button data-mode="current" aria-pressed="false">Active name</button>
+  <button data-mode="labels" aria-pressed="false">Labels</button>
+  <button id="hide">Hide</button>
+</div>
+<button id="reveal">Headers</button>
+<div id="popup" hidden></div>
+<script>
+const el = selector => document.querySelector(selector)
+const icons = {
+  Conversation:'M2 3h20v15H8l-6 4zm4 4v2h12V7zm0 5v2h8v-2z',
+  Ranger:'M2 12.5 7 4a1.8 1.8 0 0 1 3.4 1l-1 5.5a5.8 5.8 0 0 0-7.4 2Zm20 0L17 4a1.8 1.8 0 0 0-3.4 1l1 5.5a5.8 5.8 0 0 1 7.4 2ZM11 6a1 1 0 0 1 2 0v3h-2ZM6.5 10.1a5.4 5.4 0 1 1 0 10.8 5.4 5.4 0 0 1 0-10.8Zm0 2.2a3.2 3.2 0 0 0 0 6.4 3.2 3.2 0 0 0 0-6.4ZM17.5 10.1a5.4 5.4 0 1 1 0 10.8 5.4 5.4 0 0 1 0-10.8Zm0 2.2a3.2 3.2 0 0 0 0 6.4 3.2 3.2 0 0 0 0-6.4Z',
+  zrok:'M2 6h14V2l6 5-6 5V8H2zm20 12H8v4l-6-5 6-5v4h14z',
+  Git:'M5 8a3 3 0 1 1 2 0v5q2-2 6-2t4-3a3 3 0 1 1 2 0q0 5-6 5t-6 3a3 3 0 1 1-2 0z',
+  Narratus:'M2 4q5-2 9 1v15q-4-3-9-1zm20 0q-5-2-9 1v15q4-3 9-1z',
+  Terminus:'M2 4h20v16H2zm3 4 4 4-4 4 1.5 1.5 5.5-5.5-5.5-5.5zm7 7v2h7v-2z',
+  Mercurius:'M12 1 3 5v6q0 8 9 12 9-4 9-12V5zm-5 10 3 3 7-7 1.5 1.5-8.5 8.5-4.5-4.5z',
+  layers:'M12 2 2 10l10 7 10-7zm-9 12 9 6 9-6 1 2-10 7-10-7z',
+  moon:'M21 15A10 10 0 0 1 9 2a10 10 0 1 0 12 13z',
+  fold:'M10 5 3 12l7 7 1.5-1.5L6 12l5.5-5.5zm9 0-7 7 7 7 1.5-1.5L15 12l5.5-5.5z',
+  unfold:'m5 5 7 7-7 7-1.5-1.5L9 12 3.5 6.5zm9 0 7 7-7 7-1.5-1.5L18 12l-5.5-5.5z',
+  send:'M2 3v7l14 2-14 2v7l21-9Z'
+}
+const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'+icons[name]+'"/></svg>'
+const projects = [
+  ['mega','fortyfive','tool-foundation','Tool navigation','design preview'],
+  ['ranger','fortyfive','board','Saved filters','board preview'],
+  ['studio','twentytwo','recorder','Pre-roll','recorder preview']
+]
+const tools = ['Conversation','Ranger','zrok','Git','Narratus','Terminus','Mercurius']
+const compact = matchMedia('(max-width:650px)')
+let project=0, tool='Conversation', folded=true, anchor
+const menu=el('#popup')
+const views=new Map()
+const strip=i=>'<div class="strip">'+tools.map(t=>{
+  const name=t==='Conversation' ? projects[i][3] : t
+  return '<button data-tool="'+t+'" data-i="'+i+'" aria-label="'+name+'" title="'+name+'" aria-pressed="'+(project===i && tool===t)+'">'+icon(t)+'<span>'+t+'</span></button>'
+}).join('')+'</div>'
+function rows(i) {
+  const [p,m,topic,title]=projects[i]
+  return '<button class="project" data-i="'+i+'" data-tool="Project" aria-pressed="'+(i===project&&tool==='Project')+'">'+p+'<small>'+m+'</small></button>'+
+    '<div class="group">'+topic+'</div><div class="thread"><button data-i="'+i+'" data-tool="Conversation" aria-pressed="'+(project===i&&tool==='Conversation')+'"><span class="live">•</span>'+title+'</button></div>'
+}
+function navigation(){
+  const small=folded||compact.matches
+  const side=el('aside')
+  side.classList.toggle('fold',small)
+  side.innerHTML='<div id="workspace">'+icon('layers')+(small?'':'All projects<span>⌄</span>')+'</div>'+
+    projects.map(([p],i)=>small?'<button class="slot" data-ring="'+i+'" data-i="'+i+'" aria-label="'+p+'" title="'+p+'" aria-pressed="'+(i===project)+'"><span class="ring r'+i+'"></span></button>':rows(i)).join('')+
+    '<div id="foot"><button id="palette" title="Change theme" aria-label="Change theme">'+icon('moon')+'</button>'+
+    (compact.matches?'':'<button id="fold" title="Toggle panel" aria-label="Toggle panel">'+icon(small?'unfold':'fold')+'</button>')+'</div>'
+}
+function conversation(i){
+  const [p,,,title,preview]=projects[i]
+  return '<div class="log"><div class="history">'+
+    '<div class="info"><h1>'+title+'</h1><small>Session details</small></div>'+
+    '<div class="ask">can you put the two versions next to each other? i want to see what changes when the window gets narrow.</div>'+
+    '<div class="action">▸ Read &nbsp; layout.css<br>▸ Edit &nbsp; preview.html</div>'+
+    '<div class="reply">I’ve put the same example in both layouts. The left one keeps its labels as you narrow the window. The right one switches to icons.</div><hr>'+
+    '<div class="ask">let’s try the second one with a longer project name, too.</div>'+
+    '<div class="action">▸ Edit &nbsp; preview.html<br>▸ Check &nbsp; three window sizes</div>'+
+    '<div class="reply">The long name fits on the laptop. On the narrowest screen the controls wrap onto a line of their own, so each stays the same size.</div><hr>'+
+    '<div class="ask">can you put the '+preview+' up for me? i’d like to try it on the laptop.</div>'+
+    '<div class="action">▸ zrok &nbsp; Create share</div>'+
+    '<div class="reply">The '+preview+' is live. I’ve attached the share to <b>'+p+'</b>.<br><span class="link">'+p+'-preview.example.org</span></div><hr></div></div>'+
+    '<div class="compose"><div class="dock"><textarea rows="1" aria-label="Reply draft">keep this up until tomorrow.</textarea>'+
+    '<div class="controls"><span>'+icon('send')+'</span><span>'+p+'</span>'+title+'<span class="end"><em>ask ⌄</em> <em>Default ⌄</em> <em>medium ⌄</em> ⋮</span></div></div></div>'
+}
+function board(i){
+  return '<div style="padding:16px"><div class="views"><strong>Roadmap</strong> Queue &nbsp; Needs &nbsp; Flags</div><div class="lanes">'+
+    [['Inbox','A quicker way back','Compare two layouts'],['Pending','Keyboard navigation','Cross-project links'],['Building',projects[i][2],'Project search'],['Evaluating','Remember the last view']].map(([lane,...items])=>
+      '<div class="lane"><h2>'+lane+' · '+items.length+'</h2>'+items.map(t=>'<div class="card">'+t+'<small>'+projects[i][0]+'</small></div>').join('')+'</div>').join('')+'</div></div>'
+}
+function connections(i,scope){
+  const [p,m]=projects[i]
+  const records=projects.map(([project,machine,,,name])=>[project,machine,name,'share'])
+  records.push(['No project','fortyfive','build mirror','access'])
+  return '<div class="inner"><div class="views">'+[p,m,'Central'].map((text,j)=>'<button data-scope="'+j+'" aria-pressed="'+(scope===j)+'">'+text+'</button>').join('')+'</div>'+
+    '<h1>Active connections</h1>'+records.filter(([a,b])=>scope===2||(scope===1?b===m:a===p)).map(([project,machine,name,kind])=>
+      '<div class="record"><span class="live">●</span>'+name+'<small>'+project+' · '+machine+'</small><small>'+kind+'</small></div>').join('')+'</div>'
+}
+function content(i,t){
+  if(t==='Conversation') return conversation(i)
+  if(t==='Ranger') return board(i)
+  if(t==='zrok') return connections(i,0)
+  const [p,m,topic,title]=projects[i]
+  if(t==='Project') return '<div class="inner"><h1>Conversations</h1>'+rows(i)+'</div>'
+  const [label,item,note]={
+    Git:['Working tree','preview.html','Modified'],
+    Narratus:['Narrations',title,'Latest'],
+    Terminus:['Code reviews',title,'Clean'],
+    Mercurius:['Design reviews',topic,'Ready to build']
+  }[t]
+  return '<div class="inner"><h1>'+label+'</h1><div class="record">'+item+'<small>'+note+'</small></div></div>'
+}
+function show(i,t){
+  project=i
+  tool=t
+  menu.hidden=true
+  const [p,m,,title]=projects[i]
+  el('#name').textContent=p
+  el('#machine').textContent=m
+  el('#active').textContent=t==='Conversation'?title:t
+  el('#tools').innerHTML=strip(i)
+  navigation()
+  const key=i+'-'+t
+  for(const [id,view] of views) view.hidden=id!==key
+  if(views.has(key)) return
+  const view=document.createElement('section')
+  view.setAttribute('aria-label',t+' for '+p)
+  view.className=t==='Conversation'?'view chat':'view'
+  view.innerHTML=content(i,t)
+  el('#content').append(view)
+  views.set(key,view)
+  const log=view.querySelector('.log')
+  if(log) log.scrollTop=log.scrollHeight
+}
+function popup(button){
+  const i=Number(button.dataset.i)
+  anchor=button
+  menu.innerHTML=rows(i)+strip(i)
+  menu.hidden=false
+  const box=button.getBoundingClientRect()
+  menu.style.left=Math.min(box.right+4,innerWidth-menu.offsetWidth-6)+'px'
+  menu.style.top=Math.min(box.top,innerHeight-menu.offsetHeight-6)+'px'
+  menu.querySelector('button').focus({preventScroll:true})
+}
+document.addEventListener('contextmenu',event=>{
+  const row=event.target.closest('aside [data-i]')
+  if(row){event.preventDefault();popup(row)}
+})
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!menu.hidden){menu.hidden=true;anchor?.focus()}
+  const row=event.target.closest('aside [data-i]')
+  if(row && (event.key==='ContextMenu'||event.shiftKey&&event.key==='F10')){event.preventDefault();popup(row)}
+})
+document.addEventListener('click',event=>{
+  const b=event.target.closest('button')
+  const closeRing=b===anchor&&!menu.hidden
+  menu.hidden=true
+  if(!b) return
+  const d=b.dataset
+  if(d.mode){
+    el('header').className=d.mode
+    document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x===b))
+  } else if(d.tool) {
+    show(Number(d.i),d.tool)
+    if(!event.detail) el('#tools [aria-pressed=true]')?.focus()
+  } else if(d.ring!==undefined){
+    if(!closeRing) popup(b)
+  } else if(d.scope!==undefined) {
+    views.get(project+'-zrok').innerHTML=connections(project,Number(d.scope))
+    if(!event.detail) el('[data-scope="'+d.scope+'"]:not(.view[hidden] *)')?.focus()
+  } else if(b.id==='name') show(project,'Project')
+  else if(b.id==='fold'){folded=!folded;navigation()}
+  else if(b.id==='palette'){
+    const root=document.documentElement
+    root.style.colorScheme=getComputedStyle(root).colorScheme==='dark'||(!root.style.colorScheme&&matchMedia('(prefers-color-scheme:dark)').matches)?'light':'dark'
+  } else if(b.id==='hide'||b.id==='reveal') document.body.classList.toggle('plain')
+})
+window.addEventListener('resize',()=>{menu.hidden=true})
+compact.addEventListener('change',navigation)
+show(0,'Conversation')
+document.fonts.ready.then(()=>{const log=el('.log');log.scrollTop=log.scrollHeight})
+</script>
+</html>
